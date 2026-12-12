@@ -20,7 +20,7 @@ Updated for version 1.7.0. Version 1.7.0 changes how setup and reconnect on Gogg
 Full list: [release notes](releases/1.7.0.md). The receiver the program puts on Goggles 3 is the one of 1.6.7 and 1.6.9.
 
 <!-- LIVE-170 -->
-live check: pending
+LIVE (12.12, the installer, SHA-256 `e8395676cd386c72...`, this project's goggles, one PC with an NVIDIA card): **Goggles 3** 60 pictures a second on the display in six runs alternated with 1.6.9 on the same goggles (1.6.9: 60), picture check PASS; **from power-on** setup [6/6] and 57.8 a second, after the stop `/vendor` read-only, none of our processes, SELinux enforcing (on a test build of the same commit); **Integra** alone: 2634 pictures, 42-50 a second sent (same test build); Integra next to Goggles 3: refused (one device at a time, as before).
 <!-- /LIVE-170 -->
 
 - **Setup and reconnect (Goggles 3):** the named-run adb text with "Looked for: <name>" and the "adb does not list them" steps; the 5th setup round that loses the goggles ends with a text that says so; a hint after the 2nd connection in a row shorter than 2 minutes, a stop at the start of the round after the 5th; a loader wait up to 24 s while a start is in progress; an end at once when adb loses the goggles; run-log times and adb evidence. Nothing new is sent to the goggles except read-only commands.
@@ -31,9 +31,9 @@ live check: pending
 - **Contributors:** @aircaine (#291), @Canaill51 (#294 `goggles-recv --stream`, #297 Linux launcher tests).
 - **Moved to 1.7.1:** a spare FFmpeg for old drivers.
 
-**Known open problems:** the same as for 1.6.9 below.
+**Known open problems:** the goggles' video decoder can stall (`hwdec: no free stream buffer` in the run log): on 12.12 one 1.6.9 run and one 1.7.0 run out of 15 that evening on our Goggles 3, and in run logs people sent since 1.6.4; our test stand stops a run when it appears; looked at in 1.7.1. Plus the list of 1.6.9 below.
 
-**Not verified for 1.7.0:** everything on goggles (live check: pending above); the longer loader wait against the watchdog's grace time; the port and cable advice; a GTX 1650; the pilots card against the real site; the new lines in the other languages by native readers; the Home notices in a real window; the old-card texts on a real GTX 9 or 10 card; goggles-recv `--stream` with a real player; plus the list of 1.6.9.
+**Not verified for 1.7.0:** each new text and path on goggles beyond the live check above (power-on and Integra alone on a test build of the same commit); the longer loader wait against the watchdog's grace time; the port and cable advice; a GTX 1650; the pilots card against the real site; the new lines in the other languages by native readers; the Home notices in a real window; the old-card texts on a real GTX 9 or 10 card; goggles-recv `--stream` with a real player; plus the list of 1.6.9.
 
 ## What 1.6.9 changes
 
