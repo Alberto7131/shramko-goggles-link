@@ -1,9 +1,11 @@
 """Tests for macos-native/validate.py (stream validator from PR #11 by jonkers71).
 
-Most tests are pure Python. Decoded identity integration tests use FFmpeg and libx264.
+Most tests are pure Python. Decoded identity integration tests use FFmpeg: libx264 to make
+their own pictures, and the recorded native capture in tests/fixtures/sglf-mac.
 Run: python -X utf8 -m pytest tests/test_validate_stream.py   (or python -X utf8 tests/test_validate_stream.py)
 """
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -540,6 +542,101 @@ class SoftwareDecodedIdentity(unittest.TestCase):
         wrapped = self.run_validator(self.wrap_sglf(data)[:-1], wrapped=True)
         self.assertEqual(wrapped.returncode, 1, wrapped.stderr)
         self.assertIn('truncated access unit', wrapped.stderr)
+
+
+FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'sglf-mac'
+# The SHA-256 of each recorded capture, from tests/fixtures/sglf-mac/README.md.
+CAPTURES = {
+    'native-capture-success.sglf.hex': 'faf89e72a7c653001e50808832fa0ecf0b89a1bf1d5517587b03d812a2c4f4d3',
+    'native-capture-failed.sglf.hex': '84e7d9666737aec55c6f61a6b2c4450ad8bf338421f5f3d6072dd4d75afa95db',
+}
+
+
+def recorded_capture(name):
+    """The recorded bytes of a hex fixture, checked against its pinned SHA-256."""
+    data = bytes.fromhex((FIXTURES / name).read_text(encoding='ascii'))
+    if hashlib.sha256(data).hexdigest() != CAPTURES[name]:
+        raise AssertionError(f'{name} does not decode to the recorded capture')
+    return data
+
+
+class NativeCaptureFixtureFiles(unittest.TestCase):
+    """The hex fixtures themselves, checked without a decoder (so this runs on every OS too)."""
+
+    def test_fixtures_decode_to_the_recorded_captures(self):
+        for name in CAPTURES:
+            with self.subTest(name=name):
+                self.assertGreater(len(recorded_capture(name)), validate.SGLF.size)
+
+
+class NativeCaptureFixtures(unittest.TestCase):
+    """A real ScreenCaptureKit capture recorded on a Mac, decoded here.
+
+    #193 shows the identity check with pictures encoded at test time. These files are what the
+    macOS helper actually wrote: VideoToolbox H.264 at 1920x1080, three records, hex text in
+    tests/fixtures/sglf-mac with its provenance and SHA-256.
+    """
+
+    IDENTITIES = (0, 2147483649, 4294967295)     # the pictures the fixture was asked to present
+    FAILED_IDENTITIES = (0, 0, 2147483649)       # what the interrupted attempt decoded to
+
+    @classmethod
+    def setUpClass(cls):
+        configured = os.environ.get('SHRAMKO_FFMPEG')
+        cls.ffmpeg = shutil.which(configured if configured is not None else 'ffmpeg')
+        if not cls.ffmpeg:
+            if configured is not None:
+                raise RuntimeError(f'SHRAMKO_FFMPEG is not executable: {configured!r}')
+            raise unittest.SkipTest('FFmpeg unavailable on PATH and SHRAMKO_FFMPEG is unset')
+        cls.script = Path(validate.__file__).resolve()
+
+    def run_validator(self, data, identities):
+        with TemporaryDirectory() as folder:
+            stream = Path(folder) / 'capture.sglf'
+            stream.write_bytes(data)
+            args = [sys.executable, str(self.script), str(stream), '3', '--sglf',
+                    '--size', '1920x1080', '--ffmpeg', self.ffmpeg]
+            if identities is not None:
+                expected = Path(folder) / 'expected.json'
+                expected.write_text(json.dumps(list(identities)), encoding='utf-8')
+                args += ['--expect-ids', str(expected)]
+            return subprocess.run(args, capture_output=True, text=True, timeout=60)
+
+    def test_successful_capture_confirms_the_expected_identities(self):
+        result = self.run_validator(recorded_capture('native-capture-success.sglf.hex'), self.IDENTITIES)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout.splitlines()[-1]),
+                         {'decoded': 3, 'distinct': 3, 'verified_identities': 3})
+
+    def test_interrupted_capture_passes_structure_and_fails_the_identities(self):
+        data = recorded_capture('native-capture-failed.sglf.hex')
+        # Without --expect-ids this is an ordinary three-picture stream, and its three decoded
+        # pictures differ: no structural check sees the repeated identity.
+        default = self.run_validator(data, None)
+        self.assertEqual(default.returncode, 0, default.stderr)
+        self.assertEqual(json.loads(default.stdout.splitlines()[-1]), {'decoded': 3, 'distinct': 3})
+        # The identities it really carries are accepted, so the rejection is about the list.
+        actual = self.run_validator(data, self.FAILED_IDENTITIES)
+        self.assertEqual(actual.returncode, 0, actual.stderr)
+        strict = self.run_validator(data, self.IDENTITIES)
+        self.assertEqual(strict.returncode, 1, strict.stderr)
+        self.assertEqual(strict.stderr, 'decoded picture 1 has identity 0, expected 2147483649\n')
+        self.assertNotIn('verified_identities', strict.stdout)
+
+    def test_wrong_identity_order_is_rejected(self):
+        data = recorded_capture('native-capture-success.sglf.hex')
+        result = self.run_validator(data, (2147483649, 0, 4294967295))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stderr, 'decoded picture 0 has identity 0, expected 2147483649\n')
+        self.assertNotIn('verified_identities', result.stdout)
+
+    def test_truncated_capture_is_rejected(self):
+        data = recorded_capture('native-capture-success.sglf.hex')
+        result = self.run_validator(data[:-1], self.IDENTITIES)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stderr,
+                         'SGLF record 2 at byte 717: truncated access unit (144 of 145 bytes)\n')
+        self.assertNotIn('verified_identities', result.stdout)
 
 
 if __name__ == '__main__':
