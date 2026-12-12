@@ -116,7 +116,14 @@ def test_a_pc_that_reports_no_adapter_says_so(monkeypatch):
 
 
 def test_selfcheck_prints_them_as_info_and_keeps_its_verdict(monkeypatch, capsys, tmp_path):
-    """In --selfcheck itself: the lines come out as INFO, ahead of the checks, and the return code is unchanged."""
+    """In --selfcheck itself: the lines come out as INFO, ahead of the checks, and the return code is unchanged.
+
+    On Windows --selfcheck goes on to the DJI device lines, so the PnP reads are faked here: no test reads this PC's
+    real USB bus (conftest `_no_real_usb_bus_read`), and the OpenGL check starts no child process."""
+    monkeypatch.setattr(winpnp, 'dji_devices', lambda: [])          # PnP enumeration: none, so no USB bus read
+    monkeypatch.setattr(winpnp, 'list_goggles', lambda: [])
+    monkeypatch.setattr(winpnp, 'mode', lambda nodes: 'absent')
+    monkeypatch.setattr(sl, 'play360_gl_ready', lambda timeout=None: 'GL OK')
     monkeypatch.setattr(eyepiece_pc, 'find_ffmpeg', lambda: 'ffmpeg-simulated')
     monkeypatch.setattr(sl.subprocess, 'run',
                         lambda *a, **k: types.SimpleNamespace(stdout='libx264\nadb 1.0.41\n'))
