@@ -4,7 +4,10 @@
 No network, no adb, no goggles: the channel bytes are the real published file kept in the repo as the built-in copy,
 the CLI runs are the fake Popen of tests/test_analog_runner.py.
 """
+import hashlib
 import inspect
+import json
+import time
 import types
 
 import pytest
@@ -141,3 +144,83 @@ def test_a_run_inside_folders_declared_with_a_slash_is_as_declared():
     assert not ch.wrote_as_declared(writes, ['/cache/upgrade_testX'])
     assert not ch.wrote_as_declared(REAL_WRITES['v0.4.2-alpha'], ['/data/local/tmp/other'])
     assert ch.wrote_as_declared(REAL_WRITES['v0.3.1-alpha'], ['/tmp/odji_rows.shm', '/data/local/tmp/x'])
+
+
+# -- item 3: the real channel serial 1 is the built-in copy -------------------------------------------------------------
+REAL_SHA = '570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741'     # v0.5.1-alpha zip, 1731189 bytes
+REAL_ADB = '37.0.3-16887417'
+
+
+@pytest.fixture(scope='module')
+def real_channel():
+    return ch.BUILTIN_COPY.read_bytes(), ch.BUILTIN_COPY.with_name(ch.BUILTIN_COPY.name + '.sig').read_bytes()
+
+
+def _real_view(real_channel, ggl_version='1.7.1'):
+    now = time.time()
+    return ch.ChannelView('online', ch.check_bytes(*real_channel), None, validated_at=now, now=now,
+                          ggl_version=ggl_version, adb_version=REAL_ADB)
+
+
+def test_the_builtin_copy_is_the_signed_channel_serial_1(real_channel):
+    data, sig = real_channel
+    assert hashlib.sha256(data).hexdigest().startswith('9e60b8e2')            # the published bytes (raw = jsDelivr)
+    assert ch.signer_of(data, sig) == 'mainpc-2026-12'                         # our verifier, the main PC's key
+    doc = ch.check_bytes(data, sig)
+    assert doc['serial'] == 1 and doc['contract'] == 1 and doc['signer'] == 'mainpc-2026-12'
+    assert ch.signer_of(data.replace(b'"serial": 1', b'"serial": 2'), sig) is None
+
+
+def test_every_real_field_is_one_the_parser_reads(real_channel):
+    raw = json.loads(real_channel[0])
+    assert set(raw) == {'contract', 'firmwares', 'published', 'serial', 'type'}
+    src = inspect.getsource(ch._version_entry)
+    for fw in raw['firmwares']:
+        assert set(fw) == {'incremental', 'name', 'versions'}
+        for v in fw['versions']:
+            assert [k for k in v if "'%s'" % k not in src] == [], v['version']   # no real field the parser ignores
+            assert set(v['entry']) == {'kind', 'path', 'protocol'}
+            assert 'needs_channel' not in v                                     # contract 1 has none
+            assert v['writes'] == REAL_WRITES[v['version']]
+
+
+def test_the_real_channel_runs_v051_on_38460_with_try_and_keep(real_channel):
+    g = _real_view(real_channel).for_goggles('e3t_zv902', '38460')
+    m = g['main']
+    assert g['known'] and g['fw_name'] == '01.00.1600' and g['others'] == []
+    assert m['version'] == 'v0.5.1-alpha' and m['zip_sha256'] == REAL_SHA and m['zip_size'] == 1731189
+    assert m['entry'] == {'kind': 'python', 'path': 'analog-v0.5.1-alpha/v0.5.1/analog_cli.py',
+                          'protocol': 'menu-cli/1'}
+    assert m['runnable'] is True and m['why_not'] == [] and m['cards'] == ['temporary', 'permanent']
+    assert len(m['limits']) == 6 and all(isinstance(t, str) and t for t in m['limits'])       # all six shown
+    assert m['headline'] and m['status_text'] and m['needs_channel'] is False
+    # this checkout still says 1.7.0: the channel asks for 1.7.1, so nothing starts until the release bump
+    old = _real_view(real_channel, ggl_version='1.7.0').for_goggles('e3t_zv902', '38460')['main']
+    assert old['cards'] == [] and 'program' in old['why_not']
+
+
+def test_the_real_channel_lists_the_1400_versions_with_no_start(real_channel):
+    v = _real_view(real_channel)
+    g = v.for_goggles('e3t_zv902', '32055')
+    assert g['known'] and g['fw_name'] == '01.00.1400'
+    assert g['main']['version'] == 'v0.4.2-alpha' and [o['version'] for o in g['others']] == ['v0.3.1-alpha']
+    for o in [g['main']] + g['others']:
+        assert o['cards'] == [] and 'protocol' in o['why_not'] and o['headline'] and o['limits'] and o['status_text']
+    assert v.known_firmware_names() == ['01.00.1600', '01.00.1400']
+
+
+def test_the_builtin_copy_is_the_serial_floor_and_texts_only(tmp_path):
+    def offline(url, timeout=None):
+        raise OSError('offline')
+    store = ch.ChannelStore(tmp_path, urlopen=offline, adb_version=REAL_ADB, ggl_version='1.7.1')
+    assert store.stored_serial() == 1
+    v = store.refresh()
+    assert v.source == 'builtin' and v.channel['serial'] == 1 and not v.downloads_allowed
+    m = v.for_goggles('e3t_zv902', '38460')['main']
+    assert m['version'] == 'v0.5.1-alpha' and len(m['limits']) == 6 and m['cards'] == []    # texts only, no Start
+
+
+def test_the_build_ships_the_builtin_copy_and_its_signature():
+    spec = (ch.BUILTIN_COPY.parents[1] / 'packaging' / 'ShramkoGogglesLink-Setup.spec').read_text(encoding='utf-8')
+    for name in ('analog_channel_builtin.json', 'analog_channel_builtin.json.sig'):
+        assert "(os.path.join(ROOT, 'gui', '%s'), 'gui')" % name in spec, name

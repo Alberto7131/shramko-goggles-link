@@ -359,6 +359,13 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     (allowed only at or inside an allowed folder, never a named file; one '/' only); `wrote_as_declared` takes folder
     forms. Tests on the real `writes` of v0.5.1, v0.4.2, v0.3.1 (channel serial 1). For 6b-2, the DCIM panel line:
     `analog.writes.dcim`: "Videos you record in analog mode on the goggles' SD card get their timing fixed in place."
+  - [x] 6b-1 item 3: `gui/analog_channel_builtin.json` (+ `.json.sig`, 64 bytes) = the published channel serial 1
+    byte for byte (sha256 9e60b8e2..., raw = jsDelivr), spec `datas` ships both into `gui/`. The code reads only the
+    json (texts and the serial floor, signer None); the test checks the .sig with our verifier: `mainpc-2026-12`.
+    Tests on it: every real field is one `_version_entry` reads, no `needs_channel`, six `limits` lines, v0.5.1 on
+    38460 runnable with cards temporary+permanent, 1400 lists v0.4.2 + v0.3.1 with no Start, offline = builtin texts
+    only. For the lead: `shramko_goggles_link.__version__` is still '1.7.0' and the channel asks `min_ggl_version`
+    1.7.1, so nothing is startable until the release bump (tested).
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
