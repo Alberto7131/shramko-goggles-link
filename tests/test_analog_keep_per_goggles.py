@@ -1,0 +1,127 @@
+"""1.7.1 analog lane, stage 6c-1: the Keep fact is kept per goggles (lead decision after wave 2b; review 7d item 3).
+
+The PC screen must never start on goggles the panel knows have Keep. One PC may see several Goggles 3, one at a time:
+a check of OTHER goggles that reads not_installed must not clear the Keep of the first. The fact is keyed by the
+sha256 of the USB serial (the serial itself is never written), survives a restart, and is read also when the window
+has no panel (ACTIVE None). Goggles whose serial is not known yet (the PC screen's Start) wait while any fact is set.
+No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
+"""
+from pathlib import Path
+
+import test_analog_read as trd
+from gui import analog as an
+from gui import analog_runner as ar
+
+A = trd.SERIAL
+B = 'FAKE0002'
+
+
+class SwitchAdb(trd.FakeAdb):
+    """One Goggles 3 on USB at a time; `which` is the serial of the goggles plugged in now."""
+
+    which = A
+
+    def find_goggles(self):
+        self.calls.append(('find',))
+        self.serial, self.transport = (self.which, self._t) if self.is_online else (None, None)
+        return self.serial
+
+    def devices(self):
+        self.calls.append(('devices',))
+        return [(self.which, 'device', 'transport_id:%s' % self._t)] if self.is_online else []
+
+
+def _keep_on_a(tmp_path):
+    w = trd.World(tmp_path, adb=SwitchAdb())
+    w.api.check()
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('installed')
+    assert w.api.pc_screen_gate() == 'keep'
+    return w
+
+
+def _check_b_not_installed(w):
+    w.adb.which = B
+    w.fp.state = 'not_installed'
+    w.api.check()
+    r = w.api._read
+    assert r['ok'] and r['serial'] == B and r['state'] == 'not_installed' and r['status_outcome'] == 'done', r
+
+
+def test_two_goggles_a_check_of_b_never_clears_the_keep_of_a(tmp_path):
+    w = _keep_on_a(tmp_path)
+    _check_b_not_installed(w)
+    assert w.api.pc_screen_gate() == 'keep'         # serial not known yet + any Keep fact: refused
+    assert w.api.pc_screen_gate(A) == 'keep'        # A still has Keep: refused
+    assert w.api.pc_screen_gate(B) is None          # B read not_installed: no Keep on B
+    w.adb.which = A                                 # A again, still installed
+    w.fp.state = 'on_at_power_on'
+    w.api.check()
+    assert w.api.pc_screen_gate(A) == 'keep'
+
+
+def test_a_not_installed_check_of_the_same_goggles_clears_only_them(tmp_path):
+    w = _keep_on_a(tmp_path)
+    w.adb.which = B                                 # B gets Keep too (a read of an installed state)
+    w.fp.state = 'on_at_power_on'
+    w.api.check()
+    assert w.api.pc_screen_gate(B) == 'keep'
+    w.adb.which = A                                 # A was removed by hand: its check reads not_installed
+    w.fp.state = 'not_installed'
+    w.api.check()
+    assert w.api.pc_screen_gate(A) is None
+    assert w.api.pc_screen_gate(B) == 'keep' and w.api.pc_screen_gate() == 'keep'
+
+
+def test_keep_facts_survive_a_restart_and_never_hold_the_serial(tmp_path):
+    w = _keep_on_a(tmp_path)
+    _check_b_not_installed(w)
+    again = trd.World(tmp_path, adb=SwitchAdb())    # the program restarted: the same data folder
+    assert again.api.pc_screen_gate() == 'keep'
+    assert again.api.pc_screen_gate(A) == 'keep'
+    assert again.api.pc_screen_gate(B) is None
+    text = (Path(w.runner.base) / an.PANEL_STATE).read_text(encoding='utf-8')
+    assert an.goggles_key(A) in text
+    assert A not in text and B not in text
+
+
+def test_without_a_window_panel_the_gate_reads_the_keep_facts(tmp_path, monkeypatch):
+    w = _keep_on_a(tmp_path)
+    _check_b_not_installed(w)
+    base = Path(w.runner.base)
+    monkeypatch.setattr(ar, 'default_base', lambda: base)
+    monkeypatch.setattr(an, 'ACTIVE', None)         # the panel failed to load in this window
+    assert an.pc_screen_gate() == 'keep'
+    assert an.pc_screen_gate(A) == 'keep'
+    assert an.pc_screen_gate(B) is None
+    from gui import stream
+    assert stream._analog_gate() == 'keep'          # the PC screen's Start (gui/stream.py run_session)
+    (base / an.PANEL_STATE).write_text('{"keep_goggles": [', encoding='utf-8')
+    assert an.pc_screen_gate(B) == 'keep'           # facts that cannot be read: the PC screen waits
+    (base / an.PANEL_STATE).unlink()
+    assert an.pc_screen_gate() is None              # nothing kept on this PC
+
+
+def test_keep_gate_reads_the_old_flag_and_refuses_broken_facts():
+    assert an.keep_gate({'keep': True}, B) == 'keep'                # a file from before 6c-1: every goggles wait
+    assert an.keep_gate({an.KEEP_FACTS: 'x'}, B) == 'keep'
+    assert an.keep_gate({an.KEEP_FACTS: [1]}, B) == 'keep'
+    assert an.keep_gate(None, B) == 'keep'
+    assert an.keep_gate({}, None) is None
+    assert an.keep_gate({an.KEEP_FACTS: [an.goggles_key(A)]}, B) is None
+    assert an.keep_gate({an.KEEP_FACTS: [an.goggles_key(A)]}, None) == 'keep'
+
+
+def test_a_restored_remove_clears_only_the_goggles_it_ran_on(tmp_path):
+    w = trd.World(tmp_path, adb=SwitchAdb())
+    w.pk._installed[w.pk.pkg.sha256] = {'version': 'v0.5.1-alpha', 'key': 'e3t_zv902/38460', 'at': 1,
+                                        'writes': ['/vendor/tinkerglass/']}
+    w.fp.state = 'on_at_power_on'
+    for serial in (B, A):                           # both goggles read installed; A is on USB for the remove
+        w.adb.which = serial
+        w.api.check()
+    assert w.api.pc_screen_gate(A) == 'keep' and w.api.pc_screen_gate(B) == 'keep'
+    assert w.api.remove()['ok']
+    w.wait_state('removed')
+    assert w.api.pc_screen_gate(A) is None
+    assert w.api.pc_screen_gate(B) == 'keep'

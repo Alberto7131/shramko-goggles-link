@@ -503,6 +503,16 @@ Lead decisions after wave 2b (13.12 evening; read first):
   tests), 1761 passed, 12 skipped. Still open: (1) BLOCKER the 9 old-door tests, (2) BLOCKER 7 locales 0 of 184 keys,
   (3) MAJOR the `keep` fact is one PC-wide flag: a check of OTHER goggles that reads not_installed clears it, and the
   Keep goggles then get the PC screen (probe confirmed); key it by serial, clear only on the same serial's read.
+- [ ] 6c-1. Lead decisions after wave 2b, points 1-3 (base 595db4e):
+  - [x] point 1, Keep fact per goggles: panel-state.json `keep_goggles` = sorted sha256 of the USB serial (never the
+    serial); set by an install spawn and any read of an installed/firmware_changed state, cleared for those goggles
+    only by a restored remove (serial = the run's `expect_device`), a refused install, or their own check that read
+    not_installed. `keep_gate(saved, serial)`: serial None + any fact, the pre-6c-1 `keep: true` flag, or unreadable
+    facts = 'keep'. `pc_screen_gate(serial=None)` with no window panel reads `default_base()/panel-state.json` too
+    (missing file = no facts). gui/stream.py unchanged: its Start passes no serial, so any Keep fact refuses.
+    tests/test_analog_keep_per_goggles.py 6 pass (two-goggles probe, same-goggles clear, restart, no-panel gate via
+    stream._analog_gate, old flag/broken facts, restored remove of A keeps B); NEG OK vs 595db4e (6 failed: probe,
+    restart, no-panel by assertion `None == 'keep'`). stage_check: 11 files, 234 passed, STAGE OK.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
