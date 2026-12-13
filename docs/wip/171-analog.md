@@ -444,6 +444,21 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   the check is not seen). Keep gate (b) confirmed by reading tinkerglass f5042f0 (tgc.c:89-103 temp/fsync/rename/
   fsync dir; boot.c:256-318 block then tag, both atomic, refused when DJI's own command is pending, read back;
   install.c:559-567 arm only after tgd_session_healthy).
+- [ ] 7c. Fix stage after 7a/7b (base f87cb7b, from f5d76f0):
+  - [x] step 1 (safety and rows): `pc_screen_gate()` 'keep' from a persisted `keep` fact (set at the install spawn
+    and by any read of an installed/firmware_changed state; cleared only by a restored remove or a check whose package
+    status read not_installed, the same read-back a restored remove needs); stream.py `ANALOG_KEEP_TEXT`
+    (`py.stream.analog_keep`); a failed try clears `try_up` only when refused/needs_risk or the read-back says
+    stock_now true or not_installed; `_absorb()` = each verb's final (state, USB at power-on, power cycle, installed
+    version) becomes the read, so the row follows the verb (not on refusals and not_restored; not_restored now comes
+    before running unless the try process runs); `_maintenance` falls back to the newest installed record of the same
+    device (status and way-out verbs only); a refused/needs_risk install clears `unfinished` and `keep`; `lock_owner`
+    reads the CLI's lock FOLDER by its `owner` pid; `_fresh_offer()` re-reads the channel before try/install
+    (withdrawn/changed zip/24 h limit -> `offer_changed`); `_news` None for a known firmware without a main entry;
+    spec `ANALOG_DATAS` before the list (licenses line unchanged); shell.html: states running/removed listed, step
+    names `analog.step.*` under the flow's key, Stop disabled in `stopping`; en.json +13 keys, usb_off/guard/installed/
+    usb_guard texts no longer promise the PC screen. Tests: 7b's 9 pass; 3 old asserts (gate None after Keep) now
+    'keep'; 395 pass over the analog/panel/i18n/ui_rules set; NEG OK vs f5d76f0 (9 failed: 8 of 7b + bridge spec).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

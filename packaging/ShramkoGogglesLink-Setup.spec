@@ -121,6 +121,9 @@ try:
     BRIDGE_DATAS, _bridge_imports = _bridge.bundle_datas(os.environ.get(_bridge.UPSTREAM_ENV) or None)
 except _bridge.BridgeError as _e:
     raise SystemExit('build stopped: %s' % _e)
+# lane 171-analog: the built-in analog channel copy (serial floor and offline texts) and its signature
+ANALOG_DATAS = [(os.path.join(ROOT, 'gui', 'analog_channel_builtin.json'), 'gui'),
+                (os.path.join(ROOT, 'gui', 'analog_channel_builtin.json.sig'), 'gui')]
 
 
 def _importable(name):
@@ -143,13 +146,10 @@ a = Analysis(
         (os.path.join(ADB_DIR, 'AdbWinApi.dll'), '.'),
         (os.path.join(ADB_DIR, 'AdbWinUsbApi.dll'), '.'),
     ],
-    datas=[(os.path.join(ROOT, 'gui', 'ui'), 'gui/ui'),        # train GUI: shell.html, manifest, screens
+    datas=ANALOG_DATAS + [(os.path.join(ROOT, 'gui', 'ui'), 'gui/ui'),        # train GUI: shell.html, manifest, screens
            (os.path.join(ROOT, 'goggles-mods', 'dist'), 'goggles-mods/dist'),
            (os.path.join(ROOT, 'goggles-mods', 'dist-n3'), 'goggles-mods/dist-n3'),  # N3-only 0002 bridge, --experimental-n3-stream
-           (os.path.join(ROOT, 'packaging', 'licenses'), 'licenses'),
-           # lane 171-analog: the built-in analog channel copy (serial floor and offline texts) and its signature
-           (os.path.join(ROOT, 'gui', 'analog_channel_builtin.json'), 'gui'),
-           (os.path.join(ROOT, 'gui', 'analog_channel_builtin.json.sig'), 'gui')] + BRIDGE_DATAS,
+           (os.path.join(ROOT, 'packaging', 'licenses'), 'licenses')] + BRIDGE_DATAS,
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

@@ -66,7 +66,9 @@ def test_pc_screen_gate_of_a_real_panel_during_a_run(tmp_path, monkeypatch):
     r = stream.Session(core=None).run_session('picture', [])
     assert r['ok'] is False and r['error']['code'] == 'analog_busy'
     w.wait_state('installed')
-    assert an.pc_screen_gate() is None
+    assert an.pc_screen_gate() == 'keep'             # 7b blocker: after Keep the PC screen waits for a remove
+    r = stream.Session(core=None).run_session('picture', [])
+    assert r['ok'] is False and r['error']['code'] == 'analog_busy' and 'Remove' in r['error']['text']
 
 
 def test_slot_owner_is_set_before_the_pc_screen_is_asked():
@@ -316,7 +318,7 @@ def test_update_removes_waits_for_the_power_cycle_then_installs(tmp_path, monkey
     w.wait_state('installed')
     assert w.fp.verbs == ['status', 'status', 'remove', 'status', 'status', 'install', 'status', 'usb-off']
     assert len(w.reached) == 2 and ('mark_installed', 'v0.5.1-alpha') in w.pk.calls
-    assert w.api._update is None and w.api.pc_screen_gate() is None
+    assert w.api._update is None and w.api.pc_screen_gate() == 'keep'     # Keep again after the Update
 
 
 def test_update_cancel_during_the_wait_installs_nothing(tmp_path, monkeypatch):

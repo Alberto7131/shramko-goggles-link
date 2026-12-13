@@ -45,6 +45,7 @@ INSTALL_OK_STATES = frozenset(('not_installed',))
 _DEVICE = re.compile(r'[a-z0-9_]{1,40}\Z')
 _DIGITS = re.compile(r'[0-9]{1,12}\Z')
 _LOCK_PID = re.compile(r'\s*(?:pid[=: ]\s*)?([0-9]{1,10})\s*(?:\r?\n|\Z)')
+_LOCK_OWNER_PID = re.compile(r'\bpid (\d{1,10})\b')
 PANEL_STATE = 'panel-state.json'
 
 
@@ -126,7 +127,7 @@ def _apply_shutdown(api):
 
 def pc_screen_gate():
     """For gui/stream.py's Start (lead item 1): None, or why the PC screen must not start ('analog_busy',
-    'after_try'). Without a panel in this window: a live journal (a run another window left) still says busy."""
+    'after_try', 'keep'). Without a panel in this window: a live journal (a run another window left) still says busy."""
     api = ACTIVE
     if api is not None:
         return api.pc_screen_gate()
@@ -188,10 +189,20 @@ def run_facts(run):
 
 
 def lock_owner(path):
-    """The pid in the package's lock file (its first line), None when there is no lock file, -1 when it cannot be
-    read (counted as held)."""
+    """The pid that holds the CLI's lock, None when there is no lock, -1 when it cannot be read (counted as held).
+    menu-cli/1 v0.5.1 (analog_cli.py take_lock) makes the lock a FOLDER with an `owner` line ('analog <v> <verb>,
+    pid N, <time>'); the CLI takes over the folder of a dead owner, so only a live pid holds it. A plain file (an
+    older package or a run by hand) has the pid as its first line. Read only: the panel never creates or removes it."""
+    p = Path(path)
     try:
-        text = Path(path).read_text(encoding='ascii', errors='replace')[:200]
+        if p.is_dir():
+            try:
+                text = (p / 'owner').read_text(encoding='ascii', errors='replace')[:300]
+            except FileNotFoundError:
+                return -1               # the CLI is writing its owner line right now: held
+            m = _LOCK_OWNER_PID.search(text)
+            return int(m.group(1)) if m else -1
+        text = p.read_text(encoding='ascii', errors='replace')[:200]
     except FileNotFoundError:
         return None
     except OSError:
@@ -311,10 +322,11 @@ def choose_row(f):
         return row('other_dji')
     r = f.get('read') or {}
     older = bool(r) and r.get('known') and not r.get('main_fw')
+    if f.get('not_restored') and f.get('runner') != 'try':
+        # a way out that did not restore: its own row (Try again, report) even when the Temporary still runs
+        return row('not_restored', 'retry_restore', ['report'])
     if f.get('runner') == 'try' or r.get('state') == 'temporary_until_power_off':
         return row('running_older' if older else 'running', 'stop')
-    if f.get('not_restored'):
-        return row('not_restored', 'retry_restore', ['report'])
     if f.get('pc_screen'):
         return row('pc_screen', 'stop_pc_screen')
     if f.get('dji_assistant'):
@@ -454,6 +466,7 @@ class AnalogApi:
         self._history = []
         self._last_code = None
         self._last = None               # run_facts() of the last verb the panel ran (or of its refusing status)
+        self._pkg = self._run_version = None
         self._state_path = Path(runner.base) / PANEL_STATE
         self._saved = self._load()
         runner.adb_devices = self._adb_devices
@@ -500,6 +513,8 @@ class AnalogApi:
             return None
         r = self._read or {}
         main, fw_name = (r.get('main'), r.get('fw_name')) if r.get('known') else (None, None)
+        if main is None and r.get('known'):
+            return None                 # a known firmware without a main entry: never another firmware's version
         if main is None:
             fws = [fw for fw in v.channel['firmwares'].values() if fw['device'] == GOGGLES3_DEVICE]
             if not fws:
@@ -646,6 +661,8 @@ class AnalogApi:
             self._read = self._read_goggles()
             if self._read.get('ok') and self._read.get('state') not in ('temporary_until_power_off', None):
                 self._save(try_up=False)
+            if self._read.get('ok') and self._read.get('status_outcome') == 'done':
+                self._note_keep(self._read.get('state'), clear=True)
             if self._read.get('why') == 'dji_assistant':     # seen by reach(): refused, never closed (item 3)
                 self._gates['dji_assistant'] = True
                 code = 'dji_assistant'
@@ -742,9 +759,14 @@ class AnalogApi:
                 pass
             finally:
                 self._state = 'checking'
+        # status and the way-out verbs only (try and install always come with their own offer): the installing
+        # package of this firmware first, then the newest one of the same device whatever its firmware, since after a
+        # DJI update of Keep goggles the new build may be unlisted and only that package can read and remove its install
         key = '%s/%s' % (device, incremental)
-        mine = sorted(((rec.get('at', 0), sha) for sha, rec in self._packages.installed().items()
-                       if rec.get('key') == key), reverse=True)
+        same = [(rec.get('at', 0), sha) for sha, rec in self._packages.installed().items() if rec.get('key') == key]
+        other = [(rec.get('at', 0), sha) for sha, rec in self._packages.installed().items()
+                 if rec.get('key') != key and str(rec.get('key') or '').split('/')[0] == device]
+        mine = sorted(same, reverse=True) + sorted(other, reverse=True)
         for _at, sha in mine:
             try:
                 return None, self._packages.prepare_installed(sha)
@@ -856,7 +878,8 @@ class AnalogApi:
             if plan is not None:
                 self._step = {'n': 1, 'm': 2, 'verb': 'remove', 'update': True, 'old': plan['old'], 'new': plan['new']}
             else:
-                self._step = {'n': 1, 'm': 2, 'verb': verb} if verb == 'install' else {'n': 1, 'm': 1, 'verb': verb}
+                self._step = ({'n': 1, 'm': 2, 'verb': verb, 'flow': 'install'} if verb == 'install'
+                              else {'n': 1, 'm': 1, 'verb': verb, 'flow': verb})
             self._set('starting' if verb == 'try' else 'writing')
         try:
             run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS)
@@ -888,6 +911,7 @@ class AnalogApi:
             self._read = None
             raise _Refused('changed')
         if offer is not None:
+            offer = self._fresh_offer(verb, offer)
             back, step = self._state, self._step
             self._state = 'downloading'     # Cancel works here: nothing has run on the goggles yet
             try:
@@ -918,14 +942,62 @@ class AnalogApi:
             raise _Refused('state:%s' % fin.get('state'))
         if verb == 'install':
             self._packages.mark_installed(offer)    # before the spawn: never deleted, the way out (stage 3)
+            self._save(keep=True)                   # the PC screen waits from here (pc_screen_gate 'keep')
         if verb in ('install', 'remove'):
             self._save(unfinished=verb)
         if verb == 'try':
             self._save(try_up=True)
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
+        self._run_version = (offer or {}).get('version')
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
         return self._start_run(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
                                writes=self._writes, accept_risk=accept_risk)
+
+    def _fresh_offer(self, verb, offer):
+        """The channel again right before a download and a run: a withdrawal published after the check, a changed zip
+        or the 24 h Install limit reached since then refuse the press (nothing has run on the goggles yet)."""
+        self._refresh_channel()
+        v = self._view
+        new = self._offer_for(verb, offer['version'])
+        if new is None or new.get('zip_sha256') != offer.get('zip_sha256') or new.get('runnable') is False \
+                or (verb == 'install' and not (v is not None and v.install_allowed)):
+            raise _Refused('offer_changed')
+        return new
+
+    def _note_keep(self, state, clear=False):
+        """The persisted Keep fact (pc_screen_gate 'keep'): set by an install and by any read of an installed or
+        firmware-changed state; cleared only by a restored remove or (`clear`) a package status that read
+        not_installed, the same read-back a restored remove needs."""
+        if state in INSTALLED or state == 'firmware_changed':
+            self._save(keep=True)
+        elif clear and state == 'not_installed':
+            self._save(keep=False)
+
+    def _absorb(self, run):
+        """A verb's own read-back (its final JSON: state, USB mode, power cycle) becomes the panel's read of the
+        goggles, so the row follows what the verb did, never the check made before it. Refusals wrote nothing; a way
+        out that did not restore keeps its own row (not_restored, Try again) whatever it read back."""
+        fin = run.final if isinstance(run.final, dict) else {}
+        st = fin.get('state')
+        r = self._read
+        if not (isinstance(r, dict) and r.get('ok')) or run.outcome in ('refused', 'needs_risk', 'not_restored') \
+                or not (isinstance(st, str) and _DEVICE.match(st)):
+            return
+        r = dict(r, state=st, needs_power_cycle=fin.get('needs_power_cycle') is True)
+        usb = fin.get('tinkerglass_usb')
+        if isinstance(usb, dict):
+            r['usb_at_power_on'] = usb.get('at_power_on') is True
+        if st in INSTALLED:
+            if run.verb == 'install':
+                r['installed_version'] = self._run_version or r.get('installed_version')
+                r['installed_sha'] = getattr(self._pkg, 'sha256', None)
+                r.pop('newer', None)
+                r['withdrawn'] = None
+        else:
+            for k in ('installed_version', 'installed_sha', 'newer', 'withdrawn'):
+                r.pop(k, None)
+        self._read = r
+        self._note_keep(st)
 
     def _start_run(self, verb, pkg, **kw):
         """The runner's start; its own refusals (nothing started) become the panel's: `arguments` (a value the CLI
@@ -994,6 +1066,7 @@ class AnalogApi:
             self._last_code = panel_code(last)
             self._last = run_facts(last)
             out = last.outcome
+            self._absorb(last)
             if not (last.verb == 'remove' and out == 'restored' or last.verb == 'install' and out == 'done'):
                 self._update = None     # an Update goes on only after its remove and its install
             if out == 'not_as_declared':
@@ -1001,7 +1074,8 @@ class AnalogApi:
             elif last.verb in ar.RESTORE_VERBS:
                 if out == 'restored':
                     self._save(not_restored=False, restore_verb=None, try_up=False, last=last.verb,
-                               unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
+                               unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'),
+                               keep=False if last.verb == 'remove' else self._saved.get('keep'))
                     if last.verb == 'remove' and self._update is not None:     # Update: the slot stays taken
                         self._step = {'n': 1, 'm': 2, 'verb': 'power_cycle', 'update': True,
                                       'old': self._update['old'], 'new': self._update['new']}
@@ -1017,13 +1091,20 @@ class AnalogApi:
                     self._save(last='try')
                     self._set('running')
                 else:
-                    self._save(try_up=False)
+                    # a failed try may have left the Temporary up (CLI change 5 reads the goggles back): the PC screen
+                    # waits (try_up) unless nothing was written or the read-back says stock / not installed
+                    fin = last.final if isinstance(last.final, dict) else {}
+                    if out in ('refused', 'needs_risk') or fin.get('stock_now') is True \
+                            or fin.get('state') == 'not_installed':
+                        self._save(try_up=False)
                     self._set('error')
             elif last.verb == 'install':
                 if out == 'done':
-                    self._step = {'n': 2, 'm': 2, 'verb': 'usb-off'}
+                    self._step = {'n': 2, 'm': 2, 'verb': 'usb-off', 'flow': 'install'}
                     follow = 'usb-off'
                 else:
+                    if out in ('refused', 'needs_risk'):    # exit 2/3/64: the CLI refused before any write
+                        self._save(unfinished=None, keep=False)
                     self._set('error')
             else:                       # boot-on, usb-off, usb-on
                 if out == 'done':
@@ -1094,12 +1175,17 @@ class AnalogApi:
     # -- outside the panel -------------------------------------------------------------------------------------------------
     def pc_screen_gate(self):
         """None when the PC screen may start; else the reason: the panel holds the goggles ('analog_busy'), or a Try
-        ran and no package `status` showed nothing running since ('after_try'). No adb."""
+        ran and no package `status` showed nothing running since ('after_try'), or Keep is on the goggles ('keep'). No adb."""
         if self._slot.holder() is self or self._runner.busy() or self._runner.journal.live() is not None:
             # (the journal is read only when this window runs nothing: a reader blocks the runner's rename on Windows)
             return 'analog_busy'
         if self._saved.get('try_up'):
             return 'after_try'
+        if self._saved.get('keep'):
+            # Keep is on these goggles (install, or a read of an installed state): the 1.7.0 PC screen path would end
+            # tgd's UI and run a second one (coexist design section 1); until coexist rule B or C is built and
+            # tested, it waits for a restored remove (docs/wip/train-plan/171-analog-coexist.md)
+            return 'keep'
         return None
 
     def report_context(self):

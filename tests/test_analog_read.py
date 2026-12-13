@@ -329,7 +329,7 @@ def test_slot_blocks_pc_screen_during_a_run(tmp_path):
     w.api.install(consent=True)
     assert w.api.pc_screen_gate() == 'analog_busy'
     w.wait_state('installed')
-    assert w.api.pc_screen_gate() is None
+    assert w.api.pc_screen_gate() == 'keep'          # 7b blocker: Keep is on the goggles, the PC screen waits
 
 
 # -- double click, Stop while starting ----------------------------------------------------------------------------------
