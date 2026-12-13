@@ -663,7 +663,7 @@
  "analog.row.ready": "L'analogique n'est pas sur ces lunettes pour l'instant. Choisissez une option ci-dessous.",
  "analog.row.running": "En cours jusqu'à ce que vous éteigniez les lunettes.",
  "analog.row.running_older": "Image active. Fermer cette fenêtre l'arrête et remet les lunettes en état.",
- "analog.row.installed": "Installé : ANALOG {version}. L'écran PC ne fonctionne pas tant que c'est installé : appuyez ici sur Supprimer pour réutiliser l'écran PC, et avant toute mise à jour du firmware DJI.",
+ "analog.row.installed": "Installé : ANALOG {version}. L'écran PC ne fonctionne pas tant que c'est installé. Pour réutiliser l'écran PC, et avant toute mise à jour du firmware DJI : appuyez ici sur Supprimer, puis éteignez et rallumez les lunettes.",
  "analog.row.update": "Installé : ANALOG {old}. Une version plus récente est prête : {new}. {headline}",
  "analog.row.unfinished": "La dernière installation n'a pas abouti. Supprimer remet les fichiers de démarrage à partir de la copie enregistrée.",
  "analog.row.unfinished_remove": "La dernière suppression n'a pas abouti. Supprimer remet les fichiers de démarrage à partir de la copie enregistrée.",
@@ -754,5 +754,6 @@
  "analog.report.saw_no": "Analog FPV : je n'ai pas vu l'image de mon drone.",
  "py.stream.analog_busy": "Le panneau FPV analogique utilise les lunettes. Appuyez à nouveau sur Démarrer quand il a terminé.",
  "py.stream.analog_after_try": "Le FPV analogique tourne peut-être encore sur les lunettes. Ouvrez le panneau FPV analogique et appuyez d'abord sur Vérifier mes lunettes, puis à nouveau sur Démarrer.",
- "py.stream.analog_keep": "Le FPV analogique est installé sur ces lunettes (Garder). L'écran PC ne fonctionne pas encore avec : ouvrez le panneau FPV analogique et appuyez d'abord sur Supprimer."
+ "py.stream.analog_keep": "Le FPV analogique (Garder) est installé sur des lunettes utilisées avec ce PC. L'écran PC ne fonctionne pas encore avec : branchez ces lunettes, ouvrez le panneau FPV analogique, appuyez sur Supprimer, puis éteignez et rallumez les lunettes.",
+ "py.stream.analog_power_cycle": "Le FPV analogique peut encore tourner sur les lunettes jusqu'à leur extinction. Éteignez et rallumez les lunettes, ouvrez le panneau FPV analogique et appuyez sur Vérifier mes lunettes, puis à nouveau sur Démarrer."
 }

@@ -6,11 +6,15 @@ sha256 of the USB serial (the serial itself is never written), survives a restar
 has no panel (ACTIVE None). Goggles whose serial is not known yet (the PC screen's Start) wait while any fact is set.
 No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
 """
+import json
 from pathlib import Path
 
+import pytest
 import test_analog_read as trd
+import test_analog_runner as tr
 from gui import analog as an
 from gui import analog_runner as ar
+from test_gui_launcher_hook import real_launcher  # noqa: F401 - the fixture of the launcher's real main()
 
 A = trd.SERIAL
 B = 'FAKE0002'
@@ -60,17 +64,73 @@ def test_two_goggles_a_check_of_b_never_clears_the_keep_of_a(tmp_path):
     assert w.api.pc_screen_gate(A) == 'keep'
 
 
-def test_a_not_installed_check_of_the_same_goggles_clears_only_them(tmp_path):
+def test_a_check_never_clears_a_keep_fact_only_a_restored_remove_does(tmp_path):
+    # review 7e/7f: the serial may not tell two Goggles 3 apart (deploy_goggles3 D9), so a check that reads
+    # not_installed under A's key may be other goggles: it never clears the Keep fact (was: cleared, 6c-1)
     w = _keep_on_a(tmp_path)
     w.adb.which = B                                 # B gets Keep too (a read of an installed state)
     w.fp.state = 'on_at_power_on'
     w.api.check()
     assert w.api.pc_screen_gate(B) == 'keep'
-    w.adb.which = A                                 # A was removed by hand: its check reads not_installed
+    w.adb.which = A                                 # a check under A's key reads not_installed, stock now
     w.fp.state = 'not_installed'
     w.api.check()
-    assert w.api.pc_screen_gate(A) is None
+    assert w.api._read['state'] == 'not_installed' and w.api._read['stock_now'] is True
+    assert w.api.pc_screen_gate(A) == 'keep'
     assert w.api.pc_screen_gate(B) == 'keep' and w.api.pc_screen_gate() == 'keep'
+
+
+def test_two_goggles_with_one_serial_a_check_of_the_second_never_clears_the_keep_of_the_first(tmp_path):
+    w = _keep_on_a(tmp_path)                        # goggles 1: Keep installed, then unplugged
+    w.adb.which = A                                 # goggles 2 report the same serial (D9) and read stock
+    w.fp.state = 'not_installed'
+    w.api.check()
+    assert w.api._read['ok'] and w.api._read['stock_now'] is True
+    assert w.api.pc_screen_gate(A) == 'keep' and w.api.pc_screen_gate() == 'keep'
+
+
+def test_a_power_cycle_fact_survives_a_restart_and_shows_its_own_text(tmp_path, monkeypatch):
+    w = _keep_on_a(tmp_path)
+    w.fp.script['remove'] = {'final': tr.final('remove', 'not_installed', stock_now=False, needs_power_cycle=True)}
+    assert w.api.remove()['ok']
+    w.wait_state('removed')
+    assert w.api.pc_screen_gate(A) == 'power_cycle' and w.api.pc_screen_gate(B) is None
+    base = Path(w.runner.base)
+    text = (base / an.PANEL_STATE).read_text(encoding='utf-8')
+    assert an.goggles_key(A) in text and A not in text
+    monkeypatch.setattr(ar, 'default_base', lambda: base)
+    monkeypatch.setattr(an, 'ACTIVE', None)         # the program restarted, no panel in this window
+    assert an.pc_screen_gate() == 'power_cycle' and an.pc_screen_gate(A) == 'power_cycle'
+    from gui import stream
+    r = stream.Session(core=None).run_session('picture', [])
+    assert r['ok'] is False and r['error']['code'] == 'analog_busy'
+    assert r['error']['text'] == stream.ANALOG_POWER_CYCLE_TEXT
+    assert 'switch' in stream.ANALOG_POWER_CYCLE_TEXT.lower() and 'Check my goggles' in stream.ANALOG_POWER_CYCLE_TEXT
+    assert an.keep_gate({an.POWER_CYCLE_FACTS: 'x'}, B) == 'power_cycle'     # unreadable: every goggles wait
+
+
+def test_console_pc_screen_refuses_while_the_panel_gate_is_closed(real_launcher, tmp_path, monkeypatch):  # noqa: F811
+    import shramko_goggles_link as sl
+    rec, _seen = real_launcher
+    monkeypatch.setattr(sl, 'window_default', lambda: False)
+    monkeypatch.setattr(sl, 'cli_console', lambda: rec.append('cli_console'))
+    monkeypatch.setattr(an, 'ACTIVE', None)         # the console has no panel: the facts come from the file
+    monkeypatch.setattr(ar, 'default_base', lambda: tmp_path)
+
+    def reached(adb, first=True, **kw):              # a launcher with no gate goes on to the goggles: end it here
+        rec.append('service_mode')
+        raise RuntimeError('reached service mode')
+
+    monkeypatch.setattr(sl, 'reach_service_mode', reached)
+    for facts, words in (({an.KEEP_FACTS: [an.goggles_key(A)]}, 'press Remove'),
+                         ({an.POWER_CYCLE_FACTS: [an.goggles_key(A)]}, 'Switch the goggles off and on')):
+        (tmp_path / an.PANEL_STATE).write_text(json.dumps(facts), encoding='utf-8')
+        del rec[:]
+        with pytest.raises(sl.Fatal) as e:
+            sl.main(['--cli'])
+        assert words in str(e.value) and 'Nothing was sent to the goggles' in str(e.value)
+        assert 'cli_console' in rec
+        assert rec.count('service_mode') == 0 and rec.count('deploy') == 0 and 'deadman_install' not in rec
 
 
 def test_keep_facts_survive_a_restart_and_never_hold_the_serial(tmp_path):

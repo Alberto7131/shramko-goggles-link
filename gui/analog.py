@@ -50,24 +50,40 @@ _LOCK_PID = re.compile(r'\s*(?:pid[=: ]\s*)?([0-9]{1,10})\s*(?:\r?\n|\Z)')
 _LOCK_OWNER_PID = re.compile(r'\bpid (\d{1,10})\b')
 PANEL_STATE = 'panel-state.json'
 KEEP_FACTS = 'keep_goggles'     # panel-state.json: goggles_key() of every pair of goggles with a Keep fact
+# panel-state.json: goggles_key() of goggles where a Try started, or a remove/end came back restored while its read-back
+# did not say stock_now (the contract's "a Temporary that still runs, a removed version still in memory"): the PC
+# screen waits until a read of the same goggles says stock_now true (review 7f blocker)
+POWER_CYCLE_FACTS = 'power_cycle_goggles'
 
 
 def goggles_key(serial):
-    """The Keep facts' key for one pair of goggles: the sha256 of the USB serial (the serial itself is never stored)."""
+    """The Keep facts' key for one pair of goggles: the sha256 of the USB serial (the serial itself is never stored).
+    The serial may not tell two Goggles 3 apart (deploy_goggles3.Adb.find_goggles, train-1-fix D9): a fact under this
+    key is therefore never cleared by a mere read of 'other' goggles with the same key (review 7e/7f)."""
     return hashlib.sha256(str(serial).encode('utf-8')).hexdigest()
 
 
+def _facts(saved, name):
+    """The keys listed under `name`, or None when they cannot be read."""
+    keys = saved.get(name, [])
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        return None
+    return keys
+
+
 def keep_gate(saved, serial=None):
-    """'keep' or None from panel-state.json's facts: 'keep' for goggles with a Keep fact, for goggles whose serial is
-    not known yet (None) while any Keep fact is set, for the one PC-wide flag a file from before 6c-1 may hold, and for
-    facts that cannot be read (the PC screen waits rather than start over a Permanent install)."""
+    """'keep', 'power_cycle' or None from panel-state.json's facts: 'keep' for goggles with a Keep fact, for goggles
+    whose serial is not known yet (None) while any Keep fact is set, for the one PC-wide flag a file from before 6c-1
+    may hold, and for facts that cannot be read (the PC screen waits rather than start over a Permanent install);
+    'power_cycle' the same way for goggles where analog may still run from this power-on."""
     if not isinstance(saved, dict):
         return 'keep'
-    keys = saved.get(KEEP_FACTS, [])
-    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+    keys = _facts(saved, KEEP_FACTS)
+    if keys is None or saved.get('keep') is True or (keys and (serial is None or goggles_key(serial) in keys)):
         return 'keep'
-    if saved.get('keep') is True or (keys and (serial is None or goggles_key(serial) in keys)):
-        return 'keep'
+    cycle = _facts(saved, POWER_CYCLE_FACTS)
+    if cycle is None or (cycle and (serial is None or goggles_key(serial) in cycle)):
+        return 'power_cycle'
     return None
 
 
@@ -697,10 +713,13 @@ class AnalogApi:
         try:
             self._refresh_channel()
             self._read = self._read_goggles()
-            if self._read.get('ok') and self._read.get('state') not in ('temporary_until_power_off', None):
-                self._save(try_up=False)
             if self._read.get('ok') and self._read.get('status_outcome') == 'done':
-                self._note_keep(self._read.get('serial'), self._read.get('state'), clear=True)
+                # review 7f: the Try's flag ends only on a read that says nothing of analog runs or is left now; a
+                # check never clears a Keep fact (7e: the serial may not tell goggles apart), only a restored Remove
+                stock = self._read.get('stock_now') is True
+                if stock:
+                    self._save(try_up=False)
+                self._note_keep(self._read.get('serial'), self._read.get('state'), stock=stock)
             if self._read.get('why') == 'dji_assistant':     # seen by reach(): refused, never closed (item 3)
                 self._gates['dji_assistant'] = True
                 code = 'dji_assistant'
@@ -765,6 +784,7 @@ class AnalogApi:
         usb = fin.get('tinkerglass_usb') if isinstance(fin.get('tinkerglass_usb'), dict) else {}
         r['usb_at_power_on'] = usb.get('at_power_on') is True
         r['needs_power_cycle'] = fin.get('needs_power_cycle') is True
+        r['stock_now'] = fin.get('stock_now') is True
         r['foreign'] = 'foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
         label = fin.get('label') or res.get('label') or ''
         r['ours'] = isinstance(label, str) and label.startswith(LABEL_PREFIX)
@@ -985,6 +1005,7 @@ class AnalogApi:
             self._save(unfinished=verb)
         if verb == 'try':
             self._save(try_up=True)
+            self._power_cycle(serial, True)         # these goggles wait for a stock read even if try_up is cleared
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
         self._run_version = (offer or {}).get('version')
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
@@ -1002,14 +1023,29 @@ class AnalogApi:
             raise _Refused('offer_changed')
         return new
 
-    def _note_keep(self, serial, state, clear=False):
-        """The persisted Keep fact of the goggles with this serial (pc_screen_gate 'keep'): set by an install and by any
-        read of an installed or firmware-changed state; cleared only by a restored remove or (`clear`) a package
-        status that read not_installed on the same goggles, the same read-back a restored remove needs."""
+    def _note_keep(self, serial, state, stock=False):
+        """The persisted facts of the goggles with this serial after a read of them: Keep (pc_screen_gate 'keep') is set
+        by any read of an installed or firmware-changed state and never cleared by a read (only a restored remove that
+        ran on them, review 7e); the power-cycle fact ends when the read says stock_now (`stock`, review 7f)."""
         if state in INSTALLED or state == 'firmware_changed':
             self._keep(serial, True)
-        elif clear and state == 'not_installed':
-            self._keep(serial, False)
+        if stock:
+            self._power_cycle(serial, False)
+
+    def _power_cycle(self, serial, on):
+        """Sets or clears the power-cycle fact of these goggles (POWER_CYCLE_FACTS, keyed like the Keep facts). A set
+        without a serial (never expected) sets try_up, so every goggles wait."""
+        cycle = _facts(self._saved, POWER_CYCLE_FACTS)
+        if cycle is None:               # facts that cannot be read already keep every goggles waiting: left as they are
+            return
+        if not (isinstance(serial, str) and serial):
+            if on:
+                self._save(try_up=True)
+            return
+        key = goggles_key(serial)
+        new = sorted(set(cycle) | {key}) if on else sorted(set(cycle) - {key})
+        if new != sorted(cycle):
+            self._save(**{POWER_CYCLE_FACTS: new})
 
     def _keep(self, serial, on):
         """Sets or clears the Keep fact of these goggles only, keyed by goggles_key(serial) (lead decision 6c-1).
@@ -1051,8 +1087,9 @@ class AnalogApi:
         else:
             for k in ('installed_version', 'installed_sha', 'newer', 'withdrawn'):
                 r.pop(k, None)
+        r['stock_now'] = fin.get('stock_now') is True
         self._read = r
-        self._note_keep((run.params or {}).get('expect_device') or r.get('serial'), st)
+        self._note_keep((run.params or {}).get('expect_device') or r.get('serial'), st, stock=r['stock_now'])
 
     def _start_run(self, verb, pkg, **kw):
         """The runner's start; its own refusals (nothing started) become the panel's: `arguments` (a value the CLI
@@ -1129,8 +1166,15 @@ class AnalogApi:
                 self._set('not_as_declared')
             elif last.verb in ar.RESTORE_VERBS:
                 if out == 'restored':
-                    self._save(not_restored=False, restore_verb=None, try_up=False, last=last.verb,
-                               unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
+                    # review 7f: judge() calls a remove/end 'restored' also when its read-back says stock_now false
+                    # (a removed version still in memory, a Temporary that still runs): then the Keep fact becomes a
+                    # power-cycle fact of the same goggles and try_up stays, until a read says stock_now true
+                    fin = last.final if isinstance(last.final, dict) else {}
+                    stock = fin.get('stock_now') is True
+                    self._save(not_restored=False, restore_verb=None, last=last.verb,
+                               unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'),
+                               **({'try_up': False} if stock else {}))
+                    self._power_cycle(ran_on, not stock)
                     if last.verb == 'remove':
                         self._keep(ran_on, False)
                     if last.verb == 'remove' and self._update is not None:     # Update: the slot stays taken
@@ -1151,9 +1195,9 @@ class AnalogApi:
                     # a failed try may have left the Temporary up (CLI change 5 reads the goggles back): the PC screen
                     # waits (try_up) unless nothing was written or the read-back says stock / not installed
                     fin = last.final if isinstance(last.final, dict) else {}
-                    if out in ('refused', 'needs_risk') or fin.get('stock_now') is True \
-                            or fin.get('state') == 'not_installed':
+                    if out in ('refused', 'needs_risk') or fin.get('stock_now') is True:
                         self._save(try_up=False)
+                        self._power_cycle(ran_on, False)
                     self._set('error')
             elif last.verb == 'install':
                 if out == 'done':

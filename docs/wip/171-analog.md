@@ -181,6 +181,10 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   (sha256), no start line, no tinkerglass folders, stock USB layout. Update flow from an older to a newer test entry.
 - **Guard path:** Permanent without `usb-off` (REV_0540) -> the panel offers Remove and "Let the PC screen work", zero DUML
   (log); our `--uninstall` leaves tinkerglass files alone and the analog `remove` leaves our receiver alone.
+- **Adb serial of two Goggles 3** (review 7e/7f, from 7g): read the adb serial of two Goggles 3 units, write it masked
+  (first 2 and last 2 characters) and whether they are equal. While equal or not read, a Keep fact is cleared only by a
+  restored Remove (7g); lead decides on a unit-unique id. Also: after Remove and before the power cycle, Start of the
+  PC screen (window and `--cli`) shows the power-cycle text; after off and on plus Check my goggles it starts.
 - **Power cut at the start-up file write** (A8 q5), lead decision 13.12: no deliberate power cut on the owner's goggles.
   Keep ships when (a) the analog package writes the start-up files by temp file, fsync, rename on the same filesystem,
   with the backup and its manifest fsynced first (read in `analog_cli.py`/`analog_menu` of the exact sha256 in the
@@ -593,6 +597,35 @@ Lead decisions after wave 2b (13.12 evening; read first):
   not_restored read: faithful to en, no false claim beyond (4). Keep gate (b) stays as 7b confirmed. Not re-checked
   this round: allowlist (7e), refusal codes, two-at-once (7b/7d). stage_check --base 595db4e --run: 26 files,
   2 failed (the 7f tests), 588 passed, STAGE FLAGGED (7f tests by design; outside-lane items as in 6c-1/6c-2).
+- [x] 7g. Fix of 7e/7f (base 595db4e, on 12bbaeb; this commit). (1) BLOCKER fixed, gui/analog.py: a restored
+  remove/end clears try_up only when its read-back says stock_now true; else those goggles get a persisted power-cycle
+  fact (panel-state.json `power_cycle_goggles`, sha256 keys like Keep; a remove moves Keep to it). A Try spawn sets it
+  too. It ends only on a read of the same key with stock_now true (Check's status or a verb read-back). Check clears
+  try_up only on stock_now true (was: any state but temporary); a failed try only on refused/needs_risk/stock_now (the
+  `state == not_installed` disjunct dropped). `keep_gate` gives 'power_cycle' (any fact with serial None, own key,
+  unreadable list). gui/stream.py: ANALOG_POWER_CYCLE_TEXT, key py.stream.analog_power_cycle (8 locales),
+  ANALOG_GATE_TEXTS. v0.5.1 emits stock_now on status (package analog_cli.py power_fields: not_installed, no tinkerglass
+  USB, no tgd session). (2) MAJOR fixed: shramko_goggles_link.py `analog_gate()`; main() raises Fatal (English text per
+  reason + "Nothing was sent to the goggles.") before `import deploy_goggles3`, so before reach_service_mode, dead-man
+  and deploy; --scan-report and --uninstall are not gated (lead decides). The window's main() asks it too (after
+  stream's own check). (3) MAJOR shared serial: a Check never clears a Keep fact; only a restored Remove that ran on
+  those goggles (expect_device) does. This drops "or by a Check of the same goggles whose package status reads
+  not_installed" from lead decision 1: lead confirms. Changed assert (file new in 6c-1): test_analog_keep_per_goggles.py
+  `pc_screen_gate(A) is None` after A's not_installed check is now `== 'keep'` (test renamed
+  `test_a_check_never_clears_a_keep_fact_only_a_restored_remove_does`); the clear by a Remove stays asserted in
+  `test_a_restored_remove_clears_only_the_goggles_it_ran_on`. State with no way out, lead decides: a Keep fact whose
+  goggles were removed outside the panel, or are gone, refuses the PC screen to every goggles under that key; ways
+  out: a unit-unique id, or a "forget" action with a warning. G8 line added. (4) MINORS fixed: py.stream.analog_keep
+  says "on goggles used with this PC" plus the way out (connect, Remove, off and on); analog.row.installed names the
+  power cycle; 8 locales by a load-merge-dump script (3 lines each), sync_shell_i18n run. Tests:
+  test_analog_keep_per_goggles.py +4 (check never clears; one serial for two goggles; power-cycle fact survives a
+  restart and gives stream's text; `--cli` through real_launcher: Fatal, 0 service_mode, 0 deploy, no dead-man) and
+  the 7f tests as the adversary wrote them: 11 pass. NEG OK vs 12bbaeb (analog.py, stream.py, launcher): 6 failed (4
+  new + 2 7f, by assertion), 5 passed. ruff clean. stage_check --run: 53 files, 954 passed, 11 skipped, pytest exit
+  0, STAGE FLAGGED only for outside-lane files (gui/stream.py: gate text, as lead item 1 allows; 7 locales,
+  test_analog_package.py, two .js fakes: as 6c-1/6c-2) and the 32 old-door asserts explained in 6c-1. stage_check does not print skip reasons: read in a second run (next line).
+  Not verified (no goggles): the power-cycle and Keep gates live (G8 line above); the 7 new locale texts by a native
+  speaker (lead decides).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -639,4 +672,7 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 13.12 stage 6c-1: most turns went into reading the two old-door test files and their JS fakes in full (465 + 168 lines) and the panel JS to build a fake api.analog; one stage_check run is ~95 s. Cheaper: a shared fake api.analog snapshot in tests/fixtures/analog for every Edge harness, and the old-door rewrite split from the safety points.
 - 13.12 stage 6c-2: most turns went into the 7 translation files (185 keys each, one Write per locale) and three ~100 s stage_check runs; a load-merge-dump script with key/placeholder checks made each merge one command. Cheaper: a list of each locale's button and term names (Start, Report a problem, PC screen, register) in the lane file, so a worker does not grep for them first.
 - 13.12 review 7e: most turns went into reading 187 keys x 4 languages (one dump file, two reads) and the ~100 s stage_check; cheaper: a saved side-by-side dump script in lead-tools, and a lane fact line "adb serial is shared across goggles (D9)" next to decision 1.
+- 13.12 fix 7g: most turns went into finding where main() reaches the goggles and making the `--cli` test end on old
+  code (the fake stream loops forever); cheaper: a lane note on which launcher fixture stops at reach_service_mode, and
+  stage_check printing skip reasons (a second 140 s run only to read them).
 - 13.12 adversary 7f: most turns went into reading the runner's restored rule, the fake runner and World harness before a test could script a read-back; cheaper: a lane fixture helper `world_with_final(verb, **fields)` and the contract's read-back field definitions copied into the lane file.

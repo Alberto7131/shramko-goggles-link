@@ -663,7 +663,7 @@
  "analog.row.ready": "这副眼镜上目前没有模拟图传。请在下面选择一种方式。",
  "analog.row.running": "运行中，直到你关闭眼镜。",
  "analog.row.running_older": "画面已开启。关闭本窗口会停止它，并将眼镜恢复原样。",
- "analog.row.installed": "已安装：ANALOG {version}。安装期间电脑画面无法使用：要再次使用电脑画面，或在任何 DJI 固件升级之前，请在这里点击“移除”。",
+ "analog.row.installed": "已安装：ANALOG {version}。安装期间电脑画面无法使用。要再次使用电脑画面，或在任何 DJI 固件升级之前：请在这里点击“移除”，然后将眼镜关机再开机。",
  "analog.row.update": "已安装：ANALOG {old}。有更新的版本：{new}。{headline}",
  "analog.row.unfinished": "上次安装没有完成。“移除”会用保存的备份恢复开机文件。",
  "analog.row.unfinished_remove": "上次移除没有完成。“移除”会用保存的备份恢复开机文件。",
@@ -754,5 +754,6 @@
  "analog.report.saw_no": "Analog FPV：我没有看到无人机画面。",
  "py.stream.analog_busy": "Analog FPV 面板正在使用眼镜。等它完成后再点击“开始”。",
  "py.stream.analog_after_try": "Analog FPV 可能仍在眼镜上运行。请打开 Analog FPV 面板，先点击“检查我的眼镜”，然后再点击“开始”。",
- "py.stream.analog_keep": "这副眼镜上已安装 Analog FPV（保留）。电脑画面暂时无法与它一起使用：请打开 Analog FPV 面板，先点击“移除”。"
+ "py.stream.analog_keep": "在这台电脑上用过的眼镜上已安装 Analog FPV（保留）。电脑画面暂时无法与它一起使用：请连接那副眼镜，打开 Analog FPV 面板，点击“移除”，然后将眼镜关机再开机。",
+ "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，打开 Analog FPV 面板并点击“检查我的眼镜”，然后再点击“开始”。"
 }

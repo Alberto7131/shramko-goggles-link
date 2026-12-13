@@ -663,7 +663,7 @@
  "analog.row.ready": "Analog şu an bu gözlükte yok. Aşağıdan bir yol seçin.",
  "analog.row.running": "Çalışıyor: gözlüğü kapatana kadar.",
  "analog.row.running_older": "Görüntü açık. Bu pencereyi kapatmak onu durdurur ve gözlüğü eski hâline getirir.",
- "analog.row.installed": "Kurulu: ANALOG {version}. Kurulu olduğu sürece bilgisayar ekranı çalışmaz: bilgisayar ekranını yeniden kullanmak için ve herhangi bir DJI donanım yazılımı güncellemesinden önce burada Kaldır'a basın.",
+ "analog.row.installed": "Kurulu: ANALOG {version}. Kurulu olduğu sürece bilgisayar ekranı çalışmaz. Bilgisayar ekranını yeniden kullanmak için ve herhangi bir DJI donanım yazılımı güncellemesinden önce: burada Kaldır'a basın, sonra gözlüğü kapatıp açın.",
  "analog.row.update": "Kurulu: ANALOG {old}. Daha yeni bir sürüm hazır: {new}. {headline}",
  "analog.row.unfinished": "Son kurulum tamamlanmadı. Kaldır, açılış dosyalarını kayıtlı kopyadan geri koyar.",
  "analog.row.unfinished_remove": "Son kaldırma tamamlanmadı. Kaldır, açılış dosyalarını kayıtlı kopyadan geri koyar.",
@@ -754,5 +754,6 @@
  "analog.report.saw_no": "Analog FPV: dronumun görüntüsünü görmedim.",
  "py.stream.analog_busy": "Analog FPV paneli gözlüğü kullanıyor. O bitince Başlat'a yeniden basın.",
  "py.stream.analog_after_try": "Analog FPV gözlükte hâlâ çalışıyor olabilir. Analog FPV panelini açın ve önce “Gözlüğümü kontrol et” düğmesine basın, sonra Başlat'a yeniden basın.",
- "py.stream.analog_keep": "Analog FPV bu gözlükte kurulu (Kalıcı). Bilgisayar ekranı henüz onunla çalışmıyor: Analog FPV panelini açın ve önce Kaldır'a basın."
+ "py.stream.analog_keep": "Analog FPV (Kalıcı) bu bilgisayarla kullanılan bir gözlükte kurulu. Bilgisayar ekranı henüz onunla çalışmıyor: o gözlüğü bağlayın, Analog FPV panelini açın, Kaldır'a basın, sonra gözlüğü kapatıp açın.",
+ "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, Analog FPV panelini açın ve “Gözlüğümü kontrol et” düğmesine basın, sonra Başlat'a yeniden basın."
 }

@@ -663,7 +663,7 @@
  "analog.row.ready": "Analogu nie ma teraz na tych goglach. Wybierz sposób poniżej.",
  "analog.row.running": "Działa, dopóki nie wyłączysz gogli.",
  "analog.row.running_older": "Obraz włączony. Zamknięcie tego okna go zatrzymuje i przywraca gogle.",
- "analog.row.installed": "Zainstalowano: ANALOG {version}. Ekran PC nie działa, dopóki to jest zainstalowane: naciśnij tutaj Usuń, żeby znów używać ekranu PC, i przed każdą aktualizacją firmware DJI.",
+ "analog.row.installed": "Zainstalowano: ANALOG {version}. Ekran PC nie działa, dopóki to jest zainstalowane. Żeby znów używać ekranu PC, i przed każdą aktualizacją firmware DJI: naciśnij tutaj Usuń, potem wyłącz i włącz gogle.",
  "analog.row.update": "Zainstalowano: ANALOG {old}. Nowsza wersja jest gotowa: {new}. {headline}",
  "analog.row.unfinished": "Ostatnia instalacja się nie skończyła. Usuń przywraca pliki uruchamiania z zapisanej kopii.",
  "analog.row.unfinished_remove": "Ostatnie usuwanie się nie skończyło. Usuń przywraca pliki uruchamiania z zapisanej kopii.",
@@ -754,5 +754,6 @@
  "analog.report.saw_no": "Analog FPV: obrazu z drona nie było widać.",
  "py.stream.analog_busy": "Panel Analog FPV używa gogli. Naciśnij Start ponownie, gdy skończy.",
  "py.stream.analog_after_try": "Analog FPV może nadal działać w goglach. Otwórz panel Analog FPV i najpierw naciśnij Sprawdź moje gogle, potem ponownie Start.",
- "py.stream.analog_keep": "Analog FPV jest zainstalowany na tych goglach (na stałe). Ekran PC jeszcze z nim nie działa: otwórz panel Analog FPV i najpierw naciśnij Usuń."
+ "py.stream.analog_keep": "Analog FPV (na stałe) jest zainstalowany na goglach używanych z tym PC. Ekran PC jeszcze z nim nie działa: podłącz te gogle, otwórz panel Analog FPV, naciśnij Usuń, potem wyłącz i włącz gogle.",
+ "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, otwórz panel Analog FPV i naciśnij Sprawdź moje gogle, potem ponownie Start."
 }
