@@ -98,9 +98,20 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     stage_check (base `5bbcfd0`, SHRAMKO_GOGGLES_BRIDGE = release-168's upstream): "pytest on the touched files (exit
     0): 1806 passed, 7 skipped", removed assert/raises 0, flagged only OUTSIDE (no "Files this lane owns" section).
     Not live-verified (G8: today_e run on goggles with tinkerglass installed and SELinux enforcing).
-  - [ ] C1d: `foreign` UI class (`UI_STATE`, `ui_state`, `_stock_ok`, `restore_stock_ui`) and wd (`stock_glasses`,
-    `restore_stock_ui` skip, rule E check `[ -e /vendor/tinkerglass ]` before the enforcing write), new wd hash in
-    `SHA256SUMS.txt`. C1 tests 8, 10.
+  - [x] C1d (base `bee50c2`; commit: see git log, `C1d`). dg3 part (`foreign` in `UI_STATE`/`ui_state`/`_stock_ok`/
+    `restore_stock_ui`) landed with the review fix (C1 test 8 in test_tg_coexist_review_fix). Watchdog
+    (`goggles-mods/dist/natartos_watchdog.sh`): `TG=${WD_TG:-/vendor/tinkerglass}` (WD_TG for tests only);
+    `foreign_glasses` (a dji_glasses mapping /vendor/tinkerglass, not natartos); `stock_glasses` excludes it;
+    `restore_stock_ui` kills only ours, then with a foreign UI logs "tinkerglass' dji_glasses runs: the goggles' own
+    one is not started beside it" and returns 0 (no `start dji_glasses`, no kill of theirs); `restore_selinux` checks
+    `[ -e "$TG" ]` right after the 4-byte read and before the one write: logs "SELinux: Analog FPV (tinkerglass) is
+    installed, so it stays permissive until power-off: nothing written" (restore file still used once). New hash
+    `ceec061f39c9...` in `SHA256SUMS.txt` (was `3424ba7c524b...`; B8 compares against it, so an older watchdog still
+    running is B8). `COEXIST_GO` += `owner_tg`. Tests `tests/test_tg_coexist_watchdog.py` (C1 tests 10 and the gate):
+    NEG OK against `bee50c2` (4 failed there, the control passed); with test_tg_coexist_rule_e and test_watchdog_sh:
+    51 passed. stage_check (base `5bbcfd0`, bridge set): "pytest on the touched files (exit 0): 1811 passed, 7
+    skipped", removed asserts 0, flagged only OUTSIDE. Not live-verified (G8: a watchdog stop with tinkerglass installed; toybox `grep -q` on /proc maps
+    of tgd's UI is the same read dg3's UI_STATE already uses).
   - [ ] C1e: `uninstall` with owner tinkerglass (no watchdog, no SELinux step) and rule V in deploy's and uninstall's
     remount when T1. C1 tests 9, 13 (deploy/uninstall part).
   - [x] C1f (done with C1b part 2 above; mac `gl_session._deploy` still open): sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
@@ -197,6 +208,11 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   count unreadable maps as "neither tree" (not doubt).
 
 ## Cost notes
+
+- C1c + C1d: about 30 turns; most wall time went to two stage_check runs (10 min each, 150+ files, because any dg3
+  edit touches `deploy`) and the 5-minute watchdog shell tests; the turns went to reading the dg3 SELinux and stop
+  paths. Reusing test_fix_tmp_order's `Unit` and watchdog_harness made both test files one write each. A lane note
+  "stage_check on dg3 = 10 min, run it once per stage in the background" would have saved a planning turn.
 
 - C1b part 2 + C1f: most turns went to finding a way to free lock L on every exit of `main()` without breaking the
   `inspect.getsource(sl.main)` scans (a wrapper with functools.wraps) and to the stage_check run; the lane's fake list

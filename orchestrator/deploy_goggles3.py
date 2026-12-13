@@ -1216,9 +1216,9 @@ def loader_evidence(adb, log, out=None):
 
 # 171 coexist (design docs/wip/train-plan/171-analog-coexist.md, stage C1): which decisions go on to the writes.
 # C1b: deploy calls coexist_gate right after vendor_gate, before any write. C1c: 'today_e' (no live session,
-# enforcing) goes on under rule E (our own permissive write is never undone, text E2). 'owner_tg' joins when the
-# watchdog carries rule E and the `foreign` skip (C1d); until then it is refused as B3.
-COEXIST_GO = ('today', 'today_e')
+# enforcing) goes on under rule E (our own permissive write is never undone, text E2). C1d: 'owner_tg' (our pause
+# earlier in this power-on) goes on now that the watchdog carries rule E and the `foreign` skip.
+COEXIST_GO = ('today', 'today_e', 'owner_tg')
 TG_NO_ANSWER = 'the goggles did not answer the read-only check for Analog FPV (tinkerglass)'
 
 
