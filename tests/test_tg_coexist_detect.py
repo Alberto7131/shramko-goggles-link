@@ -347,7 +347,7 @@ def held(monkeypatch):
 @pytest.mark.parametrize('over,code', [({}, 'B0'), ({'uptime': '60.00'}, 'B2b'), ({'wd': ['9'], 'wd_sha': 'b' * 64},
                                                                                    'B8'),
                                        ({'session': '', 'tgd': [], 'lock': []}, 'B3'),
-                                       ({**STALE, 'sel': 'Enforcing', 'enf': '1'}, 'B3')])   # today_e: B3 until C1c
+                                       ({**STALE, 'sel': 'Permissive', 'enf': '0'}, 'B3')])   # today_e: see below
 def test_gate_refuses_with_zero_writes(held, over, code):
     adb = fake(base(**over))
     with pytest.raises(dg.TgRefused) as e:

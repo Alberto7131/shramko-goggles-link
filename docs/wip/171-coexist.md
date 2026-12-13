@@ -80,9 +80,24 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     already patch `vendor_gate`). Then drop the strict xfail on `test_deploy_gate_runs_before_any_write` and rerun
     every test file that greps `deploy_goggles3|stream_rounds|fake_adb|tg_coexist|shramko_goggles_link` (154 files,
     ~5 min; last run before the unwiring: 2773 passed, 47 failed, all from the fakes, test_proc_reads and the spec).
-  - [ ] C1c: rule E in dg3 (`_owed`, `restore_enforcing`, `_closed_watchdog_stop`, no restore file) and owner
-    tinkerglass (`_adopt_permissive`/`selinux_permissive`/`take_guard`/`tmp_probe`); adopt line reworded for no T1;
-    then open `today_e` (E2). C1 tests 6, 7, 12.
+  - [x] C1c (base `4ef7fba`; commit: see git log, `C1c`): `COEXIST_GO = ('today', 'today_e')`. dg3 `_rule_e()` =
+    `tg_installed` (T1 or doubt) or `selinux_kept` (per process: our permissive write made under rule E, so a later
+    window run after `new_run()` never undoes it either). Rule E: `_owed()` runs no hook, `write_restore` only removes
+    the restore file, `restore_enforcing` logs E2 and reads/writes/waits nothing (no `_pc_restore` even with
+    `wd_pending`), `_closed_watchdog_stop` returns `'kept'` at once (no stop request, no 30 s poll), `_closed_stop`
+    decides `seen` by `getenforce` (no devmem); a Permissive found under rule E is never adopted ("cause not known",
+    writes nothing). Owner tinkerglass (`selinux_owner`): `selinux_permissive` logs `owner_log` (LOG_MARKER/LOG_BOOT,
+    set by `coexist_gate`, new RUN_FLAGS key) and touches no devmem; reading enforcing there = B3 with no devmem;
+    `tmp_probe` ignores Permissive. No-T1 adopt line now "already permissive (cause not known)". Changed test
+    (explained): `test_gate_refuses_with_zero_writes` case `{STALE, Enforcing} -> B3` was the interim "B3 until C1c";
+    it is now `{STALE, Permissive} -> B3` and the today_e case moved to `test_gate_lets_today_e_through_read_only`
+    (returns `today_e`, `tg_installed` True, only TG_STATE read). Tests `tests/test_tg_coexist_rule_e.py` (C1 tests 6,
+    7, 12): NEG OK against `4ef7fba` (12 failed there, the control passed). Choices: `stop_receiver` still returns
+    'ended' (not 'finished') after a rule-E write (`selinux_wrote` stays True for E2): C1e decides for uninstall;
+    after a today_e round, round 2 reads Permissive with no marker -> B3 by decide (design gap, see for_lead).
+    stage_check (base `5bbcfd0`, SHRAMKO_GOGGLES_BRIDGE = release-168's upstream): "pytest on the touched files (exit
+    0): 1806 passed, 7 skipped", removed assert/raises 0, flagged only OUTSIDE (no "Files this lane owns" section).
+    Not live-verified (G8: today_e run on goggles with tinkerglass installed and SELinux enforcing).
   - [ ] C1d: `foreign` UI class (`UI_STATE`, `ui_state`, `_stock_ok`, `restore_stock_ui`) and wd (`stock_glasses`,
     `restore_stock_ui` skip, rule E check `[ -e /vendor/tinkerglass ]` before the enforcing write), new wd hash in
     `SHA256SUMS.txt`. C1 tests 8, 10.

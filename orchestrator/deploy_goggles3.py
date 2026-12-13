@@ -62,7 +62,9 @@ SESSION = {'selinux_addr': None, 'selinux_wrote': False, 'blocked': False, 'rece
            'wd_cgroup': None,   # 'outside'/'inside'/'unknown': the watchdog's cpuacct group, last read (D7)
            'wd_cgroup_warned': False}   # an 'inside' was seen and warned in this process: no wait, no warning again
 RUN_FLAGS = {'unrestorable': False, 'tg_installed': None, 'selinux_owner': None, 'tg_paused': False,
-             'radio_not_back': False}
+             'radio_not_back': False, 'owner_log': None}
+# 171 coexist rule E (C1c): SESSION['selinux_kept'] (per process, like 'selinux_wrote') is True when this process's own
+# permissive write was made while tinkerglass read installed: it is never undone, by this run or a later one (_rule_e).
 
 
 def new_run():
@@ -722,7 +724,9 @@ def _adopt_permissive(adb, log, firmware=None):
         addr, word, rep = None, None, {'error': str(e)}
     if addr is not None and word == SELINUX_PERMISSIVE:
         SESSION['selinux_addr'], SESSION['selinux_wrote'] = addr, True
-        log(f'      SELinux was already permissive (an earlier run did not finish); state at {_hex(addr)} '
+        SESSION['selinux_kept'] = False         # no tinkerglass (rule E never adopts): today's restore
+        # 171 coexist: the cause is not known (the analog Temporary leaves it permissive too), never "an earlier run"
+        log(f'      SELinux was already permissive (cause not known); state at {_hex(addr)} '
             'is set back to enforcing when this run ends')
         return True
     SESSION['unrestorable'] = True
@@ -734,7 +738,18 @@ def _adopt_permissive(adb, log, firmware=None):
 _ON_OWED = []       # deploy puts write_restore here while it runs (the watchdog gets the restore at once)
 
 
+def _rule_e():
+    """171 coexist rule E: True while this run reads tinkerglass installed (or doubt, SESSION['tg_installed']), or
+    while this process owes a permissive write it made under rule E (SESSION['selinux_kept']; 'tg_installed' goes back
+    to None at every new_run, a later run in the same window must still never undo it). Then nothing of ours writes
+    enforcing: no restore file, _owed() does nothing, restore_enforcing and _closed_watchdog_stop neither write nor
+    wait (A4: enforcing mid-session can make tgd forget ANALOG)."""
+    return bool(SESSION.get('tg_installed')) or bool(SESSION.get('selinux_kept') and SESSION.get('selinux_wrote'))
+
+
 def _owed():
+    if _rule_e():           # rule E: nothing is owed, the watchdog gets no restore file
+        return
     for hook in list(_ON_OWED):
         hook()
 
@@ -793,14 +808,26 @@ def selinux_permissive(adb, wait_s=30.0, log=print, firmware=None):
     and a wrong read-back byte go on exactly as before.
     """
     _LAST.update(sel=None, devmem=None, silent=False, copy=None)
+    owner_tg = SESSION.get('selinux_owner') == 'tinkerglass'
     if _selinux_is_permissive(adb):
-        # Left so by an earlier run that never reached its stop (killed, cable pulled). The stock
-        # state is enforcing, so this session takes over the restore (D3), but only at an address
-        # that passes the same checks as a write; otherwise the end of the run prints RECOVERY.
+        if owner_tg:
+            # 171 coexist, owner tinkerglass: its boot start (or this program's pause earlier in this power-on) made
+            # it permissive; no address search, no devmem, no restore file, nothing owed
+            log('      ' + (SESSION.get('owner_log') or tg_coexist.TEXTS['LOG_BOOT']))
+            return True
+        # Left so by an earlier run that never reached its stop (killed, cable pulled), or the cause is not
+        # known. The stock state is enforcing, so this session takes over the restore (D3), but only at an
+        # address that passes the same checks as a write; otherwise the end of the run prints RECOVERY.
         if not SESSION['selinux_wrote'] and not SESSION['blocked']:
-            if _adopt_permissive(adb, log, firmware):
+            if _rule_e():       # rule E: never set back while tinkerglass is installed, so nothing to adopt
+                log('      SELinux was already permissive (cause not known); Analog FPV is installed, so this run '
+                    'writes nothing to it')
+            elif _adopt_permissive(adb, log, firmware):
                 _owed()
         return True
+    if owner_tg:        # owner tinkerglass read permissive, now enforcing: no search, no devmem, nothing written
+        log('      SELinux reads enforcing although tinkerglass owned it permissive; nothing written')
+        raise tg_coexist.refusal('B3', bool(SESSION.get('tg_paused')))
     if SESSION['blocked']:
         raise SelinuxWriteMismatch('an earlier SELinux write in this session did not read back; '
                                    'no further writes. Power the goggles off and on.')
@@ -836,6 +863,7 @@ def selinux_permissive(adb, wait_s=30.0, log=print, firmware=None):
         # its read-back still finds the session active and the restore file in place. Early is harmless:
         # every restore (PC and watchdog) reads the 4 bytes first and writes only on the permissive value.
         SESSION['selinux_addr'], SESSION['selinux_wrote'] = addr, True
+        SESSION['selinux_kept'] = bool(SESSION.get('tg_installed'))     # rule E: this write is never undone
         _owed()
         adb.shell(f'busybox devmem {_hex(addr + 1)} 8 0x00')
         back = _devmem_read(adb, addr + 1, 8)
@@ -1187,9 +1215,10 @@ def loader_evidence(adb, log, out=None):
 
 
 # 171 coexist (design docs/wip/train-plan/171-analog-coexist.md, stage C1): which decisions go on to the writes.
-# C1b: deploy calls coexist_gate right after vendor_gate, before any write. Only 'today' (no tinkerglass) goes on. 'today_e' (rule E) and 'owner_tg' join when dg3 and the watchdog carry rule E
-# and the SELinux ownership (C1c, C1d); until then they are refused as B3, so no tinkerglass state is written to.
-COEXIST_GO = ('today',)
+# C1b: deploy calls coexist_gate right after vendor_gate, before any write. C1c: 'today_e' (no live session,
+# enforcing) goes on under rule E (our own permissive write is never undone, text E2). 'owner_tg' joins when the
+# watchdog carries rule E and the `foreign` skip (C1d); until then it is refused as B3.
+COEXIST_GO = ('today', 'today_e')
 TG_NO_ANSWER = 'the goggles did not answer the read-only check for Analog FPV (tinkerglass)'
 
 
@@ -1222,6 +1251,8 @@ def coexist_gate(adb, log=print, wd_sha=None):
         raise tg_coexist.refusal(d if d in tg_coexist.REFUSALS else 'B3', paused)
     if d == 'owner_tg':
         SESSION['selinux_owner'] = 'tinkerglass'
+        ours = (st.get('marker') or '').split()[:1] == [st.get('boot_id')]     # rule 3: our pause this power-on
+        SESSION['owner_log'] = tg_coexist.TEXTS['LOG_MARKER' if ours else 'LOG_BOOT']
     return d
 
 
@@ -1613,6 +1644,11 @@ def restore_enforcing(adb, log=print, warn=None):
             return False
         _recovery(log, warn, 'SELinux: an earlier write did not read back; nothing written.')
         return False
+    if _rule_e():
+        # 171 coexist rule E: tinkerglass is installed, so SELinux stays permissive until power-off (text E2); no
+        # read, no write, no wait, no RECOVERY
+        log('      ' + tg_coexist.TEXTS['E2'])
+        return False
     word = _devmem_read(adb, addr, 32)
     if word == SELINUX_ENFORCING:
         # Set back already (the watchdog's stop). getenforce can lag behind the uncached write for a while
@@ -1682,7 +1718,7 @@ def write_restore(adb):
     watchdog must read before its one write; removed when this session owes no restore (the watchdog
     then writes nothing). Called by deploy the moment the restore becomes owed."""
     addr = SESSION['selinux_addr']
-    if SESSION['selinux_wrote'] and addr is not None and not SESSION['blocked']:
+    if SESSION['selinux_wrote'] and addr is not None and not SESSION['blocked'] and not _rule_e():
         adb.shell(f"echo '{_hex(addr)} {_hex(addr + 1)} {_hex(SELINUX_PERMISSIVE, 8)}' > {WD_RESTORE}")
     else:
         adb.shell(f'rm -f {WD_RESTORE}')
@@ -1887,8 +1923,10 @@ def tmp_probe(adb):
     out = out if isinstance(out, str) else ''
     mode = _mode_of(out)
     # adversary r3 A2: permissive already (an earlier run died before its watchdog watched): the write passes
-    # for that reason alone and the stop ends under enforcing, so the closed order
-    permissive = any(ln.strip() in ('Permissive', '0') for ln in out.splitlines())
+    # for that reason alone and the stop ends under enforcing, so the closed order. 171 coexist: owner tinkerglass
+    # keeps it permissive until power-off (no stop of ours ends under enforcing), so Permissive is ignored there
+    permissive = (SESSION.get('selinux_owner') != 'tinkerglass'
+                  and any(ln.strip() in ('Permissive', '0') for ln in out.splitlines()))
     return (permissive or 'tmp_write=refused' in out
             or (mode is None and bool(TMP_PROBE_DENIED.search(out)))), mode
 
@@ -1977,6 +2015,11 @@ def _closed_watchdog_stop(adb, log=print, wait_s=WD_FINISH_S):
     uninstall kind removes its state file before its SELinux step) and anything else can come before the one
     write that only the watchdog makes (rule A), and a WD_STOP then would cut it off half way."""
     addr = SESSION['selinux_addr']
+    if _rule_e():
+        # 171 coexist rule E: the watchdog has no restore file and never writes enforcing while tinkerglass is
+        # installed, so there is nothing to wait for; the PC did the visible steps (_closed_stop), WD_STOP ends it
+        log('      SELinux stays permissive (Analog FPV is installed): the PC does not wait for the watchdog')
+        return 'kept'
 
     def wd_state():
         return adb.shell(f'cat {WD_STATE} 2>/dev/null', timeout=10).strip()
@@ -2008,8 +2051,11 @@ def _closed_stop(adb, log=print, warn=None):
     Returns False when the watchdog was left running (round 2, F1: SELinux did not read enforcing within
     WD_FINISH_S and a living watchdog may still be about to write it; ending it would leave nobody), else True."""
     addr = SESSION['selinux_addr']
-    seen = bool(SESSION['selinux_wrote'] and addr is not None
-                and _devmem_read(adb, addr, 32) == SELINUX_PERMISSIVE)
+    if _rule_e():       # 171 coexist rule E: SELinux stays permissive, so the PC sees; read-only, no devmem
+        seen = _selinux_is_permissive(adb)
+    else:
+        seen = bool(SESSION['selinux_wrote'] and addr is not None
+                    and _devmem_read(adb, addr, 32) == SELINUX_PERMISSIVE)
     if seen:
         adb.shell('busybox pkill -9 eyepiece_bridge 2>/dev/null')
         if not report_bridge_left(adb, log=log, warn=warn):
