@@ -595,5 +595,15 @@
  "community.pilots_line": "Le travail de ces personnes a été téléchargé par {n}+ pilotes",
  "community.pilots_next": "Prochain objectif : {n} pilotes",
  "community.pilots_how": "Pilotes ayant téléchargé le programme depuis notre site, comptés une seule fois, mis à jour chaque jour.",
- "community.pilots_as_of": "Au {day}."
+ "community.pilots_as_of": "Au {day}.",
+ "py.texts.assistant_open": "DJI Assistant 2 est ouvert, le programme ne touche donc pas aux lunettes.\n  S'il met à jour le firmware, laissez d'abord la mise à jour se terminer : l'interrompre peut rendre les lunettes inutilisables.\n  Fermez ensuite DJI Assistant 2 et relancez.",
+ "py.texts.assistant_stays": "DJI Assistant 2 tourne toujours et n'a pas été fermé de force, le programme ne touche donc pas aux lunettes.\n  Regardez sa fenêtre (il pose peut-être une question ou fait une mise à jour), fermez-le vous-même et relancez.",
+ "py.texts.assistant_background": "DJI Assistant 2 n'a plus de fenêtre, mais un de ses programmes tourne encore.",
+ "shell.assistant_title": "DJI Assistant 2 est ouvert",
+ "shell.assistant_body": "Il garde les lunettes pour lui. S'il met à jour le firmware en ce moment, ne le fermez pas : attendez la fin de la mise à jour. Une mise à jour interrompue peut rendre les lunettes inutilisables.",
+ "shell.assistant_close": "Fermer DJI Assistant 2",
+ "shell.assistant_keep": "Ne pas fermer",
+ "shell.assistant_end_title": "Son programme d'arrière-plan tourne encore",
+ "shell.assistant_end_body": "La fenêtre de DJI Assistant 2 a disparu, mais un de ses programmes tourne encore et retient les lunettes. Arrêtez-le seulement si aucune mise à jour n'était en cours.",
+ "shell.assistant_end": "L'arrêter"
 }

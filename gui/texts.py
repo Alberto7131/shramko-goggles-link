@@ -194,6 +194,20 @@ def localize(text):
     return _walk(text) if isinstance(text, str) else text
 
 
+# DJI Assistant 2 may be updating the goggles' firmware: the window asks before a session, the launcher stops one.
+# The same words as shramko_goggles_link's constants (tests/test_assistant_safety.py compares them)
+ASSISTANT_OPEN_TEXT = ('DJI Assistant 2 is open, so this program does not touch the goggles.\n'
+                       '  If it is updating firmware, let the update finish first: cutting it off can leave the '
+                       'goggles unusable.\n'
+                       '  Then close DJI Assistant 2 and start again.')
+ASSISTANT_STAYS_TEXT = ('DJI Assistant 2 is still running and was not forced to close, so this program does not touch '
+                        'the goggles.\n'
+                        '  Look at its window (it may be asking something, or updating), close it yourself and start '
+                        'again.')
+ASSISTANT_BACKGROUND_TEXT = 'DJI Assistant 2 has no window left, but a program of it is still running.'
+_KNOWN.update({ASSISTANT_OPEN_TEXT: 'py.texts.assistant_open', ASSISTANT_STAYS_TEXT: 'py.texts.assistant_stays',
+               ASSISTANT_BACKGROUND_TEXT: 'py.texts.assistant_background'})
+
 _KNOWN.update({ADB_NOT_SEEN_TEXT: 'py.texts.adb_not_seen', SCREEN_HELD_TEXT: 'py.texts.screen_held',
                ADB_OFFLINE_TEXT: 'py.texts.adb_offline'})
 _KNOWN.update(FORMS)

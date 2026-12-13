@@ -1,0 +1,374 @@
+"""DJI Assistant 2 also updates the goggles' firmware.
+
+13.12.2026: a headless `--cli --scan-report` run found it open, asked it to close, waited 5 s and ended it in the
+middle of an update. These tests hold the rule: nothing is closed without the person's yes, a program of Assistant
+that has a window is never ended, and while Assistant runs nothing reaches the goggles. All of it runs on fakes: no
+process of this PC is listed, closed or ended, and no USB is opened."""
+import ast
+import builtins
+import types
+from pathlib import Path
+
+import pytest
+
+import shramko_goggles_link as app
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class Clock:
+    """winpnp's `time`: a wait ends at once."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, s):
+        self.now += s
+
+
+class PC:
+    """The processes of one PC. `window` = a window that shows; `obeys` = that window goes away when its close button
+    is pressed (DJI Assistant 2 in an update does not)."""
+
+    def __init__(self, monkeypatch):
+        import winpnp
+        self.procs, self.events = {}, []
+        monkeypatch.setattr(winpnp, 'time', Clock())
+        monkeypatch.setattr(winpnp, 'dji_assistant_processes', self.listing)
+        monkeypatch.setattr(winpnp, '_windows_of', self.windows_of, raising=False)
+        monkeypatch.setattr(winpnp, '_post_wm_close', self.close_button)
+        monkeypatch.setattr(winpnp, '_terminate', self.terminate)
+
+    def add(self, pid, name, window=False, obeys=True):
+        self.procs[pid] = dict(name=name, window=window, obeys=obeys)
+
+    def listing(self):
+        return [(pid, p['name'], 'C:/DJI Assistant 2/' + p['name']) for pid, p in self.procs.items()]
+
+    def windows_of(self, pids):
+        return [pid for pid in pids if self.procs.get(pid, {}).get('window')]
+
+    def close_button(self, pids):
+        with_window = self.windows_of(pids)
+        if with_window:
+            self.events.append(('close button', tuple(with_window)))
+        for pid in with_window:
+            if self.procs[pid]['obeys']:
+                del self.procs[pid]
+        return len(with_window)
+
+    def terminate(self, pid):
+        self.events.append(('terminate', pid))
+        self.procs.pop(pid, None)
+        return True
+
+    def ended(self):
+        return [e for e in self.events if e[0] == 'terminate']
+
+
+@pytest.fixture
+def pc(monkeypatch):
+    monkeypatch.setattr(app, 'say', lambda text='': None)
+    monkeypatch.setattr(app, 'log_only', lambda text: None)
+    return PC(monkeypatch)
+
+
+def updating(pc):
+    """As on 13.12: a window that stays open when asked to close, and the program behind it."""
+    pc.add(11, 'DJIBrowser.exe', window=True, obeys=False)
+    pc.add(12, 'DJIService.exe')
+
+
+def answers(*replies):
+    asked, left = [], list(replies)
+
+    def ask(question):
+        asked.append(question)
+        return left.pop(0)
+    ask.asked = asked
+    return ask
+
+
+# ---- winpnp: what "close" may do ------------------------------------------------------------------------------------
+
+def test_a_window_that_stays_is_never_ended(pc):
+    import winpnp
+    updating(pc)
+    assert winpnp.close_dji_assistant() == 'window'
+    assert winpnp.close_dji_assistant(end_background=True) == 'window'       # not even with the second yes
+    assert pc.ended() == [] and set(pc.procs) == {11, 12}
+
+
+def test_a_program_without_a_window_is_ended_only_on_the_second_call(pc):
+    import winpnp
+    pc.add(11, 'DJIBrowser.exe', window=True)
+    pc.add(12, 'DJIService.exe')
+    assert winpnp.close_dji_assistant() == 'background'
+    assert pc.ended() == []
+    assert winpnp.close_dji_assistant(end_background=True) == 'closed'
+    assert pc.ended() == [('terminate', 12)]
+
+
+def test_a_window_that_closes_needs_nothing_more(pc):
+    import winpnp
+    pc.add(11, 'DJI Assistant 2.exe', window=True)
+    assert winpnp.close_dji_assistant() == 'closed'
+    assert pc.events == [('close button', (11,))]
+
+
+# ---- the launcher's question ----------------------------------------------------------------------------------------
+
+def test_no_assistant_no_question(pc):
+    ask = answers()
+    app.assistant_gate(ask)
+    assert ask.asked == [] and pc.events == []
+
+
+def test_with_nobody_to_ask_nothing_is_closed(pc):
+    updating(pc)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(None)
+    assert 'firmware' in str(e.value) and 'close DJI Assistant 2' in str(e.value)
+    assert pc.events == []
+
+
+def test_no_is_no(pc):
+    pc.add(11, 'DJI Assistant 2.exe', window=True)
+    ask = answers(False)
+    with pytest.raises(app.AssistantOpen):
+        app.assistant_gate(ask)
+    assert len(ask.asked) == 1 and 'firmware' in ask.asked[0] and '[y/N]' in ask.asked[0]
+    assert pc.events == []
+
+
+def test_yes_presses_the_close_button(pc):
+    pc.add(11, 'DJI Assistant 2.exe', window=True)
+    app.assistant_gate(answers(True))
+    assert pc.events == [('close button', (11,))] and pc.procs == {}
+
+
+def test_yes_never_forces_a_window_that_stays(pc):
+    updating(pc)
+    ask = answers(True)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(ask)
+    assert 'was not forced to close' in str(e.value)
+    assert len(ask.asked) == 1 and pc.ended() == []
+
+
+@pytest.mark.parametrize('second', [False, True])
+def test_a_program_left_without_a_window_needs_its_own_yes(pc, second):
+    pc.add(11, 'DJIBrowser.exe', window=True)
+    pc.add(12, 'DJIService.exe')
+    ask = answers(True, second)
+    if second:
+        app.assistant_gate(ask)
+        assert pc.ended() == [('terminate', 12)]
+    else:
+        with pytest.raises(app.AssistantOpen):
+            app.assistant_gate(ask)
+        assert pc.ended() == []
+    assert len(ask.asked) == 2 and 'firmware' in ask.asked[1]
+
+
+# ---- who is "a person at the console" -------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('typed, yes', [('y', True), (' YES ', True), ('n', False), ('', False), ('close', False)])
+def test_only_y_or_yes_is_yes(monkeypatch, typed, yes):
+    monkeypatch.setattr(app, '_stdin_is_console', lambda: True)
+    monkeypatch.setattr(app, 'log_only', lambda text: None)
+    monkeypatch.setitem(app.CONSOLE, 'state', 'allocated')
+    monkeypatch.setitem(app.CONSOLE, 'stdout', True)
+    monkeypatch.setattr(builtins, 'input', lambda prompt='': typed)
+    assert app.console_person()('Close? [y/N] ') is yes
+
+
+def test_a_closed_input_is_no(monkeypatch):
+    def eof(prompt=''):
+        raise EOFError
+    monkeypatch.setattr(app, '_stdin_is_console', lambda: True)
+    monkeypatch.setitem(app.CONSOLE, 'state', 'allocated')
+    monkeypatch.setitem(app.CONSOLE, 'stdout', True)
+    monkeypatch.setattr(builtins, 'input', eof)
+    assert app.console_person()('Close? [y/N] ') is False
+
+
+@pytest.mark.parametrize('stdin, shown', [(False, True), (True, False), (False, False)])
+def test_redirected_input_or_output_is_nobody(monkeypatch, stdin, shown):
+    # the analog launchers: `ShramkoGogglesLink-Setup.exe --cli --scan-report ... > goggles_link.txt`
+    monkeypatch.setattr(app, '_stdin_is_console', lambda: stdin)
+    monkeypatch.setitem(app.CONSOLE, 'state', 'allocated')
+    monkeypatch.setitem(app.CONSOLE, 'stdout', shown)
+    assert app.console_person() is None
+
+
+# ---- the launcher: the run of 13.12 ---------------------------------------------------------------------------------
+
+class Stop(KeyboardInterrupt):
+    """Ends a run that went further than it should have."""
+
+
+@pytest.fixture
+def goggles(monkeypatch, pc):
+    """Stock goggles on USB whose link is busy while Assistant runs. `touched` = every contact with them."""
+    import goggles_usb
+    import winpnp
+    touched = []
+    node = dict(id='SIM', mi=None, problem=0, service='usbccgp')
+
+    class Link:
+        adb_mode, driver, iface_summary = False, 'simulated', ['4 ff/43/01']
+
+        def detect(self):
+            touched.append('detect')
+            if not pc.procs or len(touched) > 6:
+                raise Stop
+            raise goggles_usb.UsbBusy('claim_interface: the requested resource is in use')
+
+    def opened():
+        touched.append('open')
+        return Link()
+
+    def find():
+        touched.append('adb')
+        return False
+    monkeypatch.setattr(goggles_usb.Goggles, 'open', staticmethod(opened))
+    monkeypatch.setattr(winpnp, 'list_goggles', lambda *a: [node])
+    monkeypatch.setattr(winpnp, 'mode', lambda nodes: 'stock')
+    monkeypatch.setattr(app.time, 'sleep', lambda s: None)
+    return types.SimpleNamespace(touched=touched, adb=types.SimpleNamespace(find_goggles=find, kill_server=lambda: None))
+
+
+def test_the_headless_scan_report_of_13_12_ends_nothing_and_sends_nothing(monkeypatch, pc, goggles):
+    import deploy_goggles3 as deploy
+    said = []
+    updating(pc)
+    monkeypatch.setattr(app.sys, 'argv', ['setup.exe', '--cli', '--scan-report', '--no-update-check'])
+    monkeypatch.setattr(app, 'say', lambda text='': said.append(text))
+    for name in ('start_log', 'show_start_notice', 'feedback_start', 'environment_report', '_stop_bundled_adb',
+                 'keys_stop', 'update_check_at_start'):
+        monkeypatch.setattr(app, name, lambda *a, **k: '')
+    monkeypatch.setattr(app, 'cli_console', lambda: app.CONSOLE.update(state='had', stdout=False))
+    monkeypatch.setattr(app, '_stdin_is_console', lambda: False)
+    monkeypatch.setattr(app, 'take_instance_guard', lambda argv: object())
+    monkeypatch.setattr(deploy, 'find_adb', lambda: 'adb')
+    monkeypatch.setattr(deploy, 'Adb', lambda path: goggles.adb)
+    monkeypatch.setattr(deploy, 'scan_report', lambda *a, **k: goggles.touched.append('scan'))
+    monkeypatch.setitem(app.LOG, 'path', None)
+    monkeypatch.setitem(app.FB, 'state', None)
+    code = app.run()
+    assert pc.ended() == [] and pc.events == []          # before the fix: DJIService ended, the window "closed"
+    assert goggles.touched == []
+    assert code == app.ASSISTANT_OPEN_RC == 4
+    assert any('firmware' in line for line in said)
+
+
+def test_a_busy_link_never_closes_anything(monkeypatch, pc, goggles):
+    updating(pc)
+    with pytest.raises(app.Fatal):                       # AssistantOpen is a Fatal
+        app.reach_service_mode(goggles.adb)
+    assert pc.ended() == [] and goggles.touched == []
+
+
+def test_assistant_opened_while_waiting_stops_before_the_next_contact(monkeypatch, pc, goggles):
+    import winpnp
+    seen = []
+
+    def list_goggles(*a):
+        seen.append(1)
+        if len(seen) == 1:
+            updating(pc)                                 # opened while the program waits for the goggles
+            return []
+        return [dict(id='SIM', mi=None, problem=0, service='usbccgp')]
+    monkeypatch.setattr(winpnp, 'list_goggles', list_goggles)
+    monkeypatch.setattr(winpnp, 'mode', lambda nodes: 'stock' if nodes else 'absent')
+    monkeypatch.setattr(app, 'AbsentWait', lambda *a, **k: types.SimpleNamespace(tick=lambda: None))
+    with pytest.raises(app.AssistantOpen):
+        app.reach_service_mode(goggles.adb)
+    assert len(seen) == 1 and 'open' not in goggles.touched and 'detect' not in goggles.touched
+    assert pc.events == []
+
+
+# ---- the window -----------------------------------------------------------------------------------------------------
+
+def test_the_window_starts_no_session_while_assistant_runs(pc):
+    from gui import stream
+    updating(pc)
+    started = []
+
+    class Core:
+        def launcher(self):
+            return app
+    session = stream.Session(Core(), emit=lambda n, p: started.append(n))
+    for kind in ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report'):
+        r = session.run_session(kind, [])
+        assert r['ok'] is False and r['error']['code'] == 'assistant_open' and 'firmware' in r['error']['text']
+    assert not session.busy() and started == [] and pc.events == []
+
+
+def window_home(busy=False):
+    from gui import home
+    session = types.SimpleNamespace(busy=lambda: busy)
+    return home.HomeApi(session, types.SimpleNamespace(last={}, emit=lambda *a: None))
+
+
+def code(r):
+    return r['error']['code'] if not r['ok'] else 'ok'
+
+
+def test_the_windows_yes_never_forces_a_window_that_stays(pc):
+    updating(pc)
+    api = window_home()
+    assert code(api.close_assistant(False)) == 'assistant_window'
+    assert code(api.close_assistant(True)) == 'assistant_window'
+    assert pc.ended() == []
+
+
+def test_the_windows_second_yes_must_be_a_true(pc):
+    pc.add(12, 'DJIService.exe')
+    api = window_home()
+    assert code(api.close_assistant(False)) == 'assistant_background'
+    assert code(api.close_assistant('yes')) == 'assistant_background'
+    assert pc.ended() == []
+    assert code(api.close_assistant(True)) == 'ok'
+    assert pc.ended() == [('terminate', 12)]
+
+
+def test_nothing_is_closed_while_a_session_runs(pc):
+    updating(pc)
+    assert code(window_home(busy=True).close_assistant(False)) == 'busy'
+    assert pc.events == []
+
+
+def test_closing_needs_a_click_of_its_own():
+    from gui import host
+    assert 'home.close_assistant' in host.START_METHODS      # a replayed POST never closes anything
+
+
+def test_the_window_says_the_launchers_words():
+    from gui import texts
+    assert texts.ASSISTANT_OPEN_TEXT == app.ASSISTANT_OPEN_TEXT
+    assert texts.ASSISTANT_STAYS_TEXT == app.ASSISTANT_STAYS_TEXT
+
+
+# ---- no other way to it ---------------------------------------------------------------------------------------------
+
+def test_only_the_two_questions_close_and_only_winpnp_ends():
+    callers = {}
+    files = [ROOT / 'shramko_goggles_link.py', *(ROOT / 'orchestrator').glob('*.py'), *(ROOT / 'gui').glob('*.py'),
+             *(ROOT / 'eyepiece-pc').glob('**/*.py')]
+    for path in files:
+        for fn in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Call):
+                    name = getattr(n.func, 'attr', getattr(n.func, 'id', ''))
+                    if name in ('close_dji_assistant', '_terminate', '_post_wm_close'):
+                        callers.setdefault(name, set()).add('%s:%s' % (path.name, fn.name))
+    assert callers['close_dji_assistant'] == {'shramko_goggles_link.py:assistant_gate', 'home.py:close_assistant'}
+    assert callers['_terminate'] == {'winpnp.py:close_dji_assistant'}
+    assert callers['_post_wm_close'] == {'winpnp.py:close_dji_assistant'}
