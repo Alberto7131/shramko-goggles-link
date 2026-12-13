@@ -337,6 +337,40 @@ def test_the_windows_second_yes_must_be_a_true(pc):
     assert pc.ended() == [('terminate', 12)]
 
 
+# ---- adversary 13.12: DJI Assistant 2's own program whose window does not show (tray, or hidden by its own close
+# handler while an update finishes); _windows_of() lists only windows that show. Close, then kill, is never allowed.
+
+def hidden_assistant(pc):
+    pc.add(11, 'DJI Assistant 2.exe', window=False)
+    pc.add(12, 'DJIService.exe')
+
+
+def test_assistants_own_program_with_a_hidden_window_is_never_ended(pc):
+    import winpnp
+    hidden_assistant(pc)
+    assert winpnp.close_dji_assistant() == 'window'
+    assert winpnp.close_dji_assistant(end_background=True) == 'window'
+    assert pc.ended() == [] and set(pc.procs) == {11, 12}     # not its background program either: it may be updating
+
+
+def test_two_yeses_at_the_console_never_end_assistants_own_program(pc):
+    hidden_assistant(pc)
+    ask = answers(True, True)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(ask)
+    assert 'was not forced to close' in str(e.value)
+    assert pc.ended() == [] and set(pc.procs) == {11, 12}
+    assert len(ask.asked) == 1                                   # "End it?" is never asked while it runs
+
+
+def test_two_yeses_in_the_window_never_end_assistants_own_program(pc):
+    hidden_assistant(pc)
+    api = window_home()
+    assert code(api.close_assistant(False)) == 'assistant_window'
+    assert code(api.close_assistant(True)) == 'assistant_window'
+    assert pc.ended() == [] and set(pc.procs) == {11, 12}
+
+
 def test_nothing_is_closed_while_a_session_runs(pc):
     updating(pc)
     assert code(window_home(busy=True).close_assistant(False)) == 'busy'

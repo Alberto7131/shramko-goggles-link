@@ -684,6 +684,7 @@ def run_elevated(args, wait_s=120):
 # ended it five seconds after asking it to close, in the middle of an update).
 
 DJI_PROCESS_NAMES = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
+ASSISTANT_MAIN = 'dji assistant 2.exe'     # its own program: never ended, with or without a window that shows
 
 
 def _processes():
@@ -787,9 +788,12 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
     """Only after the person said yes (launcher.assistant_gate, the window's question). Returns:
 
       'closed'      no program of DJI Assistant 2 is left
-      'window'      it still has a window: it may be asking something or updating; nothing is ever ended then
+      'window'      it still has a window, or its own program (DJI Assistant 2.exe) still runs: it may be asking
+                    something or updating; nothing is ever ended then
       'background'  only programs without a window are left; `end_background=True` (a second yes) ends them
 
+    DJI Assistant 2.exe itself is never ended: its window may not show (in the tray, or hidden by its own close
+    handler while an update finishes), and _windows_of() sees only windows that show.
     Without `end_background` it only presses the windows' close button and waits up to `wait_s`."""
     procs = dji_assistant_processes()
     if procs and not end_background:
@@ -801,7 +805,7 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
     if not procs:
         return 'closed'
     pids = [pid for pid, _n, _p in procs]
-    if _windows_of(pids):
+    if any(name.lower() == ASSISTANT_MAIN for _pid, name, _p in procs) or _windows_of(pids):
         return 'window'
     if not end_background:
         return 'background'

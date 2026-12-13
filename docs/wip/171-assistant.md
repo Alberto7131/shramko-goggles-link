@@ -94,6 +94,29 @@ Status file: `docs/wip/171-assistant.md`.
   build and CI touched (`.github/workflows/ci.yml` timeouts, `tests/conftest.py` autouse fake): needs the lead's build.
   stage_check --run on a5f20d8 plus this status edit: "pytest on the touched files (exit 0): 2226 passed, 4 skipped",
   "files outside the lane: 0", "removed assert/raises lines ...: 7" and STAGE FLAGGED, both as explained in step 1.
+- [x] 7. Fix of step 6 (base a5f20d8).
+  M2 fixed (our commit, `orchestrator/winpnp.py` `close_dji_assistant`): when `DJI Assistant 2.exe` itself is among the
+  running programs the answer is 'window' whatever `_windows_of` sees, so nothing is ended, not its background
+  programs either (DJIService talks to the device and may be in an update). Only when the main program is gone and
+  background programs are left does a second yes end them, as #342 had it; whether DJIService may ever be ended:
+  owner decides. Tests in `tests/test_assistant_safety.py` (3 new, `hidden_assistant`, the file's own `PC` fake):
+  winpnp level, console two yeses (raises AssistantOpen, "End it?" never asked), window two clicks
+  (`assistant_window` twice). NEG OK against a5f20d8 (`orchestrator/winpnp.py`; 3 failed).
+  M1 not fixed in the lane: `orchestrator/bridge_goggles2.py` is not a file this lane owns (00-common 3.3). Request to
+  the lead below, with a ready patch: `U:/Temp/goggles-video/intake/1313/m1-bridge-assistant.patch`
+  (`git apply --check` clean on this lane). It adds `AssistantRefused(Refused)` and `ASSISTANT_RUNS_TEXT`;
+  `transport_factory(..., assistant=None)` (default `winpnp.dji_assistant_processes`) refuses before every open,
+  reconnects included, before the one-device check; `engine_factory` then sets `stop`, and the refusal stays for the
+  run. `bridge_path` maps `bridge.AssistantRefused` to `AssistantOpen(ASSISTANT_OPEN_TEXT)` (the window's known text;
+  this hunk cannot go in alone: the `except` would hit an AttributeError without the bridge class). `pnp` stays
+  `winpnp.dji_devices` (pin in `test_bridge_one_device.py` kept). New test file
+  `tests/test_assistant_bridge_reconnect.py` (2 tests, in the patch): the factory opens nothing and stays refused; the
+  adversary's reconnect rig, now also asserting the run ends with `AssistantOpen` and `stop` set. NEG OK against
+  a5f20d8 (`bridge_goggles2.py`, `shramko_goggles_link.py`; 2 failed). Positive control with the patch applied:
+  41 test files that name `bridge_goggles2`/`transport_factory`/`bridge_path` plus `test_assistant_safety.py` and
+  `test_assistant_e3t.py`: 859 passed, 2 skipped (review-range guards), log `.../1313/m1-poscontrol.log`; then reverted.
+  stage_check --run (M2 commit): "pytest on the touched files (exit 0): 2229 passed, 4 skipped in 171.22s",
+  "files outside the lane: 0", "removed assert/raises lines ...: 7" and STAGE FLAGGED, both as explained in step 1.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -109,7 +132,17 @@ Not verified:
 Request to the lead: #342 changes `tests/conftest.py` (autouse fake: no DJI Assistant 2 runs) and our commit changes
 `.github/workflows/ci.yml`; both are owner/maintainer files, not a foreign PR's.
 
+Request to the lead (step 7, M1, major): the Goggles 2 / Integra engine reopens the goggles on every reconnect
+without checking for DJI Assistant 2 (`orchestrator/bridge_goggles2.py` `transport_factory.factory`). Apply
+`U:/Temp/goggles-video/intake/1313/m1-bridge-assistant.patch` (bridge_goggles2.py, shramko_goggles_link.py, new
+`tests/test_assistant_bridge_reconnect.py`) or give this lane `orchestrator/bridge_goggles2.py`. Until then the
+train keeps the M1 hole: HOLD for the bridge path. A running stream still does not watch for Assistant between
+reopens (minor, known).
+Owner decides (step 7, M2): may DJIService / DJIServiceCore / DJIBrowser ever be ended after the main program is
+gone (#342's second yes)? If not, remove `_terminate` and tell the person to end them in Task Manager.
+
 ## Cost notes
 - 13.12 worker: most turns went to finding why #342 was red (two runs of one commit, then G4 timings of main and train-171 by run id) and to locating the 4 skip reasons (stage_check prints only 60 of 115 files); a stage_check --rs option that prints SKIPPED reasons, and a CI step that prints the G4 duration per run, would save about 6 turns.
 - 13.12 reviewer: most turns went to the two stage_check runs (3 min each, the second only to see the skip reasons) and to waiting for the first; a stage_check that prints the SKIPPED lines of its -rs run would have made the second run unnecessary.
+- 13.12 fixer: most turns went to M1 (a fix in a file the lane does not own: patch, positive control, revert) and to the 3-minute stage_check; a lane file that lists the files a fix may need (bridge_goggles2.py) or a lead pre-decision on such findings would have saved about 4 turns.
 - 13.12 adversary: most turns went to tracing every path that opens the goggles (main, bridge_path, the engine's reconnect, selfcheck, the window) by reading code; an agent-map row "every place that opens the goggles' USB or adb" would have cut about 5 turns.
