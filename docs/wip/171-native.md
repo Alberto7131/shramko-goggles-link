@@ -59,6 +59,7 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
     (`fetch_upstreams.ps1` not run), so goggles-bridge tests among the files named for the generic `session` may be
     among them: not verified here, covered by the lead's G4. Skips in the native and sender files: only "needs the
     built sgl-capture-win.exe" (17).
+- [x] 12. Independent review (13.12): SHIP, no finding. Default Windows path (no `--capture native`) unchanged but for #320's `-refs 0 -dpb_size 1` on a card that refuses `-refs 1` (on purpose); FreshQueue's late-alone and ask-again rules and KeyRequests act only with the native helper (`on_need_idr`/control None otherwise). Negative control per test file against origin/train-171 (sources swapped in a temporary worktree): 12/12 NEG OK (red/blue knee and colour-tests files fail at collection: new names). stage_check `--run` with SHRAMKO_GOGGLES_BRIDGE at the pin f153061 and SHRAMKO_FFMPEG set: "pytest on the touched files (exit 0): 5491 passed, 52 skipped in 2020.30s", files outside the lane 0; skips from the junit file: none for goggles-bridge, needs_upstream, SHRAMKO_FFMPEG or moderngl (17 built helper, 27 POSIX/Linux/macOS paths, 1 numpy absent in test_world_screen, 4 opt-in guards, 2 AMF/QSV absent, 1 Linux launcher); the FLAGGED lines are step 11's 7 asserts and 2 trailer kinds, confirmed. Logs: `U:/Temp/goggles-video/intake/1313/review-native-{stage-check.log,junit.xml,neg.log}`
 
 No PR was left out: all nine came in; only #314 had conflicts (with #311), resolved in its merge commit. No fix
 commits of ours, so no new tests of ours and no negative control (each PR's own tests ran on the merged tree).
@@ -104,3 +105,6 @@ each, the same screen content; then every other goggles on USB as G8 says.
   `session` pulls 197-354 test files, near the whole suite. Cheaper: stage_check ignoring a stop-list of generic names
   (`session`, `run`, `main`), or the lead's G4 instead of `--run` for a lane of nine merges; reading nine diffs took
   9 turns and was needed.
+- 13.12 reviewer: most turns went to waiting for stage_check `--run` (34 min, 4 polls); cheaper: stage_check
+  passing `-rs` output or a junit file to a log itself (here PYTEST_ADDOPTS=--junitxml), and a worktree that already
+  has `_upstream/goggles-bridge`, so the skips are itemized in the same run.
