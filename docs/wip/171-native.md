@@ -60,6 +60,44 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
     among them: not verified here, covered by the lead's G4. Skips in the native and sender files: only "needs the
     built sgl-capture-win.exe" (17).
 - [x] 12. Independent review (13.12): SHIP, no finding. Default Windows path (no `--capture native`) unchanged but for #320's `-refs 0 -dpb_size 1` on a card that refuses `-refs 1` (on purpose); FreshQueue's late-alone and ask-again rules and KeyRequests act only with the native helper (`on_need_idr`/control None otherwise). Negative control per test file against origin/train-171 (sources swapped in a temporary worktree): 12/12 NEG OK (red/blue knee and colour-tests files fail at collection: new names). stage_check `--run` with SHRAMKO_GOGGLES_BRIDGE at the pin f153061 and SHRAMKO_FFMPEG set: "pytest on the touched files (exit 0): 5491 passed, 52 skipped in 2020.30s", files outside the lane 0; skips from the junit file: none for goggles-bridge, needs_upstream, SHRAMKO_FFMPEG or moderngl (17 built helper, 27 POSIX/Linux/macOS paths, 1 numpy absent in test_world_screen, 4 opt-in guards, 2 AMF/QSV absent, 1 Linux launcher); the FLAGGED lines are step 11's 7 asserts and 2 trailer kinds, confirmed. Logs: `U:/Temp/goggles-video/intake/1313/review-native-{stage-check.log,junit.xml,neg.log}`
+- [ ] 13. Goggles-safety adversary (13.12): **HOLD**, one major finding, fix not in the lane yet (the adversary does
+  not fix). Failing test + the one-line fix as a patch: `U:/Temp/goggles-video/intake/1313/adv-pan-fresh.patch`
+  (new test fails on HEAD with `{60}`, passes with the fix; `test_native_screen_rhythm.py`, `test_native_late_alone.py`,
+  `test_native_key_pictures.py` with the fix: 50 passed). Findings:
+  - major | `eyepiece-pc/eyepiece_pc.py:2738` | a native **pan** session builds FreshQueue with `fresh_fps()` (the
+    screen's rate) although the helper's screen rule and `rc_fps` are off in pan (`!pan`, `!(o.pan_ppd > 0)` in
+    `sgl-capture-win.cpp`): on a 60 Hz screen "late" becomes 33 ms instead of 20 ms at 100 fps (16.7 ms at 120 fps)
+    in the head-tracked mode, without a flag; the A/B table says "pan unchanged" | `if is_native and not native_pan`,
+    and the patch's test `test_a_native_pan_session_counts_late_with_the_streams_rate`.
+  - minor | `eyepiece_pc.py` FreshQueue.pick (#346) with `--keyint 0` (#311) | when the second key picture of a wait
+    is dropped as late too, nothing asks again (pinned by `test_once_in_a_wait_and_the_restart_rule_counts_as_before`):
+    recovery is the pipeline restart after 2 s and 2 GOPs of pictures (a helper restart), not 1.7.0's key picture
+    every fps pictures | lead decides: re-ask at most once per `KEY_REQUEST_GAP_S` while the wait lasts; G8 row #346:
+    count `no keyframe after dropping late frames, restarting the pipeline` lines.
+  - minor | `eyepiece-pc/native_sender.py:56` | the comment puts the sender's own late drop and the pause end under
+    "at most one request in KEY_REQUEST_GAP_S"; both call `control.idr` directly (on purpose, step 9) | fix the comment.
+  - minor | `native_sender.py` `_knee` | the `'%g,%g'` text can be one the helper refuses (`0.29999999,0.3` ->
+    `0.3,0.3`; `1e-50,0.3` -> K 0 as a C float): the helper exits at start, against "a typing mistake cannot stop a
+    session" (testers' env switch only) | re-check 0 < K < C <= 0.5 on the formatted text.
+  Invariants checked, no finding: key requests from the reader (EP_NEEDKEY, `dropped` rise, the receiver's log line,
+  0.3 s silence) at most 1/s (`KeyRequests`, under a lock), the queue's at most 2 per wait, the helper keeps one
+  `want_idr` flag (requests coalesce, at most one IDR per picture); no new unbounded queue (`goggles_log` 200,
+  `control.sent` 32, a late picture goes out alone only with nothing newer and never in an IDR wait); SGLF records and
+  the helper start line regex (`capture output \d+ of `) unchanged; knee output stays in Cb/Cr 16..240; a `--key-bytes`
+  key picture is at most 4/3 of the budget (rounding of `lowDelayKeyFrameScale`), 600 KB at 50 fps, under the 1 MiB
+  `IDR_CAP_BYTES`; `rc_fps` VBV at 60 Mbit (autotune `MAX_MBIT`), 2 pictures, a 20 Hz screen: 750 KB; without
+  `--capture native` nothing changes but #320 on a card that refuses `-refs 1` (`-dpb_size 1` only in the checked retry
+  and its sessions; `one_reference_frame` still reads the stream); knees off unless the env switch is set. Nothing runs
+  on goggles; no adb, USB or device code in the diff. Security over all 2044 added lines: hidden Unicode 0, no agent
+  text, no exec/eval/shell/network in product code (tests: `socket.socketpair`, `subprocess` with lists; colour tools:
+  ffmpeg with lists), no forbidden file; the helper source changed (`user32.lib` for the read-only
+  `EnumDisplaySettingsW`), so "needs build" (G7). Not verified: what the receiver's `dropped` counts (the eyepiece
+  receiver source is not in this repo): if it also counts display skips, a key picture a second, the 1.7.0 rate (G8
+  row #312); C++ not compiled (G7). stage_check: code identical to fd1a0e4 (only this file changed since), so the
+  reviewer's `--run` (5491 passed) stands; this commit ran stage_check without `--run` (log
+  `U:/Temp/goggles-video/intake/1313/adv-stage-check.log`): "changed names 61, removed text fragments 3; test files
+  that name them: 354 / files outside the lane: 0 / removed assert/raises lines: 7 / Co-Authored-By kinds: 2 / STAGE
+  FLAGGED", the same lines step 11 explains.
 
 No PR was left out: all nine came in; only #314 had conflicts (with #311), resolved in its merge commit. No fix
 commits of ours, so no new tests of ours and no negative control (each PR's own tests ran on the merged tree).
@@ -108,3 +146,7 @@ each, the same screen content; then every other goggles on USB as G8 says.
 - 13.12 reviewer: most turns went to waiting for stage_check `--run` (34 min, 4 polls); cheaper: stage_check
   passing `-rs` output or a junit file to a log itself (here PYTEST_ADDOPTS=--junitxml), and a worktree that already
   has `_upstream/goggles-bridge`, so the skips are itemized in the same run.
+- 13.12 goggles-safety adversary: most turns went to tracing each rule across Python and the helper C++ (FreshQueue,
+  KeyRequests, the screen rule, VBV and key sizes) and to looking for the receiver's `dropped` meaning (not in this
+  repo); cheaper: a table in `docs/agent-map.md` of the helper's rules and which ones pan mode switches off, and the
+  eyepiece receiver's EP_FRAME fields documented next to `ep_protocol.py`.
