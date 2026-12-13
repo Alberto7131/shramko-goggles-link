@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Stream this Mac's screen into DJI Goggles 2 / Integra over USB (their own "DJI Virtual Flight"
 mode), combining Shramko Goggles Link 1.6.8's protocol/safety layer with a macOS capture+encode
-pipeline. Default (--capture screencapturekit): the vendored, unmodified
-goggles_bridge/mac_capture.swift from Ammaar-Alam/goggles-bridge (GPL-3.0; pinned commit f153064,
-see THIRD_PARTY.md) -- a native ScreenCaptureKit + VideoToolbox helper, documented in that
-project's docs/PROTOCOL.md as the path that actually displayed video on a real stock Goggles 2
-(firmware 01.11/01.12/01.14). Fallback (--capture avfoundation): ffmpeg avfoundation capture +
-H.264 encode (VideoToolbox or libx264), adapted from eyepiece-pc, kept for older macOS/comparison.
+pipeline. Default (--capture sck-x264): raw NV12 from ScreenCaptureKit (mac/mac_capture.swift)
+into ffmpeg libx264 with a hard VBV cap. mac/mac_capture.swift is a MODIFIED copy of
+goggles_bridge/mac_capture.swift from Ammaar-Alam/goggles-bridge (GPL-3.0; from commit f153064;
+what was changed is listed in its header and in THIRD_PARTY.md). --capture screencapturekit: the
+same helper encoding with VideoToolbox; upstream's docs/PROTOCOL.md documents its unmodified
+helper as the path that displayed video on a real stock Goggles 2 (firmware 01.11/01.12/01.14).
+Fallback (--capture avfoundation): ffmpeg avfoundation capture + H.264 encode (VideoToolbox or
+libx264), adapted from eyepiece-pc, kept for older macOS/comparison.
+
+EXPERIMENTAL, unofficial macOS port: run live by its author on a DJI Goggles Integra (ZV901) only;
+not run by the maintainers (no Mac and goggles here). Goggles 2 stays experimental on every platform.
 
 What this reuses, unmodified in behaviour:
   - orchestrator/bridge_goggles2.py: TEMPLATES, STAGE_TEMPLATES, GuardedTransport, probe_identity.
@@ -48,8 +53,9 @@ ffmpeg needs Screen Recording permission for the terminal running this (System S
 & Security > Screen Recording).
 
 Usage:
-    python3 goggles_link_bridge_mac.py --orchestrator sgl_src/orchestrator --eyepiece sgl_src/eyepiece-pc
-    python3 goggles_link_bridge_mac.py --list-displays        # see avfoundation device indices
+    python3 mac/goggles_link_bridge_mac.py    # finds ../orchestrator and ../eyepiece-pc of this repo
+    python3 mac/goggles_link_bridge_mac.py --orchestrator <path>/orchestrator --eyepiece <path>/eyepiece-pc
+    python3 mac/goggles_link_bridge_mac.py --list-displays        # see avfoundation device indices
 """
 import argparse
 import hashlib
@@ -72,9 +78,10 @@ def swift_helper_path(source_path):
 
 
 def build_swift_helper(source_path):
-    """Compile goggles_bridge/mac_capture.swift (vendored alongside this script, unmodified --
-    see THIRD_PARTY.md) with Apple's Swift compiler unless this exact source is already built.
-    This is the upstream project's *proven* macOS 12.3+ capture+encode path (ScreenCaptureKit ->
+    """Compile mac/mac_capture.swift (alongside this script; a MODIFIED copy of goggles-bridge's
+    goggles_bridge/mac_capture.swift, see its header and THIRD_PARTY.md) with Apple's Swift compiler
+    unless this exact source is already built. The binary (mac/mac-capture-<hash>) is git-ignored.
+    Upstream's unmodified helper is that project's macOS 12.3+ capture+encode path (ScreenCaptureKit ->
     VideoToolbox with EnableLowLatencyRateControl): PROTOCOL.md documents it as the one that
     actually displayed video on a real Goggles 2, and avfoundation/ffmpeg as the fallback for
     older macOS only. ffmpeg's h264_videotoolbox wrapper does not expose that low-latency rate-
@@ -89,7 +96,7 @@ def build_swift_helper(source_path):
                              capture_output=True, text=True)
     if result.returncode != 0:
         partial.unlink(missing_ok=True)
-        raise RuntimeError('No se pudo compilar goggles_bridge/mac_capture.swift (xcrun swiftc):\n' +
+        raise RuntimeError('Could not compile mac_capture.swift (xcrun swiftc):\n' +
                             result.stderr.strip())
     partial.replace(path)
     path.chmod(0o755)
@@ -308,8 +315,8 @@ class SeqCounter:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--orchestrator', help='path to sgl_src/orchestrator')
-    ap.add_argument('--eyepiece', help='path to sgl_src/eyepiece-pc (for annexb.py)')
+    ap.add_argument('--orchestrator', help="path to this repo's orchestrator/ (default: ../orchestrator next to mac/)")
+    ap.add_argument('--eyepiece', help="path to this repo's eyepiece-pc/ for annexb.py (default: ../eyepiece-pc)")
     ap.add_argument('--ffmpeg', default='ffmpeg')
     ap.add_argument('--display', type=int, default=0, help='screen index (0 = main; see --list-displays '
                      'for the avfoundation numbering, which --capture screencapturekit also follows)')
@@ -318,14 +325,15 @@ def main():
                      help='screencapturekit only: capture callback ceiling (default 240, upstream default)')
     ap.add_argument('--bitrate-mbps', type=float, default=12.0)
     ap.add_argument('--keyframe-seconds', type=int, default=60, choices=(1, 3, 5, 10, 20, 60),
-                     help='3 (default) matches the upstream-tested value; PROTOCOL.md notes a brief '
-                          'brightness pulse at each keyframe')
+                     help='60 (default): the value the author ran live on an Integra (a brief brightness '
+                          'pulse at each keyframe, about once a minute); 3 is the upstream-tested value')
     ap.add_argument('--capture', choices=('screencapturekit', 'sck-x264', 'avfoundation', 'testsrc'),
                      default='sck-x264',
-                     help='screencapturekit (default): the native Swift/ScreenCaptureKit+VideoToolbox '
-                          'helper vendored from Ammaar-Alam/goggles-bridge, documented as the path that '
-                          'actually displayed video on a real Goggles 2 (needs macOS 12.3+ and Xcode '
-                          'command line tools for xcrun swiftc). avfoundation: the ffmpeg fallback used '
+                     help='sck-x264 (default): raw NV12 from the ScreenCaptureKit Swift helper into ffmpeg '
+                          'libx264 with a hard VBV cap, the path the author ran live on an Integra. '
+                          'screencapturekit: the same Swift helper (a modified copy of the one in '
+                          'Ammaar-Alam/goggles-bridge) encoding with VideoToolbox. Both need macOS 12.3+ and '
+                          'the Xcode command line tools for xcrun swiftc. avfoundation: the ffmpeg fallback used '
                           'for older macOS -- kept here for comparison/debugging. testsrc: a synthetic '
                           'moving test pattern (libx264, no screen capture at all) -- isolates an '
                           'oversized/complex-content keyframe problem from a deeper protocol/firmware one.')
@@ -335,7 +343,8 @@ def main():
     ap.add_argument('--x264-threads', type=int, default=1, choices=(1, 2, 4),
                      help='sck-x264 only: >1 uses sliced threads (still zero-latency) to sustain higher fps')
     ap.add_argument('--intra-refresh', action='store_true',
-                     help='sck-x264 only: x264 periodic intra refresh instead of big keyframes (smoother, no pulse)')
+                     help='sck-x264 only, NOT recommended: x264 periodic intra refresh instead of big keyframes; '
+                          'on a real Goggles Integra it gave a black screen (author\'s test)')
     ap.add_argument('--encoder', choices=('libx264', 'h264_videotoolbox'), default='libx264',
                      help='avfoundation fallback only. libx264 hard-caps frame size via nal-hrd=cbr; '
                           'h264_videotoolbox (hardware) is faster but its keyframes can exceed the '
@@ -350,10 +359,12 @@ def main():
 
     here = Path(__file__).resolve().parent
     orchestrator = Path(args.orchestrator) if args.orchestrator else next(
-        (c for c in (here / 'orchestrator', here / 'sgl_src' / 'orchestrator') if (c / 'goggles_usb.py').exists()),
+        (c for c in (here.parent / 'orchestrator', here / 'orchestrator', here / 'sgl_src' / 'orchestrator')
+         if (c / 'goggles_usb.py').exists()),
         None)
     eyepiece = Path(args.eyepiece) if args.eyepiece else next(
-        (c for c in (here / 'eyepiece-pc', here / 'sgl_src' / 'eyepiece-pc') if (c / 'annexb.py').exists()), None)
+        (c for c in (here.parent / 'eyepiece-pc', here / 'eyepiece-pc', here / 'sgl_src' / 'eyepiece-pc')
+         if (c / 'annexb.py').exists()), None)
     if not orchestrator or not eyepiece:
         print('Pass --orchestrator and --eyepiece (paths into the cloned shramko-goggles-link repo).',
               file=sys.stderr)
@@ -361,14 +372,16 @@ def main():
 
     goggles_usb, bridge_goggles2, duml, annexb = find_modules(orchestrator, eyepiece)
 
-    print('Abriendo el dispositivo DJI (VID 0x2CA3 / PID 0x0020)...')
+    print(bridge_goggles2.EXPERIMENTAL_NOTICE)
+    print('  macOS port, unofficial and experimental: run live by its author on a Goggles Integra only.')
+    print('Opening the DJI device (VID 0x2CA3 / PID 0x0020)...')
     try:
         g = goggles_usb.Goggles.open()
     except goggles_usb.NotConnected as e:
-        print('No conectado: %s' % e)
+        print('Not connected: %s' % e)
         sys.exit(1)
     if not g.links:
-        print('Dispositivo DJI encontrado pero sin enlace USB que coincida con los puertos DUML esperados.')
+        print('DJI device found, but no USB link matches the expected DUML ports.')
         sys.exit(1)
     link = g.links[0]
     link.open()
@@ -381,17 +394,17 @@ def main():
     try:
         inner = LinkAdapter(link)
         guarded = bridge_goggles2.GuardedTransport(inner, on_event=on_event)
-        print('Pidiendo identidad (unico paquete DUML "identity", stage 1)...')
+        print('Asking for the identity (stage 1: the single DUML "identity" packet)...')
         identity = bridge_goggles2.probe_identity(guarded, bridge_goggles2.PROBE_SEQ)
         if identity is None or identity.code not in bridge_goggles2.MODELS:
-            print('Sin respuesta valida de Goggles 2 / Integra: %s' %
-                  (identity.text if identity else 'silencio'))
-            print('Abre en las gafas: More > DJI Virtual Flight, y reintenta.')
+            print('No valid answer from Goggles 2 / Integra: %s' %
+                  (identity.text if identity else 'silence'))
+            print('On the goggles, open More > DJI Virtual Flight and try again.')
             sys.exit(1)
-        print('Identidad: "%s" -> %s' % (identity.text, bridge_goggles2.MODELS[identity.code]))
+        print('Identity: "%s" -> %s' % (identity.text, bridge_goggles2.MODELS[identity.code]))
         guarded.open_stage2()
 
-        print('Enviando "simulator mode" (una vez)...')
+        print('Sending "simulator mode" (once)...')
         guarded.write(bridge_goggles2.build_packet('simulator mode', seq.next()))
 
         def heartbeat_loop():
@@ -422,11 +435,11 @@ def main():
                 try:
                     pkts = bridge_goggles2.parse_packets(data)
                 except Exception as e:  # noqa: BLE001 - still show the raw bytes if parsing itself fails
-                    print('[reader] %d bytes, no se pudieron parsear como DUML (%s): %s' %
+                    print('[reader] %d bytes, could not be parsed as DUML (%s): %s' %
                           (len(data), e, data[:64].hex()))
                     continue
                 if not pkts:
-                    print('[reader] %d bytes sin paquetes DUML reconocidos: %s' % (len(data), data[:64].hex()))
+                    print('[reader] %d bytes with no recognised DUML packets: %s' % (len(data), data[:64].hex()))
                     continue
                 for p in pkts:
                     print('[reader] cmd=%s sender=%s receiver=%s flags=0x%02x payload=%d bytes: %s' %
@@ -437,24 +450,24 @@ def main():
         rd = threading.Thread(target=reader_loop, daemon=True)
         rd.start()
 
-        print('Abre en las gafas: More > DJI Virtual Flight, si no lo has hecho ya.')
+        print('On the goggles, open More > DJI Virtual Flight if it is not open yet.')
         feeder = None
         if args.capture in ('screencapturekit', 'sck-x264'):
             source = Path(args.swift_source) if args.swift_source else next(
                 (c for c in (here / 'mac_capture.swift', here / 'sgl_src' / 'mac_capture.swift') if c.exists()),
                 None)
             if not source:
-                print('No encuentro mac_capture.swift (pasa --swift-source o ponlo junto al script).',
+                print('mac_capture.swift not found (pass --swift-source or put it next to this script).',
                       file=sys.stderr)
                 sys.exit(2)
-            print('Compilando (si hace falta) el helper Swift/ScreenCaptureKit...')
+            print('Compiling the Swift/ScreenCaptureKit helper (if needed)...')
             try:
                 helper = build_swift_helper(source)
             except RuntimeError as e:
                 print(str(e), file=sys.stderr)
                 sys.exit(1)
             if args.capture == 'sck-x264':
-                print('Lanzando captura ScreenCaptureKit (NV12 crudo) -> ffmpeg libx264 (VBV duro)...')
+                print('Starting ScreenCaptureKit capture (raw NV12) -> ffmpeg libx264 (hard VBV)...')
                 feeder = subprocess.Popen(
                     swift_capture_command(helper, args.display, args.fps, args.capture_fps or 240,
                                           args.bitrate_mbps, args.keyframe_seconds, args.h264_profile,
@@ -463,15 +476,15 @@ def main():
                 cmd = rawpipe_x264_command(args.ffmpeg, args.fps, args.bitrate_mbps,
                                            args.keyframe_seconds, args.intra_refresh, args.x264_threads)
             else:
-                print('Lanzando el helper nativo (ScreenCaptureKit + VideoToolbox)...')
+                print('Starting the native helper (ScreenCaptureKit + VideoToolbox)...')
                 cmd = swift_capture_command(helper, args.display, args.fps, args.capture_fps or 240,
                                              args.bitrate_mbps, args.keyframe_seconds, args.h264_profile,
                                              not args.hide_cursor)
         elif args.capture == 'testsrc':
-            print('Lanzando ffmpeg (patron sintetico libavfilter, sin captura de pantalla)...')
+            print('Starting ffmpeg (synthetic libavfilter pattern, no screen capture)...')
             cmd = testsrc_command(args.ffmpeg, args.fps, args.bitrate_mbps)
         else:
-            print('Lanzando ffmpeg (avfoundation + %s)...' % args.encoder)
+            print('Starting ffmpeg (avfoundation + %s)...' % args.encoder)
             cmd = ffmpeg_command(args.ffmpeg, args.display, args.fps, args.bitrate_mbps, args.encoder)
         if feeder is not None:
             proc = subprocess.Popen(cmd, stdin=feeder.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -486,12 +499,12 @@ def main():
         try:
             while True:
                 if args.seconds and time.monotonic() - t0 >= args.seconds:
-                    print('Parado tras %.1f s (--seconds).' % args.seconds)
+                    print('Stopped after %.1f s (--seconds).' % args.seconds)
                     break
                 data = proc.stdout.read(65536)
                 if not data:
                     err = proc.stderr.read().decode('utf-8', 'replace')
-                    print('ffmpeg termino. stderr:\n%s' % err)
+                    print('ffmpeg ended. stderr:\n%s' % err)
                     break
                 for au in splitter.feed(data):
                     frags, chunk_id = video_fragments(bridge_goggles2, au, chunk_id)
@@ -500,10 +513,10 @@ def main():
                         guarded.write(packets)
                         frames_sent += 1
                     except bridge_goggles2.FrameTooLarge as e:
-                        print('El guard de tamano de frame paro el envio: %s' % e)
+                        print('The frame-size guard stopped the stream: %s' % e)
                         raise SystemExit(1)
         except KeyboardInterrupt:
-            print('\nCtrl+C. Parando.')
+            print('\nCtrl+C. Stopping.')
         finally:
             stop.set()
             if feeder is not None:
@@ -513,7 +526,7 @@ def main():
                 proc.wait(timeout=3)
             except subprocess.TimeoutExpired:
                 proc.kill()
-            print('Frames enviados: %d' % frames_sent)
+            print('Frames sent: %d' % frames_sent)
     finally:
         stop.set()
         link.close()
