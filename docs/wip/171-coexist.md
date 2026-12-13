@@ -277,8 +277,29 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   tinkerglass is installed (T1 or doubt) and the shell is blind, or no `restore_stock_ui` after a zero-write
   TgRefused. (b) rest of C1/C2 not done (gate not in `deploy`). Minor: `B6n` missing from the design; UI_AFTER/UI_STATE
   count unreadable maps as "neither tree" (not doubt).
+- [x] Independent review of `f87cb7b..f43f97f` against rev 4 (read-only): SHIP. Every rule of section 3 has code and a
+  test (L, kill-server, T1 order, V, E, owner tinkerglass, C order with rule S/P and B9, terminal, return policy,
+  unwind, UI classes, uninstall owner tinkerglass). Without tinkerglass the path changes only by one read-only TG_STATE
+  per deploy/uninstall round, the `foreign` grep in UI_STATE, the adopt line, lock L on the PC, `--pause-analog`.
+  NEG OK: c2b vs `038d609` (12 failed), blind vs `5fa27ec` (7 of 12), uninstall vs `b0ccba9` (10 of 11), mac coexist vs
+  `8f68f70` (3 of 4). stage_check base `f87cb7b`: "3 failed, 5329 passed, 32 skipped"; the same 313+ files rerun with
+  -rf: "2 failed, 5330 passed, 32 skipped", both `test_gui_spec_lane_modules` (fail at `f87cb7b` too: not this lane);
+  the third was not reproduced in that rerun nor in the two partition runs (5bbcfd0 set 3059 passed; 164 extra
+  files 2292 passed): a flaky test, not named. Removed asserts flagged over `f87cb7b`: 3, all from the e3t merge
+  (test_gui_u161_integra:64, test_libusb0_device:124,126); over `5bbcfd0`: detect:388 (explained in C2b). Minor:
+  (1) `_tg_handover` sets `tg_refused` after `tgd stop` too (B4, B9), so the stop hook logs TG_REFUSED_STOP_LINE "this
+  run changed nothing" after a pause (dg3:1308, 2319); (2) the window answers no to P1 (wiring debt) and shows P1_no
+  "was left running" though nobody was asked (gui/stream.py:1001); (3) `AnalogLock._mkdir` lets FileNotFoundError or
+  PermissionError (TMP missing or read-only) out of `main()` on every PC (tg_coexist.py:442); (4) `_tg_ui_possible`
+  with `tg_installed` None and an empty TG_STATE answer under enforcing skips `start dji_glasses` with "Analog FPV is
+  installed" on goggles without it (dg3:1654). Not live-verified (G8 coexist checklist).
 
 ## Cost notes
+
+- Review of `f87cb7b..f43f97f`: about 45 turns, most of them waits. stage_check over `f87cb7b` takes 27 min (the e3t
+  merge adds 164 GUI/browser files) and names no failure, so naming 3 cost a 14-min partition run and a 27-min rerun.
+  A stage_check `-rf` (print failing names) and a lane note "review range = 5bbcfd0 set + the merge's extra set" would
+  have saved ~8 turns and 40 min.
 
 - C2b: about 25 turns. Most went to reading the launcher/window entry points (stream_rounds, main's finally, WindowHooks)
   and the existing deploy fakes; the 12-minute stage_check ran once in the background. A lane note "deploy fakes: only
