@@ -96,8 +96,9 @@ def test_home_and_the_contract_know_each_notice():
                                 ('encoder_stall', 'home.encoder_stall', 'home-pic-stall', ())):
         assert "%s: ['%s', '%s']" % (nid, el, key) in home and 'id="%s"' % el in home
         assert "'%s'" % nid in jsapi.EVENTS['notice'] and key in jsapi.EVENTS['notice']
-        for name, data in langs.items():
-            assert all(n in data[key] for n in names), (name, key)
+        assert all(n in langs['en.json'][key] for n in names), key
+        for name, data in langs.items():                           # a table may lack a key: the window shows English
+            assert key not in data or all(n in data[key] for n in names), (name, key)
     assert '.textContent = on ? ggl.t(' in home and 'innerHTML' not in home.split('const NOTES')[1].split('</script>')[0]
 
 
@@ -111,11 +112,15 @@ def test_a_new_session_starts_without_the_notices_of_the_last_one():
 
 # review-l3 round 2 n1: a low send rate can also be a weak card at a high resolution, so the sentence only says maybe
 MAYBE = {'en': 'may be using', 'fr': 'peut-être', 'hu': 'Lehet, hogy', 'pl': 'Możliwe, że', 'ru': 'Возможно,',
-         'tr': 'kullanıyor olabilir', 'uk': 'Можливо,', 'zh-Hans': '可能有'}
+         'tr': 'kullanıyor olabilir', 'uk': 'Можливо,', 'zh-Hans': '可能有',
+         # 1.7.1: registered before their files land (PRs #331, #340, #341, #345, #347, #348)
+         'id': 'mungkin', 'de': 'möglicherweise', 'it': 'potrebbe', 'pt-BR': 'pode estar', 'nl': 'mogelijk', 'cs': 'možná'}
 
 
 def test_the_game_load_sentence_does_not_say_for_certain_what_uses_the_card():
     langs = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in (ROOT / 'gui' / 'ui' / 'i18n').glob('*.json')}
-    assert set(langs) == set(MAYBE)
-    for name, data in langs.items():
-        assert MAYBE[name] in data['home.game_load'], (name, data['home.game_load'])
+    # a table may lack the key (the window then shows the English sentence); every table that has it is registered here
+    said = {name: data['home.game_load'] for name, data in langs.items() if 'home.game_load' in data}
+    assert 'en' in said and set(said) <= set(MAYBE), set(said) - set(MAYBE)
+    for name, text in said.items():
+        assert MAYBE[name] in text, (name, text)
