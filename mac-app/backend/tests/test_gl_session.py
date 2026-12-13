@@ -195,6 +195,7 @@ class ReachServiceMode(unittest.TestCase):
             gl_session.reach_service_mode(deps, FakeAdb(online_after=99), Recorder().emitter)
 
         self.assertIn('the Windows program has an experimental path', str(ctx.exception))
+        self.assertEqual(str(ctx.exception).count('Goggles Integra'), 1)     # review 3 m2: the model name once
 
     def test_goggles_that_refuse_service_mode_end_the_session(self):
         deps, _, _ = make_deps(open_results=[FakeGoggles(enable_ok=False)])

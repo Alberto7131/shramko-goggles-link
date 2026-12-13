@@ -112,9 +112,10 @@ def test_bridge_refusal_has_risk_virtual_flight_and_flag_variants(dev):
         return str(e.value)
     plain, flagged = refusal(False), refusal(True)
     for t in (plain, flagged):
-        assert sl.VIRTUAL_FLIGHT_LINE in t and 'experimental path for it' in t
+        assert sl.VIRTUAL_FLIGHT_LINE in t and t.endswith('Progress: ' + device_profiles.ROADMAP)
     assert 'at your own risk' in plain and 'Start Goggles 2 / Integra' in plain
-    assert 'unplug them, plug them in again' in flagged
+    assert plain.count('experimental path') == 1 and 'experimental path' not in flagged     # review 3 m2: said once
+    assert 'unplug them, plug them in again' in flagged and 'Windows did not list' not in flagged   # review 3 m1
     assert 'Start Goggles 2 / Integra' not in flagged and device_profiles.BRIDGE_FLAG not in flagged
     shared = sl.bridge_way_lines(False)
     assert shared in sl.not_goggles3_text('e3t-FAKE', 'zv901')       # one helper for both texts
@@ -124,3 +125,4 @@ def test_why_is_true_on_every_platform():
     for code in ('zv901', 'zv900'):
         why = device_profiles.PROFILES[code].why
         assert 'the Windows program has an experimental path' in why and why.endswith(device_profiles.ROADMAP)
+        assert 'Goggles' not in why          # review 3 m2: the Mac prints it after the model name

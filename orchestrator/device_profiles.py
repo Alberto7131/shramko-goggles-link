@@ -24,7 +24,8 @@ ROADMAP = 'https://github.com/AndriiShramko/shramko-goggles-link/discussions/18'
 #       'bridge'   = goggles-bridge style path, no service mode (not supported yet);
 #       'refused'  = nothing is sent beyond identification.
 # why: one calm line for the person (where to follow the work); service mode is never used on
-# any of these, whatever the text says.
+# any of these, whatever the text says. Readers print it after the model name (Mac: "... (DJI Goggles 2): <why>"),
+# so the bridge models' line does not repeat the name.
 # support: what the person is told, 'supported' | 'experimental' | 'no' (texts only; `supported` and `dispatch` above
 # gate the code paths and are not derived from it).
 Profile = namedtuple('Profile', 'code name path service_mode_allowed supported why support', defaults=('no',))
@@ -32,9 +33,9 @@ Profile = namedtuple('Profile', 'code name path service_mode_allowed supported w
 PROFILES = {
     'zv902': Profile('zv902', 'DJI Goggles 3', 'receiver', True, True, '', 'supported'),
     'zv901': Profile('zv901', 'DJI Goggles Integra', 'bridge', False, False,
-                     'Goggles Integra: the Windows program has an experimental path for it; progress: ' + ROADMAP, 'supported'),
+                     'the Windows program has an experimental path for it; progress: ' + ROADMAP, 'supported'),
     'zv900': Profile('zv900', 'DJI Goggles 2', 'bridge', False, False,
-                     'Goggles 2: the Windows program has an experimental path for it; progress: ' + ROADMAP, 'experimental'),
+                     'the Windows program has an experimental path for it; progress: ' + ROADMAP, 'experimental'),
     'zv300': Profile('zv300', 'DJI Goggles N3', 'refused', False, False,
                      'Goggles N3 is not supported; the research is here: ' + ISSUE_N3, 'no'),
 }

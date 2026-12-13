@@ -83,6 +83,18 @@ the Integra on USB, screenshot each, in the G8 report of the train.
   - minor: N3 payload carries 'found' (4th tuple item): Home hides "Looking for them...", DeviceWatch clears Goggles 2 marks only when not found (test_gui_integra_home len check edited). Static key home.plug_the_dji_goggles_3_into has no placeholders now (8 files + shell.html). No-op replace removed.
   - Deferred: the Goggles 2 line "DJI Goggles 2 connected (experimental)." and the unknown-DJI line: Goggles 2 shows BRIDGE_HINT, the text of the consent box (safety text, pinned by tests); not changed in this lane.
 - [x] 2c. Review-2 minors: `why` of zv901/zv900 true on every platform (+Mac reader test); refuse_service_mode bridge branch shares bridge_way_lines() with not_goggles3_text (risk clause + Virtual Flight); with BRIDGE_FLAG it says unplug/replug; gui_bridge_gate:46 restored
+- [x] 2d. Review-3 (HOLD, 2 major, 2 minor) fixed:
+  - M1: refuse_service_mode / not_goggles3_text take `bridge_run` (default False), never read sys.argv. New
+    `bridge_run_of(argv)` = main()'s old expression; main, bridge_path (not_goggles3_text) and stream_rounds use it on
+    the argv main() received (window: its options). reach_service_mode(adb, first, bridge_run=False) passes it on;
+    stream_rounds adds the kwarg only on a bridge run (`bridge_kw`), so the 15 test files that fake
+    reach_service_mode(adb, first=...) stay as they are.
+  - M2: hand-over ZV902 -> ZV901/ZV900 gets the bridge refusal (flagged, as main passes bridge_run True); test updated.
+  - m1: bridge_way_lines(True) "The goggles did not show up as Goggles 2 / Integra on USB this time: unplug them, plug
+    them in again and start again." m2: Windows bridge refusal ends with "Progress: <ROADMAP>"; `why` of zv900/zv901
+    has no model name (Mac prints it after the name; Mac test checks the name once).
+  - Red test of this lane fixed: test_web360_fixd6c_launcher_gates fake device_profiles had no `code`/`bridge_codes`
+    (red since a49e809, green on b5b3a90).
 - [ ] 3. Review `SHIP`
 
 ## Cost notes
@@ -90,3 +102,4 @@ the Integra on USB, screenshot each, in the G8 report of the train.
 - Stage 2: one failed i18n test needed scripts/sync_shell_i18n.py (inline table); say so in the stage plan to save a turn.
 - Review fixes: the neg_control against an old ref is trivial for a new test file; use --ref HEAD with the changed source files.
 - Review-2 fixes: one wrong slice (my script cut past not_goggles3_text); anchor on the next def, not a later one.
+- Review-3 fixes: most turns went to the reach_service_mode signature: an always-passed kwarg broke 53 tests in 15 files with old fakes; grep 'reach_service_mode.*lambda' in tests before threading a new argument saves a full run.
