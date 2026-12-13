@@ -5,6 +5,23 @@ nothing built or run.
 
 ## Status
 
+Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lead points of rev 3, C2 and the fixes):
+- Rule E stays as designed: with tinkerglass installed we never write enforcing; SELinux stays permissive until
+  power-off and text E2 says so. The release notes of 1.7.1 must say this case (lead writes them). Reason: harm to
+  goggles is zero either way, and enforcing under a tgd session someone else starts (the tinkerglass web tool does not
+  take lock L) can make tgd forget ANALOG (service.c:221-223, 275).
+- B0 while C1 lands alone: fine, C1 and C2 ship together in 1.7.1 anyway.
+- Text `P1_no` ("Analog FPV was left running, so the PC screen did not start. Nothing was changed on the goggles."): accepted.
+- 1.7.1 keeps its own `tgd stop`; the analog package v0.5.2 will bring verbs pause/resume, fields ours/session and a
+  `features` list in the channel (agreed with the analog lead 13.12); switching to them is 1.7.2, not this lane.
+- Train-171 now carries the e3t fix (reach_service_mode asks an e3t device for its model): merged into this lane
+  before the next stage; keep both behaviours.
+- Next stages, in this order: C1b part 2 together with C1f (gate in deploy, lock L in main(), the ~10 custom fakes
+  taught "no tinkerglass"); C1c; C1d (watchdog, new script hash); C1e (--uninstall); the round 2 major
+  (restore_stock_ui and the `foreign` class when the su shell cannot see u:r:dji_services:s0 under enforcing: decide
+  from markers we can read, never from an empty pidof); mac backend `gl_session._deploy` takes lock L or refuses B6n;
+  then C2b; then one review and one goggles-safety adversary on f87cb7b..HEAD.
+
 - [x] Design rev 3: section 6 closed with the analog lead's answers A1-A9; rules L (lock owner line), T5 (picture
   live), R (`tgd status` only with a live session), E (never enforcing while tinkerglass is installed), P (O4 radio
   after `tgd stop`), Return policy (no C+ in 1.7.1); section 7 Code plan (stages C1, C2); "Rev 3" section. Commit `742674d`.
