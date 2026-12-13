@@ -28,6 +28,7 @@ E3T = 'e3t-MASKEDSERIAL0001'
 OTHER = 'e3t-MASKEDSERIAL0002'
 TODAY = 'identified as a DJI Goggles 2 / Goggles Integra by its USB layout (its USB name does not say which)'
 CAREFUL = 'switched on by charging can show on USB like this'
+UNREAD = 'its USB name and layout do not say whether it is a Goggles 3 or a Goggles Integra'   # review e3t m1
 
 
 def field_nodes(bus=E3T, inst=ho.INST, port=ho.PORT, driver='libusb0_device', tags=('rndis', 'storage')):
@@ -119,7 +120,7 @@ def test_another_answer_is_refused_after_the_identity_request_only(rig, answer):
 def test_no_answer_is_todays_refusal_plus_the_careful_line(rig):
     rig.device = ho.Device(None)
     text = console(rig)
-    assert TODAY in text and CAREFUL in text and 'power button' in text
+    assert UNREAD in text and TODAY not in text and CAREFUL in text and 'power button' in text
     assert 'Nothing was sent' not in text and 'Only the identity request was sent' in text
     assert set(rig.device.got_kinds()) == {ho.ASK} and rig.handshakes == [] and rig.setups == []
 
@@ -130,7 +131,7 @@ def test_no_driver_bound_nothing_is_sent_and_no_driver_is_set_up(rig, answer):
     rig.nodes = field_nodes(driver='')
     rig.device = ho.Device(answer)
     text = console(rig)
-    assert TODAY in text and CAREFUL in text and 'Nothing was sent to them' in text
+    assert UNREAD in text and TODAY not in text and CAREFUL in text and 'Nothing was sent to them' in text
     assert rig.device.got_kinds() == [] and rig.usb0_calls == [] and rig.setups == []
 
 
@@ -146,7 +147,8 @@ def test_the_careful_line_says_can_and_todays_text_is_kept():
     line = getattr(sl, 'E3T_CHARGING_LINE', '')
     assert ' can show ' in line and ' is a Goggles 3' not in line
     today = sl.not_goggles3_text(E3T, None)
-    assert sl.not_goggles3_text(E3T, None, False, 'no driver') == today + '\n' + line
+    unread = sl.not_goggles3_text(E3T, None, False, 'no driver')
+    assert unread.endswith('\n' + line) and UNREAD in unread and today.splitlines()[0] not in unread
     assert sl.not_goggles3_text(E3T, 'zv901', False, 'no driver') == sl.not_goggles3_text(E3T, 'zv901')
 
 

@@ -62,7 +62,9 @@ class NotGoggles3(RuntimeError):
     (device_profiles.asks_model) when no usable driver is bound: its model could not be read, nothing was sent."""
 
     def __init__(self, bus_name, code, unread=None):
-        RuntimeError.__init__(self, 'DJI device %s is not a Goggles 3' % (bus_name or '2CA3:0020'))
+        name = bus_name or '2CA3:0020'
+        RuntimeError.__init__(self, 'DJI device %s: its model could not be read (%s)' % (name, unread) if unread else
+                              'DJI device %s is not a Goggles 3' % name)
         self.bus_name, self.code, self.unread = bus_name, code, unread
 
 
@@ -737,7 +739,7 @@ class Goggles:
             return dict(model=None, device_id=None, firmware=None, adb=True,
                         note='ADB already enabled (Android interface present)')
         last = dict(model=None, device_id=None, firmware=None, adb=False, note=None)
-        refused = None
+        refused, sent = None, False
         for link in self._each_open_link():
             try:
                 self._drain(link)
@@ -746,6 +748,7 @@ class Goggles:
                     if code:
                         refused = self._refused(link, code)
                     continue
+                sent = True          # 1.7.1 review e3t M1: the result says the Goggles 3 handshake went out
                 blob = self._handshake(link, plan)
             except (UsbGone, UsbTimeout):
                 continue
@@ -758,6 +761,8 @@ class Goggles:
                     return last
         if refused and not last.get('handshake_ok'):
             return refused
+        if sent:
+            last['handshake_sent'] = True
         return last
 
     def enable(self, log=print):

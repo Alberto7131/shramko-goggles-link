@@ -103,6 +103,14 @@ the Integra on USB, screenshot each, in the G8 report of the train.
     'no answer' text "Only the identity request was sent" (false: handshake went out; red test
     tests/test_e3t_goggles3_review.py); window part not done (Home still "Integra connected"); first line of the e3t
     refusal still says "identified as Goggles 2 / Integra by its USB layout"; --selfcheck still prints e3t as "not Goggles 3".
+  - [x] 4a. Review e3t fixes, console (base of the fix 205f508): M1 detect() returns `handshake_sent`; an asked e3t
+    with ZV902 + no usable handshake gets `not_goggles3_text(..., 'no handshake')` ("answered ... as a DJI Goggles 3
+    (ZV902). The Goggles 3 handshake was sent next ..."), log "answered ZV902; no usable answer to the Goggles 3
+    handshake"; refused, not the silent wait (the reviewer's test pins one handshake). m1 unread first line "its USB name
+    and layout do not say whether it is a Goggles 3 or a Goggles Integra", with the flag no "did not show up as
+    Goggles 2 / Integra". m2 --selfcheck: asks_model -> "model unknown (identity request only)", not refused.
+    Adversary: `if not hand_over.accept(dev): raise Fatal`. Tests tests/test_e3t_goggles3_fix.py (+ review test green);
+    NEG OK against 205f508 (8 failed on old code); 51 test files that grep the changed names + mac gl_session: 863 passed.
 
 ## e3t Goggles 3
 
