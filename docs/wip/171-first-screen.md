@@ -116,7 +116,11 @@ the Integra on USB, screenshot each, in the G8 report of the train.
     row; keys py.home.e3t, py.home.e3t_nodriver in 8 locales + scripts/sync_shell_i18n.py (venv313 python: the system
     python is too old for it). Fixture: tests/test_gui_u161_integra.py `_home` and the ready-line test also fake
     winpnp.usb_nodes (Home counts DJI devices for the e3t); its Integra row/device asserts now E3T_MODEL / E3T_DEVICE.
-    Tests tests/test_e3t_window.py, NEG OK against eb23ce6 (12 failed on old code).
+    Tests tests/test_e3t_window.py, NEG OK against eb23ce6 (12 failed on old code). 59 test files that grep the
+    changed GUI names (goggles_on_usb, device_rows, *_MODEL/_DEVICE, listing_payload, i18n, shell.html, list_goggles):
+    1435 passed, 2 skipped. All review findings of 22e09bd..94a2625 fixed (2 major, 2 minor, adversary guard).
+    For the lead: on WinUSB the e3t has no 'bridge' path, so the 360 tab may start the Goggles 3 360 session on what
+    may be an Integra (the console path asks first and refuses it, safe; UX not checked). Next: step 3, review.
 
 ## e3t Goggles 3
 
@@ -167,4 +171,5 @@ check G-e3t: Goggles 3 switched on by charging, cable in, run the console once.
 - Review-2 fixes: one wrong slice (my script cut past not_goggles3_text); anchor on the next def, not a later one.
 - Review-3 fixes: most turns went to the reach_service_mode signature: an always-passed kwarg broke 53 tests in 15 files with old fakes; grep 'reach_service_mode.*lambda' in tests before threading a new argument saves a full run.
 - e3t Goggles 3: most turns went to reading the decision path across 5 files and a 3.5-minute run that found the window tests fake only `list_goggles` (real-bus guard); an agent-map line "GUI tests fake winpnp.list_goggles only: a new winpnp call in gui/home needs fixture updates" and splitting console and window into two stages would save ~8 turns.
+- Review e3t fixes: cheap because the window patch and the locale script were kept in the scratchpad; most turns went to the reviewer's test pinning one handshake (it decided refuse-with-own-text over the silent wait) and the system python failing sync_shell_i18n.py (needs venv313; say so in the stage plan).
 - Review e3t: most turns went to tracing Goggles.open -> detect -> _classify -> reach_service_mode across 3 files; an agent-map line "what goes on USB per verdict (asked / handed / zv902)" with file:line would save ~3 turns.
