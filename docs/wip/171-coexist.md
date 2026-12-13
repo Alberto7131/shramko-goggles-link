@@ -308,8 +308,38 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   files (session by live tgd + UI maps, T5b age, marker boot_id), lock L order in main() and re-entry. Not live-verified.
   stage_check (base `5bbcfd0`, bridge = release-168's upstream): "pytest on the touched files (exit 0): 3060 passed, 24
   skipped, 2 xfailed"; flagged only OUTSIDE and detect:388 (explained in C2b); skip reasons not printed, count = C2b's.
+- [x] Fix stage after the review and the adversary final (base `0c826b0` = NEG ref; commit: see git log, `final fix`).
+  Major fixed (charger boot): `TG_STATE` also reads `tc.BOOTMODE_PATH` (/sys/devices/platform/soc/soc:bootmode/bootmode,
+  `cat`, read-only, no new adb command); `parse_tg_state` -> `st['bootmode']` (None when not read; not a doubt item).
+  `coexist_gate` (deploy and --uninstall, before `take_guard` and any write, with or without tinkerglass) refuses a
+  value other than `0`: TgRefused `B11` (`B11_u` for --uninstall; terminal -> Fatal, mac backend too), sets
+  `tg_refused` + `charger_boot`, so the stop hook sends nothing and logs `BOOT_REFUSED_STOP_LINE`. Not read (older
+  firmware, or an answer without the line, as every existing fake gives): today's path, no log line: lead decides (tgd
+  itself refuses an unreadable boot mode, boot.c:98-100). Strict xfail dropped on
+  `test_charger_boot_goggles3_gets_no_write` (passes). G-e3t may run again only after this lands (not live-verified).
+  Minors fixed: (1)=(adversary 2) stop line after `tgd stop` + B4/B9 is `TG_PAUSED_STOP_LINE` (DONE_TG_PAUSED +
+  TG_PAUSED_TAIL), still nothing sent; strict xfail dropped on `test_stop_after_pause_and_b9_never_says_changed_nothing`;
+  (2) window: `WindowHooks.ask_pause.no_dialog = True` -> handover refuses `P1_win` (names `--cli --pause-analog`), the
+  console's real "no" stays `P1_no`; the c2b pin `ask_pause(...) is False` kept; P1 dialog stays wiring debt (UI stage);
+  (3) `AnalogLock._mkdir` turns any other OSError into TgRefused `B6t` (Fatal in main(), no adb); (4) `TG_UI_UNKNOWN`
+  is neutral now, `_tg_ui_possible` returns it + `TG_UI_INSTALLED` only when the read shows T1 installed, else
+  `TG_UI_UNCHECKED` (the blind test's `TG_UI_UNKNOWN in line` assert kept); (5) `restore_enforcing` under a kept
+  rule-E write with `tg_installed` False logs `E2_KEPT` ("made it permissive in an earlier run while Analog FPV was
+  installed"), not E2. Also: F811 noqa on the adversary file's `clock` fixture parameter (ruff failed on it at `0c826b0`).
+  Not fixed, for the lead: UI_AFTER/UI_STATE `grep` exit 2 (unreadable maps) still reads as "neither tree" (UI_STATE is
+  pinned by the 1.5.0 golden of test_fix_tmp_order; a change there needs the golden map); the B11 text when the boot
+  mode cannot be read (see above). Checked, no change: the adopt line "Analog FPV is installed" (dg3 ~840) runs only
+  when `selinux_wrote` is False, so there `_rule_e()` is True only from `tg_installed`. Tests `tests/test_tg_coexist_final_fix.py` (10) + adversary final (3): NEG OK against `0c826b0`
+  (11 failed, 2 controls passed there). stage_check (base `5bbcfd0`, bridge = release-168's upstream): "pytest on the
+  touched files (exit 0): 3082 passed, 24 skipped" (0 xfailed: both adversary xfails pass); flagged only OUTSIDE and
+  detect:388 (explained in C2b); skip count = C2b's. Not live-verified (G8: charger boot refusal on G-e3t, P1_win in the
+  window, E1 path).
 
 ## Cost notes
+
+- Final fix stage: about 25 turns; most went to text collisions (a neutral text that still contained the word the test
+  bans, an existing assert that pinned the old wording) and to the long stage_check; a lane list of the asserts that
+  pin each user text (test:line) would have saved ~4 turns.
 
 - Adversary final: most turns went to reading the 1900-line lane Status and diff; a 20-line "what changed per file"
   digest at the top of Status would have saved ~5 reads.

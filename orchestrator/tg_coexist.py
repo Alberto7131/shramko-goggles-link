@@ -27,6 +27,9 @@ TGD = TG_ROOT + '/current/bin/tgd'
 TG_DATA = '/data/tinkerglass'
 MARKER = '/data/local/tmp/natartos_tg_paused'     # written by stage C2 only (rule S); read here
 WD_SCRIPT = '/data/local/tmp/natartos_watchdog.sh'
+# adversary final 1 (major): the boot mode, as tinkerglass reads it (tg_contract.h:17, normal = "0", boot.c:95-105); a
+# charger boot (1) never gets a write from this program (dg3 coexist_gate, deploy and --uninstall)
+BOOTMODE_PATH = '/sys/devices/platform/soc/soc:bootmode/bootmode'
 EARLY_S = 180.0         # B2b: uptime below this is early in a boot
 FRESH_S = 6.0           # T5b: state=viewing at most this old (tinkerglass' STALE_MS, written every 3 s)
 DUE_UI_S = 10.0         # analog due: T3's UI younger than this (the resume runs ~5 s after a UI start)
@@ -68,6 +71,7 @@ TG_STATE = ' '.join((
     '*sh/data/local/tmp/natartos_watchdo[g].s[h]|*sh?/data/local/tmp/natartos_watchdo[g].s[h]) echo wd=$p;;',
     'esac; done; echo wd_check=done;',
     f'echo "wd_sha=$(sha256sum {WD_SCRIPT} 2>/dev/null | cut -d " " -f 1)";',
+    f'echo "bootmode=$(cat {BOOTMODE_PATH} 2>/dev/null)";',
     'echo tg_check=done',
 ))
 
@@ -117,6 +121,17 @@ TEXTS = {
     'P1': ("These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' menu until "
            'you switch the goggles off and on. Continue?'),
     'P1_no': 'Analog FPV was left running, so the PC screen did not start. ' + SAME,
+    # review minor 2: the window has no P1 dialog yet (wiring debt, UI stage); its "no" was nobody's answer
+    'P1_win': ('These goggles have Analog FPV (Permanent). The window cannot pause it yet, so the PC screen did not '
+               'start. To pause it until the next power-on, run Shramko Goggles Link with --cli --pause-analog. ' + SAME),
+    # adversary final 1: boot mode not 0 (a charger boot), read before any write; terminal like every refusal here
+    'B11': ('These goggles were switched on by charging, not with the power button, so the PC screen did not start. '
+            'Switch them off, then on with the power button, and start again. ' + SAME),
+    'B11_u': ('These goggles were switched on by charging, not with the power button, so the receiver files were not '
+              'removed. Switch them off, then on with the power button, and start again. ' + SAME),
+    # review minor 3: lock L's folder cannot be made (TMP or TEMP missing or read-only); no adb command was sent
+    'B6t': ("This program could not create its lock in the PC's temporary folder (TMP or TEMP), so it did not start. "
+            'Check that the folder exists and can be written, then start again. ' + SAME),
     'B5': 'These goggles have Analog FPV (Permanent). Add --pause-analog to pause it until the next power-on.',
     'B9': ("The goggles' own screen did not come back after Analog FPV paused, so the PC screen did not start. Switch "
            'the goggles off and on.'),
@@ -126,7 +141,7 @@ TEXTS = {
            'you fly.'),
 }
 REFUSALS = ('B0', 'B1', 'B1_on', 'B1_o4', 'B2', 'B2b', 'B3', 'B4', 'B5', 'B6', 'B6a', 'B6g', 'B6n', 'B7', 'B7b', 'B8',
-            'B9', 'B10', 'P1_no')
+            'B9', 'B10', 'B11', 'B6t', 'P1_no', 'P1_win')
 _SAME_RE = re.compile(r'\s*Nothing was changed(?: on the goggles)?\.')
 
 
@@ -200,6 +215,7 @@ def parse_tg_state(text):
     st['sel'] = _sel(kv.get('sel'), kv.get('enf'))
     st['props'] = {k: kv.get(k, '') for k in ('p_boot', 'p_tg', 'p_ui', 'p_sdrs')}
     st['marker'] = kv.get('marker', '')
+    st['bootmode'] = kv.get('bootmode') or None     # None: not read (older firmware, or an answer without the line)
     st['locks'] = {int(m.group(1)) for m in map(_FLOCK.search, (ln + ' ' for ln in lists['lock'])) if m}
     st['locks_readable'] = kv.get('locks_rc') == '0'
     for k in ('slock_ino', 'vendor_ino', 'svlock_ino'):
@@ -442,6 +458,8 @@ class AnalogLock:
             os.mkdir(self.path)
         except FileExistsError:
             return False
+        except OSError:         # review minor 3: TMP missing or read-only; a refusal, never an error out of main()
+            raise TgRefused('B6t') from None
         try:
             (self.path / 'owner').write_text(self.owner_line(version) + '\n', encoding='utf-8')
         except OSError:
@@ -593,8 +611,8 @@ def handover(adb, st, log=print, ask=None, session=None, on_pause=None):
     _set_paused(session, on_pause, False)       # decision C: no marker for this boot_id, nothing of ours paused it
     if ask is None:
         raise TgRefused('B5')
-    if not ask(TEXTS['P1']):
-        raise TgRefused('P1_no')
+    if not ask(TEXTS['P1']):     # a hook without a dialog (the window until the UI stage) says so, not P1_no
+        raise TgRefused('P1_win' if getattr(ask, 'no_dialog', False) else 'P1_no')
     cmd = tg_stop_cmd(st)
     if cmd is None:
         raise TgRefused('B3')

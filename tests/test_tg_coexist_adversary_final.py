@@ -1,5 +1,5 @@
-"""171 coexist: goggles-safety adversary on f87cb7b..1a23dbe (C1 + C2 + the train-171 e3t merge). Each strict xfail
-below fails on that code (run with --runxfail to see it); the fix drops the marker. No device is touched.
+"""171 coexist: goggles-safety adversary on f87cb7b..1a23dbe (C1 + C2 + the train-171 e3t merge). Each test of 1-2
+failed on that code (strict xfails until the fix stage after review, which dropped the markers). No device is touched.
 
 1. (major) The e3t merge sends a Goggles 3 switched on by charging (bootmode 1, the field finding of 13.12; it shows
    as e3t-<serial>) on to the Goggles 3 path once it answers ZV902. Nothing on that path reads the boot mode, so deploy
@@ -63,8 +63,6 @@ def test_normal_boot_control_goes_on_with_todays_writes():
     assert any(re.search(r'busybox devmem 0x\S+ 8 0x00', c) for c in adb.calls)
 
 
-@pytest.mark.xfail(strict=True, reason='adversary final 1 (major): no boot-mode read; a charger-boot Goggles 3 from '
-                                       'the e3t path gets the SELinux write, the remount and inject.sh')
 def test_charger_boot_goggles3_gets_no_write():
     adb = BootUnit('1')
     lines = []
@@ -74,9 +72,7 @@ def test_charger_boot_goggles3_gets_no_write():
     assert any(BOOTMODE in c for c in adb.calls)            # the refusal comes from the read, not from chance
 
 
-@pytest.mark.xfail(strict=True, reason="adversary final 2 (minor): after `tgd stop` + B9 the stop hook says 'this run "
-                                       "changed nothing on the goggles'")
-def test_stop_after_pause_and_b9_never_says_changed_nothing(clock):
+def test_stop_after_pause_and_b9_never_says_changed_nothing(clock):  # noqa: F811 - clock: the fixture
     adb = CGoggles(LIVE_C, after=OWNER, ui=TG_UI, clock=clock)
     with pytest.raises(tc.TgRefused) as e:
         dg.deploy(adb, log=lambda s: None, ask=yes([]))

@@ -62,7 +62,7 @@ SESSION = {'selinux_addr': None, 'selinux_wrote': False, 'blocked': False, 'rece
            'wd_cgroup': None,   # 'outside'/'inside'/'unknown': the watchdog's cpuacct group, last read (D7)
            'wd_cgroup_warned': False}   # an 'inside' was seen and warned in this process: no wait, no warning again
 RUN_FLAGS = {'unrestorable': False, 'tg_installed': None, 'selinux_owner': None, 'tg_paused': False,
-             'radio_not_back': False, 'owner_log': None, 'tg_refused': False}
+             'radio_not_back': False, 'owner_log': None, 'tg_refused': False, 'charger_boot': None}
 # 171 coexist rule E (C1c): SESSION['selinux_kept'] (per process, like 'selinux_wrote') is True when this process's own
 # permissive write was made while tinkerglass read installed: it is never undone, by this run or a later one (_rule_e).
 
@@ -1262,14 +1262,23 @@ def coexist_gate(adb, log=print, wd_sha=None, kind='deploy', ask=None):
         raise RuntimeError(TG_NO_ANSWER)
     SESSION['tg_installed'] = st['installed'] is not False      # doubt counts as installed (rule E)
     SESSION['selinux_owner'] = None
-    if st['installed'] is False:
-        return 'today'
     paused = bool(SESSION.get('tg_paused'))     # this run sent `tgd stop`: no refusal says "Nothing was changed"
 
     def refuse(code):
         if not paused:      # round 2 major (a): zero writes in this run, so its stop hook sends nothing (stop_receiver)
             SESSION['tg_refused'] = True
         return tg_coexist.refusal(code, paused)
+    # adversary final 1 (major): a charger boot (bootmode not '0'; the e3t path can reach here) gets no write and no
+    # stop-hook `start dji_glasses`, with or without tinkerglass. Not read (older firmware): today's path (lead decides).
+    if st.get('bootmode') is not None and st['bootmode'] != '0':
+        log('      boot mode %s: not a normal power-on (switched on by charging); nothing is written' % st['bootmode'])
+        e = refuse('B11')
+        SESSION['charger_boot'] = st['bootmode']        # the stop hook's line names the charger boot, not Analog FPV
+        if kind == 'uninstall':
+            e = tg_coexist.TgRefused('B11', tg_coexist.TEXTS['B11_u'] if not paused else e.text)
+        raise e
+    if st['installed'] is False:
+        return 'today'
     if not tg_coexist.LOCK.held:            # a caller without main()'s lock L (mac backend; Windows until C1f)
         log('      tinkerglass found; this run holds no analog lock: B6n')
         e = refuse('B6n')
@@ -1647,12 +1656,16 @@ def _blind_verdict(adb, log, warn):
 
 # Round 2 major (a): tinkerglass' UI runs in u:r:dji_services:s0 (tg boot.rc:11-12), which the PC's su shell cannot see
 # under enforcing, so 'foreign' never shows there. Before a `start dji_glasses` the markers decide (_tg_ui_possible).
-TG_UI_UNKNOWN = ("Analog FPV (tinkerglass) is installed and the goggles' protection is on, so this PC cannot see which "
-                 "screen program runs; it did not start the goggles' own one beside a possible Analog FPV screen.")
+TG_UI_UNKNOWN = ("This PC cannot see which screen program runs on the goggles (their protection is on), so it did not "
+                 "start the goggles' own one beside a possible Analog FPV (tinkerglass) screen.")
+# review minor 4: the reason follows; "installed" only when the read shows T1 installed
+TG_UI_INSTALLED = ' Analog FPV is installed on them.'
+TG_UI_UNCHECKED = ' Whether Analog FPV is on them could not be checked.'
 
 
 def _tg_ui_possible(adb, log, ours_seen):
-    """True when a tinkerglass UI may run beside a `start dji_glasses`. This run read no tinkerglass, or the shell
+    """The RECOVERY text (truthy) when a tinkerglass UI may run beside a `start dji_glasses`: TG_UI_UNKNOWN, then
+    TG_UI_INSTALLED only when the read shows T1 installed, else TG_UI_UNCHECKED. This run read no tinkerglass, or the shell
     sees (permissive: 'foreign' shows it): False, today's commands. Blind with tinkerglass installed or not known: one
     read-only TG_STATE, then tg_coexist.tg_ui_doubt decides from the markers the su shell can read."""
     if SESSION.get('tg_installed') is False or not _shell_blind(adb):
@@ -1661,10 +1674,13 @@ def _tg_ui_possible(adb, log, ours_seen):
         out = adb.shell(tg_coexist.TG_STATE, timeout=30)
     except Exception:  # noqa: BLE001 - no answer is doubt
         out = ''
-    why = tg_coexist.tg_ui_doubt(tg_coexist.parse_tg_state(out if isinstance(out, str) else ''), ours_seen)
+    st = tg_coexist.parse_tg_state(out if isinstance(out, str) else '')
+    why = tg_coexist.tg_ui_doubt(st, ours_seen)
     if why:
         log("      the PC cannot see the goggles' processes (enforcing) and " + why)
-    return bool(why)
+    if not why:
+        return ''
+    return TG_UI_UNKNOWN + (TG_UI_INSTALLED if st['installed'] is True else TG_UI_UNCHECKED)    # RECOVERY text
 
 
 def restore_stock_ui(adb, log=print, warn=None):
@@ -1699,8 +1715,9 @@ def restore_stock_ui(adb, log=print, warn=None):
             log("      Analog FPV's dji_glasses runs on the goggles (nothing of ours loaded); no start")
             return not st['ours'] and not st['loop']
         if st['svc'] != 'running':
-            if _tg_ui_possible(adb, log, ours_seen):
-                _recovery(log, warn, TG_UI_UNKNOWN)
+            why = _tg_ui_possible(adb, log, ours_seen)
+            if why:
+                _recovery(log, warn, why)
                 return False
             adb.shell('start dji_glasses')
         for _ in range(10):
@@ -1722,6 +1739,10 @@ def restore_stock_ui(adb, log=print, warn=None):
 
 class UninstallFailed(SystemExit):
     """--uninstall finished its commands but `ls` still shows some of our files."""
+
+
+E2_KEPT = ('SELinux stays permissive until you switch the goggles off and on: this program made it permissive in an '
+           'earlier run while Analog FPV was installed, and it does not switch it back.')
 
 
 def restore_enforcing(adb, log=print, warn=None):
@@ -1753,8 +1774,9 @@ def restore_enforcing(adb, log=print, warn=None):
         return False
     if _rule_e():
         # 171 coexist rule E: tinkerglass is installed, so SELinux stays permissive until power-off (text E2); no
-        # read, no write, no wait, no RECOVERY
-        log('      ' + tg_coexist.TEXTS['E2'])
+        # read, no write, no wait, no RECOVERY. Adversary final minor: a later run that read no tinkerglass keeps only
+        # this process's earlier rule-E write (selinux_kept), so its line never says "Analog FPV is installed"
+        log('      ' + (tg_coexist.TEXTS['E2'] if SESSION.get('tg_installed') is not False else E2_KEPT))
         return False
     word = _devmem_read(adb, addr, 32)
     if word == SELINUX_ENFORCING:
@@ -2318,6 +2340,10 @@ def stop_by_watchdog(adb, log=print, wait_s=WD_FINISH_S):
 
 TG_REFUSED_STOP_LINE = ('      the PC screen did not start because of Analog FPV, and this run changed nothing on the '
                         'goggles, so the stop sends nothing to them')
+BOOT_REFUSED_STOP_LINE = ('      the PC screen did not start: the goggles were switched on by charging, and this run '
+                          'changed nothing on them, so the stop sends nothing to them')
+TG_PAUSED_STOP_LINE = ('      the PC screen did not start; %s (%s), so the stop sends nothing more to them'
+                       % (DONE_TG_PAUSED, TG_PAUSED_TAIL))
 
 
 def stop_receiver(adb, log=print, restore_selinux=True, warn=None, stays_on=True):
@@ -2334,8 +2360,10 @@ def stop_receiver(adb, log=print, restore_selinux=True, warn=None, stays_on=True
     finished = 'left'
     if SESSION.get('tg_refused') and not SESSION.get('receiver_started'):
         # round 2 major (a): this run's coexist gate refused before any write; an earlier run's flags ('selinux_wrote'
-        # survives new_run) must not send a stop request, a kill or `start dji_glasses` beside tinkerglass' UI
-        log(TG_REFUSED_STOP_LINE)
+        # survives new_run) must not send a stop request, a kill or `start dji_glasses` beside tinkerglass' UI.
+        # Review minor 1: after this run's `tgd stop` (B4, B9) the line never says "changed nothing"
+        log(TG_PAUSED_STOP_LINE if SESSION.get('tg_paused') else
+            BOOT_REFUSED_STOP_LINE if SESSION.get('charger_boot') else TG_REFUSED_STOP_LINE)
         return finished
     try:
         model_gate(adb)

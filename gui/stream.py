@@ -1004,6 +1004,9 @@ class WindowHooks:
         writes and `tgd stop` is never sent from a window session."""
         self.core._log('window answer to P1 %r: no (no P1 dialog in this version)' % (str(prompt)[:80],))
         return False
+    # review minor 2: nobody was asked, so the refusal is P1_win (the window cannot pause it yet; --cli --pause-analog),
+    # not P1_no ("was left running"); tg_coexist.handover reads this mark
+    ask_pause.no_dialog = True
 
 
 class LauncherCore:
