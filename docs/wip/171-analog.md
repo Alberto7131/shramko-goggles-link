@@ -542,6 +542,13 @@ Lead decisions after wave 2b (13.12 evening; read first):
     control: neg_control --ref b5b3a90 (1.7.0 community.py, shell.html, en.json): NEG OK, 9 failed 5 passed. ruff
     clean. stage_check: 12 files, 293 passed; FLAGGED for the 32 removed asserts (explained here) and 3 files outside
     the lane: the two fakes (Request to the lead: list them with the two test files) and test_analog_package.py.
+- [ ] 6c-2. 7 locales (base 595db4e, after 20fe66e): every missing en.json key (185: analog.* + py.stream.analog_*)
+  translated, py.home.e3t* proofread; each file written by a load-merge-dump script (en.json key order, indent 1,
+  ensure_ascii False), so the old keys that were out of en order moved (no text change besides e3t).
+  - [x] fr, pl, uk (uk e3t: informal imperative like the rest of uk, «Старт» quoted). stage_check: 22 files, 547
+    passed, exit 0; FLAGGED: the 3 locale files are outside the lane list (Request to the lead: list
+    `gui/ui/i18n/*.json` for this lane) plus the 6c-1 items above. test_gui_i18n + test_e3t_window: 52 passed.
+  - [ ] ru, hu; [ ] tr, zh-Hans + the all-keys test
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
