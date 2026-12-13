@@ -542,7 +542,7 @@ Lead decisions after wave 2b (13.12 evening; read first):
     control: neg_control --ref b5b3a90 (1.7.0 community.py, shell.html, en.json): NEG OK, 9 failed 5 passed. ruff
     clean. stage_check: 12 files, 293 passed; FLAGGED for the 32 removed asserts (explained here) and 3 files outside
     the lane: the two fakes (Request to the lead: list them with the two test files) and test_analog_package.py.
-- [ ] 6c-2. 7 locales (base 595db4e, after 20fe66e): every missing en.json key (185: analog.* + py.stream.analog_*)
+- [x] 6c-2. 7 locales (base 595db4e, after 20fe66e): every missing en.json key (185: analog.* + py.stream.analog_*)
   translated, py.home.e3t* proofread; each file written by a load-merge-dump script (en.json key order, indent 1,
   ensure_ascii False), so the old keys that were out of en order moved (no text change besides e3t).
   - [x] fr, pl, uk (uk e3t: informal imperative like the rest of uk, «Старт» quoted). stage_check: 22 files, 547
@@ -551,7 +551,20 @@ Lead decisions after wave 2b (13.12 evening; read first):
   - [x] ru, hu (ru e3t: informal imperative, «Старт» quoted; hu e3t_nodriver: informal kapcsold/csatlakoztasd like
     the rest of hu, "semmit nem küldtünk neki"). stage_check: 23 files, 554 passed, exit 0; FLAGGED only for the
     locale files outside the lane list and the 6c-1 items. test_gui_i18n + test_e3t_window: 52 passed.
-  - [ ] tr, zh-Hans + the all-keys test
+  - [x] tr, zh-Hans + new tests/test_i18n_all_keys.py (every en.json key in all 8 files, non-empty, same
+    placeholders via gui.i18n.PLACEHOLDER; the folder holds exactly the 8 files; analog.* and py.stream.analog_*
+    longer than 20 chars are not English copied in, `analog.fw` exempt; a self-check that a missing key and a lost
+    placeholder fail). tr e3t: "Başlat önce gözlüğe modelini sorar", "gözlüğe hiçbir şey gönderilmedi"; zh e3t:
+    点击“开始”后, 没有向眼镜发送任何内容. fr, pl e3t read and kept. Terms: button names in each text are the same
+    locale's analog.btn.* values; Try/Keep named per locale (Essayer/Garder, Na próbę/Na stałe, Спробувати/Залишити,
+    Попробовать/Оставить, Kipróbálás/Megtartás, Deneme/Kalıcı, 试用/保留); `analog.help_prompt` translated too; the
+    'no coding' label, repo name, CONTRIBUTING.md, DCO, pull request kept. Checks: test_i18n_all_keys + test_gui_i18n
+    + test_e3t_window 69 passed; NEG OK vs 20fe66e (7 locale files swapped: 7 failed by assertion, 10 passed); ruff
+    clean. Last stage_check (`--trailer` given): 25 files, 588 passed, pytest exit 0, STAGE FLAGGED for: 7 locale
+    files outside the lane list (Request to the lead: list `gui/ui/i18n/*.json` and `tests/test_i18n_all_keys.py`
+    for this lane), and the 6c-1 items already explained above (test_analog_package.py, two .js fakes, 32 removed
+    old-door asserts). No trailer finding. Not verified: how the longer texts fit the panel width (no window run;
+    zh and hu are the longest), and a native speaker's read of the 7 locales (lead decides).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -596,3 +609,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
   the first run) and a probe outside the repo that needed `from conftest import *`; cheaper: a saved sweep list of
   `test_*.py` files in the lane file and a probe folder inside tests/ that the reviewer may use.
 - 13.12 stage 6c-1: most turns went into reading the two old-door test files and their JS fakes in full (465 + 168 lines) and the panel JS to build a fake api.analog; one stage_check run is ~95 s. Cheaper: a shared fake api.analog snapshot in tests/fixtures/analog for every Edge harness, and the old-door rewrite split from the safety points.
+- 13.12 stage 6c-2: most turns went into the 7 translation files (185 keys each, one Write per locale) and three ~100 s stage_check runs; a load-merge-dump script with key/placeholder checks made each merge one command. Cheaper: a list of each locale's button and term names (Start, Report a problem, PC screen, register) in the lane file, so a worker does not grep for them first.
