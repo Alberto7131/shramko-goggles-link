@@ -595,5 +595,16 @@
  "community.pilots_line": "Pracę tych osób pobrało {n}+ pilotów",
  "community.pilots_next": "Następny cel: {n} pilotów",
  "community.pilots_how": "Piloci, którzy pobrali program z naszej strony, każdy liczony raz, aktualizacja codziennie.",
- "community.pilots_as_of": "Stan na {day}."
+ "community.pilots_as_of": "Stan na {day}.",
+ "community.our_projects_for_dji_goggles": "Nasze projekty dla gogli DJI",
+ "community.status_released": "Dostępny",
+ "community.status_beta": "Beta",
+ "community.status_alpha": "Alpha",
+ "community.status_experimental": "Eksperymentalny",
+ "community.status_community": "Społecznościowy",
+ "community.status_in_development": "W trakcie tworzenia",
+ "community.status_research": "Badania",
+ "community.status_prototype": "Prototyp",
+ "community.status_not_supported": "Nieobsługiwany",
+ "community.status_open": "Otwarty"
 }

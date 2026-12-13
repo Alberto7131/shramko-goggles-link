@@ -595,5 +595,16 @@
  "community.pilots_line": "Bu kişilerin çalışması {n}+ pilot tarafından indirildi",
  "community.pilots_next": "Sonraki hedef: {n} pilot",
  "community.pilots_how": "Programı sitemizden indiren pilotlar, her biri bir kez sayılır, günlük güncellenir.",
- "community.pilots_as_of": "{day} itibarıyla."
+ "community.pilots_as_of": "{day} itibarıyla.",
+ "community.our_projects_for_dji_goggles": "DJI gözlükleri için projelerimiz",
+ "community.status_released": "Kullanılabilir",
+ "community.status_beta": "Beta",
+ "community.status_alpha": "Alfa",
+ "community.status_experimental": "Deneysel",
+ "community.status_community": "Topluluk",
+ "community.status_in_development": "Geliştiriliyor",
+ "community.status_research": "Araştırma",
+ "community.status_prototype": "Prototip",
+ "community.status_not_supported": "Desteklenmiyor",
+ "community.status_open": "Açık"
 }
