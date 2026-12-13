@@ -129,7 +129,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   `menu-cli/1` package built to this spec (stop by `stop.request`, final JSON line, exit codes 0/1/2/3). Stage 6 waits
   for the first-screen lane to merge into train-171 (both edit `en.json`). Analog lead answers to A8 (q1, q2, q6, q8)
   are needed before G8, not before code; the lead writes them here when they come.
-- [ ] 1. Verifier from #301 with RFC 8032 vectors
+- [x] 1. Verifier from #301 with RFC 8032 vectors (gui/_ed25519.py as in da742bb; tests/test_ed25519_verifier.py 5 pass; NEG OK vs b5b3a90)
 - [ ] 2. Channel module and its tests, NEG against #301
 - [ ] 3. Package handling and Startable rule
 - [ ] 4. Runner, journal, stop, restored rule, no-kill grep test
@@ -145,3 +145,4 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 
 - 13.12 (spec r3 + this plan, one worker): the most turns went into matching 39 review findings against the code and
   the contract; a contract note with the package's exact CLI and stop semantics would have settled half of them at once.
+- 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.
