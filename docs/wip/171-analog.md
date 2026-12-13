@@ -195,6 +195,19 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 
 ## Status
 
+Lead decisions after wave 2b (13.12 evening; read first):
+- Keep fact: keyed per goggles (sha256 of the USB serial the panel passes as --serial, never the serial itself),
+  not one PC-wide boolean. Cleared for those goggles only by a restored Remove or by a Check of the same goggles whose
+  package status reads not_installed. `pc_screen_gate()` reads the keep facts also when no window panel exists
+  (ACTIVE None); with goggles whose serial is not known yet it refuses if any keep fact is set.
+- Writes allowlist: add `/data/local/shramko-analog` (analog v0.5.2 moves its backup there; agreed 13.12) with a
+  boundary test (`/data/local/shramko-analog-x` refused).
+- Old doors: the u166/168 tests and their fake JS test doors this lane removed: delete those tests or rewrite them to
+  assert the doors are gone, per the lane spec; no test may stay red.
+- 7 locales: translate all analog.* and py.stream.analog_* keys from en.json (placeholders and model names kept),
+  and proofread the e3t keys py.home.e3t* that came with the train merge.
+- 1.7.1 keeps its own handling; v0.5.2 pause/resume, ours/session and channel `features` are 1.7.2.
+
 - [x] 0. Lead: base `b5b3a90` (main, 1.7.0) on branch train-171. Stages 1-5 start now on a fake channel and a fake
   `menu-cli/1` package built to this spec (stop by `stop.request`, final JSON line, exit codes 0/1/2/3). Stage 6 waits
   for the first-screen lane to merge into train-171 (both edit `en.json`). Analog lead answers to A8 (q1, q2, q6, q8)
