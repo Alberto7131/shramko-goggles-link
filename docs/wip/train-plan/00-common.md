@@ -127,6 +127,10 @@ as "contract N"): `docs/wip/archive/00-common-trains-1.3-1.7.md`; read it only f
 - For every package of another project the design starts, read its contract and CLI at the exact tag (verbs,
   flags, exit codes, how it stops, what it writes) and list them under "Read for this revision". A name that is
   not in that contract is a question for the other lead, not a design element.
+- A plan that runs next to another project's mod on the goggles reads that mod's boot, SELinux and process-supervision
+  code at the pinned commit first and lists what it changes at every power-on (mode, SELinux, services). Lead 38's
+  G8 plan assumed the PC screen starts with analog Permanent installed; tgd's boot sets permissive at every
+  power-on, and only the rig's strict precondition caught it. Keep rig preconditions strict.
 - Before you return, walk Try, Keep, Remove, Update and wrong goggles through your state table, and list each
   state with no way out.
 
