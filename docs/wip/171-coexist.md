@@ -128,6 +128,25 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     there, the no-T1 control passed). stage_check (base `5bbcfd0`, bridge set): "pytest on the touched files (exit 1):
     1 failed, 2361 passed, 22 skipped" (the failure was that exact list; after the fix test_deploy_guard + uninstall +
     fix_tmp_order: 108 passed); removed asserts 0, OUTSIDE only. Not live-verified (G8 line 10, and B10 on goggles).
+  - [x] Review round 2 major (a) (base `5fa27ec`; commit: see git log, `round 2 major (a)`). dg3 `restore_stock_ui`:
+    before its one `start dji_glasses` (svc not running), `_tg_ui_possible()`: this run read no tinkerglass
+    (`tg_installed` False) or the shell sees (getenforce not Enforcing/denied) -> today's commands; else one read-only
+    TG_STATE and `tg_coexist.tg_ui_doubt(st, ours_seen)` decides from markers su can read: T1 unread or doubt in
+    complete/locks/state/boot_id, `init.svc.tinkerglass(_boot)` running, a live session (session.lock in /proc/locks), a
+    session file whose lock inode could not be read, or init's UI stopped with neither our receiver seen in this stop
+    nor our pause marker for this boot_id -> no start, `TG_UI_UNKNOWN` + RECOVERY (returns False). `deploy`: a
+    `foreign` UI at the read before the remount -> `refusal('B3', changed=True)`, inject.sh never runs. Stop hook:
+    `coexist_gate` sets `tg_refused` (new RUN_FLAGS key, reset by `new_run()`) on every zero-write refusal (not after a
+    pause); `stop_receiver` then sends nothing (`TG_REFUSED_STOP_LINE`, returns 'left') unless this run started the
+    receiver, so an earlier run's `selinux_wrote` no longer drives a stop request (an older B8 watchdog would act),
+    kill or start beside tgd's UI. Tests `tests/test_tg_coexist_blind.py` (12 passed): NEG OK against `5fa27ec` (7
+    failed there, 5 controls passed). stage_check (base `5bbcfd0`, bridge set): "pytest on the touched files (exit 1):
+    1 failed, 2858 passed, 22 skipped"; not reproduced: the 142 files rerun in parts all passed (348, 473, 378, 421
+    passed), and one F in a part run cut by my own 590 s timeout lay in its slow tail, which then passed in full
+    (421 passed): a timing-sensitive test is suspected, not named (stage_check prints no names; lead's suite run
+    decides). Removed asserts 0, OUTSIDE only. Not live-verified (G8: a stop under enforcing beside tgd's UI).
+    Watchdog side unchanged: under rule E it never writes enforcing while /vendor/tinkerglass exists, so after our
+    write it is not blind; its `foreign_glasses` is pidof-based too (lead decides whether it needs the marker rule).
   - [x] C1f (done with C1b part 2 above; mac `gl_session._deploy` still open): sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
     freed after `stop_once`), `_analog_run_live()` on `LOCK.other_live()`, `gui/analog_runner.default_lock_path()` ->
     `tg_coexist.lock_path()`, refusal codes to texts in sgl and `gui/stream.py`. C1 tests 5 (sgl part), 11.

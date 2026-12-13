@@ -342,6 +342,28 @@ def decide(st, wd_sha, ram=None):
     return 'today_e' if enforcing else 'B3'
 
 
+def tg_ui_doubt(st, ours_seen=False):
+    """Round 2 major (a): the su shell is blind (enforcing) and init's dji_glasses is not running. '' when the markers
+    it can read prove that no tinkerglass UI runs: no tinkerglass; or T1 read in full (its state folder, /proc/locks,
+    boot_id) with no live session (session.lock not held in /proc/locks, a session file only with a lock we could
+    check), neither tinkerglass service running, and init's UI stopped by us (our receiver seen in this stop, or our
+    pause marker for this boot_id). Else the reason, a log text: then nothing is started."""
+    if st.get('installed') is False:
+        return ''
+    if st.get('installed') is None or any(d in st.get('doubt', ()) for d in ('complete', 'locks', 'state', 'boot_id')):
+        return 'Analog FPV (tinkerglass) could not be read in full'
+    if st['props']['p_tg'] == 'running' or st['props']['p_boot'] == 'running':
+        return 'a tinkerglass service runs'
+    if st['live']:
+        return 'a tinkerglass session holds its lock'
+    if st['session_line'] and st['slock_ino'] is None:
+        return "tinkerglass' session lock could not be checked"
+    ours_marker = bool(st['boot_id']) and (st['marker'] or '').split()[:1] == [st['boot_id']]
+    if not (ours_seen or ours_marker):
+        return "the goggles' own screen program was stopped by something this PC cannot see"
+    return ''
+
+
 def vendor_rw_refused(out):
     """Rule V: True when VENDOR_RW refused (a /vendor lock or a check that could not read)."""
     return 'REFUSED_B10' in (out or '')
