@@ -46,7 +46,7 @@ def test_desktop_makes_the_panel_active_with_the_sessions_busy(tmp_path, monkeyp
     w = tar.World(tmp_path)
     s = _Session()
     d = js.Desktop(js.HomeApi(), js.GogglesApi(), js.ReportApi(), s, analog=w.api)
-    assert d.analog is w.api and an.ACTIVE is w.api
+    assert isinstance(d.analog, an.AnalogPage) and d.analog._api is w.api and an.ACTIVE is w.api
     assert w.api._session_busy == s.busy                    # the PC screen's own Session.busy, not the World's fake
     s.is_busy = True
     r = w.api.check()
@@ -69,8 +69,9 @@ def test_host_build_wires_the_window_panel(tmp_path, monkeypatch):
     spawned = []
     monkeypatch.setattr(host, 'analog_panel', fake_analog_panel(tmp_path, spawned))
     program = host.build([], guard='held', core=FakeCore())
-    api = program.desktop.analog
-    assert isinstance(api, an.AnalogApi) and an.ACTIVE is api
+    page = program.desktop.analog
+    api = page._api
+    assert isinstance(page, an.AnalogPage) and isinstance(api, an.AnalogApi) and an.ACTIVE is api
     assert api._session_busy == program.session.busy
     assert an.pc_screen_gate() is None and spawned == []
 
@@ -89,6 +90,19 @@ def test_analog_texts_are_known_stream_sentences():
     assert stream._KNOWN[stream.ANALOG_AFTER_TRY_TEXT] == 'py.stream.analog_after_try'
 
 
+def test_the_page_sees_only_the_page_methods_of_the_panel(tmp_path, monkeypatch):
+    """7a major: pywebview exposes every public method of Desktop.analog; closing() (ends a Try and waits),
+    pc_screen_gate(), facts() and status() are Python's own (gui/report.py rule, adversary M3)."""
+    from test_gui_adversary import exposed_functions
+    monkeypatch.setattr(an, 'ACTIVE', None)
+    w = tar.World(tmp_path)
+    d = js.Desktop(js.HomeApi(), js.GogglesApi(), js.ReportApi(), _Session(), analog=w.api)
+    names = {n.split('.', 1)[1] for n in exposed_functions(types.SimpleNamespace(analog=d.analog))}
+    assert names == set(js.public_methods(js.AnalogApi)) and 'analog' in js.NAMESPACES
+    assert not names & {'closing', 'pc_screen_gate', 'facts', 'status', 'choose_row', 'set_active'}
+    assert d.analog.snapshot()['state'] == 'idle' and d.analog.check()['ok'] is True   # the panel answers
+
+
 def test_the_build_has_the_panel_modules_and_the_packages_stdlib(tmp_path):
     listed = _spec_hiddenimports(tmp_path)
     assert {'gui._ed25519', 'gui.analog', 'gui.analog_channel', 'gui.analog_runner'} <= listed
@@ -100,7 +114,7 @@ def test_the_page_sweep_of_the_panel_spawns_nothing_before_a_check(tmp_path, mon
     run, no session of the PC screen."""
     from test_gui_adversary import exposed_functions
     w = tar.World(tmp_path, nodes=[])
-    fns = exposed_functions(types.SimpleNamespace(analog=w.api))
+    fns = exposed_functions(types.SimpleNamespace(analog=an.AnalogPage(w.api)))
     assert {'analog.check', 'analog.install', 'analog.start', 'analog.remove'} <= set(fns)
     for name, fn in sorted(fns.items()):
         n = len([p for p in inspect.signature(fn).parameters.values() if p.default is p.empty])

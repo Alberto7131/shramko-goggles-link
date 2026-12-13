@@ -1198,6 +1198,65 @@ class AnalogApi:
                 'states': list(self._history[-10:]), 'run_log': list(cur.lines)[-40:] if cur is not None else []}
 
 
+def _page_base():
+    from gui import jsapi
+    return jsapi.AnalogApi
+
+
+class AnalogPage(_page_base()):
+    """jsapi namespace `analog` as pywebview exposes it: only the page's methods (gui/jsapi.py AnalogApi). The panel
+    (AnalogApi above) is private here, so the page can never call closing() (ends a Try and waits), pc_screen_gate(),
+    facts() or status() (gui/report.py rule, adversary M3)."""
+
+    def __init__(self, api):
+        self._api = api
+
+    def open(self):
+        return self._api.open()
+
+    def check(self):
+        return self._api.check()
+
+    def start(self, version=None, consent=False):
+        return self._api.start(version, consent)
+
+    def install(self, consent=False):
+        return self._api.install(consent)
+
+    def update(self, consent=False):
+        return self._api.update(consent)
+
+    def cancel(self):
+        return self._api.cancel()
+
+    def stop(self):
+        return self._api.stop()
+
+    def remove(self):
+        return self._api.remove()
+
+    def boot(self, on, consent=False):
+        return self._api.boot(on, consent)
+
+    def usb_off(self):
+        return self._api.usb_off()
+
+    def clean_up(self):
+        return self._api.clean_up()
+
+    def retry_restore(self):
+        return self._api.retry_restore()
+
+    def more(self):
+        return self._api.more()
+
+    def report_context(self):
+        return self._api.report_context()
+
+    def snapshot(self):
+        return self._api.snapshot()
+
+
 class _Refused(Exception):
     def __init__(self, code):
         super().__init__(code)

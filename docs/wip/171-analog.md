@@ -459,6 +459,12 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     names `analog.step.*` under the flow's key, Stop disabled in `stopping`; en.json +13 keys, usb_off/guard/installed/
     usb_guard texts no longer promise the PC screen. Tests: 7b's 9 pass; 3 old asserts (gate None after Keep) now
     'keep'; 395 pass over the analog/panel/i18n/ui_rules set; NEG OK vs f5d76f0 (9 failed: 8 of 7b + bridge spec).
+  - [x] step 2 (7a major, page facade): `jsapi.AnalogApi` contract (open, check, start, install, update, cancel,
+    stop, remove, boot, usb_off, clean_up, retry_restore, more, report_context, snapshot) in `NAMESPACES['analog']`;
+    `gui/analog.py AnalogPage(api)` delegates only those; `Desktop` makes the inner panel active and exposes the page.
+    test_gui_contract PLANNED + `analog`; test_analog_release: the exposure walk sees exactly the contract, never
+    closing/pc_screen_gate/facts/status. 245 pass over the 11 files that grep NAMESPACES/public_methods/Desktop( +
+    adversary/wiring/7b; NEG OK vs 422a195 (5 failed). Not verified: pywebview's own walk in a real window.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

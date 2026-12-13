@@ -329,6 +329,69 @@ class UpdateApi:
         raise NotImplementedError
 
 
+class AnalogApi:
+    """Lane 171-analog (gui/analog.py AnalogPage over AnalogApi): the Analog FPV panel's page methods only. Each
+    answers the panel snapshot {state, still_working, step, last_code, last, row, news, read} with ok, or
+    fail(code, ...) of a refusal; nothing here waits for a run (runs report through the `analog` event). The PC
+    screen's gate, the window-close wait and the panel's own facts are not page methods (gui/report.py rule)."""
+
+    def open(self):
+        """The USB list and the channel, no adb."""
+        raise NotImplementedError
+
+    def check(self):
+        """Check my goggles: service mode, identity, the package's read-only status."""
+        raise NotImplementedError
+
+    def start(self, version=None, consent=False):
+        """Try (Temporary) of the read firmware's main or an Other version."""
+        raise NotImplementedError
+
+    def install(self, consent=False):
+        """Keep (Permanent): install, then usb-off."""
+        raise NotImplementedError
+
+    def update(self, consent=False):
+        """Keep's Update: remove, the person's power cycle, install of the newer version."""
+        raise NotImplementedError
+
+    def cancel(self):
+        """Cancel a download or an Update's wait; never a run on the goggles."""
+        raise NotImplementedError
+
+    def stop(self):
+        """Stop analog (the Temporary)."""
+        raise NotImplementedError
+
+    def remove(self):
+        raise NotImplementedError
+
+    def boot(self, on, consent=False):
+        """Analog at power-on on (consent) or off."""
+        raise NotImplementedError
+
+    def usb_off(self):
+        raise NotImplementedError
+
+    def clean_up(self):
+        """Our own leftovers only."""
+        raise NotImplementedError
+
+    def retry_restore(self):
+        raise NotImplementedError
+
+    def more(self):
+        """More on GitHub: the shown version's notes or the analog repository; the page passes no address."""
+        raise NotImplementedError
+
+    def report_context(self):
+        """What "Send what I saw" attaches (versions, firmware, mode, states, run log tail); no adb."""
+        raise NotImplementedError
+
+    def snapshot(self):
+        raise NotImplementedError
+
+
 class Desktop:
     """The `js_api` object. Built by lane A's host with the lanes' handlers and lane A's Session. `sim` and
     `community` (lane D) default to the contract classes, which answer NotImplementedError like a missing lane."""
@@ -347,8 +410,10 @@ class Desktop:
             # lane 171-analog: the window's Analog FPV panel (gui/analog.py AnalogApi). Active = the PC screen's Start
             # asks it (stream._analog_gate), the exit waits for its run, and its slot asks this Session.busy first.
             from gui import analog as analog_mod
-            analog_mod.set_active(analog, session_busy=session.busy)
-            self.analog = analog
+            inner = getattr(analog, '_api', analog)
+            analog_mod.set_active(inner, session_busy=session.busy)
+            # the page sees only the AnalogApi contract above (closing, pc_screen_gate, facts, status stay Python's)
+            self.analog = analog_mod.AnalogPage(inner)
 
     def api_version(self):
         return API_VERSION
@@ -364,7 +429,7 @@ class Desktop:
 
 
 NAMESPACES = {'home': HomeApi, 'goggles': GogglesApi, 'report': ReportApi, 'sim': SimApi, 'community': CommunityApi,
-              'update': UpdateApi}
+              'update': UpdateApi, 'analog': AnalogApi}
 
 
 def public_methods(cls):
