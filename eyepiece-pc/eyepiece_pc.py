@@ -734,7 +734,7 @@ def encoder_command(ffmpeg, source, fps, mbit, display, keyframe_s, frames=0,
     args = _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads, preset=encoder_preset, vbv_frames=vbv_frames,
                          vbv_ms=vbv_ms, cap_steps=cap_steps)
     if refs0:
-        args[args.index('-refs') + 1] = '0'
+        nvenc_refs0(args)               # the arguments of the checked test stream, NVENC_REFS0_ARGS
     cmd += ['-fps_mode', 'vfr', '-an'] + args
     cmd += colour
     cmd += extra
@@ -971,17 +971,25 @@ def note_nvenc_driver(cmd, ok, err):
 # _TRACE_CMD): the '-refs 1' stream the goggles decode has max_num_ref_frames 2 and 1 active reference; '-refs 0'
 # gave max_num_ref_frames 3 and 3 active references (slices override to 1 and 2), so the check is needed and such a
 # stream is refused. More than 1 active reference or max_num_ref_frames over 2 was never shown on goggles.
+# '-dpb_size 1' goes with '-refs 0' (#320): nvenc.c writes it to maxNumRefFrames without asking the device for
+# anything (only '-refs' other than 0 needs multiple reference frames), and the encoder may then use one reference.
+# Measured 12.12.2026 on an RTX 2060 SUPER (driver 621.47, gyan 9.1, the sender's NVENC flags, 1080p100, 300
+# pictures): '-refs 0' alone gave max_num_ref_frames 3 and 3 active references, as on the RTX 4090, and the check
+# refused it; '-refs 0 -dpb_size 1' gave max_num_ref_frames 1 and 1 active reference in every PPS and slice, and
+# Goggles 3 played that stream (60 pictures a second, forced on that card). Without '-dpb_size 1', a card whose
+# driver also picks 3 fails the check and stays on the processor. The check stays: it still reads the stream.
 NVENC_REFS_ERROR = 'Multiple reference frames are not supported by the device'
 NVENC_REFS0_MAX_REF_FRAMES = 2     # the proven envelope: the RTX 4090 '-refs 1' stream above (docs/wip/170-l2.md)
+NVENC_REFS0_ARGS = ['-refs', '0', '-dpb_size', '1']    # what replaces '-refs 1' in the retry and its sessions
 NVENC_REFS0 = {}           # ffmpeg path -> the NVENC words whose '-refs 0' stream was checked ('' = checked, refused)
 _NVENC_REFS_SAID = []      # run-log lines waiting for the log of working_pipelines
 NVENC_REFS0_LINE = ('NVENC refused -refs 1 (multiple reference frames are not supported by the device); with -refs 0 '
-                    'its test stream uses 1 reference frame per picture (max_num_ref_frames %d), so NVENC encodes '
-                    'with -refs 0 and the words %s')
-NVENC_REFS0_NO_LINE = ('NVENC refused -refs 1 (multiple reference frames are not supported by the device); -refs 0 is '
-                       'not used (%s), so the next encoder is tried as before')
+                    '-dpb_size 1 its test stream uses 1 reference frame per picture (max_num_ref_frames %d), so NVENC '
+                    'encodes with -refs 0 -dpb_size 1 and the words %s')
+NVENC_REFS0_NO_LINE = ('NVENC refused -refs 1 (multiple reference frames are not supported by the device); -refs 0 '
+                       '-dpb_size 1 is not used (%s), so the next encoder is tried as before')
 # PR #304 (@flaviomartil): the line at every NVENC stream start in _stream_one while '-refs 0' is in use
-NVENC_REFS0_SESSION_LINE = ('NVENC encodes with -refs 0 and the words %s: this GPU refused -refs 1 '
+NVENC_REFS0_SESSION_LINE = ('NVENC encodes with -refs 0 -dpb_size 1 and the words %s: this GPU refused -refs 1 '
                             '(multiple reference frames are not supported by the device).')
 _TRACE_CMD = ['-nostdin', '-v', 'info', '-f', 'h264', '-i', 'pipe:0', '-c:v', 'copy', '-bsf:v', 'trace_headers',
               '-f', 'null', '-']
@@ -1006,19 +1014,25 @@ def one_reference_frame(trace):
     return ''
 
 
+def nvenc_refs0(args):
+    """Issue #300: the '-refs 1' of an NVENC argument list becomes NVENC_REFS0_ARGS, in place."""
+    at = args.index('-refs')
+    args[at:at + 2] = NVENC_REFS0_ARGS
+
+
 def nvenc_refs_retry(cmd, result):
     """Issue #300. `result` of an h264_nvenc test with '-refs 1' that failed with NVENC_REFS_ERROR: run the same test
-    once with '-refs 0' writing its H.264, read it with trace_headers, and return a passing result when it is inside the
-    proven envelope (one_reference_frame; NVENC_REFS0 tells encoder_command), else `result` unchanged: the fallback is
-    as before. Any other result is returned unchanged without a second run; a refused ffmpeg is not tried again in
-    this process."""
+    once with NVENC_REFS0_ARGS ('-refs 0 -dpb_size 1') writing its H.264, read it with trace_headers, and return a
+    passing result when it is inside the proven envelope (one_reference_frame; NVENC_REFS0 tells encoder_command),
+    else `result` unchanged: the fallback is as before. Any other result is returned unchanged without a second run; a
+    refused ffmpeg is not tried again in this process."""
     ffmpeg = cmd[0]
     if (result.returncode == 0 or 'h264_nvenc' not in cmd or '-refs' not in cmd or ffmpeg in NVENC_REFS0
             or cmd[cmd.index('-refs') + 1] != '1'
             or NVENC_REFS_ERROR not in (result.stderr or b'').decode('utf-8', 'replace')):
         return result
     retry = list(cmd)
-    retry[retry.index('-refs') + 1] = '0'
+    nvenc_refs0(retry)
     if retry[-3:] == ['-f', 'null', '-']:
         retry[-3:] = ['-f', 'h264', 'pipe:1']
     words = '%s %s' % (cmd[cmd.index('-preset') + 1], cmd[cmd.index('-tune') + 1])
