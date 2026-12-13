@@ -47,7 +47,30 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     Fatal, never retried (C1 test 14 passes). `tests/fake_adb.FakeAdb` answers TG_STATE as "no tinkerglass".
     tgd liveness read by `case "$(cat /proc/$p/cmdline)"` (tests/test_proc_reads.py bans `tr < /proc`);
     `tg_coexist` added to the spec's hiddenimports. Commits `9d685d0` and the next one.
-  - [ ] C1b part 2 (next worker starts here): call `coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'])`
+  - [x] C1b part 2 + C1f (base `5bbcfd0`; commit: see git log, `C1b part 2 + C1f`). `deploy` calls `coexist_gate`
+    right after `vendor_gate`, before `take_guard`. Fakes taught `t1=0\nt1dir=0\ntg_check=done\n`: `Unit.shell` of
+    test_fix_tmp_order (the adversary/_r2/_r3 subclasses reach it via `super()`), `FakeAdb.shell`/`ByteAdb.shell` of
+    test_gui_stop_at_selinux(_adv), the web360 fake (`shell(self, cmd, timeout=None)`). Changed assert (explained):
+    the 1.5.0 golden in `test_open_folder_sends_the_commands_of_1_5_0_plus_the_probe` now drops the one TG_STATE read
+    before the byte-for-byte compare, after new asserts pin it (once for deploy, none for uninstall, no write before
+    it, before `WD_STOP`). Strict xfail dropped: `test_deploy_gate_runs_before_any_write` passes. sgl: `take_analog_lock()`
+    in `main()` after `tune_before_goggles`, before the bridge block and `deploy.Adb` (picture run, bridge path too,
+    `--uninstall`; `--scan-report` never; `--selfcheck`/`--restore-usb`/report/N3 flags exit earlier); B6a/B6g/B6 ->
+    `Fatal(text)` (console "Problem:", window `except sl.Fatal` problem line: no gui/stream.py change). Freed by the
+    `@_frees_analog_lock` wrapper after `main()`'s own finally (`stop_once`) on every exit (functools.wraps keeps the
+    `inspect.getsource(sl.main)` scans). `_analog_run_live()` also True on `LOCK.other_live()` (or an error);
+    `gui/analog_runner.default_lock_path()` = `tg_coexist.lock_path()`. `tests/conftest.py`: session autouse fixture puts
+    ANALOG_LOCK in pytest's temp (a live panel in the owner's %TMP% would turn main() tests into B6; Request to the
+    lead: shared file). `reach_service_mode` untouched (e3t behaviour of the train merge kept). Tests
+    `tests/test_tg_coexist_lock_main.py` (C1 test 5 sgl part, 11 via the detect test): NEG OK against `5bbcfd0`
+    (20 failed there, 4 controls passed). Choice: the bridge path (Goggles 2/Integra) holds lock L too (design: before
+    any DUML; the panel waits during such a run). Not live-verified (G8). Still open: review round 2 major (a) (GUI
+    process, `selinux_wrote` from an earlier session + a TgRefused -> `restore_stock_ui` blind under enforcing),
+    ordered later by the lead; mac `gl_session._deploy` lock L. stage_check (base `5bbcfd0`, 60 touched files): "pytest
+    on the touched files (exit 0): 1762 passed, 11 skipped", removed assert/raises 0, flagged only "OUTSIDE: the lane
+    file has no 'Files this lane owns' section". That run had no SHRAMKO_GOGGLES_BRIDGE; the 8 skip-capable files
+    rerun with it (release-168's upstream, same pin f153064): 149 passed, 2 skipped (POSIX-only: SIGHUP/flock).
+  - [x] (was) C1b part 2: call `coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'])`
     in `deploy` right after `vendor_gate` (it was wired in `9d685d0` and taken out again: 47 tests failed because
     their own fakes answer '' to TG_STATE -> RuntimeError). Fakes to teach the no-tinkerglass answer
     (`t1=0\nt1dir=0\ntg_check=done\n` for a command starting `D=/data/tinkerglass;`): `Unit.shell` in
@@ -65,7 +88,7 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     `SHA256SUMS.txt`. C1 tests 8, 10.
   - [ ] C1e: `uninstall` with owner tinkerglass (no watchdog, no SELinux step) and rule V in deploy's and uninstall's
     remount when T1. C1 tests 9, 13 (deploy/uninstall part).
-  - [ ] C1f: sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
+  - [x] C1f (done with C1b part 2 above; mac `gl_session._deploy` still open): sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
     freed after `stop_once`), `_analog_run_live()` on `LOCK.other_live()`, `gui/analog_runner.default_lock_path()` ->
     `tg_coexist.lock_path()`, refusal codes to texts in sgl and `gui/stream.py`. C1 tests 5 (sgl part), 11.
 - [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7). NEG ref for C2: `a9b924b`.
@@ -159,6 +182,10 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   count unreadable maps as "neither tree" (not doubt).
 
 ## Cost notes
+
+- C1b part 2 + C1f: most turns went to finding a way to free lock L on every exit of `main()` without breaking the
+  `inspect.getsource(sl.main)` scans (a wrapper with functools.wraps) and to the stage_check run; the lane's fake list
+  was exact (one `Unit.shell` fix covered 5 files). A lane note naming the source scans of `main()` would save a turn.
 
 - Review round 2: most turns went to the 5-minute run of 162 files and tracing the blind (enforcing) stop path; a
   lane note "tgd's UI is in dji_services, invisible to su under enforcing" would have pointed at the gap at once.

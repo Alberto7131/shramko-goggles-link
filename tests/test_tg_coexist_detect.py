@@ -23,7 +23,7 @@ def base(**over):
     """A healthy, analog-off, Permanent boot session under Permissive: decision C."""
     st = {'t1': '1', 't1dir': '1', 'state_rc': '0', 'armed': '1', 'disabled': '0',
           't4.attempts': '0', 't4.last_boot': 'ok', 't4.last_crash': '',
-          'session': f'mode=boot tgd=500 ui=600 started=123 healthy=1 dir=v1',
+          'session': 'mode=boot tgd=500 ui=600 started=123 healthy=1 dir=v1',
           'uptime': f'{UP:.2f}', 'boot_id': 'b00t-1', 'locks_rc': '0',
           'slock_ino': str(SL), 'vendor_ino': str(VI), 'svlock_ino': str(SV), 'analog_view': '',
           'sel': 'Permissive', 'enf': '0', 'p_boot': 'stopped', 'p_tg': '', 'p_ui': 'stopped',
@@ -373,7 +373,6 @@ def test_gate_no_tinkerglass_and_no_answer(monkeypatch):
     assert not isinstance(e.value, dg.TgRefused)
 
 
-@pytest.mark.xfail(strict=True, reason='C1b-rest: deploy does not call coexist_gate yet (custom test fakes first)')
 def test_deploy_gate_runs_before_any_write(held, monkeypatch):
     monkeypatch.setattr(dg, 'verify_dist', lambda *a, **k: {'natartos_watchdog.sh': WD})
     monkeypatch.setattr(dg, 'model_gate', lambda adb: None)

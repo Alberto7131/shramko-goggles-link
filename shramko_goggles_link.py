@@ -19,6 +19,7 @@ Run it and it does the rest, whatever the PC looks like:
 
 AGPL-3.0-or-later.
 """
+import functools
 import math
 import os
 import platform
@@ -1906,6 +1907,37 @@ def window_start(argv):
             and check_argv(argv) is None)
 
 
+def take_analog_lock():
+    """171 coexist rule L: the picture run and --uninstall take lock L (the analog CLI's own lock) before their first
+    adb or DUML action, never --scan-report, --selfcheck or --restore-usb (the analog CLI runs `--cli --scan-report`
+    while it holds the lock). Re-entrant for this process' own owner line. A live other owner, an unreadable owner
+    or a line that does not match: Fatal with the refusal's text (B6a/B6g/B6); nothing was sent to the goggles."""
+    import tg_coexist
+    try:
+        tg_coexist.LOCK.take(__version__)
+    except tg_coexist.TgRefused as e:
+        log_only('analog lock: refused (%s), no adb command, no DUML packet' % e.code)
+        raise Fatal(str(e)) from None
+    log_only('analog lock: held by this run')
+
+
+def _frees_analog_lock(main_fn):
+    """Rule L: lock L, taken inside main() by take_analog_lock(), is held to main()'s last exit step (its finally with
+    stop_once and the watchdog wait) and freed here after it, on every way out: a return, Fatal, SystemExit, Ctrl+C.
+    The window runs main() once per session in one process: each call frees only a lock it did not hold on entry."""
+    @functools.wraps(main_fn)
+    def run_main(*a, **k):
+        import tg_coexist
+        held_before = tg_coexist.LOCK.held
+        try:
+            return main_fn(*a, **k)
+        finally:
+            if not held_before:
+                tg_coexist.LOCK.free()
+    return run_main
+
+
+@_frees_analog_lock
 def main(argv=None, hooks=None):
     """The launcher's one path. `argv` None = the command line; `hooks` (see Hooks) only from the program window."""
     argv = dropped_video(sys.argv[1:] if argv is None else list(argv))   # contract 15: a dropped video plays in 360
@@ -1993,6 +2025,8 @@ def main(argv=None, hooks=None):
         raise SystemExit(selfcheck(bridge=True) if BRIDGE_FLAG in argv else selfcheck())   # no flag: c7a3d50 call
     if '--scan-report' not in argv and '--uninstall' not in argv:
         options = tune_before_goggles(options)   # review bb r1 M1: measure before any goggles contact
+    if '--scan-report' not in argv:      # 171 rule L: before the first adb or DUML action (bridge path included),
+        take_analog_lock()               # held to the last exit step; _frees_analog_lock frees it after main()
 
     notice_shown = False
     if bridge_run:
@@ -2443,7 +2477,15 @@ def _owns_console():
 
 def _analog_run_live():
     """True while an analog step of this PC still runs (its journal, gui/analog_runner.py) or when that cannot be
-    asked: its adb must not lose the server in the middle of a write to the goggles (1.7.1 spec A0 "Journal")."""
+    asked: its adb must not lose the server in the middle of a write to the goggles (1.7.1 spec A0 "Journal").
+    171 coexist kill-server rule: also True while lock L names a live owner that is not this process (an analog CLI
+    run by hand, the panel), read-only."""
+    try:
+        import tg_coexist
+        if tg_coexist.LOCK.other_live():
+            return True
+    except Exception:  # noqa: BLE001
+        return True
     try:
         from gui import analog_runner
         return analog_runner.journal_live() is not None
