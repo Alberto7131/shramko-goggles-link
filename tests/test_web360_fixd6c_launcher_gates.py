@@ -35,7 +35,8 @@ def quiet(monkeypatch):
     monkeypatch.setattr(sl, 'set_phase', lambda phase: None, raising=False)
     monkeypatch.setitem(sys.modules, 'device_profiles', types.SimpleNamespace(
         TwoGoggles=type('TwoGoggles', (Exception,), {}),
-        lookup=lambda name: types.SimpleNamespace(name=str(name), service_mode_allowed=True, why='')))
+        bridge_codes=lambda: ('zv900', 'zv901'),       # 1.7.1 first-screen: refuse_service_mode asks it
+        lookup=lambda name: types.SimpleNamespace(code=str(name), name=str(name), service_mode_allowed=True, why='')))
     yield
     deadman.STOPPING.clear()
 
