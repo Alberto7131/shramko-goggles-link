@@ -182,6 +182,10 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     e3t_zv902, key `device/incremental`), version `adb_version`, `writes`, `remove_with`, `needs_channel`, `use`,
     `changes`, `reason`. Unknown keys are ignored. Serial at most 10 digits (spec) vs the contract's < 2^53: the
     analog lead must keep serials to 10 digits (A8 q1).
+  - Update 13.12 ~16:00 applied here: a laptop-signed channel with a non-withdrawn permanent version is refused
+    (temporary-only and withdrawals accepted; test), serial kept per contract, `remove_with` dropped:
+    `ChannelView.maintenance_entry()` = the firmware's recommended menu-cli/1 entry, None = the cached installing
+    package (stage 3).
   - Stage 2 has only the protocol part of Startable (`ChannelView._offer`, `startable`); stage 3 adds adb_version,
     the permanent allowlist and the writes lists there. Install gate: `ChannelView.install_allowed` (24 h).
   - `gui/analog_channel_builtin.json` (the built-in copy) is not shipped yet: the lead adds it at release time with
