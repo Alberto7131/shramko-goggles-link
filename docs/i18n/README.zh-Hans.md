@@ -127,7 +127,7 @@ DJI 飞行眼镜没有 HDMI 输入接口，因此通常无法直接显示电脑�
 |---|---|---|
 | 64 位 Windows 10/11 | 是 | |
 | 显卡 | 任意 | 按优先级依次尝试：NVIDIA（`h264_nvenc`）、AMD（`h264_amf`）、Intel（`h264_qsv`），最后回退 CPU 软编（`libx264`，60 fps）。已实机验证：NVIDIA 与纯 CPU；AMD 与 Intel 尚未在真机上实测 |
-| DJI Assistant 2 | 否 | 兼容其旧驱动（`libusb0_dji`）、新驱动（`libusb0_device`，2023 年 8 月及以后版本）以及完全不安装的情况（首次运行会自动绑定 Windows 自带 WinUSB 驱动）。若运行期间 DJI Assistant 2 处于打开状态，程序会自动关闭它以释放 USB 占用 |
+| DJI Assistant 2 | 否 | 兼容其旧驱动（`libusb0_dji`）、新驱动（`libusb0_device`，2023 年 8 月及以后版本）以及完全不安装的情况（首次运行会自动绑定 Windows 自带 WinUSB 驱动）。启动前请先关闭它：它会独占眼镜的 USB。在 1.7.0 之后的版本中，只要它处于打开状态，本程序就不会操作眼镜：关闭前会先询问，并且绝不强行关闭仍打开着的 Assistant 窗口。**1.7.0 及更早版本会强行关闭它：在 Assistant 更新眼镜固件时切勿启动这些版本** |
 | **DJI Goggles 3** | **已实机验证** | 目前唯一完整实机验证的主力支持型号 |
 | DJI Goggles Integra | **已支持**（1.6.1） | 已使用打包安装包在作者自有 Integra 上实机验证；无头部追踪；需先在眼镜上打开 *更多 > DJI Virtual Flight* |
 | DJI Goggles 2 | 实验性 | 仅在“眼镜”页面勾选风险确认框后（或使用 `--experimental-bridge`）启动；作者尚未在发布版代码上亲自测试；曾有贡献者在固件 01.13.00.00 上运行过，不对其他固件作保证 |

@@ -6,7 +6,8 @@ Run it and it does the rest, whatever the PC looks like:
   2. reaches the goggles through whichever USB driver the PC already has - DJI Assistant 2
      old or new - and on a PC with no DJI software at all it binds Windows' own WinUSB
      driver by itself (one Windows confirmation, first run only);
-  3. closes DJI Assistant 2 if it is open, because it keeps the goggles to itself;
+  3. does nothing on the goggles while DJI Assistant 2 is open (it also updates their firmware): it asks
+     whether to close it, and never ends its window by force;
   4. turns on the goggles' service mode (temporary, gone after a power cycle), installs the
      receiver and starts streaming the desktop;
   5. picks an encoder that works on this PC (NVIDIA, AMD, Intel or the processor) and only

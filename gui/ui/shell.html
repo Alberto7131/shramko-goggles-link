@@ -302,8 +302,8 @@
     <h2 id="ask-title"></h2>
     <p id="ask-body"></p>
     <div class="acts">
-      <button class="barbtn" type="button" id="ask-no"></button>
-      <button class="barbtn report" type="button" id="ask-yes"></button>
+      <button class="barbtn" type="button" id="ask-no"><svg class="i" aria-hidden="true"><use href="icons.svg#cancel"/></svg><span id="ask-no-label" data-i18n="shell.assistant_keep">Do not close it</span></button>
+      <button class="barbtn report" type="button" id="ask-yes"><svg class="i" aria-hidden="true"><use href="icons.svg#stop"/></svg><span id="ask-yes-label" data-i18n="shell.assistant_close">Close DJI Assistant 2</span></button>
     </div>
   </div>
 </div>
@@ -593,7 +593,9 @@
   function askUser(title, body, yes, no){
     if (answer) return Promise.resolve(false);          // one question at a time: a second one is a "no"
     $('ask-title').textContent = ggl.t(title); $('ask-body').textContent = ggl.t(body);
-    $('ask-yes').textContent = ggl.t(yes); $('ask-no').textContent = ggl.t(no);
+    for (const [el, key] of [[$('ask-yes-label'), yes], [$('ask-no-label'), no]]) {
+      el.dataset.i18n = key; el.textContent = ggl.t(key);      // a language redraw keeps this question's words
+    }
     $('ask').hidden = false; $('ask-no').focus();
     return new Promise(res => { answer = res; });
   }

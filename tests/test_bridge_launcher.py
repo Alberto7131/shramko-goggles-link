@@ -79,7 +79,7 @@ def path_rig(monkeypatch):
     monkeypatch.setattr(bridge, 'wait_for_device', wait)
     monkeypatch.setattr(device_profiles, 'dispatch', lambda code, verdict, experimental=False: 'bridge')
     monkeypatch.setattr(bridge, 'run_bridge', lambda *a, **k: rig['run'].append(k) or {})
-    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [(4321, 'DJI Assistant 2.exe')])
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])     # a test that wants it open says so
     monkeypatch.setattr(winpnp, 'close_dji_assistant', lambda *a, **k: rig['kills'].append('close_dji_assistant'))
     monkeypatch.setattr(winpnp, 'dji_devices', lambda: [dev()])
     for mod, name in ((os, 'kill'), (subprocess, 'run'), (subprocess, 'Popen'), (subprocess, 'call'),
@@ -89,23 +89,21 @@ def path_rig(monkeypatch):
     return rig
 
 
-def test_bridge_path_stops_while_assistant_runs_and_closes_nothing(path_rig):
+def test_bridge_path_stops_while_assistant_runs_and_closes_nothing(path_rig, monkeypatch):
+    import winpnp
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [(4321, 'DJI Assistant 2.exe')])
     with pytest.raises(sl.AssistantOpen):                           # it may be updating these goggles' firmware
         sl.bridge_path([FLAG])
     assert path_rig['kills'] == [] and path_rig['run'] == []        # no close, no kill, nothing sent
 
 
-def test_bridge_path_runs_without_assistant(path_rig, monkeypatch):
-    import winpnp
-    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])
+def test_bridge_path_runs_without_assistant(path_rig):
     assert sl.bridge_path([FLAG]) is True
     assert path_rig['kills'] == []
     assert len(path_rig['run']) == 1 and path_rig['run'][0]['ffmpeg'] == 'C:/ff/ffmpeg.exe'
 
 
 def test_frozen_build_runs_the_path_with_the_same_notice(path_rig, monkeypatch):
-    import winpnp
-    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])
     monkeypatch.setattr(bridge._paths, 'frozen', lambda: True)
     assert sl.bridge_path([FLAG]) is True
     assert path_rig['said'][0] == sl.BRIDGE_START_TEXT and path_rig['waited'] == 1   # u161-ux m5: launcher's text
