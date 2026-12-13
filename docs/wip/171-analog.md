@@ -422,6 +422,12 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     copy in the Keep text and the not-restored row (the snapshot has no backup path), channel `changes` per mode, the
     "New: {version}" badge on the nav button, `analog.closing` text at window close. (4) `analog` is still not in
     `jsapi.NAMESPACES` (pywebview exposes every public AnalogApi method): a page facade is the review's call.
+- [ ] 7a. Code review of 6b (f87cb7b..8af84e1): HOLD. 45 test files that grep a changed name: 12 failed, 1019 passed;
+  11 = the old-door tests named above, 1 NOT named: test_bridge_bundle.py::test_spec_wires_the_bundle_into_the_build
+  (83860e1 split the spec's `'licenses')] + BRIDGE_DATAS,` line; fix: `+ BRIDGE_DATAS + ANALOG_DATAS`). Also: 7 locales
+  0 of 171 keys; `analog` not in NAMESPACES (review's call: a page facade without closing/pc_screen_gate/facts/status,
+  test_gui_contract updated); Stop shown live in `stopping`; raw codes no_package/nothing_runs and raw verb names in
+  the step line; Keep `{path}` and the 3 A1/A4 items of LEFT (3).
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
@@ -455,3 +461,6 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   the shell.html rules (test_gui_ui_rules, test_gui_i18n) in agent-map would have saved two fix rounds. Splicing the
   panel by a script from scratch fragments (HTML, JS, en keys) kept the big edit to one run.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.
+- 13.12 stage 7a review: most turns went into the shell.html diff (the inline i18n table is one 60k-char line that broke
+  Read) and a first test run that picked up .js fixtures; cheaper: `git diff -- shell.html | awk 'length<400'` and
+  `grep -l` limited to `test_*.py`.
