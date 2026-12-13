@@ -34,7 +34,7 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
 - [x] 2. #310 merged (b03a3ab, clean): `tests/test_native*.py` (8 files), `test_step_policy.py`, `test_nvenc_refs0.py`, `test_stream_guard.py`: 227 passed, 16 skipped (built helper or ffmpeg with libx264; see the run with SHRAMKO_FFMPEG below)
 - [x] 3. #311 merged (55f0d33 on b03a3ab, clean): native + sender tests (8 native files, step_policy, nvenc_refs0, stream_guard, sender_options, au_framing, latency_stats) 276 passed, 10 skipped (all: built helper). From here PATH carries the Shutter Encoder ffmpeg, so the libx264 tests run
 - [x] 4. #312 merged (700403a, 58942b7, clean): native + sender tests 248 passed, 10 skipped (built helper)
-- [ ] 5. #313 merged
+- [x] 5. #313 merged (5505e04, clean): `test_native_synthetic.py` + `test_native_helper_lines.py` 86 passed, 17 skipped (built helper: its 7 new option cases run only against a build, the lead's G7 or CI)
 - [ ] 6. #314 merged
 - [ ] 7. #320 merged
 - [ ] 8. #315 merged
