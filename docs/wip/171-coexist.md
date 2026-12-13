@@ -131,8 +131,20 @@ nothing built or run.
     `test_deploy_gate_runs_before_any_write`, C1b part 2), 0 failed.
   - Not fixed (minor, needs a design call, for the lead): t1dir=1 without tgd (tinkerglass Remove leftovers,
     tg install.c:639-656) stays B3 with the "Remove" advice.
+- [x] Review round 2 on the fix `e182b98` (read-only): HOLD. Verified fixed: `after_stop` one UI (both majors), `B6n`,
+  the minors; NEG OK against `11b82fc` (review_fix + adversary files: 25 failed, 2 passed there); 162 grep-matched files
+  2944 passed, 9 skipped, 1 xfailed, 0 failed. Still open, major: (a) stop hook beside tgd's UI while the goggles are
+  enforcing: tgd's UI runs in u:r:dji_services:s0 (tg boot.rc:11-12), so the su shell sees no dji_glasses, `foreign`
+  never shows, svc=stopped -> `restore_stock_ui` sends `start dji_glasses`; `stop_once` still reaches it because
+  `selinux_wrote` survives `new_run()` (scratchpad probe: both True). Must be closed before C1b part 2: no start while
+  tinkerglass is installed (T1 or doubt) and the shell is blind, or no `restore_stock_ui` after a zero-write
+  TgRefused. (b) rest of C1/C2 not done (gate not in `deploy`). Minor: `B6n` missing from the design; UI_AFTER/UI_STATE
+  count unreadable maps as "neither tree" (not doubt).
 
 ## Cost notes
+
+- Review round 2: most turns went to the 5-minute run of 162 files and tracing the blind (enforcing) stop path; a
+  lane note "tgd's UI is in dji_services, invisible to su under enforcing" would have pointed at the gap at once.
 
 - Review fix stage: most turns went to the golden of test_fix_tmp_order (a read-only command text pinned to 1.5.0)
   and to reading the dg3 stop path; a lane note naming the goldens that pin command texts would have saved a run.
