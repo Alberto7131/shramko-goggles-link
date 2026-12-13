@@ -13,8 +13,17 @@ nothing built or run.
 - [ ] G8 coexist checklist (lead, goggles lock; design section 5).
 - [x] Goggles-safety adversary round 2 on rev 3 (at `31362b9`, read-only): HOLD, 2 major (lock L scope and timing;
   later rounds: lock re-entry, B8 on our own watchdog, terminal refusals, no second `tgd stop`), 6 minor; rev 4 due.
+- [x] Design rev 4: all 8 round-2 findings applied, none refuted (section "Adversary round 2"): lock L in `main()`
+  before any adb/DUML, held to `stop_once`, never on `--scan-report`, CLI path order, re-entrant; kill-server rule;
+  T1 decision order (B8 by watchdog hash, B2b by uptime, marker rule -> B4, liveness not file); T9, T10, rule V (B10);
+  `TgRefused` never retried; due = `was_analog`; B6a/B6g, B7b, B9; rule S marks and 60 s bound; Code plan C1/C2 and
+  tests updated. Commit: this one (see `git log -1 -- docs/wip/train-plan/171-analog-coexist.md`).
 
 ## Cost notes
+
+- Rev 4 (design only): most turns went to re-checking the adversary's cites (sgl rounds and kill-server, the package's
+  lock path in `_wt/analog-channel/release/v0.5.1`, tg install.c/session.c/entry.c); a lane note giving the real
+  package path (not only the zip hash) would have saved ~2 reads.
 
 - Adversary round 2: most turns went to locating tinkerglass' stop, boot-trigger and /vendor-lock code and the
   package's lock code; a lane note with those cites (session.c stop path, boot.rc, install.c:126, analog_cli.py:216-260)
