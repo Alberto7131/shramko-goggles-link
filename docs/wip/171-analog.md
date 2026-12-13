@@ -68,7 +68,7 @@ edit `en.json`). This lane only reads `device_profiles.classify_usb`.
 ## Update 13.12 ~16:00 UTC from the analog lead (overrides the spec, the stage prompts and the lines above where they differ)
 
 Analog repo PR #137 (da572d1, 3cf0ef2), contract `docs/goggles-link-contract.md` there; v0.5.1 zip
-`f6c8ca798ee81735ad0dd08fa012eb1aabccc6b202790effac7c9177c3ece391`, 1728483 bytes (not published yet; channel after the
+`206c6383644e55e072b4e37bbe5d3399a7f608c1e815345c0a780604e94835b4`, 1728615 bytes (PR head 1eba511; f6c8ca79 is void) (not published yet; channel after the
 owner's drone run). Read the contract file with `gh api repos/AndriiShramko/shramko-analog-fpv-link/contents/docs/goggles-link-contract.md?ref=da572d1`
 or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when your stage needs a field name.
 
@@ -95,9 +95,9 @@ or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when yo
   Goggles Link modules only inside functions and only from the program's own paths.
 - **Never let the CLI start a second Goggles Link.** `analog_cli.py` v0.5.1 `bring_up_adb` (line 160): with no adb
   device it searches Downloads for a Goggles Link installer and runs it (`--cli --scan-report`). The panel raises service
-  mode itself before any verb and passes `--no-service-mode` (asked of the analog lead 13.12; with it the CLI answers
-  `needs_service_mode`, exit 3, and starts nothing). Until the flag exists the runner refuses to call a verb when its
-  own `adb devices` shows no device (test: zero spawns of anything but the CLI).
+  mode itself before any verb and always passes `--no-service-mode` (in v0.5.1 since 3ceaf71: with no adb device the
+  CLI answers `needs_service_mode`, exit 3, and starts nothing). The runner also refuses to call a verb when its own
+  `adb devices` shows no device (test: zero spawns of anything but the CLI).
 - **01.00.1400:** recommended stays v0.4.2 with `oneclick/1`; the panel shows its version and notes with no Start (no
   1400 goggles for a live run). A `menu-cli/1` package for 1400 comes after a tester run.
 - **Keep gate (power cut), lead decision revised:** the analog lead read tinkerglass f5042f0: each start-up file is
