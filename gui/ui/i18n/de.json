@@ -358,7 +358,7 @@
  "py.home.lang_not_saved": "Die Sprache konnte nicht gespeichert werden: {error}",
  "py.home.lang_unknown": "Diese Sprache ist in dieser Version nicht enthalten.",
  "py.home.log_folder_failed": "Der Log-Ordner konnte nicht geöffnet werden: {error}",
- "py.home.nogoggles": "Verbinde die DJI Goggles 3 mit einem USB-Kabel mit diesem PC und schalte sie ein.",
+ "py.home.nogoggles": "Verbinde deine DJI Goggles mit einem USB-Kabel mit diesem PC und schalte sie ein. Funktioniert mit {supported}; {experimental} ist experimentell.",
  "py.home.not_ready": "Dieser Teil des Fensters kommt im nächsten Schritt.",
  "py.home.ready": "{name} verbunden.",
  "py.home.settings_busy": "Die Einstellungen können nicht geändert werden, während eine Sitzung läuft. Drücke zuerst Stopp.",
