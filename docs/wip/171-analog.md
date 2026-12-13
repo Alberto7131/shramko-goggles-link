@@ -68,8 +68,8 @@ edit `en.json`). This lane only reads `device_profiles.classify_usb`.
 ## Update 13.12 ~16:00 UTC from the analog lead (overrides the spec, the stage prompts and the lines above where they differ)
 
 Analog repo PR #137 (da572d1, 3cf0ef2), contract `docs/goggles-link-contract.md` there; v0.5.1 zip
-`206c6383644e55e072b4e37bbe5d3399a7f608c1e815345c0a780604e94835b4`, 1728615 bytes (PR head 1eba511; f6c8ca79 is void) (not published yet; channel after the
-owner's drone run). Read the contract file with `gh api repos/AndriiShramko/shramko-analog-fpv-link/contents/docs/goggles-link-contract.md?ref=da572d1`
+`570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741`, 1731189 bytes (v0.5.1-alpha pre-release 13.12, built
+from 08bbf9e, PR #137 merged; every earlier zip sha is void); channel serial 1 published 13.12 under mainpc-2026-12. Read the contract file with `gh api repos/AndriiShramko/shramko-analog-fpv-link/contents/docs/goggles-link-contract.md?ref=da572d1`
 or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when your stage needs a field name.
 
 - **menu-cli/1 verbs are short, there is no long run and no `stop.request`.** `try` returns when the analog session is
@@ -394,6 +394,12 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     For the analog lead (via the lead): v0.5.1 puts `left` only inside a status result, never at the top of a
     `failed` answer (analog_cli.py ~441-451 fills state + the three power fields); the DJI Assistant refusal has no
     code of its own (`refused`; the panel matches "DJI Assistant" in its text): a `dji_assistant` code in v0.5.2?
+  - [x] 6b-1 item 6: the zip sha in this file is 570d9d16... (1731189 bytes); no 206c6383/f6c8ca79/55e45d26/1728615
+    left in the repo (grep). 6b-1 DONE (42948b0 7d88c56 83860e1 4350e77 9b0b0d4 + this commit): tests/test_analog_release.py
+    35 pass; NEG OK vs f87cb7b on the 9 changed source files (28 failed, 4 errors, 3 passed); every test file that
+    greps a changed name passes (688 + 269 tests) except test_gui_i18n test_b_every_python_message (by design, the two
+    py.stream keys come with 6b-2's en.json + shell.html sync). Not verified: the built exe (no build in a worker),
+    the real CLI v0.5.1 under the hidden mode, pywebview exposure of `Desktop.analog` in a real window.
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
@@ -419,4 +425,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 6a: most turns went into reading the stage-5 API and three host/stream/launcher paths before any edit,
   and the 3-minute run of the 82 files that touch gui.stream/gui.host/reach_service_mode; a list of the exact test files
   per shared function in agent-map, and the module-level `ACTIVE` decided in the lead items, would have saved ~5 replies.
+- 13.12 stage 6b-1: most turns went into finding that host.build's real panel would break the adversary page sweep
+  (USB read, network) and reading the runner/panel result paths for the CLI codes; a note that test_gui_adversary
+  sweeps every Desktop attribute, and the real CLI's final JSON keys in the lane file, would have saved ~4 replies.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.
