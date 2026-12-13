@@ -387,6 +387,9 @@ def run_session(monkeypatch, tmp_path, life_s=3.0, **kw):
 
 
 def test_session_paces_the_helper_by_the_goggles_credit(monkeypatch, tmp_path):
+    # judge the pacing, not the drop rule: on a busy machine a picture now and then reaches the sender more than
+    # 2 periods (20 ms) after the helper stamped it and is dropped, as it should be. That failed this test (#322)
+    monkeypatch.setattr(ep_pc, 'FRESH_PERIODS', 1000)
     r, g, helper, seen, lines = run_session(monkeypatch, tmp_path, life_s=3.8, pacing=3, latch=True, consume_s=0.03)
     ctrl = [(p[0], p[1] if len(p) > 1 else None) for _, _, _, p in g.of(ep.EP_CTRL)]
     assert (ep.EP_OP_PACING, 3) in ctrl and (ep.EP_OP_LATCH, 1) in ctrl, ctrl
@@ -399,6 +402,9 @@ def test_session_paces_the_helper_by_the_goggles_credit(monkeypatch, tmp_path):
     rate = (len(t) - 1) / (t[-1] - t[0])
     assert 25 <= rate <= 40, rate                      # the goggles' pace (33/s), not the helper's 100/s
     assert lines and all('late-dropped 0 ' in ln for ln in lines if 'late-dropped' in ln), lines
+    # in pictures, where the clock has no say: none waits or gets lost in the sender, so the helper wrote no more
+    # than the goggles received plus the window (its log gives its picture count before each command it got)
+    assert int(helper[-1].split()[0]) <= len(t) + 3, (helper[-1], len(t))
 
 
 def test_session_asks_the_helper_for_an_idr_on_needkey(monkeypatch, tmp_path):
