@@ -66,8 +66,18 @@ the Integra on USB, screenshot each, in the G8 report of the train.
 ## Status
 
 - [x] 0. Lead: base `b5b3a90` (main, 1.7.0) on branch train-171
-- [ ] 1. Code and English, tests
+- [x] 1. Code and English, tests (tests/test_first_screen_models.py; NEG OK against b5b3a90 on the 3 source files)
+  - `.supported` has one reader: gui/goggles.py:262 (the Goggles screen row flag). Left as is; `support` sits beside it.
+  - Stage 2 must: translate keys `py.home.nogoggles`, `home.plug_the_dji_goggles_3_into` (templates with
+    `{supported}` and `{experimental}`; the joiner is " and " in English, `supported_sentence(t, joiner)` takes the
+    language's "and"; home.nogoggles_text() passes the default for now), new key `py.home.n3` ("{name} found. ..."),
+    and `faq.dji_goggles_3_goggles_2_and` (a literal sentence with model names, no placeholders; the test checks the
+    English one equals the PROFILES sentence). Until then 7 locale tests (test_first_screen_models locale guard,
+    test_gui_i18n valid-file) fail: expected, they are the stage 2 guard.
+  - Not done: the "unknown DJI device" line from the spec (verdict unknown still shows 'ready' with the bus name).
+  - Edited outside lane: tests/test_gui_bridge_gate.py:46 (the N3 console text may now name Integra).
 - [ ] 2. Eight locales, i18n guard tests
 - [ ] 3. Review `SHIP`
 
 ## Cost notes
+- Stage 1: most turns went to finding how html/JS fill a template (no helper for placeholders in static screens); an agent-map note on that would save ~4 turns.

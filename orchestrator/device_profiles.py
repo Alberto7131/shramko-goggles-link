@@ -25,19 +25,33 @@ ROADMAP = 'https://github.com/AndriiShramko/shramko-goggles-link/discussions/18'
 #       'refused'  = nothing is sent beyond identification.
 # why: one calm line for the person (where to follow the work); service mode is never used on
 # any of these, whatever the text says.
-Profile = namedtuple('Profile', 'code name path service_mode_allowed supported why')
+# support: what the person is told, 'supported' | 'experimental' | 'no' (texts only; `supported` and `dispatch` above
+# gate the code paths and are not derived from it).
+Profile = namedtuple('Profile', 'code name path service_mode_allowed supported why support', defaults=('no',))
 
 PROFILES = {
-    'zv902': Profile('zv902', 'DJI Goggles 3', 'receiver', True, True, ''),
+    'zv902': Profile('zv902', 'DJI Goggles 3', 'receiver', True, True, '', 'supported'),
     'zv901': Profile('zv901', 'DJI Goggles Integra', 'bridge', False, False,
-                     'Support for Goggles Integra is being worked on; follow it here: ' + ROADMAP),
+                     'Support for Goggles Integra is being worked on; follow it here: ' + ROADMAP, 'supported'),
     'zv900': Profile('zv900', 'DJI Goggles 2', 'bridge', False, False,
-                     'Support for Goggles 2 is being worked on; follow it here: ' + ROADMAP),
+                     'Support for Goggles 2 is being worked on; follow it here: ' + ROADMAP, 'experimental'),
     'zv300': Profile('zv300', 'DJI Goggles N3', 'refused', False, False,
-                     'Goggles N3 is not supported; the research is here: ' + ISSUE_N3),
+                     'Goggles N3 is not supported; the research is here: ' + ISSUE_N3, 'no'),
 }
 
-SUPPORTED_TEXT = 'This version works with DJI Goggles 3 (zv902) only.'
+def names_with(support):
+    """Marketing names of the profiles with this `support` value, in table order."""
+    return [p.name for p in PROFILES.values() if p.support == support]
+
+
+def supported_sentence(template, joiner=' and '):
+    """`template` with {supported} and {experimental} filled from PROFILES (model names are not translated; the
+    joiner is the language's "and"). Every other `{x}` stays as it is."""
+    return (template.replace('{supported}', joiner.join(names_with('supported')))
+            .replace('{experimental}', joiner.join(names_with('experimental'))))
+
+
+SUPPORTED_TEXT = supported_sentence('This version works with {supported}; {experimental} is experimental.')
 
 # The experimental Goggles 2 / Integra path (orchestrator/bridge_goggles2.py). Only with this launcher flag
 # does a 'bridge' profile get anything beyond the identity request; zv900 / zv901 stay supported=False and

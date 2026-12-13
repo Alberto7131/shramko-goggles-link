@@ -1,0 +1,81 @@
+"""Train 1.7.1, lane first-screen: the first screen names every supported model, built from PROFILES.
+
+No goggles, no adb, no USB: the PnP listing is faked, the locale files are read."""
+import json
+from pathlib import Path
+
+import pytest
+
+import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+from gui import home
+
+import device_profiles  # noqa: E402,I001
+import winpnp  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+LOCALES = sorted((ROOT / 'gui' / 'ui' / 'i18n').glob('*.json'))
+FIRST_SCREEN_KEYS = ('py.home.nogoggles', 'home.plug_the_dji_goggles_3_into')
+EN_SENTENCE = ('Works with DJI Goggles 3 and DJI Goggles Integra; DJI Goggles 2 is experimental.')
+
+
+def test_support_values():
+    got = {c: p.support for c, p in device_profiles.PROFILES.items()}
+    assert got == {'zv902': 'supported', 'zv901': 'supported', 'zv900': 'experimental', 'zv300': 'no'}
+
+
+def test_sentence_is_built_from_profiles(monkeypatch):
+    t = 'Works with {supported}; {experimental} is experimental.'
+    assert device_profiles.supported_sentence(t) == EN_SENTENCE.replace('Works', 'Works', 1)
+    fake = device_profiles.Profile('zv999', 'DJI Goggles Fake', 'bridge', False, False, '', 'supported')
+    monkeypatch.setitem(device_profiles.PROFILES, 'zv999', fake)
+    assert 'DJI Goggles Fake' in device_profiles.supported_sentence(t)
+    assert 'DJI Goggles Fake' in home.nogoggles_text()
+    monkeypatch.setitem(device_profiles.PROFILES, 'zv901', device_profiles.PROFILES['zv901']._replace(support='no'))
+    assert 'Integra' not in device_profiles.supported_sentence(t)
+
+
+def test_console_text_names_integra():
+    assert 'Integra' in device_profiles.SUPPORTED_TEXT and 'zv902' not in device_profiles.SUPPORTED_TEXT
+    assert home.NOGOGGLES_TEXT.endswith(EN_SENTENCE)
+
+
+@pytest.mark.parametrize('path', LOCALES, ids=lambda p: p.stem)
+def test_first_screen_keys_never_name_goggles_3_alone(path):
+    table = json.loads(path.read_text(encoding='utf-8'))
+    for key in FIRST_SCREEN_KEYS:
+        value = table.get(key)
+        if value is None:
+            continue
+        assert 'Goggles 3' not in value or '{supported}' in value, (path.name, key)
+
+
+def test_english_faq_names_the_same_models():
+    en = json.loads((ROOT / 'gui' / 'ui' / 'i18n' / 'en.json').read_text(encoding='utf-8'))
+    assert EN_SENTENCE in en['faq.dji_goggles_3_goggles_2_and']
+    assert EN_SENTENCE in (ROOT / 'gui' / 'ui' / 'screens' / 'faq.html').read_text(encoding='utf-8')
+
+
+def test_home_lines(monkeypatch):
+    monkeypatch.setattr(winpnp, 'list_goggles', lambda: [])
+    state, text, dev = home.goggles_on_usb()
+    assert (state, dev) == ('nogoggles', None) and 'Integra' in text and 'Goggles 2 is experimental' in text
+    n3 = [{'mi': None, 'bus_name': 'GogglesN3-FAKE01'}]
+    monkeypatch.setattr(winpnp, 'list_goggles', lambda: n3)
+    res = home.goggles_on_usb()
+    assert res == ('nogoggles', 'DJI Goggles N3 found. This program cannot show a picture on it yet. '
+                                'Nothing was sent to it.', None)           # not 'ready': no Start
+    integra = [{'mi': None, 'bus_name': 'e3t-5VPDKCA00399NQ'},
+               {'mi': 0, 'service': 'usb_rndis', 'cls': 'Net', 'name': 'x'},
+               {'mi': 2, 'service': 'USBSTOR', 'cls': 'USB', 'name': 'y'}]
+    monkeypatch.setattr(winpnp, 'list_goggles', lambda: integra)
+    res = home.goggles_on_usb()
+    assert res[:3] == ('ready', 'DJI Goggles Integra connected.', 'DJI Goggles Integra')
+
+
+def test_dispatch_is_unchanged():
+    d = device_profiles.dispatch
+    assert [d('zv902', 'zv902'), d('zv901', 'not_zv902'), d('zv900', 'not_zv902'), d('zv300', 'not_zv902')] == \
+        ['receiver', 'refused', 'refused', 'refused']
+    assert [d('zv901', 'not_zv902', True), d('zv900', 'not_zv902', True), d('zv300', 'not_zv902', True)] == \
+        ['bridge', 'bridge', 'refused']
+    assert [p.supported for p in device_profiles.PROFILES.values()] == [True, False, False, False]
