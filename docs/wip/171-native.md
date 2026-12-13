@@ -35,7 +35,7 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
 - [x] 3. #311 merged (55f0d33 on b03a3ab, clean): native + sender tests (8 native files, step_policy, nvenc_refs0, stream_guard, sender_options, au_framing, latency_stats) 276 passed, 10 skipped (all: built helper). From here PATH carries the Shutter Encoder ffmpeg, so the libx264 tests run
 - [x] 4. #312 merged (700403a, 58942b7, clean): native + sender tests 248 passed, 10 skipped (built helper)
 - [x] 5. #313 merged (5505e04, clean): `test_native_synthetic.py` + `test_native_helper_lines.py` 86 passed, 17 skipped (built helper: its 7 new option cases run only against a build, the lead's G7 or CI)
-- [ ] 6. #314 merged
+- [x] 6. #314 merged (dfa732a): conflicts with #311 resolved in the merge commit by keeping both sides (`native_sender.py`: `key_picture_bytes`/`KeyRequests` and `red_knee`/`blue_knee`; `native_command(..., key_bytes=0, key_ms=0, red_knee='', blue_knee='')`, key options then knees; `sgl-capture-win.cpp` start line: the knee text in `shift`, the key text in `keys`). Native tests + `test_colour_test_pictures.py` 247 passed, 17 skipped (built helper); ruff clean. Default output: the PR's tests pin it at command level (no `--red-knee`/`--blue-knee` unless the switch is set) and at shader level (off = K = C = 0.5, the knee lines do not run); pixel level needs a build (lead, list below)
 - [ ] 7. #320 merged
 - [ ] 8. #315 merged
 - [ ] 9. #346 merged
