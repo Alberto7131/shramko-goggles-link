@@ -371,6 +371,29 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     (start_problems), so it is never startable. Tests: argv of every CLI call has no `--channel`/`--band`, the old
     keyword raises TypeError, source grep of the three modules. For 6b-2: DROP the 6a texts `analog.channel.label`,
     `.band`, `.channel`, `.note` and `analog.code.channel` (no picker).
+  - [x] 6b-1 item 5 (CLI changes 1-7 of the 13.12 release): runner `_SERIAL` = the CLI's SERIAL_RE (no leading '-'),
+    `serial_ok()`; a read serial outside it = check `why: serial`, zero CLI runs; `judge`: exit 64 = refused (restore
+    verbs: not_restored), code `usage`; `panel_code()`: CLI `busy` -> `cli_busy`, `refused` naming DJI Assistant ->
+    `dji_assistant`, `tampered`/`usage`/other `refused` as is (also the status before a verb and the check's
+    `status_why`); runner RunError -> `arguments`, Busy -> `run_live` (were uncaught); snapshot `last` =
+    `run_facts()` {verb, outcome, code, rc, text (the CLI's sentence, plain, <= 600), state, tinkerglass_usb,
+    stock_now, needs_power_cycle, left}; the install disarm sentence passes through as `last.text`. Test: a real
+    fake-host run of status/install/remove leaves the unpacked folder file-for-file unchanged.
+    For 6b-2 (key: English): `analog.code.usage`: "This analog version did not accept the request from Goggles Link
+    and did nothing. Nothing was changed on the goggles. Please send a report."; `analog.code.tampered`: "The analog
+    files on this PC were changed after the download, so the analog program did nothing. Nothing was changed on the
+    goggles. Press Check my goggles: the files are unpacked again before the next step."; `analog.code.cli_busy`:
+    "Another analog program is using the goggles (another window, or one started by hand). Nothing was changed. Wait
+    until it finishes, then press Check my goggles."; `analog.code.refused`: "The analog program stopped before
+    changing anything. It said: {text}"; `analog.code.arguments`: "Goggles Link could not prepare this step (the
+    goggles report an unusual serial number or firmware). Nothing was changed. Please send a report.";
+    `analog.code.serial` (check): the same sentence; `analog.last.said`: "The analog program said: {text}";
+    `analog.last.state`: "The goggles now: {state}."; `analog.last.usb`: "Analog USB mode now: {now}; at the next
+    power-on: {at_power_on}."; `analog.last.stock_now`: "The goggles are stock DJI right now."; `analog.last.left`:
+    "Left on the goggles: {left}". (`analog.code.dji_assistant` exists from 6a.)
+    For the analog lead (via the lead): v0.5.1 puts `left` only inside a status result, never at the top of a
+    `failed` answer (analog_cli.py ~441-451 fills state + the three power fields); the DJI Assistant refusal has no
+    code of its own (`refused`; the panel matches "DJI Assistant" in its text): a `dji_assistant` code in v0.5.2?
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left

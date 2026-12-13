@@ -139,6 +139,54 @@ def closing(timeout=None):
     return True if api is None else api.closing(timeout)
 
 
+# menu-cli/1 refusals (analog release 13.12) -> the panel's code; each has its own text (6b-2): exit 64 `usage`,
+# `tampered` (a file in the unpacked package that is not in its SHA256SUMS), `busy` (the CLI's lock is held by a live
+# process: another window or a run by hand; `cli_busy`, not the panel's own `busy`), `refused` (DJI Assistant 2 open:
+# `dji_assistant`; any other refusal keeps the CLI's own sentence as `last.text`).
+CLI_REFUSALS = ('usage', 'tampered', 'cli_busy', 'dji_assistant', 'refused')
+TEXT_CAP = 600
+
+
+def _plain(text, cap=TEXT_CAP):
+    """A CLI sentence as data for the page (shown with textContent): str, no control characters, at most `cap`."""
+    if not isinstance(text, str):
+        return None
+    return ''.join(c if c.isprintable() else ' ' for c in text)[:cap]
+
+
+def panel_code(run):
+    """The panel's code for a finished run: the CLI's refusals mapped (CLI_REFUSALS), anything else as the run said."""
+    code = run.code
+    fin = run.final if isinstance(run.final, dict) else {}
+    text = fin.get('text') if isinstance(fin.get('text'), str) else ''
+    if code == 'busy':
+        return 'cli_busy'
+    if code == 'refused' and 'DJI Assistant' in text:     # CLI change 2: its refusal has no code of its own
+        return 'dji_assistant'
+    return code
+
+
+def run_facts(run):
+    """What the panel shows after a verb (`last` of the snapshot): the code, the CLI's own sentence (passed through,
+    e.g. install's "... so it no longer starts at power-on: run usb-off, then boot-on"), and where the goggles are now
+    as the CLI read them back, also after `failed` (CLI change 5): state, tinkerglass_usb, stock_now,
+    needs_power_cycle, left (top level, else in `result`; v0.5.1 fills it only inside a status result)."""
+    fin = run.final if isinstance(run.final, dict) else {}
+    res = fin.get('result') if isinstance(fin.get('result'), dict) else {}
+    usb = fin.get('tinkerglass_usb')
+    left = fin['left'] if 'left' in fin else res.get('left')
+
+    def flag(v):
+        return v if isinstance(v, bool) else None
+    return {'verb': run.verb, 'outcome': run.outcome, 'code': panel_code(run), 'rc': run.rc,
+            'text': _plain(fin.get('text')),
+            'state': fin.get('state') if fin.get('state') in ar.STATES else None,
+            'tinkerglass_usb': ({'now': flag(usb.get('now')), 'at_power_on': flag(usb.get('at_power_on'))}
+                                if isinstance(usb, dict) else None),
+            'stock_now': flag(fin.get('stock_now')), 'needs_power_cycle': flag(fin.get('needs_power_cycle')),
+            'left': [_plain(p, 200) for p in left[:20] if isinstance(p, str)] if isinstance(left, list) else None}
+
+
 def lock_owner(path):
     """The pid in the package's lock file (its first line), None when there is no lock file, -1 when it cannot be
     read (counted as held)."""
@@ -404,6 +452,7 @@ class AnalogApi:
         self._step = None
         self._history = []
         self._last_code = None
+        self._last = None               # run_facts() of the last verb the panel ran (or of its refusing status)
         self._state_path = Path(runner.base) / PANEL_STATE
         self._saved = self._load()
         runner.adb_devices = self._adb_devices
@@ -437,7 +486,7 @@ class AnalogApi:
 
     def snapshot(self):
         return {'state': self._state, 'still_working': self._still_working, 'step': self._step,
-                'last_code': self._last_code, 'row': choose_row(self.facts())}
+                'last_code': self._last_code, 'last': self._last, 'row': choose_row(self.facts())}
 
     def facts(self):
         v = self._view
@@ -590,6 +639,8 @@ class AnalogApi:
             serial, transport, device, incremental = identity(adb)
         except NotRead as e:
             return {'ok': False, 'why': e.why, 'detail': e.detail, 'guard': guard}
+        if not ar.serial_ok(serial):    # the CLI would answer exit 64 / not_goggles3 (CLI changes 1, 7): never pass it
+            return {'ok': False, 'why': 'serial', 'detail': '', 'guard': guard}
         r = {'ok': True, 'serial': serial, 'transport': transport, 'device': device, 'incremental': incremental,
              'guard': guard, 'state': None, 'known': False}
         self._usb['guard'] = guard
@@ -612,7 +663,8 @@ class AnalogApi:
         fin = run.final if isinstance(run.final, dict) else {}
         r['status_outcome'] = run.outcome
         if run.outcome != 'done':
-            r['status_why'] = run.code or 'status_failed'
+            r['status_why'] = panel_code(run) or 'status_failed'
+            self._last = run_facts(run)
             return r
         r['state'] = fin.get('state')
         res = fin.get('result') if isinstance(fin.get('result'), dict) else {}
@@ -812,11 +864,13 @@ class AnalogApi:
             if pkg is None:
                 raise _Refused('no_package')
         cli_adb = self._cli_adb(self._adb_path, self._bundled_version())
-        st = self._runner.start('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental)
+        st = self._start_run('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental)
         st.wait()
         fin = st.final if isinstance(st.final, dict) else {}
         if st.outcome != 'done':
-            raise _Refused('status:%s' % (st.code or st.outcome))
+            self._last = run_facts(st)
+            code = panel_code(st)
+            raise _Refused(code if code in CLI_REFUSALS else 'status:%s' % (st.code or st.outcome))
         if 'foreign' in (fin.get('tinkerglass'), (fin.get('result') or {}).get('tinkerglass')):
             raise _Refused('foreign')
         if verb == 'try' and fin.get('state') not in TRY_OK_STATES:
@@ -831,8 +885,18 @@ class AnalogApi:
             self._save(try_up=True)
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
-        return self._runner.start(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
-                                  writes=self._writes, accept_risk=accept_risk)
+        return self._start_run(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
+                               writes=self._writes, accept_risk=accept_risk)
+
+    def _start_run(self, verb, pkg, **kw):
+        """The runner's start; its own refusals (nothing started) become the panel's: `arguments` (a value the CLI
+        would refuse with exit 64), `run_live` (a run of another window started in between)."""
+        try:
+            return self._runner.start(verb, pkg, **kw)
+        except ar.Busy:
+            raise _Refused('run_live') from None
+        except ar.RunError:
+            raise _Refused('arguments') from None
 
     # -- Stop analog -----------------------------------------------------------------------------------------------------
     def stop(self):
@@ -888,7 +952,8 @@ class AnalogApi:
         follow = wait = None
         with self._lock:
             last = run.stop_run or run
-            self._last_code = last.code
+            self._last_code = panel_code(last)
+            self._last = run_facts(last)
             out = last.outcome
             if not (last.verb == 'remove' and out == 'restored' or last.verb == 'install' and out == 'done'):
                 self._update = None     # an Update goes on only after its remove and its install

@@ -7,6 +7,7 @@ the CLI runs are the fake Popen of tests/test_analog_runner.py.
 import hashlib
 import inspect
 import json
+import re
 import time
 import types
 
@@ -14,6 +15,7 @@ import pytest
 
 import test_analog_read as tar
 import test_analog_runner as tr
+from test_analog_runner import no_force, real  # noqa: F401 - fixtures: the fake host over the fake package
 import gui.jsapi as js
 from gui import analog as an
 from gui import analog_channel as ch
@@ -259,3 +261,140 @@ def test_the_panel_modules_have_no_channel_argument_left():
     for mod in (an, ar, ch):
         src = inspect.getsource(mod)
         assert "'--channel'" not in src and "'--band'" not in src and 'channel_arg' not in src, mod.__name__
+
+
+# -- item 5: CLI changes 1-7 of the analog release (menu-cli/1 at zip 570d9d16) ----------------------------------------
+CLI_SERIAL = re.compile(r'[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}')         # analog_cli.py SERIAL_RE (line 69)
+CLI_INCREMENTAL = re.compile(r'[0-9]{1,12}')                             # INCREMENTAL_RE (line 70)
+CLI_LABEL = re.compile(r'[A-Za-z0-9._-]{1,40}')                          # its --label check (line 344)
+SAMPLES = ('FAKE0001', 'a', 'a' * 64, 'a' * 65, '-x', '--adb', ':x', '.x', 'emulator-5554', '192.168.1.5:5555', 'a b',
+           'a\n', '', '\u00fc', '0', '1' * 12, '1' * 13, '12a', 'gl-20261213-101010-abcdef', 'a/b', 'x' * 40, 'x' * 41,
+           'a;b', 'a=b')
+DISARM_TEXT = ("installed and running, but tinkerglass' own USB mode could not be turned off (no answer), so it no "
+               'longer starts at power-on: run usb-off, then boot-on')    # analog_menu.py 570d9d16 lines 677-678
+DJI_TEXT = ('DJI Assistant 2 or its DJIService is running: close DJI Assistant 2 first; never start this during a '
+            'firmware update; nothing was changed')                       # analog_cli.py, CLI change 2
+
+
+def test_our_patterns_are_the_clis():
+    for s in SAMPLES:
+        assert bool(ar._SERIAL.match(s)) == bool(CLI_SERIAL.fullmatch(s)), repr(s)
+        assert bool(ar._INCREMENTAL.match(s)) == bool(CLI_INCREMENTAL.fullmatch(s)), repr(s)
+        assert bool(ar._LABEL.match(s)) == bool(CLI_LABEL.fullmatch(s)), repr(s)
+        assert ar.serial_ok(s) == bool(CLI_SERIAL.fullmatch(s)), repr(s)
+
+
+def test_every_value_we_pass_matches_the_cli_patterns(tmp_path):
+    w = tar.World(tmp_path)
+    w.api.check()
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('installed')
+    assert w.fp.verbs == ['status', 'status', 'install', 'status', 'usb-off']
+    for a, _kw in w.fp.calls:
+        assert '--expect-device' in a and '--expect-incremental' in a and '--label' in a
+        for opt, pat in (('--expect-device', CLI_SERIAL), ('--serial', CLI_SERIAL),
+                         ('--expect-incremental', CLI_INCREMENTAL), ('--label', CLI_LABEL)):
+            if opt in a:
+                assert pat.fullmatch(a[a.index(opt) + 1]), (opt, a)
+    a = tr._args(tmp_path)
+    _s, _o, pkg = tr._pkg(tmp_path)
+    for bad in ('-x', 'a' * 65, 'a b', ''):
+        with pytest.raises(ar.RunError):
+            ar.Runner.params('status', pkg, **dict(a, expect_device=bad))
+
+
+class _OddSerialAdb(tar.FakeAdb):
+    def find_goggles(self):
+        super().find_goggles()
+        self.serial = '-oddserial'
+        return self.serial
+
+
+def test_a_serial_the_cli_would_refuse_is_never_passed(tmp_path):
+    w = tar.World(tmp_path, adb=_OddSerialAdb())
+    w.api.check()
+    assert w.api._read['ok'] is False and w.api._read['why'] == 'serial'
+    assert w.fp.calls == []
+
+
+@pytest.mark.parametrize('verb, outcome', [('status', 'refused'), ('install', 'refused'), ('end', 'not_restored')])
+def test_exit_64_is_a_usage_refusal(verb, outcome):
+    assert ar.judge(verb, 64, None) == (outcome, 'usage')
+    assert ar.judge(verb, 64, tr.final(verb, 'not_installed')) == (outcome, 'usage')
+
+
+def test_exit_64_of_the_status_before_install_refuses_with_usage(tmp_path):
+    w = tar.World(tmp_path)
+    w.api.check()
+    w.fp.script['status'] = {'rc': 64, 'final': ''}
+    r = w.api.install(consent=True)
+    assert not r['ok'] and r['code'] == 'usage' and r['last']['outcome'] == 'refused'
+    assert 'install' not in w.fp.verbs
+
+
+@pytest.mark.parametrize('code, text, panel', [
+    ('tampered', 'these files differ from the pinned SHA-256: analog_cli.py; download the release again', 'tampered'),
+    ('busy', 'another session holds C:/T/shramko-analog-goggles.lock (pid 1); if none runs, delete that folder',
+     'cli_busy'),
+])
+def test_tampered_and_busy_at_check_each_have_their_code(tmp_path, code, text, panel):
+    w = tar.World(tmp_path, script={'status': {'rc': 3, 'final': tr.final('status', None, ok=False, code=code,
+                                                                           text=text, result=None)}})
+    w.api.check()
+    assert w.api._read['status_why'] == panel
+    last = w.api.snapshot()['last']
+    assert last['code'] == panel and last['text'] == text and last['outcome'] == 'refused'
+
+
+@pytest.mark.parametrize('text, panel', [(DJI_TEXT, 'dji_assistant'),
+                                         ('more than one adb device: leave only the DJI Goggles 3 connected',
+                                          'refused')])
+def test_a_refused_install_keeps_the_clis_sentence(tmp_path, text, panel):
+    w = tar.World(tmp_path, script={'install': {'rc': 3, 'final': tr.final(
+        'install', 'not_installed', ok=False, code='refused', text=text, result=None)}})
+    w.api.check()
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('error')
+    s = w.api.snapshot()
+    assert s['last_code'] == panel and s['last']['text'] == text and s['last']['outcome'] == 'refused'
+    assert 'usb-off' not in w.fp.verbs
+
+
+def test_after_a_failed_install_the_panel_has_where_the_goggles_are(tmp_path):
+    fin = tr.final('install', 'installed_not_at_power_on', ok=False, code='failed', text=DISARM_TEXT, result=None,
+                   tinkerglass_usb={'now': True, 'at_power_on': False}, stock_now=False, needs_power_cycle=True,
+                   left=['/data/local/tmp/tg.tmp'])
+    w = tar.World(tmp_path, script={'install': {'rc': 1, 'final': fin}})
+    w.api.check()
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('error')
+    last = w.api.snapshot()['last']
+    assert last == {'verb': 'install', 'outcome': 'failed', 'code': 'failed', 'rc': 1, 'text': DISARM_TEXT,
+                    'state': 'installed_not_at_power_on', 'tinkerglass_usb': {'now': True, 'at_power_on': False},
+                    'stock_now': False, 'needs_power_cycle': True, 'left': ['/data/local/tmp/tg.tmp']}
+    assert 'usb-off' not in w.fp.verbs                        # the disarm message says what to run; nothing chained
+
+
+def test_run_facts_take_only_plain_values():
+    run = types.SimpleNamespace(verb='end', outcome='failed', code='failed', rc=1, final={
+        'text': 'a\x1b[31mb\nc' + 'x' * 900, 'state': 'flashing', 'tinkerglass_usb': {'now': 'yes'},
+        'stock_now': 1, 'needs_power_cycle': None, 'result': {'left': ['/x', 3, '/y\x00']}})
+    f = an.run_facts(run)
+    assert f['text'].startswith('a [31mb c') and len(f['text']) == an.TEXT_CAP
+    assert f['state'] is None and f['tinkerglass_usb'] == {'now': None, 'at_power_on': None}
+    assert f['stock_now'] is None and f['needs_power_cycle'] is None and f['left'] == ['/x', '/y ']
+    assert an.run_facts(types.SimpleNamespace(verb='end', outcome='failed', code=None, rc=None, final=None))['text'] \
+        is None
+
+
+def test_nothing_of_ours_is_written_inside_the_unpacked_package(tmp_path, real):
+    """CLI change 3: any unlisted executable in the package folder is `tampered`; we keep every file of ours outside
+    it (run folders under the runner's base, never `runs/` there either)."""
+    r, _rec, _events, pkg, store, script = real
+    before = sorted(str(p.relative_to(pkg.folder)) for p in pkg.folder.rglob('*'))
+    for verb in ('status', 'install', 'remove'):
+        run = r.start(verb, pkg, accept_risk=True, **tr._args(tmp_path))
+        assert run.wait(60) and run.spawned, verb
+        assert pkg.folder not in run.run_dir.parents
+    assert sorted(str(p.relative_to(pkg.folder)) for p in pkg.folder.rglob('*')) == before
+    store.verify(pkg.sha256)
