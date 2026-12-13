@@ -548,7 +548,10 @@ Lead decisions after wave 2b (13.12 evening; read first):
   - [x] fr, pl, uk (uk e3t: informal imperative like the rest of uk, «Старт» quoted). stage_check: 22 files, 547
     passed, exit 0; FLAGGED: the 3 locale files are outside the lane list (Request to the lead: list
     `gui/ui/i18n/*.json` for this lane) plus the 6c-1 items above. test_gui_i18n + test_e3t_window: 52 passed.
-  - [ ] ru, hu; [ ] tr, zh-Hans + the all-keys test
+  - [x] ru, hu (ru e3t: informal imperative, «Старт» quoted; hu e3t_nodriver: informal kapcsold/csatlakoztasd like
+    the rest of hu, "semmit nem küldtünk neki"). stage_check: 23 files, 554 passed, exit 0; FLAGGED only for the
+    locale files outside the lane list and the 6c-1 items. test_gui_i18n + test_e3t_window: 52 passed.
+  - [ ] tr, zh-Hans + the all-keys test
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
