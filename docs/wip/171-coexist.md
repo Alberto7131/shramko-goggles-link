@@ -126,6 +126,9 @@ nothing built or run.
   - Not fixed (major, scope): the rest of C1/C2 (C1b part 2 wiring, C1c, C1d watchdog part, C1e, C1f, C2b) as listed
     above; production still behaves as 1.7.0 (gate not in `deploy`). Reviewer order kept: C1f with C1b part 2, C1c
     before C2b. mac-app: plan item for C1f: `gl_session._deploy` takes lock L or refuses `B6n` (not done).
+  - Tests: every `test_*.py` that greps `deploy_goggles3|stream_rounds|fake_adb|tg_coexist|shramko_goggles_link|
+    UI_STATE|ui_state|restore_stock_ui|new_run` (158 files): 2913 passed, 9 skipped, 1 xfailed (the strict xfail
+    `test_deploy_gate_runs_before_any_write`, C1b part 2), 0 failed.
   - Not fixed (minor, needs a design call, for the lead): t1dir=1 without tgd (tinkerglass Remove leftovers,
     tg install.c:639-656) stays B3 with the "Remove" advice.
 
