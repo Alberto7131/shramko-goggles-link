@@ -39,6 +39,68 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
 - [x] 7. #320 merged (ac46a87, clean): `test_nvenc_refs0.py` + `test_native_sender_win.py` 47 passed. Compared with the 1.7.0 path: the check `one_reference_frame` (max_num_ref_frames <= 2, 1 active reference) is unchanged and still reads every retry stream; #320 only adds `-dpb_size 1` next to `-refs 0` in the retry and in the sessions it allows (`nvenc_refs0()`). The ffmpeg we ship (gyan 9.1 essentials, `packaging/licenses/ffmpeg-SOURCE.txt`) lists `-dpb_size` for h264_nvenc (checked with `-h encoder=h264_nvenc` on the Shutter Encoder ffmpeg of the same line); an ffmpeg without it fails the retry and falls back as before
 - [x] 8. #315 merged (782af1c on dfa732a, clean; only its own commit comes in, #314 is already merged): `test_colour_tests_strong.py`, `test_colour_test_pictures.py`, both knee tests and every test naming `colour-tests`: 49 passed. Its red windows check is not a test failure: the CI log (run 49012299346) ends `G4 FAIL rc=124 1800.1s tests/test_web360_sites.py::test_deovr_gyro_fallback_on_local_page`, the 1800 s limit of G4 on the windows runner (same as the #290 merge on 11.12, which TN000 named); #314 on the same image took 33 min and passed. Fix is ours, not the PR's: R5 of the register (G4 timeout 3600 s), request to the lead
 - [x] 9. #346 merged (6d02717, clean): native + sender + refs0 tests 297 passed, 17 skipped (built helper). Checked with #311: the queue's `on_need_idr` is `control.idr` directly (`eyepiece_pc.py` session, native branch), not `KeyRequests`, so the 1 s gap of #311 does not swallow the second request; pause end also calls `control.idr()` directly
-- [ ] 10. Reply drafts written, rig A/B list final
+- [x] 10. Reply drafts for the lead (nothing posted on GitHub): `U:/Temp/goggles-video/intake/1313/r-native-<N>.md`
+  for all nine; #320's draft is the review owed since 13.12 00:18 (comparison with the 1.7.0 `-refs 0` path); #314's
+  also answers TN000's 12.12 measurements in #199; #311's asks one question (60 s without a key picture when a decode
+  error is not reported).
+- [x] 11. stage_check `--run` over the whole lane diff (base `origin/train-171`, head fd1a0e4, log
+  `U:/Temp/goggles-video/intake/1313/native-stage-check.log`): "changed names 61, removed text fragments 3; test files
+  that name them: 354 / files outside the lane: 0 / removed assert/raises lines in tests that existed at the base: 7 /
+  Co-Authored-By kinds in origin/train-171..: 2 / pytest on the touched files (exit 0): 5474 passed, 69 skipped in
+  2035.26s / STAGE FLAGGED". Each flagged line explained:
+  - The 7 removed asserts are TN000's, each replaced by an equal or stronger one in the same commit:
+    `test_native_colour.py:30` and `test_native_sender_win.py:79` (#311) compare the whole command as before, now with
+    `--keyint 0` and `key_ms=NATIVE_KEY_SAFETY_MS`, the new native command (equal); `test_nvenc_refs0.py:101, 158, 166,
+    175, 213` (#320) keep every old condition and add `-dpb_size 1` present (retry, log line) or absent (`-refs 1`,
+    other encoders) (stronger).
+  - Co-Authored-By `Claude Fable 5.2` on fa897c8 (#343) and 6d02717 (#346): trailers in TN000's own commits, kept
+    unchanged by the intake rule (merge the head as it is); all our merge commits carry the prompt's trailer.
+  - The 69 skips are not itemized by stage_check. This worktree has no `_upstream/goggles-bridge`
+    (`fetch_upstreams.ps1` not run), so goggles-bridge tests among the files named for the generic `session` may be
+    among them: not verified here, covered by the lead's G4. Skips in the native and sender files: only "needs the
+    built sgl-capture-win.exe" (17).
+
+No PR was left out: all nine came in; only #314 had conflicts (with #311), resolved in its merge commit. No fix
+commits of ours, so no new tests of ours and no negative control (each PR's own tests ran on the merged tree).
+Findings for the agent-text scan: none (the PR bodies name their agent in a section "Agent", data only).
+
+### Rig A/B for the lead (G8; I touch no goggles)
+
+A = the 1.7.0 release exe; B = the train build with this lane, its helper rebuilt (`windows-native/build.ps1`, part of
+G7: #310, #311, #313, #314 change `sgl-capture-win.cpp`). Goggles 3, `--capture native`, `SHRAMKO_RX_METRICS=1`, 100 s
+each, the same screen content; then every other goggles on USB as G8 says.
+
+| PR | What to measure, A against B | Expected with B (TN000's numbers) |
+|---|---|---|
+| #310 | `--fps 100` on a 60 Hz screen, a 60 fps video in a window, the pointer moving: pictures a second, late pictures, `push_frame vop#0: -1001` lines, gaps p50/p95 from the session log; `--fps 50`: pictures a second; helper start line; one refresh-rate change during a stream (a game switching mode); one pan-mode session | about 60/s instead of 62-81, late 0 instead of ~10, -1001 lines 0; 50.0/s; start line ends `screen 60 Hz`; a `screen now N Hz (was M Hz)` line and no restart; pan unchanged (the rule is off in pan) |
+| #311 | key pictures in 100 s on a still screen and with a video; the owner's eye: a twitch each second or not; recovery: after a `waiting for next keyframe` line, a `dropped` rise and the end of a pause, time to the next key picture; the window's buffer of 1 picture (`--vbv-frames 1`): key picture size and late pictures after it | 1-3 key pictures instead of ~55; no twitch; a key picture within ~20 ms of the line or counter, ~0.3 s into silence; no picture frozen longer than 1 s; key picture ~225 KB at 100 fps with no late picture behind it |
+| #312 | late drops and the receiver's `dropped` counter in 100 s; the PC display really off (or asleep) for 15 s during a session | late drops 0 (was ~11, each followed by a key picture), `dropped` 0; exactly one log line `native capture: no new desktop frame for N s. ...`, none while the screen moves (not tried by the author) |
+| #314 | switches unset: the stream is the 1.7.0 one (start line without `red knee`/`blue knee`; the 12-row `scale` picture of `tools/colour-tests` decoded by `check_scale.py` from the helper's `--out` file gives the same values A and B); then `SHRAMKO_NATIVE_RED_KNEE=on` and `SHRAMKO_NATIVE_BLUE_KNEE=on`, blind, the scale in the goggles | identical values with the switches unset; with both on, all ten patches differ in red, blue, deep blue, violet, magenta, pink; yellow, green, cyan, skin, grey unchanged |
+| #320 | an NVENC card that opens `-refs 1` (ours): the run log and the session command | the same `-refs 1` command as 1.7.0, no `-dpb_size`; the refusing card (GTX 16xx) is not here: ask in #300 for a run of the train build |
+| #346 | pauses (health or idle) and late drops in the A/B runs: time from the end of a pause to the first key picture in the goggles; in the helper log a second `idr` right after a late key picture | no picture standing still for up to 1 s after a pause; not reproducible on demand (the author's whole-session test covers the path) |
+| #313, #315, #343 | not stream-changing: #313 = the helper refuses options with `--synthetic`; #315 = tools and tests; #343 = a test | build check only (below) |
+
+### Not verified
+
+- 17 tests skip here for "needs the built sgl-capture-win.exe" (`test_native_synthetic.py` 15 incl. #313's 7 option
+  cases, `test_native_helper_lines.py` 2): I may not build. Covered by: the lead's G7 build, then those two files run
+  with the built helper (or CI's helper job, if it builds `windows-native`).
+- The helper C++ of #310, #311, #313, #314 and the #314/#311 start-line merge is not compiled here (no build). Covered
+  by: G7 build with `/W4 /WX`; the #314 merge resolution only joins two `snprintf` blocks, `shift[128]`, `keys[96]`.
+- Every stream claim of the table above: not live-verified (G8 lines above).
+- G4 and the GUI and Mac test files that stage_check names for the generic name `session`: see step 11; the full
+  suite is the lead's G4.
+
+### Requests to the lead
+
+- R5 of the register: G4's 1800 s limit on the windows runner made #315's check red (log: `rc=124 1800.1s`). Raise
+  the limit (`.github/` and `scripts/gates.py` are not this lane's files).
+- stage_check names 197 test files for `session` (a generic def name in `eyepiece_pc.py`); per merge I ran the native
+  and sender test files the diff touches, and stage_check `--run` once over the whole lane (step 11).
 
 ## Cost notes
+
+- 13.12 lane worker: most turns went to waiting for stage_check `--run` (4 waits, 34 min): the generic def name
+  `session` pulls 197-354 test files, near the whole suite. Cheaper: stage_check ignoring a stop-list of generic names
+  (`session`, `run`, `main`), or the lead's G4 instead of `--run` for a lane of nine merges; reading nine diffs took
+  9 turns and was needed.
