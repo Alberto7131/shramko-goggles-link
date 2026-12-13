@@ -32,9 +32,9 @@ Profile = namedtuple('Profile', 'code name path service_mode_allowed supported w
 PROFILES = {
     'zv902': Profile('zv902', 'DJI Goggles 3', 'receiver', True, True, '', 'supported'),
     'zv901': Profile('zv901', 'DJI Goggles Integra', 'bridge', False, False,
-                     'Goggles Integra works through the experimental path; progress is followed here: ' + ROADMAP, 'supported'),
+                     'Goggles Integra: the Windows program has an experimental path for it; progress: ' + ROADMAP, 'supported'),
     'zv900': Profile('zv900', 'DJI Goggles 2', 'bridge', False, False,
-                     'Goggles 2 works through the experimental path; progress is followed here: ' + ROADMAP, 'experimental'),
+                     'Goggles 2: the Windows program has an experimental path for it; progress: ' + ROADMAP, 'experimental'),
     'zv300': Profile('zv300', 'DJI Goggles N3', 'refused', False, False,
                      'Goggles N3 is not supported; the research is here: ' + ISSUE_N3, 'no'),
 }

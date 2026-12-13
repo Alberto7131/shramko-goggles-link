@@ -1123,26 +1123,41 @@ class AbsentWait:
             log_only('wait hint failed: %r' % e)
 
 
-def refuse_service_mode(info):
+# U5 (lead 26): the experimental path needs this screen on the goggles; said with the refusal, not only after a start.
+VIRTUAL_FLIGHT_LINE = 'Before that, on the goggles open More > DJI Virtual Flight and keep that screen.'
+
+
+def bridge_way_lines(bridge_run=False):
+    """The shared tail of both bridge refusals: the experimental path, its risk, the Virtual Flight screen."""
+    import device_profiles
+    if bridge_run:      # the run already carries the flag: pressing the button again changes nothing
+        return ('  Windows did not list the USB layout these goggles need: unplug them, plug them in again\n'
+                '  and start again.\n'
+                f'  {VIRTUAL_FLIGHT_LINE}')
+    return ('  For Goggles 2 and Goggles Integra there is an experimental path (no service mode, at your own risk;\n'
+            '  it reads the model first and goes on only with a Goggles 2 / Integra): in the program window the\n'
+            f'  "Start Goggles 2 / Integra" button on the Goggles screen; in the console, run again with '
+            f'{device_profiles.BRIDGE_FLAG}.\n'
+            f'  {VIRTUAL_FLIGHT_LINE}')
+
+
+def refuse_service_mode(info, bridge_run=None):
     """Fatal unless the device that answered is one service mode is allowed on (device-safety rule 2)."""
     import device_profiles
     if not (info.get('refused') or info.get('handshake_ok')):
         return                  # silent: nothing identified yet, nothing was sent beyond identification
+    if bridge_run is None:
+        bridge_run = device_profiles.BRIDGE_FLAG in sys.argv
     prof = device_profiles.lookup(info.get('device_id'))
     if prof.code in device_profiles.bridge_codes() and (info.get('refused') or not prof.service_mode_allowed):
         # 1.7.1: Goggles 2 / Integra are not "unsupported": service mode is never used on them, the way in is the bridge path
         raise Fatal(f'{prof.name} found on USB. This program did not use service mode on it and changed nothing on the device.\n'
-                    f'  The way in for these goggles is the experimental path: in the program window the "Start Goggles 2 / Integra"\n'
-                    f'  button on the Goggles screen; in the console, run again with {device_profiles.BRIDGE_FLAG}.\n'
+                    f'{bridge_way_lines(bridge_run)}\n'
                     f'  {prof.why}')
     if info.get('refused') or not prof.service_mode_allowed:
         raise Fatal(f'{prof.name} found on USB. It is not supported yet, so this program left it as it is:\n'
                     f'  no service mode, nothing changed on the device. {device_profiles.SUPPORTED_TEXT}\n'
                     f'  {prof.why}')
-
-
-# U5 (lead 26): the experimental path needs this screen on the goggles; said with the refusal, not only after a start.
-VIRTUAL_FLIGHT_LINE = 'Before that, on the goggles open More > DJI Virtual Flight and keep that screen.'
 
 
 def not_goggles3_text(bus_name, code):
@@ -1160,11 +1175,7 @@ def not_goggles3_text(bus_name, code):
         return (f'{name} found on USB: {how}.\n'
                 '  The normal path of this program is for DJI Goggles 3 only, so it leaves these goggles as they are.\n'
                 '  Nothing was sent to them and their USB driver was not changed.\n'
-                '  For Goggles 2 and Goggles Integra there is an experimental path (no service mode, at your own risk;\n'
-                '  it reads the model first and goes on only with a Goggles 2 / Integra): in the program window the\n'
-                f'  "Start Goggles 2 / Integra" button on the Goggles screen; in the console, run again with '
-                f'{device_profiles.BRIDGE_FLAG}.\n'
-                f'  {VIRTUAL_FLIGHT_LINE}\n'
+                f'{bridge_way_lines(BRIDGE_FLAG in sys.argv)}\n'
                 '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).')
     return (f'{name} found on USB. It is not a DJI Goggles 3, so this program leaves it as it is.\n'
             f'  {device_profiles.SUPPORTED_TEXT} Nothing was sent to it and its USB driver was not changed.\n'

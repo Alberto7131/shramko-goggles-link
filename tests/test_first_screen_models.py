@@ -102,3 +102,25 @@ def test_n3_home_payload_is_found_and_keeps_marks():
     p = home.listing_payload(('nogoggles', 'x', None, 'found'))
     assert p['found'] is True and 'path' not in p
     assert 'found' not in home.listing_payload(('nogoggles', 'x', None))
+
+
+@pytest.mark.parametrize('dev', ['e3t_zv901', 'zv900'])
+def test_bridge_refusal_has_risk_virtual_flight_and_flag_variants(dev):
+    def refusal(flag):
+        with pytest.raises(sl.Fatal) as e:
+            sl.refuse_service_mode({'refused': True, 'device_id': dev}, bridge_run=flag)
+        return str(e.value)
+    plain, flagged = refusal(False), refusal(True)
+    for t in (plain, flagged):
+        assert sl.VIRTUAL_FLIGHT_LINE in t and 'experimental path for it' in t
+    assert 'at your own risk' in plain and 'Start Goggles 2 / Integra' in plain
+    assert 'unplug them, plug them in again' in flagged
+    assert 'Start Goggles 2 / Integra' not in flagged and device_profiles.BRIDGE_FLAG not in flagged
+    shared = sl.bridge_way_lines(False)
+    assert shared in sl.not_goggles3_text('e3t-FAKE', 'zv901')       # one helper for both texts
+
+
+def test_why_is_true_on_every_platform():
+    for code in ('zv901', 'zv900'):
+        why = device_profiles.PROFILES[code].why
+        assert 'the Windows program has an experimental path' in why and why.endswith(device_profiles.ROADMAP)
