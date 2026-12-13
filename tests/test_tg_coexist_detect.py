@@ -344,7 +344,7 @@ def held(monkeypatch):
     monkeypatch.setattr(tc.LOCK, 'held', True)
 
 
-@pytest.mark.parametrize('over,code', [({}, 'B0'), ({'uptime': '60.00'}, 'B2b'), ({'wd': ['9'], 'wd_sha': 'b' * 64},
+@pytest.mark.parametrize('over,code', [({}, 'B5'), ({'uptime': '60.00'}, 'B2b'), ({'wd': ['9'], 'wd_sha': 'b' * 64},
                                                                                    'B8'),
                                        ({'session': '', 'tgd': [], 'lock': []}, 'B3'),
                                        ({**STALE, 'sel': 'Permissive', 'enf': '0'}, 'B3')])   # today_e: see below
@@ -384,7 +384,7 @@ def test_deploy_gate_runs_before_any_write(held, monkeypatch):
     adb = fake(base())
     with pytest.raises(dg.TgRefused) as e:
         dg.deploy(adb, log=lambda s: None)
-    assert e.value.code == 'B0' and not any(WRITES.search(c) for c in adb.calls if c != tc.TG_STATE)
+    assert e.value.code == 'B5' and not any(WRITES.search(c) for c in adb.calls if c != tc.TG_STATE)   # C2b: no ask
 
 
 # (14) terminal: a B code in round 1 with the goggles gone -> Fatal, one round, one service-mode step

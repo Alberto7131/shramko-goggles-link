@@ -998,6 +998,13 @@ class WindowHooks:
         self.core._log('window answer to the question %r: %r' % (str(prompt)[:80], answer))
         return answer
 
+    def ask_pause(self, prompt):
+        """171 coexist C2b: P1 (pause Analog FPV Permanent until the next power-on), asked by deploy after its reads.
+        The window has no P1 dialog yet (UI stage, wiring debt): it answers no, so deploy refuses P1_no with zero
+        writes and `tgd stop` is never sent from a window session."""
+        self.core._log('window answer to P1 %r: no (no P1 dialog in this version)' % (str(prompt)[:80],))
+        return False
+
 
 class LauncherCore:
     """`shramko_goggles_link.main(options, WindowHooks(...))` in the session thread: the console's own path with

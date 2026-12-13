@@ -178,7 +178,35 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     side): declined P1 is refusal `P1_no` (new text, "Nothing was changed"); the shell itself refuses B4 on our marker
     (a stale C can never stop twice); a marker write that fails = `REFUSED_B3`, no stop; the shell checks tgd by its
     cmdline only (not `session.lock`).
-  - [ ] C2b (dg3, sgl, gui wiring; needs C1b part 2 first, the gate is not in `deploy` yet): `DONE_TG_PAUSED` and
+  - [x] C2b wiring (base `038d609`; commit: see git log, `C2b`). dg3: `coexist_gate(..., ask=None)` on `C` ->
+    `_tg_handover` (tg_coexist `handover` with `session=SESSION`, `on_pause=_tg_on_pause`, then `after_stop`; any
+    TgRefused there sets `tg_refused`, so the stop hook sends nothing) -> owner tinkerglass, `owner_log` LOG_MARKER,
+    returns `owner_tg` (rule S and the UI wait before `take_guard`, any remount, inject.sh). `deploy(..., ask=None)`:
+    `_STEP_DONE` reset moved before the gate, `DONE_TG_PAUSED` re-added while `SESSION['tg_paused']` (later rounds), own
+    try/except around the gate logs `stopped_before_selinux_line` on Ctrl+C after the pause. `stopped_before_selinux_line`:
+    with the pause never "nothing was changed", own part `DONE_TG_PAUSED: TG_PAUSED_TAIL` (not "the stop undoes it").
+    Later rounds: decide rule 3 (marker -> owner_tg, B4/B7/B7b) unchanged, and the shell's own marker check: one `tgd
+    stop` per power-on; every B code stays TgRefused -> Fatal in `stream_rounds` (no retry). sgl: `--pause-analog`
+    (`PAUSE_ANALOG_FLAG`, FLAGS, help lines; never passed to the sender); `pause_ask(argv, hooks)`: the flag = yes (says
+    P1 and the pause), else the window hook `ask_pause`, else None; `stream_rounds` passes `ask=` only when not None (the
+    1.3.0 call otherwise: deploy's B5); `tg_end_lines(deploy, sys.exc_info()[1])` in main()'s finally after `stop_once`
+    and `sampler_stop` (test_feedback_offer pins those two adjacent) (E1/E2/R1 said once; a line already in the pending
+    problem text is not repeated). Also fixed (lane's own, from C1b part 2): `import functools` moved into
+    `_frees_analog_lock`, so tests/test_analog_runner.py's light-import pin before `--analog-run` passes again (it
+    failed since `4ef7fba`). `tmp_refused_text` (H8) ends
+    with E1 after a pause. gui/stream.py: `WindowHooks.ask_pause` answers no and logs it (no P1 dialog yet: P1_no,
+    zero writes; Wiring debt below). Changed tests (explained): `test_tg_coexist_detect` C1 interim B0 -> B5 (decision C
+    with no `ask` = B5, same zero-write asserts) in `test_gate_refuses_with_zero_writes` and
+    `test_deploy_gate_runs_before_any_write`; `test_gui_launcher_hook`'s fake `deploy` accepts `ask=None` (the window now
+    passes P1's answer; no assert touched). Tests `tests/test_tg_coexist_c2b.py` (12 passed; C2 tests 1, 3, 5, 6, 7, 8
+    at deploy/launcher level): NEG OK against `038d609` (12 failed there). `TEXTS['B0']` is now unused (kept: lead
+    decides). Wiring debt: GUI P1 dialog (gui/ui + 8 i18n files; closes in the UI stage; test: the window's `ask_pause`
+    returns the person's answer). stage_check (base `5bbcfd0`, bridge set): "pytest on the touched files (exit 0): 3059
+    passed, 24 skipped"; flagged only OUTSIDE and the one removed assert `test_tg_coexist_detect.py:388` (B0 -> B5,
+    explained above; the same zero-write assert stays). The first run (before the two fixes) had 1 failed, named by
+    a rerun with -rf: test_feedback_offer (end lines between stop_once and sampler_stop); fixed. Not live-verified
+    (G8 steps 8-9: P1, rule S, UI back, rule P, E1).
+  - (was) C2b (dg3, sgl, gui wiring; needs C1b part 2 first, the gate is not in `deploy` yet): `DONE_TG_PAUSED` and
     `coexist_gate` on `C` -> `handover` (instead of B0) with `ask` from the caller, then `after_stop` before
     `take_guard`/`inject.sh`, and rule S before any `remount`; `deploy` unwind (`_STEP_DONE` reset moves before the
     handover, own try/finally, `_done(DONE_TG_PAUSED)` mirrored from `on_pause`); `stopped_before_selinux_line` and the
@@ -251,6 +279,10 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   count unreadable maps as "neither tree" (not doubt).
 
 ## Cost notes
+
+- C2b: about 25 turns. Most went to reading the launcher/window entry points (stream_rounds, main's finally, WindowHooks)
+  and the existing deploy fakes; the 12-minute stage_check ran once in the background. A lane note "deploy fakes: only
+  test_gui_launcher_hook lacks **k" and "FakeAdb owns `self.ui`" would have saved 2 turns.
 
 - C1e + round 2 (a) + mac lock L: about 50 turns, over budget. Most went to three 12-minute stage_check runs (any dg3 edit
   touches 142 test files) and to hunting one unnamed failure: stage_check prints only 60 files and no failing test

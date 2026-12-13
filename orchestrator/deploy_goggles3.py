@@ -763,6 +763,10 @@ DONE_WD_COPIED = 'the watchdog file was copied to /data/local/tmp'
 DONE_WD_STARTED = "this session's watchdog was started"
 DONE_VENDOR_RW = '/vendor was remounted read-write'
 DONE_TMP_MODE = 'the mode of /data/local/tmp was changed'
+# 171 coexist C2b (Unwind): this run sent `tgd stop` (rule S). Mirrored from SESSION['tg_paused'] (handover's on_pause);
+# kept across the rounds of one run. Nothing of ours undoes it: Analog FPV comes back at the next power-on (E1).
+DONE_TG_PAUSED = 'Analog FPV (tinkerglass) was paused by this run'
+TG_PAUSED_TAIL = 'it stays paused until the goggles are switched off and on'
 _STEP_DONE = []     # what this deploy round began on the goggles (each entry added BEFORE its adb call)
 
 
@@ -771,16 +775,29 @@ def _done(what):
         _STEP_DONE.append(what)
 
 
+def _tg_on_pause(flag):
+    """tg_coexist.handover's on_pause: DONE_TG_PAUSED in this round's step list exactly while SESSION['tg_paused']."""
+    if flag:
+        _done(DONE_TG_PAUSED)
+    elif DONE_TG_PAUSED in _STEP_DONE:
+        _STEP_DONE.remove(DONE_TG_PAUSED)
+
+
 def stopped_before_selinux_line(first):
-    """The unwind's line for a Ctrl+C / window stop before this session's SELinux write (selinux_wrote False)."""
-    if first and not _STEP_DONE and not SESSION.get('unrestorable'):
+    """The unwind's line for a Ctrl+C / window stop before this session's SELinux write (selinux_wrote False).
+    After DONE_TG_PAUSED (C2b) it never says "nothing was changed": the pause lasts until the goggles are switched off."""
+    paused = DONE_TG_PAUSED in _STEP_DONE or bool(SESSION.get('tg_paused'))
+    steps = [s for s in _STEP_DONE if s != DONE_TG_PAUSED]
+    if first and not steps and not paused and not SESSION.get('unrestorable'):
         return f'{STOPPED_BEFORE_SELINUX}: {NOTHING_CHANGED_TAIL}'
     parts = [STOPPED_BEFORE_SELINUX]
     if SESSION.get('unrestorable'):
         parts.append('SELinux was permissive already when this run began (an earlier run did not finish)')
-    if _STEP_DONE:
-        parts.append('already done: ' + ', '.join(_STEP_DONE) + '; the stop (the watchdog\'s or this PC\'s) undoes '
+    if steps:
+        parts.append('already done: ' + ', '.join(steps) + '; the stop (the watchdog\'s or this PC\'s) undoes '
                      'it, or it resets when the goggles are powered off')
+    if paused:
+        parts.append(f'{DONE_TG_PAUSED}: {TG_PAUSED_TAIL}')
     return '; '.join(parts)
 
 
@@ -1227,11 +1244,15 @@ TG_NO_ANSWER = 'the goggles did not answer the read-only check for Analog FPV (t
 UNINSTALL_OWNER_TG = ('owner_tg', 'C', 'B1', 'B1_on', 'B1_o4', 'B2')
 
 
-def coexist_gate(adb, log=print, wd_sha=None, kind='deploy'):
+def coexist_gate(adb, log=print, wd_sha=None, kind='deploy', ask=None):
     """Read T1-T10 (one read-only shell command) and decide (tg_coexist.decide). Every refusal raises TgRefused
     before anything is written; an answer without T1 raises RuntimeError (the goggles went away: a later round
     reads again). Returns the decision that goes on ('today', 'today_e', 'owner_tg'). kind='uninstall' (C1e): the
-    states of UNINSTALL_OWNER_TG return 'owner_tg'; the other states are deploy's."""
+    states of UNINSTALL_OWNER_TG return 'owner_tg'; the other states are deploy's.
+    C2b: decision C (a healthy Permanent boot session) goes to the handover: P1 through `ask` (None = B5), rule S
+    (`tgd stop` once, marker first), then the wait for the goggles' own UI and rule P (after_stop, B9 at 60 s); then
+    owner tinkerglass (LOG_MARKER), returned as 'owner_tg'. Every refusal there is TgRefused (terminal); a later round
+    of the same run reads our marker (decide rule 3: owner_tg, or B4/B7/B7b) and never sends a second `tgd stop`."""
     try:
         out = adb.shell(tg_coexist.TG_STATE, timeout=30)
     except Exception:  # noqa: BLE001 - no answer
@@ -1262,7 +1283,10 @@ def coexist_gate(adb, log=print, wd_sha=None, kind='deploy'):
     if kind == 'uninstall' and d in UNINSTALL_OWNER_TG:
         d = 'owner_tg'
     if d == 'C':
-        raise refuse('B0')          # C1 ships refusals only; the handover is stage C2
+        _tg_handover(adb, st, log=log, ask=ask)
+        SESSION['selinux_owner'] = 'tinkerglass'
+        SESSION['owner_log'] = tg_coexist.TEXTS['LOG_MARKER']      # permissive since our pause in this power-on
+        return 'owner_tg'
     if d not in COEXIST_GO:
         raise refuse(d if d in tg_coexist.REFUSALS else 'B3')
     if d == 'owner_tg':
@@ -1270,6 +1294,19 @@ def coexist_gate(adb, log=print, wd_sha=None, kind='deploy'):
         ours = (st.get('marker') or '').split()[:1] == [st.get('boot_id')]     # rule 3: our pause this power-on
         SESSION['owner_log'] = tg_coexist.TEXTS['LOG_MARKER' if ours else 'LOG_BOOT']
     return d
+
+
+def _tg_handover(adb, st, log=print, ask=None):
+    """C2b: the C order for deploy (design section 3, steps 1-6): tg_coexist.handover then after_stop, before
+    take_guard and any remount. SESSION['tg_paused'] and DONE_TG_PAUSED follow handover's on_pause. A refusal here
+    (B5, P1_no, the shell's REFUSED_*, B3, B4, B9) sets 'tg_refused': no receiver of this run started, so the stop hook
+    sends nothing (no stop request, no `start dji_glasses` beside a UI it cannot see)."""
+    try:
+        tg_coexist.handover(adb, st, log=log, ask=ask, session=SESSION, on_pause=_tg_on_pause)
+        tg_coexist.after_stop(adb, log=log, session=SESSION)
+    except tg_coexist.TgRefused:
+        SESSION['tg_refused'] = True
+        raise
 
 
 def _vendor_rw(adb, log=print):
@@ -1286,10 +1323,12 @@ def _vendor_rw(adb, log=print):
         raise tg_coexist.refusal('B10', bool(SESSION.get('tg_paused')), changed=True)
 
 
-def deploy(adb, log=print, warn=None, buttons=False):
+def deploy(adb, log=print, warn=None, buttons=False, ask=None):
     """Install and start the receiver. buttons=True (launcher --goggles-buttons, experimental in 1.3.1) starts
     the bridge with -b: it grabs the goggles buttons and ends on Back; the default starts it as 1.3.0 did,
-    without -b, buttons left to the goggles. Order of device commands: read-only model and /vendor checks
+    without -b, buttons left to the goggles. ask (171 coexist C2b): P1 for an Analog FPV (Permanent) session,
+    `ask(text) -> bool`, asked by coexist_gate after its reads; None = B5 (`--cli` without `--pause-analog`).
+    Order of device commands: read-only model and /vendor checks
     (rules 2 and 5), end the old watchdog and start this session's one (adversary review: the goggles
     are guarded before anything changes), then the one SELinux write (the restore file for the watchdog
     is written at once), then the read-only check that the watchdog left adbd's group (p132-a D7), then
@@ -1302,8 +1341,17 @@ def deploy(adb, log=print, warn=None, buttons=False):
     model_gate(adb)
     need = payload_kb()
     vendor_gate(adb, need, log=log)
-    coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'])   # 171 coexist: read-only, before any write
+    # 171 coexist C2b (Unwind): this round's step list starts before the handover; a pause of an earlier round of this
+    # run stays in it (DONE_TG_PAUSED), so no later line of the run says "nothing was changed"
     _STEP_DONE[:] = []
+    if SESSION.get('tg_paused'):
+        _done(DONE_TG_PAUSED)
+    try:     # read-only, or (decision C) the handover: P1, rule S, the wait for the goggles' own UI; before any write
+        coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'], ask=ask)
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt) and DONE_TG_PAUSED in _STEP_DONE:
+            log('      ' + stopped_before_selinux_line(False))    # E1 follows from the launcher's end lines
+        raise
     _LAST['silent'] = False          # C5: only this round's SELinux step may set it
     first = take_guard(adb, sums['natartos_watchdog.sh'], log=log, warn=warn) == 'selinux_first'
     if not first:

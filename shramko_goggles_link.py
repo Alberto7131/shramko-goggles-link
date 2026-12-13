@@ -19,7 +19,6 @@ Run it and it does the rest, whatever the PC looks like:
 
 AGPL-3.0-or-later.
 """
-import functools
 import math
 import os
 import platform
@@ -181,9 +180,11 @@ FLAGS = {'--selfcheck', '--restore-usb', '--version', '--about', '--scan-report'
          '--match-display',               # train 1.6.2 (u162-res): the captured monitor runs 1920x1080 while streaming
          '--no-match-display',            # 1.6.4 (u164-res): keep the monitor mode (the switch is on by default)
          '--gui', '--cli',                # train GUI: no options or --gui = the window (Windows), --cli = the console
-         '--sim-cap'}                     # sims capped at the stream's fps while the picture is up (simcaps.py)
+         '--sim-cap',                     # sims capped at the stream's fps while the picture is up (simcaps.py)
+         '--pause-analog'}                # 171 coexist C2b: the console's yes to P1 (Analog FPV Permanent paused)
 GUI_FLAG, CLI_FLAG = '--gui', '--cli'
 BUTTONS_FLAG = '--goggles-buttons'
+PAUSE_ANALOG_FLAG = '--pause-analog'
 MATCH_DISPLAY_FLAG = '--match-display'   # = eyepiece_pc's flag; with --web360 the 360 rules win
 NO_MATCH_DISPLAY_FLAG = '--no-match-display'
 # 1.6.4 (u164-res, owner 06.12: minimal latency): without either flag a stream gets this, so the sender switches a
@@ -582,6 +583,9 @@ def usage():
             '  --sim-cap                 while streaming, cap all games at the stream rate (NVIDIA Max\n'
             '                            Frame Rate + the sims\' own settings); your values come back\n'
             '                            at the stop, after a crash at the next start\n'
+            '  --pause-analog            goggles with Analog FPV (Permanent): pause it for this power-on so\n'
+            '                            the PC screen can start; ANALOG comes back after you switch the\n'
+            '                            goggles off and on\n'
             '  --goggles-buttons         experimental: during the picture the receiver on the goggles\n'
             '                            takes their buttons, Back on the goggles stops the picture\n'
             '  --idle-minutes=<m>       dim the picture after it has not changed for m minutes\n'
@@ -1924,7 +1928,10 @@ def take_analog_lock():
 def _frees_analog_lock(main_fn):
     """Rule L: lock L, taken inside main() by take_analog_lock(), is held to main()'s last exit step (its finally with
     stop_once and the watchdog wait) and freed here after it, on every way out: a return, Fatal, SystemExit, Ctrl+C.
-    The window runs main() once per session in one process: each call frees only a lock it did not hold on entry."""
+    The window runs main() once per session in one process: each call frees only a lock it did not hold on entry.
+    functools is imported here: the imports above the hidden `--analog-run` dispatch stay the light set
+    (tests/test_analog_runner.py pins it)."""
+    import functools
     @functools.wraps(main_fn)
     def run_main(*a, **k):
         import tg_coexist
@@ -2156,6 +2163,7 @@ def main(argv=None, hooks=None):
     finally:
         stop_once()
         sampler_stop()                   # d1.3: after the stop, never before it
+        tg_end_lines(deploy, sys.exc_info()[1])   # 171 coexist C2b: E1/E2/R1 on every exit, Ctrl+C included
         if state.get('sim_cap'):
             sim_cap_stop(log_only, state['sim_cap'])
         # web360: the browser never outlives the program (a fatal error, --once or Back after a lost connection)
@@ -2216,9 +2224,46 @@ TMP_REFUSED_LATER = ('  An earlier round of this run installed the receiver and 
                      'added nothing.')
 
 
+def pause_ask(argv, hooks=None):
+    """171 coexist C2b: P1 for goggles whose Analog FPV (Permanent) session is decision C; deploy asks it after the
+    reads, lock L held. `--pause-analog` is the console's yes (the P1 text is shown, then the pause); the window
+    asks through its hooks (`ask_pause`); else None: deploy refuses B5 (zero writes)."""
+    if PAUSE_ANALOG_FLAG in argv:
+        def yes(text):
+            say(text)
+            say('%s was given: pausing Analog FPV until the goggles are switched off and on.' % PAUSE_ANALOG_FLAG)
+            return True
+        return yes
+    ask = getattr(hooks, 'ask_pause', None) if hooks is not None else None
+    return ask if callable(ask) else None
+
+
+def tg_end_lines(deploy, pending=None):
+    """171 coexist C2b: the end texts of a picture run (tg_coexist.end_lines: E1 after a pause, E2 for our permissive
+    write while tinkerglass is installed, R1 when the O4 radio did not come back), said once on every exit. A line the
+    pending problem text already carries is not repeated. Never raises (main()'s finally)."""
+    try:
+        session = getattr(deploy, 'SESSION', None)
+        if not isinstance(session, dict):
+            return []
+        import tg_coexist
+        said = str(pending or '')
+        lines = [ln for ln in tg_coexist.end_lines(session) if ln not in said]
+        for ln in lines:
+            say(ln)
+        return lines
+    except Exception as e:  # noqa: BLE001
+        log_only('end lines not said: %s' % e)
+        return []
+
+
 def tmp_refused_text(deploy, e, rounds):
-    """d0 review m1: "this run installed nothing" only when this process installed nothing (round 1)."""
+    """d0 review m1: "this run installed nothing" only when this process installed nothing (round 1).
+    171 coexist C2b: after this run paused Analog FPV (DONE_TG_PAUSED) the text ends with E1."""
     text = deploy.TMP_REFUSED_TEXT.format(summary=e.summary)
+    if getattr(deploy, 'SESSION', {}).get('tg_paused'):
+        import tg_coexist
+        text += '\n  ' + tg_coexist.TEXTS['E1']
     if rounds <= 1:
         return text
     lines = [ln for ln in text.split('\n') if 'installed nothing' not in ln and 'were not touched' not in ln]
@@ -2358,6 +2403,8 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     # review 3 M1: the flag of main()'s argv (the window passes it in its options, not in sys.argv) reaches the
     # refusal texts; a run without it calls reach_service_mode exactly as before
     bridge_kw = {'bridge_run': True} if bridge_run_of(argv) else {}
+    ask = pause_ask(argv, hooks)         # 171 coexist C2b: P1; None = deploy refuses B5 on an Analog FPV session
+    ask_kw = {'ask': ask} if ask is not None else {}
     while True:
         park()                           # review 21 m1: no new round after dead-man fired (only --web360 sets it)
         rounds += 1
@@ -2372,9 +2419,9 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
         say('Service mode is on. Installing the receiver in the goggles...')
         try:
             if buttons:
-                deploy.deploy(adb, log=dlog, warn=say, buttons=True)
+                deploy.deploy(adb, log=dlog, warn=say, buttons=True, **ask_kw)
             else:
-                deploy.deploy(adb, log=dlog, warn=say)                  # the 1.3.0 call
+                deploy.deploy(adb, log=dlog, warn=say, **ask_kw)        # the 1.3.0 call (+ P1's answer, C2b)
         except deploy.SelinuxWriteMismatch as e:     # never retried: no second /dev/mem write
             also = '\n' + SETUP_LOST_LINE % lost if lost else ''
             # C5 (review B1): the subclass is checked inside, so deploy fakes without SelinuxNoAnswer still work
