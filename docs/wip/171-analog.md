@@ -484,6 +484,12 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     `not_installed` (the read-back a restored remove itself needs), not only by a restored remove; without it a
     remove made by hand would block the PC screen forever. `analog.pc_screen_gate()` without a window panel
     (ACTIVE None: the panel failed to load) still reads only the journal, not panel-state.json's `keep`.
+- [ ] 7d. Review round 2 of 7c (f5d76f0..c0bbba5): HOLD. Fixed and checked: spec datas line (test_bridge_bundle
+  passes), Keep gate, failed Try, rows after each verb, maintenance fallback, page facade (pywebview's walk skips
+  `_` names); NEG OK vs f5d76f0 (13 failed). 94 test files that grep a changed name: 9 failed (the u166/168 old-door
+  tests), 1761 passed, 12 skipped. Still open: (1) BLOCKER the 9 old-door tests, (2) BLOCKER 7 locales 0 of 184 keys,
+  (3) MAJOR the `keep` fact is one PC-wide flag: a check of OTHER goggles that reads not_installed clears it, and the
+  Keep goggles then get the PC screen (probe confirmed); key it by serial, clear only on the same serial's read.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -524,3 +530,6 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 7c fix: most turns went into Python writes that silently produced CRLF-free but unverifiable files and
   three exact-text edit scripts for files Edit could not touch unread; the 7b tests already written made the safety
   fixes cheap. Cheaper: split the fix stage in two (safety+facade, then old-door tests+i18n) so each fits 30 replies.
+- 13.12 stage 7d review 2: most turns went into the 94-file sweep (3.5 min, a fixtures/*.py in the grep list crashed
+  the first run) and a probe outside the repo that needed `from conftest import *`; cheaper: a saved sweep list of
+  `test_*.py` files in the lane file and a probe folder inside tests/ that the reviewer may use.
