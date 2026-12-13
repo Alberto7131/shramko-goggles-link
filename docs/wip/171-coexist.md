@@ -7,8 +7,7 @@ nothing built or run.
 
 - [x] Design rev 3: section 6 closed with the analog lead's answers A1-A9; rules L (lock owner line), T5 (picture
   live), R (`tgd status` only with a live session), E (never enforcing while tinkerglass is installed), P (O4 radio
-  after `tgd stop`), Return policy (no C+ in 1.7.1); section 7 Code plan (stages C1, C2); "Rev 3" section. Commit: see
-  `git log -1 -- docs/wip/train-plan/171-analog-coexist.md` (the rev 3 commit).
+  after `tgd stop`), Return policy (no C+ in 1.7.1); section 7 Code plan (stages C1, C2); "Rev 3" section. Commit `742674d`.
 - [ ] Stage C1: detection, refusals with zero writes, SELinux ownership, watchdog rule, `--uninstall` (design section 7).
 - [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7).
 - [ ] G8 coexist checklist (lead, goggles lock; design section 5).
