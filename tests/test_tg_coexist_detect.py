@@ -324,3 +324,88 @@ def test_vendor_rw_unreadable_refuses():
 def test_tg_state_is_read_only():
     assert not WRITES.search(tc.TG_STATE.replace('2>/dev/null', '').replace('>/dev/null', ''))
     assert tc.TG_STATE.endswith('echo tg_check=done') and 'tgd status' not in tc.TG_STATE
+
+
+# C1b: deploy's coexist_gate and the launcher's terminal catch
+import types  # noqa: E402
+
+import deploy_goggles3 as dg  # noqa: E402
+from fake_adb import FakeAdb  # noqa: E402
+
+WD = 'a' * 64
+
+
+def fake(text, status='ram=false'):
+    return FakeAdb(handlers=[(r'^D=/data/tinkerglass;', lambda m: text), (r'tgd status', lambda m: status)])
+
+
+@pytest.fixture
+def held(monkeypatch):
+    monkeypatch.setattr(tc.LOCK, 'held', True)
+
+
+@pytest.mark.parametrize('over,code', [({}, 'B0'), ({'uptime': '60.00'}, 'B2b'), ({'wd': ['9'], 'wd_sha': 'b' * 64},
+                                                                                   'B8'),
+                                       ({'session': '', 'tgd': [], 'lock': []}, 'B3'),
+                                       ({**STALE, 'sel': 'Enforcing', 'enf': '1'}, 'B3')])   # today_e: B3 until C1c
+def test_gate_refuses_with_zero_writes(held, over, code):
+    adb = fake(base(**over))
+    with pytest.raises(dg.TgRefused) as e:
+        dg.coexist_gate(adb, log=lambda s: None, wd_sha=WD)
+    assert e.value.code == code and dg.SESSION['tg_installed']
+    assert set(adb.calls) <= {tc.TG_STATE, tc.TGD_STATUS} and adb.calls[0] == tc.TG_STATE
+
+
+def test_gate_lock_not_held_b6_before_any_status(monkeypatch):
+    monkeypatch.setattr(tc.LOCK, 'held', False)
+    adb = fake(base())
+    with pytest.raises(dg.TgRefused) as e:
+        dg.coexist_gate(adb, log=lambda s: None, wd_sha=WD)
+    assert e.value.code == 'B6' and adb.calls == [tc.TG_STATE]
+
+
+def test_gate_no_tinkerglass_and_no_answer(monkeypatch):
+    monkeypatch.setattr(tc.LOCK, 'held', False)
+    adb = FakeAdb()
+    assert dg.coexist_gate(adb, log=lambda s: None, wd_sha=WD) == 'today' and dg.SESSION['tg_installed'] is False
+    with pytest.raises(RuntimeError) as e:
+        dg.coexist_gate(fake(''), log=lambda s: None, wd_sha=WD)
+    assert not isinstance(e.value, dg.TgRefused)
+
+
+def test_deploy_gate_runs_before_any_write(held, monkeypatch):
+    monkeypatch.setattr(dg, 'verify_dist', lambda *a, **k: {'natartos_watchdog.sh': WD})
+    monkeypatch.setattr(dg, 'model_gate', lambda adb: None)
+    monkeypatch.setattr(dg, 'vendor_gate', lambda adb, need, log=None: None)
+
+    def no(*a, **k):
+        raise AssertionError('a write step was reached')
+    monkeypatch.setattr(dg, 'take_guard', no)
+    adb = fake(base())
+    with pytest.raises(dg.TgRefused) as e:
+        dg.deploy(adb, log=lambda s: None)
+    assert e.value.code == 'B0' and not any(WRITES.search(c) for c in adb.calls if c != tc.TG_STATE)
+
+
+# (14) terminal: a B code in round 1 with the goggles gone -> Fatal, one round, one service-mode step
+def test_refusal_is_terminal_in_stream_rounds(monkeypatch):
+    import shramko_goggles_link as sl
+    sends = []
+    monkeypatch.setattr(sl, 'say', lambda text='', mark=True: None)
+    monkeypatch.setattr(sl, 'log_only', lambda text, mark=True: None)
+    monkeypatch.setattr(sl, 'remember_device', lambda name: None)
+    monkeypatch.setattr(sl, 'reach_service_mode', lambda adb, first=False, **k: sends.append(first))
+    monkeypatch.setattr(sl.time, 'sleep', lambda s: None)
+    calls = []
+
+    def deploy_call(adb, log=None, warn=None, **k):
+        calls.append('deploy')
+        raise dg.TgRefused('B1')
+    deploy = types.SimpleNamespace(deploy=deploy_call, SelinuxWriteMismatch=dg.SelinuxWriteMismatch,
+                                   TmpRefused=dg.TmpRefused, TgRefused=dg.TgRefused)
+    adb = types.SimpleNamespace(find_goggles=lambda: False)          # the goggles look gone
+    ep = types.SimpleNamespace(run=lambda *a, **k: None, GogglesLost=OSError, PictureStopped=KeyError,
+                               StreamError=LookupError)
+    with pytest.raises(sl.Fatal) as e:
+        sl.stream_rounds([], adb, types.SimpleNamespace(), deploy, ep)
+    assert calls == ['deploy'] and sends == [True] and tc.TEXTS['B1'] in str(e.value)

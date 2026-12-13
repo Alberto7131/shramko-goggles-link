@@ -2297,6 +2297,9 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                         f'{notices.RECOVERY or "  Switch the goggles off and on."}') from e
         except deploy.TmpRefused as e:               # t3-c H8: never retried (no second read set); stop_once runs
             raise Fatal(tmp_refused_text(deploy, e, rounds)) from e
+        except getattr(deploy, 'TgRefused', ()) as e:    # 171 coexist: zero writes, terminal, never retried
+            log_only('tinkerglass refusal %s in round %d' % (getattr(e, 'code', '?'), rounds))
+            raise Fatal(str(e)) from e
         except (RuntimeError, SystemExit) as e:
             park()                       # review 21 m1: no adb query after dead-man fired
             # Asked first, also for F7's case: find_goggles() ties adb to the number the goggles have now, and a stop

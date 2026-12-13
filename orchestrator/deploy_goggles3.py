@@ -30,6 +30,8 @@ for _p in (str(HERE), str(REPO / 'eyepiece-pc')):
         sys.path.insert(0, _p)
 from _paths import resource_path, bundled_exe  # noqa: E402
 import notices
+import tg_coexist
+from tg_coexist import TgRefused  # noqa: F401 - the launcher catches deploy.TgRefused
 
 DIST = Path(resource_path('goggles-mods/dist'))
 # The DJI Goggles N3 live-video bridge is built and bundled separately (goggles-mods/build.sh N3=1):
@@ -1172,6 +1174,44 @@ def loader_evidence(adb, log, out=None):
     return out
 
 
+# 171 coexist (design docs/wip/train-plan/171-analog-coexist.md, stage C1): which decisions go on to the writes.
+# C1b: only 'today' (no tinkerglass). 'today_e' (rule E) and 'owner_tg' join when dg3 and the watchdog carry rule E
+# and the SELinux ownership (C1c, C1d); until then they are refused as B3, so no tinkerglass state is written to.
+COEXIST_GO = ('today',)
+TG_NO_ANSWER = 'the goggles did not answer the read-only check for Analog FPV (tinkerglass)'
+
+
+def coexist_gate(adb, log=print, wd_sha=None):
+    """Read T1-T10 (one read-only shell command) and decide (tg_coexist.decide). Every refusal raises TgRefused
+    before anything is written; an answer without T1 raises RuntimeError (the goggles went away: a later round
+    reads again). Returns the decision that goes on ('today')."""
+    try:
+        out = adb.shell(tg_coexist.TG_STATE, timeout=30)
+    except Exception:  # noqa: BLE001 - no answer
+        out = ''
+    st = tg_coexist.parse_tg_state(out if isinstance(out, str) else '')
+    if 't1=' not in (out or ''):
+        raise RuntimeError(TG_NO_ANSWER)
+    SESSION['tg_installed'] = st['installed'] is not False      # doubt counts as installed (rule E)
+    SESSION['selinux_owner'] = None
+    if st['installed'] is False:
+        return 'today'
+    if not tg_coexist.LOCK.held:            # a caller that skipped main()'s lock L
+        log('      tinkerglass found; the analog lock is not held by this run: B6')
+        raise TgRefused('B6')
+    d = tg_coexist.decide(st, wd_sha, ram=lambda: tg_coexist.tg_status_ram(adb, st))
+    log('      tinkerglass found: decision %s (session %s, %s)' % (
+        d, st['session'].get('mode', '-') if st['session_ok'] else ('stale' if st['stale'] else 'none'),
+        st['sel'] or 'SELinux unread'))
+    if d == 'C':
+        raise TgRefused('B0')               # C1 ships refusals only; the handover is stage C2
+    if d not in COEXIST_GO:
+        raise TgRefused(d if d in tg_coexist.REFUSALS else 'B3')
+    if d == 'owner_tg':
+        SESSION['selinux_owner'] = 'tinkerglass'
+    return d
+
+
 def deploy(adb, log=print, warn=None, buttons=False):
     """Install and start the receiver. buttons=True (launcher --goggles-buttons, experimental in 1.3.1) starts
     the bridge with -b: it grabs the goggles buttons and ends on Back; the default starts it as 1.3.0 did,
@@ -1188,6 +1228,7 @@ def deploy(adb, log=print, warn=None, buttons=False):
     model_gate(adb)
     need = payload_kb()
     vendor_gate(adb, need, log=log)
+    coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'])
     _STEP_DONE[:] = []
     _LAST['silent'] = False          # C5: only this round's SELinux step may set it
     first = take_guard(adb, sums['natartos_watchdog.sh'], log=log, warn=warn) == 'selinux_first'
