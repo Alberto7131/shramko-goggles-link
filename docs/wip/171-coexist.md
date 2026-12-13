@@ -17,7 +17,7 @@ nothing built or run.
   before any adb/DUML, held to `stop_once`, never on `--scan-report`, CLI path order, re-entrant; kill-server rule;
   T1 decision order (B8 by watchdog hash, B2b by uptime, marker rule -> B4, liveness not file); T9, T10, rule V (B10);
   `TgRefused` never retried; due = `was_analog`; B6a/B6g, B7b, B9; rule S marks and 60 s bound; Code plan C1/C2 and
-  tests updated. Commit: this one (see `git log -1 -- docs/wip/train-plan/171-analog-coexist.md`).
+  tests updated. Commit `7c3ff4b`.
 
 ## Cost notes
 
