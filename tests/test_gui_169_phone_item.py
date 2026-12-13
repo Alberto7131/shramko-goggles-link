@@ -72,7 +72,7 @@ def test_the_button_opens_our_phone_page_tagged_and_nothing_else(tmp_path):
 
 
 def test_every_language_has_the_item_labelled_honestly_with_no_date_and_no_number():
-    files = [p for p in LANGS if 'shell.analog_title' in _table(p)]
+    files = [p for p in LANGS if 'shell.analog_aria' in _table(p)]     # 1.7.1: the nav button's key, every language
     assert {p.stem for p in files} == set(PROTOTYPE)
     for path in files:
         t, lang = _table(path), path.stem

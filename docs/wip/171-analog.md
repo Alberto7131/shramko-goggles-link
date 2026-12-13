@@ -465,6 +465,25 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     test_gui_contract PLANNED + `analog`; test_analog_release: the exposure walk sees exactly the contract, never
     closing/pc_screen_gate/facts/status. 245 pass over the 11 files that grep NAMESPACES/public_methods/Desktop( +
     adversary/wiring/7b; NEG OK vs 422a195 (5 failed). Not verified: pywebview's own walk in a real window.
+  - [x] step 3 part 1: test_gui_u167_recv_tab (doors: `analog`/`analog_media` absent from build_with_us) and
+    test_gui_169_phone_item (language files by `shell.analog_aria`, in all 8) fixed: 17 pass.
+  - [ ] LEFT for the next worker (stopped at the reply budget; all above committed):
+    (1) BLOCKER, 9 old-door tests still red by design: test_gui_u166_analog.py (drawer content, languages, English
+    promises, doors, Edge run) and test_gui_168_building.py (drawer video/page, links exact, languages with analog
+    keys, Edge run) + fakes tests/u166_analog_fake_api.js, tests/u168_building_fake_api.js: rewrite for the A1-A4
+    panel (no `[data-door]`, `[data-media]`, `#analog-msg`, `r.analog_media`; `analog.title` for `shell.analog_title`;
+    the one link out is `#ana-more` -> `api.analog.more()`; the fake needs `api.analog` answering a snapshot). Keep
+    the dialog/drawer/focus/Escape/backdrop checks.
+    (2) BLOCKER i18n: fr hu pl ru tr uk zh-Hans have 0 of the 184 `analog.*` + `py.stream.analog_*` keys of en.json
+    (171 of 6b-2 + 13 of 7c step 1); translate in en.json order, same `{placeholders}`, `analog.help_prompt` may stay
+    English; then a parity test over the 8 files (key set and placeholders equal).
+    (3) Minors for the lead (spec items not built, or deferred by a lead note): the `{path}` of the PC copy in the
+    Keep card and the not-restored row, the "New: {version}" nav badge, channel `questions` (A4 item 2), `changes`
+    per mode, `analog.closing` text at window close.
+    Decision to confirm (lead/adversary): the `keep` fact is also cleared by a check whose package status read
+    `not_installed` (the read-back a restored remove itself needs), not only by a restored remove; without it a
+    remove made by hand would block the PC screen forever. `analog.pc_screen_gate()` without a window panel
+    (ACTIVE None: the panel failed to load) still reads only the journal, not panel-state.json's `keep`.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -502,3 +521,6 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   `grep -l` limited to `test_*.py`.
 - 13.12 stage 7b adversary: most turns went into reading analog.py, the runner and shell.html's anaRender to see which
   row a state shows; cheaper: a lane test helper that prints snapshot()['row'] after each verb of the fake World.
+- 13.12 stage 7c fix: most turns went into Python writes that silently produced CRLF-free but unverifiable files and
+  three exact-text edit scripts for files Edit could not touch unread; the 7b tests already written made the safety
+  fixes cheap. Cheaper: split the fix stage in two (safety+facade, then old-door tests+i18n) so each fits 30 replies.
