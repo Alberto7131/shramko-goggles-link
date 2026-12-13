@@ -293,8 +293,26 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   PermissionError (TMP missing or read-only) out of `main()` on every PC (tg_coexist.py:442); (4) `_tg_ui_possible`
   with `tg_installed` None and an empty TG_STATE answer under enforcing skips `start dji_glasses` with "Analog FPV is
   installed" on goggles without it (dg3:1654). Not live-verified (G8 coexist checklist).
+- [x] Goggles-safety adversary on `f87cb7b..1a23dbe` (read-only; commit: see git log, `adversary final`): HOLD, 1 major.
+  Tests `tests/test_tg_coexist_adversary_final.py` (2 strict xfails, both fail with `--runxfail`; 1 control passes).
+  Major: no boot-mode read anywhere; the e3t merge routes a Goggles 3 switched on by charging (bootmode 1, the 13.12
+  field finding) to the Goggles 3 path once it answers ZV902, and deploy then writes SELinux, remounts /vendor, starts
+  inject.sh, and the stop sends `start dji_glasses` in a charger boot; tinkerglass refuses that boot (tgd boot.c:95-105).
+  Fix: a read-only `/sys/devices/platform/soc/soc:bootmode/bootmode` read in deploy's (and uninstall's) read-only gate,
+  refuse with zero writes unless it reads `0` (unreadable: lead decides); G-e3t must not run the console on a charger
+  boot until then. Minor: TG_REFUSED_STOP_LINE "changed nothing" after `tgd stop` + B9/B4 (= review minor 1, test 2);
+  review minors 3-4 confirmed; `selinux_kept` per process makes restore_enforcing say E2 "Analog FPV is installed" on a
+  later run in the same window after Remove (dg3:745); UI_AFTER/UI_STATE read unreadable maps as "neither tree" (grep
+  exit 2 = doubt). Checked, no hole: enforcing writes (PC `restore_enforcing`/`write_restore`/`_closed_*` under `_rule_e`,
+  watchdog `[ -e $TG ]` before its one write), `tgd stop` once (shell marker per boot_id; C needs a live session), stale
+  files (session by live tgd + UI maps, T5b age, marker boot_id), lock L order in main() and re-entry. Not live-verified.
+  stage_check (base `5bbcfd0`, bridge = release-168's upstream): "pytest on the touched files (exit 0): 3060 passed, 24
+  skipped, 2 xfailed"; flagged only OUTSIDE and detect:388 (explained in C2b); skip reasons not printed, count = C2b's.
 
 ## Cost notes
+
+- Adversary final: most turns went to reading the 1900-line lane Status and diff; a 20-line "what changed per file"
+  digest at the top of Status would have saved ~5 reads.
 
 - Review of `f87cb7b..f43f97f`: about 45 turns, most of them waits. stage_check over `f87cb7b` takes 27 min (the e3t
   merge adds 164 GUI/browser files) and names no failure, so naming 3 cost a 14-min partition run and a 27-min rerun.
