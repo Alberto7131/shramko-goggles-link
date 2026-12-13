@@ -87,8 +87,17 @@ nothing built or run.
   T1 decision order (B8 by watchdog hash, B2b by uptime, marker rule -> B4, liveness not file); T9, T10, rule V (B10);
   `TgRefused` never retried; due = `was_analog`; B6a/B6g, B7b, B9; rule S marks and 60 s bound; Code plan C1/C2 and
   tests updated. Commit `7c3ff4b`.
+- [x] Independent review of `f87cb7b..6f52fc6` (read-only): HOLD. 1 major: `after_stop` takes a stock UI while
+  tinkerglass' UI still runs (design step 5 "one UI"; fix before C2b). Minor: `RULE_R` cached per process (key by
+  boot_id + tgd pid or reset per run); no analog.conf reads as mode=0 (decide and rule S), design says doubt; one
+  SELinux reading accepted when the other is unreadable; lock takeover read-unlink not atomic. Tests: 3028 passed,
+  2 failed in `test_gui_spec_lane_modules.py` (gui.analog* hiddenimports; also fail on the `f87cb7b` spec: not this
+  lane); NEG OK for detect (f87cb7b), the terminal test (sgl only) and handover (a9b924b).
 
 ## Cost notes
+
+- Review of `f87cb7b..6f52fc6`: most time went to the 5-minute run of 166 grep-matched test files; a lane note
+  marking known pre-existing failures (gui spec lane modules) would have saved the extra NEG run on the spec.
 
 - C2a (module part): few turns (about 15); the design's exact rules plus the C1 test helpers (`base`, `posix_sh`)
   made the module and its shell tests a single write. What would make C2b cheaper: finish C1b part 2 first (the
