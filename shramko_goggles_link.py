@@ -27,6 +27,13 @@ import sys
 import time
 from pathlib import Path
 
+if __name__ == '__main__' and sys.argv[1:2] == ['--analog-run']:
+    # 1.7.1 Analog FPV panel: this exe in its hidden mode runs one verb of a checked analog package
+    # (gui/analog_runner.py). Before anything else: no window, no console, no log, no adb, no instance guard, and
+    # nothing at its exit (no adb kill-server).
+    from gui.analog_runner import hidden_main
+    sys.exit(hidden_main(sys.argv[2:]))
+
 __version__ = '1.7.0'
 
 HERE = Path(__file__).resolve().parent
@@ -2342,17 +2349,30 @@ def _owns_console():
         return False
 
 
+def _analog_run_live():
+    """True while an analog step of this PC still runs (its journal, gui/analog_runner.py) or when that cannot be
+    asked: its adb must not lose the server in the middle of a write to the goggles (1.7.1 spec A0 "Journal")."""
+    try:
+        from gui import analog_runner
+        return analog_runner.journal_live() is not None
+    except Exception:  # noqa: BLE001
+        return True
+
+
 def _stop_bundled_adb():
     """Stop the adb server that runs from this build's own temp folder, if any.
 
     Left running, it keeps that folder (bundled ffmpeg, adb: ~150 MB) from being removed at exit.
-    An adb server the user started from elsewhere is left alone.
+    An adb server the user started from elsewhere is left alone. Skipped while an analog step runs (also on the
+    window's exit path, gui/host.py).
     """
     base = getattr(sys, '_MEIPASS', None)
     if not base:
         return
     adb = os.path.join(base, 'adb.exe')
     if not os.path.isfile(adb):
+        return
+    if _analog_run_live():
         return
     try:
         import winpnp

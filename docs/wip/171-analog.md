@@ -212,7 +212,34 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     with bytecode writing off, or the next hash-list check refuses and re-unpacks. The contract CLI has no
     `--transport-id` (argparse exits 64 on it); the fake package (tests/fixtures/analog/fake_pkg/analog_cli.py)
     mirrors that and accepts `--no-service-mode`; its `try` can `hold` and poll `stop.request` for the stop tests.
-- [ ] 4. Runner, journal, stop, restored rule, no-kill grep test
+- [x] 4. Runner, journal, stop, restored rule, no-kill grep test (gui/analog_runner.py; launcher: hidden
+  `--analog-run` dispatch at the top, `_analog_run_live()` gate in `_stop_bundled_adb`; tests/test_analog_runner.py 50
+  pass, fixtures `fake_host.py` + fake CLI `probe`; test_analog_package/channel/ed25519 + 5 launcher/GUI test files 207
+  pass, test_spec_hiddenimports 4 pass; NEG OK vs b5b3a90 (collection error) and vs 2981717 on the launcher only: the
+  kill-server and dispatch tests fail). Notes for the lead and stage 5/6:
+  - API: `Runner(base, adb_devices=<callable: serials of adb devices>, power=PowerBlock(...))`, `start(verb, package,
+    adb=, expect_device=<serial>, expect_incremental=, writes=offer['writes'], accept_risk=, label=)` -> `Run`
+    (`outcome` done/restored/not_restored/not_as_declared/needs_risk/refused/failed, `code`, `final`, `lines`,
+    `status`, `stop_run`), `request_stop()`, `close(timeout, stop_session=False)`, events started/line/still_working/
+    stop_requested/refused/finished; `adb_copy(bundled_adb, version)` gives `--adb`; `journal_live()`.
+  - Stop reconciles the update (v0.5.1 has no stop.request): Stop writes `stop.request` (harmless; a package that
+    polls it ends by itself) and runs `end` after `try` exited, then `status`. Window close: during a `try` one Stop and
+    wait; during a write verb no Stop, wait; an up Try session after `try` exited stays (until power-off) unless
+    `close(stop_session=True)` (stage 5/6 decide per row).
+  - `adb_devices` comes from stage 5 (the runner runs no adb; None or an error = no device = nothing spawned).
+  - ShutdownBlockReasonCreate must run on the window's thread: `PowerBlock(shutdown_create=, shutdown_destroy=)`
+    hooks, stage 6 wires them in the host; SetThreadExecutionState is set and reset by the waiting thread.
+  - `ANALOG_LOCK` = `%TMP%\shramko-analog-goggles.lock`, the CLI's own default (a run by hand shares it). The panel
+    must not create that file (the CLI answers `busy`); stage 5 only reads its owner pid line.
+  - Not journal-gated: the PC screen's `adb.kill_server()` in the launcher's reach path (~line 1520): stage 5's slot
+    must keep the PC screen from starting during a run, or the lead gates them too. host.py needed no change (its exit
+    path calls `sl._stop_bundled_adb`).
+  - Restored: expected states from the contract (end, remove: not_installed; boot-off: installed_not_at_power_on or
+    turned_off); also not restored when end/remove report `stock_now` false with `needs_power_cycle` false. The
+    contract has no `result.wrote` yet, so "not as declared" cannot fire on the real package until A8 q1.
+  - Not verified (no frozen build in a worker): the hidden mode in the windowed exe (std handles fall back to run.log),
+    CREATE_BREAKAWAY_FROM_JOB there (fallback without it on ERROR_ACCESS_DENIED is tested), PYINSTALLER_RESET_ENVIRONMENT
+    (needs PyInstaller >= 6.9 to unpack the child on its own), the real v0.5.1 CLI under the hidden mode.
 - [ ] 5. Read path, slot and lock, state machine
 - [ ] 6. Panel, i18n, jsapi, community doors removed, spec hiddenimports
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
@@ -231,4 +258,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 3: most turns went into finding the real write paths and CLI options (analog_cli.py and analog_menu.py
   v0.5.1 read via gh); the lane file naming the two /cache/upgrade_test files and the CLI's --out/runs behaviour would
   have saved three calls. Building zips in memory and ChannelView over `validate()` (no Ed25519) keeps the 57 tests ~2 s.
+- 13.12 stage 4: most turns went into reconciling the stage line (`stop.request`) with the update (short verbs, `end`)
+  and the contract's state names (read via gh); the lane file listing the contract's `state` values and the lock
+  default would have saved that call. A fake Popen that writes the done marker keeps 46 of the 50 tests at ~0 s.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.

@@ -14,7 +14,7 @@ Test controls (environment):
 - FAKE_ANALOG_GOGGLES: the goggles file {serial, device, incremental, online, state, usb_now, usb_at_power_on};
   missing: one online e3t_zv902 on 38460, nothing installed. Changed by every write verb.
 - FAKE_ANALOG_SCRIPT: {verb: {sleep, hold, hold_max, exit, code, ok, state, text, wrote, no_json, raw_tail}} to make
-  a verb slow, fail, lie or print no JSON. `hold`: after the session is up the run stays and polls
+  a verb slow, fail, lie or print no JSON; `probe` writes RUN_DIR/probe.json (sys.path, bytecode flag, cwd, env). `hold`: after the session is up the run stays and polls
   RUN_DIR/stop.request every 50 ms (at most hold_max s, default 30), then ends the session and exits by itself.
 """
 import argparse
@@ -115,6 +115,12 @@ def main(argv=None):
         time.strftime('%Y%m%d-%H%M%S'), a.verb, '-' + a.label if a.label else ''))
     run_dir.mkdir(parents=True, exist_ok=True)
     res['run_dir'] = str(run_dir)
+    if script.get('probe'):         # what the runner's hidden mode gave this run
+        (run_dir / 'probe.json').write_text(json.dumps({
+            'sys_path': sys.path, 'dont_write_bytecode': sys.dont_write_bytecode, 'cwd': os.getcwd(),
+            'argv': sys.argv, 'env': {k: os.environ.get(k) for k in (
+                'PYTHONPATH', 'PYTHONHOME', 'ANALOG_LOCK', 'PYTHONDONTWRITEBYTECODE', 'PYINSTALLER_RESET_ENVIRONMENT')}}),
+            encoding='utf-8')
     bad = check_sums(HERE)
     if bad:
         return finish(3, code='tampered', text='these files differ from the pinned SHA-256: %s' % ', '.join(bad))
