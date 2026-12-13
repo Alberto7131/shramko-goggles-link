@@ -198,7 +198,7 @@ def test_validation_drops_junk_caps_sizes_and_keeps_only_https_links_to_known_ho
     assert v['review_hosts'] == ['youtu.be', 'youtube.com']
     assert [p['login'] for p in v['people']] == ['ok-user', '']
     p = v['people'][0]
-    assert set(p) == {'login', 'name', 'url', 'kinds', 'latest'} and len(p['name']) == 80 and '\x00' not in p['name']
+    assert set(p) == {'login', 'name', 'url', 'what', 'kinds', 'latest', 'tier', 'area'} and len(p['name']) == 80 and '\x00' not in p['name']
     assert '\u202e' not in p['name'] and p['url'] == 'https://github.com/ok-user'      # http refused -> profile
     assert p['kinds'] == {'code': 3, 'goggles_test': 0, 'translation': 0, 'bug_report': 0, 'review': 0,
                           'idea': 0, 'help': cm.MAX_COUNT}
@@ -243,9 +243,11 @@ def test_the_board_is_this_weeks_people_and_everyone_is_alphabetical_with_steps(
     names = [p['name'] for p in everyone]
     assert names == sorted(names, key=str.casefold) and names[:4] == ['alice', 'Bob', 'Carol', 'P0']
     steps = {p['login']: p['step'] for p in everyone}
-    assert (steps['alice'], steps['Bob'], steps['carol'], steps['zed']) == ('Core', 'Contributor', 'Supporter', 'Supporter')
-    assert [cm.step(n) for n in (0, 1, 2, 3, 9, 10, 99)] == ['', 'Supporter', 'Supporter', 'Contributor',
-                                                             'Contributor', 'Core', 'Core']
+    # 1.7.0 code ladder by the own merged code count (contract section 5): 10 Core, 3 Builder, 1 First PR
+    assert (steps['alice'], steps['Bob'], steps['carol'], steps['zed']) == ('Core', 'Builder', 'First PR', 'First PR')
+    assert [cm.TIER_LABEL[cm.tier_of(n, n)] for n in (1, 2, 3, 9, 10, 99)] == ['First PR', 'First PR', 'Builder',
+                                                                               'Builder', 'Core', 'Core']
+    assert cm.tier_of(0, 0) == ''
     assert all('place' not in p and 'rank' not in p for p in everyone)
     assert everyone[0]['badges'] == [{'kind': 'code', 'n': 10}] and everyone[0]['initials'] == 'AL'
     assert cm.initials('Vyacheslav Venglovsky') == 'VV' and cm.initials('deanpayne-rgb') == 'DR'
@@ -396,8 +398,11 @@ def test_build_feed_is_deterministic_on_the_real_contributors_and_the_snapshot_i
     text = (ROOT / 'CONTRIBUTORS.md').read_text(encoding='utf-8')
     for p in snap['people']:
         assert '[@%s](' % p['login'] in text, p['login']             # nobody invented
-    assert {j['action'] for j in snap['join']} == {'Test on your goggles', 'Translate', 'Report a bug',
+    assert {j['action'] for j in snap['join']} == {'Test on your goggles', 'Try analog FPV in your goggles',
+                                                    'Build the phone apps', 'Translate', 'Report a bug',
                                                     'Write or film a review', 'Help someone'}
+    phone = next(j for j in snap['join'] if j['action'] == 'Build the phone apps')
+    assert phone['link'] == 'https://github.com/AndriiShramko/shramko-goggles-link-mobile/issues/1'
     assert all('recommendation' not in p['kinds'] for p in snap['people'])
     help_ = next(j for j in snap['join'] if j['action'] == 'Help someone')
     assert help_ == {'action': 'Help someone', 'link': cm.LINKS['discussions'],
@@ -423,7 +428,8 @@ def test_the_screen_order_texts_and_photo():
     assert not (ROOT / 'gui' / 'ui' / 'community' / 'andrii-shramko.webp').exists()   # G6: no second copy of the binary
     text = ' '.join(root.text().split())
     for words in ('Author of Shramko Goggles Link and ShramkoGSFPV', 'Anything that helps puts you on the board',
-                  'Good first issues', 'Discussions', 'How to contribute', 'Supporter', 'Contributor', 'Core'):
+                  'Good first issues', 'Discussions', 'How to contribute', 'First PR', 'Builder', 'Area lead', 'Core',
+                  'Supporter'):
         assert words in text, words
     assert not any('data-when' in n.attrs for n in root.iter())       # usable in every state
 
@@ -527,6 +533,53 @@ def test_snapshot_lists_exactly_the_people_of_contributors_md():
     def shape(d):
         return {p['login'] or p['name']: p['kinds'] for p in d['people']}
     assert shape(snap) == shape(fresh), 'run: python tools/community/build_feed.py'
+
+
+# ---- u167-contributors: true dates, kinds said out loud, and a sentence a person is glad to see -------------------
+
+MARKED = """## Testing and reports
+- [@a](https://github.com/a) — Sent the log that explained it: details (#9). <!-- 2026-11-29 -->
+- [@b](https://github.com/b) — Flew it. Then wrote down what broke. <!-- 2026-12-01 goggles_test idea -->
+- [@c](https://github.com/c) — Read our logs for an evening: details.
+## On the way
+- [@d](https://github.com/d) — not landed yet. <!-- 2026-12-09 -->
+"""
+
+
+def test_a_line_carries_its_own_date_and_kinds():
+    d = bf.build(MARKED, dates={2: '2026-12-10', 3: '2026-12-10', 4: '2026-12-10'})
+    by = {p['login']: p for p in d['people']}
+    assert set(by) == {'a', 'b', 'c'}                                             # "On the way" is not counted
+    assert [by[k]['latest'][0]['date'] for k in 'abc'] == ['2026-11-29', '2026-12-01', '2026-12-10']
+    kinds = {k: [n for n, c in p['kinds'].items() if c] for k, p in by.items()}
+    assert kinds == {'a': ['bug_report'], 'b': ['goggles_test', 'idea'], 'c': ['bug_report']}
+    assert by['b']['latest'][0]['kind'] == 'goggles_test' and by['b']['latest'][0]['what'] == 'Flew it'
+    assert [b['login'] for b in cm.view(cm.validate(dict(d, generated='2026-12-10')))[1]] == ['c']   # only this week
+
+
+@pytest.mark.parametrize('mark', ['<!-- 2026-13-40 -->', '<!-- 2026-12-04 codes -->', '<!-- 4 December -->'])
+def test_a_wrong_mark_stops_the_build(mark):
+    with pytest.raises(ValueError, match='line 2'):
+        bf.build('## Code on main\n- [@a](https://github.com/a) — Did it. %s\n' % mark)
+
+
+def test_every_line_of_the_real_list_has_a_date_and_its_own_readable_clause():
+    text = (ROOT / 'CONTRIBUTORS.md').read_text(encoding='utf-8')
+    rows = bf.parse_contributors(text)
+    clauses = [bf.summary(tail) for *_, tail in rows]
+    assert [no for no, date, *_ in rows if not date] == []          # a rewritten text must not become this week's work
+    assert [c for c in clauses if len(c) > 100 or re.search(r'#\d|\bPRs?\b|/|\.(?:py|md|json|swift)\b', c)] == []
+    assert len(set(clauses)) == len(clauses)
+    assert re.findall(r'\b(?:he|she|his|hers?|him)\b', text, re.I) == []
+
+
+def test_everyone_who_helped_shows_what_the_person_did():
+    d = bf.build(MARKED + MARKED.split('\n')[1].replace('Sent', 'Not this: sent') + '\n', fallback='2026-12-01')
+    rows = {p['login']: p for p in cm.view(cm.validate(d))[2]}
+    assert rows['a']['what'] == 'Sent the log that explained it'                  # the person's first line
+    old = cm.view(cm.validate(data([person('zed')])))[2][0]
+    assert old['what'] == ''                                                      # a feed built before 1.6.7
+    assert "el('div', 'what', p.what)" in PAGE.read_text(encoding='utf-8')
 
 
 def test_contributors_ranking_door_is_allowed_and_sits_at_the_honor_board():
