@@ -56,8 +56,8 @@
 </div>
 
 <div class="card" data-when="nogoggles">
-  <div class="line"><svg class="i lg warn" aria-hidden="true"><use href="icons.svg#usb"/></svg><b id="home-plug" data-i18n="home.plug_the_dji_goggles_3_into">Plug your DJI goggles into this PC and turn them on. Works with {supported}; {experimental} is experimental.</b></div>
-  <div class="muted"><span class="spin"></span><span data-i18n="home.looking_for_them">Looking for them...</span></div>
+  <div class="line"><svg class="i lg warn" aria-hidden="true"><use href="icons.svg#usb"/></svg><b id="home-plug" data-i18n="home.plug_the_dji_goggles_3_into">Plug your DJI goggles into this PC and turn them on.</b></div>
+  <div class="muted" id="home-looking"><span class="spin"></span><span data-i18n="home.looking_for_them">Looking for them...</span></div>
 </div>
 
 <div class="card" data-when="ready">
@@ -174,6 +174,7 @@
       $('home-hint-text').textContent = hint;
       $('home-hint').hidden = !hint; $('home-goggles').hidden = !boxed; $('home-start').hidden = boxed;
     }
+    if (s === 'nogoggles') $('home-looking').hidden = !!p.found;   // a device found (N3): not "looking" any more
     if (s === 'nogoggles' && p.text) $('home-plug').textContent = p.text;   // models named from PROFILES (Python)
     if (s === 'starting') { end = null; say(''); clearNumbers(); driver = null; showDriver(); mode = null; showMode(); for (const k in notes) delete notes[k]; showNotes(); }
     if (s === 'picture') $('home-pic-title').textContent = p.text || ggl.t('home.showing_your_screen');

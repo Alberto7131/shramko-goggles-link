@@ -78,7 +78,8 @@ def goggles_on_usb(bus_name=None):
     route = device_profiles.dispatch(code, verdict, experimental=True)
     if route == 'refused' and code in device_profiles.PROFILES and device_profiles.PROFILES[code].support == 'no':
         # a known model this program cannot use (N3): no Start, no steps, nothing is sent to it
-        return 'nogoggles', i18n.tr('py.home.n3', N3_TEXT, name=device_profiles.PROFILES[code].name), None
+        # 4th item 'found': a device is on USB (Home hides "Looking for them...", DeviceWatch keeps the Goggles 2 marks)
+        return 'nogoggles', i18n.tr('py.home.n3', N3_TEXT, name=device_profiles.PROFILES[code].name), None, 'found'
     if route == 'bridge':
         from gui.goggles import bridge_risk
         # review 28 M1: the full USB name (with the serial) names THIS device for the Goggles 2 marks (with_marks)
@@ -96,7 +97,9 @@ def listing_payload(result):
     Integra (Home shows BRIDGE_HINT and the Goggles button)."""
     state, text, device, *path = result
     payload = {'state': state, 'kind': None, 'text': text, 'device': device}
-    if path and path[0]:
+    if path and path[0] == 'found':
+        payload['found'] = True
+    elif path and path[0]:
         payload['path'] = path[0]
         if len(path) > 1 and isinstance(path[1], dict):
             payload.update(path[1])   # S1: 'risk' (Goggles 2: the Goggles screen's box), 'before' (Integra)
@@ -144,7 +147,7 @@ class DeviceWatch:
         except Exception:  # noqa: BLE001 - no listing here: Home keeps its state
             return None
         self.seen = payload
-        if payload.get('state') == 'nogoggles':
+        if payload.get('state') == 'nogoggles' and not payload.get('found'):
             from gui.goggles import marks_for
             marks_for(self.bus).keep(())   # review 28 m4: nothing on USB, so no device keeps a Goggles 2 mark
         if result:

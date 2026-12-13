@@ -90,7 +90,7 @@
  "shell.analog_links_failed": "Could not load the links.",
  "home.download": "Download",
  "home.looking_for_the_goggles": "Looking for the goggles...",
- "home.plug_the_dji_goggles_3_into": "Plug your DJI goggles into this PC and turn them on. Works with {supported}; {experimental} is experimental.",
+ "home.plug_the_dji_goggles_3_into": "Plug your DJI goggles into this PC and turn them on.",
  "home.looking_for_them": "Looking for them...",
  "home.ready": "Ready.",
  "home.start": "Start",

@@ -58,7 +58,7 @@
  "shell.working": "İşlem sürüyor",
  "home.download": "İndir",
  "home.looking_for_the_goggles": "Gözlük aranıyor…",
- "home.plug_the_dji_goggles_3_into": "DJI gözlüğünüzü bu bilgisayara bağlayın ve açın. {supported} ile çalışır; {experimental} deneyseldir.",
+ "home.plug_the_dji_goggles_3_into": "DJI gözlüğünüzü bu bilgisayara bağlayın ve açın.",
  "home.looking_for_them": "Gözlük aranıyor…",
  "home.ready": "Hazır.",
  "home.start": "Başlat",

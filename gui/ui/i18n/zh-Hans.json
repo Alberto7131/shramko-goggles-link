@@ -58,7 +58,7 @@
  "shell.working": "处理中",
  "home.download": "下载",
  "home.looking_for_the_goggles": "正在查找眼镜...",
- "home.plug_the_dji_goggles_3_into": "请将 DJI 眼镜连接到这台电脑并开机。支持 {supported}；{experimental} 为实验性支持。",
+ "home.plug_the_dji_goggles_3_into": "请将 DJI 眼镜连接到这台电脑并开机。",
  "home.looking_for_them": "正在搜索设备...",
  "home.ready": "已就绪。",
  "home.start": "开始",

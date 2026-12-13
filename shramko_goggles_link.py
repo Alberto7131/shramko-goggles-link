@@ -1129,6 +1129,12 @@ def refuse_service_mode(info):
     if not (info.get('refused') or info.get('handshake_ok')):
         return                  # silent: nothing identified yet, nothing was sent beyond identification
     prof = device_profiles.lookup(info.get('device_id'))
+    if prof.code in device_profiles.bridge_codes() and (info.get('refused') or not prof.service_mode_allowed):
+        # 1.7.1: Goggles 2 / Integra are not "unsupported": service mode is never used on them, the way in is the bridge path
+        raise Fatal(f'{prof.name} found on USB. This program did not use service mode on it and changed nothing on the device.\n'
+                    f'  The way in for these goggles is the experimental path: in the program window the "Start Goggles 2 / Integra"\n'
+                    f'  button on the Goggles screen; in the console, run again with {device_profiles.BRIDGE_FLAG}.\n'
+                    f'  {prof.why}')
     if info.get('refused') or not prof.service_mode_allowed:
         raise Fatal(f'{prof.name} found on USB. It is not supported yet, so this program left it as it is:\n'
                     f'  no service mode, nothing changed on the device. {device_profiles.SUPPORTED_TEXT}\n'

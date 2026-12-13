@@ -77,8 +77,14 @@ the Integra on USB, screenshot each, in the G8 report of the train.
   - Not done: the "unknown DJI device" line from the spec (verdict unknown still shows 'ready' with the bus name).
   - Edited outside lane: tests/test_gui_bridge_gate.py:46 (the N3 console text may now name Integra).
 - [x] 2. Eight locales, i18n guard tests (7 files translated; new keys py.home.joiner (the language's "and", used by home.nogoggles_text) and py.home.n3 in all; shell.html inline table synced)
+- [x] 2b. Review fixes (1 blocker, 1 major, 4 minor)
+  - blocker: SUPPORTED_TEXT is again the 1.4.0 console text (test_n3_report passes); the window uses supported_sentence().
+  - major: refuse_service_mode for zv900/zv901 now names the way in (Goggles screen button / BRIDGE_FLAG), no "works with"; stale `why` of zv901 and zv900 replaced; tests added.
+  - minor: N3 payload carries 'found' (4th tuple item): Home hides "Looking for them...", DeviceWatch clears Goggles 2 marks only when not found (test_gui_integra_home len check edited). Static key home.plug_the_dji_goggles_3_into has no placeholders now (8 files + shell.html). No-op replace removed.
+  - Deferred: the Goggles 2 line "DJI Goggles 2 connected (experimental)." and the unknown-DJI line: Goggles 2 shows BRIDGE_HINT, the text of the consent box (safety text, pinned by tests); not changed in this lane.
 - [ ] 3. Review `SHIP`
 
 ## Cost notes
 - Stage 1: most turns went to finding how html/JS fill a template (no helper for placeholders in static screens); an agent-map note on that would save ~4 turns.
 - Stage 2: one failed i18n test needed scripts/sync_shell_i18n.py (inline table); say so in the stage plan to save a turn.
+- Review fixes: the neg_control against an old ref is trivial for a new test file; use --ref HEAD with the changed source files.

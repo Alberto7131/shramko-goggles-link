@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+import shramko_goggles_link as sl
 import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
 from gui import home
 
@@ -25,7 +26,7 @@ def test_support_values():
 
 def test_sentence_is_built_from_profiles(monkeypatch):
     t = 'Works with {supported}; {experimental} is experimental.'
-    assert device_profiles.supported_sentence(t) == EN_SENTENCE.replace('Works', 'Works', 1)
+    assert device_profiles.supported_sentence(t) == EN_SENTENCE
     fake = device_profiles.Profile('zv999', 'DJI Goggles Fake', 'bridge', False, False, '', 'supported')
     monkeypatch.setitem(device_profiles.PROFILES, 'zv999', fake)
     assert 'DJI Goggles Fake' in device_profiles.supported_sentence(t)
@@ -34,8 +35,8 @@ def test_sentence_is_built_from_profiles(monkeypatch):
     assert 'Integra' not in device_profiles.supported_sentence(t)
 
 
-def test_console_text_names_integra():
-    assert 'Integra' in device_profiles.SUPPORTED_TEXT and 'zv902' not in device_profiles.SUPPORTED_TEXT
+def test_console_text_is_the_1_4_0_text():
+    assert device_profiles.SUPPORTED_TEXT == 'This version works with DJI Goggles 3 (zv902) only.'
     assert home.NOGOGGLES_TEXT.endswith(EN_SENTENCE)
 
 
@@ -63,7 +64,7 @@ def test_home_lines(monkeypatch):
     monkeypatch.setattr(winpnp, 'list_goggles', lambda: n3)
     res = home.goggles_on_usb()
     assert res == ('nogoggles', 'DJI Goggles N3 found. This program cannot show a picture on it yet. '
-                                'Nothing was sent to it.', None)           # not 'ready': no Start
+                                'Nothing was sent to it.', None, 'found')           # not 'ready': no Start
     integra = [{'mi': None, 'bus_name': 'e3t-5VPDKCA00399NQ'},
                {'mi': 0, 'service': 'usb_rndis', 'cls': 'Net', 'name': 'x'},
                {'mi': 2, 'service': 'USBSTOR', 'cls': 'USB', 'name': 'y'}]
@@ -79,3 +80,25 @@ def test_dispatch_is_unchanged():
     assert [d('zv901', 'not_zv902', True), d('zv900', 'not_zv902', True), d('zv300', 'not_zv902', True)] == \
         ['bridge', 'bridge', 'refused']
     assert [p.supported for p in device_profiles.PROFILES.values()] == [True, False, False, False]
+
+
+@pytest.mark.parametrize('dev', ['e3t_zv901', 'zv901', 'zv900'])
+def test_bridge_refusal_names_the_way_in_and_never_both_claims(dev):
+    with pytest.raises(sl.Fatal) as e:
+        sl.refuse_service_mode({'refused': True, 'device_id': dev})
+    text = str(e.value)
+    assert 'not supported' not in text and 'works with' not in text
+    assert device_profiles.BRIDGE_FLAG in text and 'Start Goggles 2 / Integra' in text
+    assert 'being worked on' not in text
+
+
+def test_n3_refusal_keeps_the_1_4_0_text():
+    with pytest.raises(sl.Fatal) as e:
+        sl.refuse_service_mode({'refused': True, 'device_id': 'zv300'})
+    assert device_profiles.SUPPORTED_TEXT in str(e.value)
+
+
+def test_n3_home_payload_is_found_and_keeps_marks():
+    p = home.listing_payload(('nogoggles', 'x', None, 'found'))
+    assert p['found'] is True and 'path' not in p
+    assert 'found' not in home.listing_payload(('nogoggles', 'x', None))

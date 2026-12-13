@@ -32,9 +32,9 @@ Profile = namedtuple('Profile', 'code name path service_mode_allowed supported w
 PROFILES = {
     'zv902': Profile('zv902', 'DJI Goggles 3', 'receiver', True, True, '', 'supported'),
     'zv901': Profile('zv901', 'DJI Goggles Integra', 'bridge', False, False,
-                     'Support for Goggles Integra is being worked on; follow it here: ' + ROADMAP, 'supported'),
+                     'Goggles Integra works through the experimental path; progress is followed here: ' + ROADMAP, 'supported'),
     'zv900': Profile('zv900', 'DJI Goggles 2', 'bridge', False, False,
-                     'Support for Goggles 2 is being worked on; follow it here: ' + ROADMAP, 'experimental'),
+                     'Goggles 2 works through the experimental path; progress is followed here: ' + ROADMAP, 'experimental'),
     'zv300': Profile('zv300', 'DJI Goggles N3', 'refused', False, False,
                      'Goggles N3 is not supported; the research is here: ' + ISSUE_N3, 'no'),
 }
@@ -51,7 +51,9 @@ def supported_sentence(template, joiner=' and '):
             .replace('{experimental}', joiner.join(names_with('experimental'))))
 
 
-SUPPORTED_TEXT = supported_sentence('This version works with {supported}; {experimental} is experimental.')
+# Console refusal text, kept as in 1.4.0 on purpose (n3-a review 22; tests/test_n3_report.py pins it for the N3). The window's
+# first screen uses supported_sentence() instead; a bridge code (zv900/zv901) never gets this line, see refuse_service_mode.
+SUPPORTED_TEXT = 'This version works with DJI Goggles 3 (zv902) only.'
 
 # The experimental Goggles 2 / Integra path (orchestrator/bridge_goggles2.py). Only with this launcher flag
 # does a 'bridge' profile get anything beyond the identity request; zv900 / zv901 stay supported=False and

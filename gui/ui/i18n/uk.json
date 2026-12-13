@@ -58,7 +58,7 @@
  "shell.working": "Працюю",
  "home.download": "Завантажити",
  "home.looking_for_the_goggles": "Шукаю окуляри...",
- "home.plug_the_dji_goggles_3_into": "Підключи окуляри DJI до цього ПК і увімкни їх. Працює з {supported}; {experimental} — експериментально.",
+ "home.plug_the_dji_goggles_3_into": "Підключи окуляри DJI до цього ПК і увімкни їх.",
  "home.looking_for_them": "Шукаю...",
  "home.ready": "Готово.",
  "home.start": "Старт",
