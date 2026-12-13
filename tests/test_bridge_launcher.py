@@ -117,7 +117,17 @@ def main_rig(monkeypatch):
     monkeypatch.setattr(sl, 'say', lambda text='': rig['said'].append(text))
     monkeypatch.setattr(sl, 'log_only', lambda text: None)
     monkeypatch.setattr(sl, 'quick_edit_off', lambda *a: None)
-    monkeypatch.setattr(sl.os, 'name', 'nt')
+    # The launcher's own os.name read (the bridge_run gate in main()) is stood in for with a proxy, not by
+    # patching the real os module: a process-wide os.name = 'nt' turns every Path(...) built anywhere during
+    # the test into a WindowsPath, which Python 3.14 refuses to instantiate on Linux (issue #324) - and the
+    # next lazy import in main() would bring that back. The proxy answers 'nt' for the launcher only and
+    # delegates everything else to the real os.
+    class _OsNt:
+        name = 'nt'
+
+        def __getattr__(self, item):
+            return getattr(os, item)
+    monkeypatch.setattr(sl, 'os', _OsNt())
 
     def no_further():
         raise Stop('the 1.3.1 path')
