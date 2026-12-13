@@ -1622,7 +1622,9 @@ class FreshQueue:
     picture breaks the reference chain (1 reference frame), so after a drop everything up to the
     next IDR is skipped. A late IDR is sent only when nothing newer is queued. If no IDR comes
     within 2 keyframe periods, counted both in time and in pictures (see need_restart), the pipeline
-    is restarted (a running ffmpeg cannot be asked for an IDR).
+    is restarted (a running ffmpeg cannot be asked for an IDR). The native helper can be asked
+    (on_need_idr): when a drop breaks the chain, and once more in that wait when the IDR the wait is
+    for is dropped as late itself.
     """
 
     END = object()
@@ -1647,6 +1649,7 @@ class FreshQueue:
         # stats line's `late-dropped` climbing ~fps a second in a dim read as a frozen sender (#159 live D1)
         self.held = 0
         self.wait_held = False          # the current IDR wait was started by a pause
+        self.asked_again = False        # the current IDR wait has asked the helper for a second IDR (see pick)
         self.last_put = clock()
         self.on_drop = None          # called for each dropped AU (native helper: credit accounting)
         self.on_need_idr = None      # called when a drop breaks the chain (native helper: ask for an IDR)
@@ -1697,8 +1700,15 @@ class FreshQueue:
                     continue            # nothing refers to it: the pictures after it still decode
                 if not self.need_idr:
                     self.need_idr, self.idr_wait_since, self.idr_wait_puts = True, now, self.puts
+                    self.asked_again = False
                     if self.on_need_idr is not None:
                         self.on_need_idr()
+                elif key and not self.asked_again and self.on_need_idr is not None:
+                    # the IDR this wait is for came late with a newer picture behind it and is gone too. Nobody
+                    # asked for another, so nothing went out until the helper's next IDR by time. Once in a wait:
+                    # a sender that stays behind must not get an IDR for every one it throws away
+                    self.asked_again = True
+                    self.on_need_idr()
                 continue
             if key:
                 self.need_idr, self.idr_wait_since, self.wait_held = False, None, False
@@ -1713,6 +1723,7 @@ class FreshQueue:
             self.idr_wait_since = now
             self.idr_wait_puts = self.puts
             self.wait_held = held
+            self.asked_again = False
             self.need_idr = True
 
     def need_restart(self, now):
