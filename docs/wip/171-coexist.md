@@ -102,8 +102,37 @@ nothing built or run.
   "Another program is working". Minor: `RULE_R` per process (None -> B3 for every later GUI run); a refusal after
   DONE_TG_PAUSED still says "Nothing was changed"; t1dir without tgd (tinkerglass Remove leaves busy versions or
   leftovers, tg install.c:639-656) is B3 with "Remove" advice, a loop. Commit: see git log (`adversary on the code`).
+- [x] Fix stage after both reviews (base `f87cb7b`, pre-fix code `11b82fc`). Commit: see git log (`review fixes`).
+  Fixed, each with a test that fails on `11b82fc` (`tests/test_tg_coexist_review_fix.py` 25 of 27 fail there, the 2
+  others are pins: absent analog.conf = C, a plain dead-owner takeover; NEG OK; the adversary's 8 strict xfails now
+  pass, markers dropped):
+  - major `after_stop` (both findings): ready only when the read shows exactly one dji_glasses, tg=0, ours=0, >= 20 s
+    old, read again every poll (not sticky); a tg UI beside a stock UI, or two stock UIs, wait to 60 s -> B9, only
+    UI_AFTER sent (inject.sh never).
+  - major stop hook beside tgd's UI (C1d dg3 part landed before C1b part 2): `UI_STATE`/`ui_state` class `foreign`
+    (dji_glasses mapping /vendor/tinkerglass), `_stock_ok`/`_nothing_visible` see it, `restore_stock_ui` never sends
+    `start dji_glasses` or a kill to it. `dg3.new_run()` (called in sgl `main()` before `deadman.install`, GUI runs
+    included) resets `unrestorable`, `tg_installed`, `selinux_owner`, `tg_paused`, `radio_not_back` and rule R;
+    `selinux_wrote`/`selinux_addr`/`blocked` stay per process on purpose (dg3:56, an owed restore). The golden of
+    test_fix_tmp_order maps the new UI_STATE to 1.5.0's text. Still open for C1d: the watchdog part (wd
+    `stock_glasses`, rule E check, new hash); "skip stop_receiver after a zero-write TgRefused" not done (the foreign
+    class removes the harm; the lead may still want it).
+  - major B6 without lock L: own code `B6n` ("cannot check it from here", no other program named).
+  - minor: rule R keyed by (boot_id, session tgd, live tgd pids) and reset by `new_run()`; refusals after
+    DONE_TG_PAUSED via `tc.refusal(code, paused)`: no "Nothing was changed", E1 appended; analog.conf: TG_STATE
+    `t5d_rc` (absent = mode 0 as tinkerglass reads it, entry.c:396; unreadable or unreported = doubt B3), rule S
+    `M=$(sed ...) || r B3` (design section 2 says so now); `_sel` needs both readings; lock L takeover = rename to a
+    tombstone, re-check the owner line, else put back + B6; a failed owner write removes the new dir + B6.
+  - Not fixed (major, scope): the rest of C1/C2 (C1b part 2 wiring, C1c, C1d watchdog part, C1e, C1f, C2b) as listed
+    above; production still behaves as 1.7.0 (gate not in `deploy`). Reviewer order kept: C1f with C1b part 2, C1c
+    before C2b. mac-app: plan item for C1f: `gl_session._deploy` takes lock L or refuses `B6n` (not done).
+  - Not fixed (minor, needs a design call, for the lead): t1dir=1 without tgd (tinkerglass Remove leftovers,
+    tg install.c:639-656) stays B3 with the "Remove" advice.
 
 ## Cost notes
+
+- Review fix stage: most turns went to the golden of test_fix_tmp_order (a read-only command text pinned to 1.5.0)
+  and to reading the dg3 stop path; a lane note naming the goldens that pin command texts would have saved a run.
 
 - Adversary on the code: most turns went to tracing the refusal's way out (stream_rounds -> stop_once ->
   stop_receiver -> restore_stock_ui) and the SESSION resets; a lane note naming what runs after a Fatal and which

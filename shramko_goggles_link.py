@@ -1984,6 +1984,9 @@ def main(argv=None, hooks=None):
         deploy.scan_report(adb, log=say)
         say('Nothing was changed on the goggles. Send the lines above and the report file named below.')
         return
+    new_run = getattr(deploy, 'new_run', None)
+    if new_run is not None:              # 171 coexist: one run's flags start clean in a GUI process too
+        new_run()
     import deadman                       # window closed / log-off / shutdown: tell the goggles to stop (t1-d)
     if hooks is None:
         deadman.install(adb, active=lambda: deadman.session_active(deploy.SESSION), log=log_only)

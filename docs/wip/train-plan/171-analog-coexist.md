@@ -69,7 +69,10 @@ that boot, `session.c:586-591`), which cannot happen while a live session holds 
 `tgd stop` only inside rule S (it takes the same lock every 100 ms, `tgd.c:85-95`; with no session it starts init's UI
 itself, `tgd.c:412-418`). Enforcing does not mean "no session" (`session.c:664`: switch gated by `boot &&` only).
 All reads are `cat`/`ls`/`stat`/`getprop`/`pidof`//proc/`sha256sum` (`dg3:1056` runs it today), the class of today's pre-write reads and the rig's
-`state_goggles` (`rig:run_live.py:262-263`); a missing or unreadable item is doubt.
+`state_goggles` (`rig:run_live.py:262-263`); a missing or unreadable item is doubt. One decided exception (fix stage
+after the code review): T5d `data/analog/analog.conf` absent reads as `mode=0`, as tinkerglass itself reads it
+(`entry.c:396,468,480` and `channels.c:206,395`: a failed read gives an empty conf); present but unreadable is doubt
+(B3), in TG_STATE (`t5d_rc`) and in rule S alike. SELinux counts only with both readings present and agreeing.
 
 ## 3. Options, ranked by safety, then usefulness
 

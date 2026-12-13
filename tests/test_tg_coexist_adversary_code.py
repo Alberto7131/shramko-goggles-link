@@ -2,8 +2,7 @@
 """Goggles-safety adversary on the code of lane 171-coexist (f87cb7b..60bc281): stage C1a, C1b part 1, C2a.
 
 Every test here states what must hold on goggles with tinkerglass' Analog FPV; each one fails on the bad behaviour.
-A strict xfail marks a defect the code still has (the reason names it): the test turns XPASS, and so fails, once the
-code is fixed, and the marker goes then. No adb, no goggles."""
+Each one was a strict xfail on 60bc281; the review fix stage fixed them all and dropped the markers. No adb, no goggles."""
 import pytest
 
 import deploy_goggles3 as dg
@@ -29,7 +28,6 @@ def both(*uis):
 
 
 # -- 1. step 5: one UI only (design section 3, C order step 5; independent review of 6f52fc6, major) --------------
-@pytest.mark.xfail(strict=True, reason='after_stop takes a stock UI while tinkerglass UI still runs (two UIs)')
 def test_after_stop_never_accepts_a_stock_ui_beside_tinkerglass_ui():
     clk, ses = Clock(), {'tg_paused': True}
     adb = UiAdb(clk, both(tg_ui_until(10 ** 6), stock_from(3)))
@@ -38,7 +36,6 @@ def test_after_stop_never_accepts_a_stock_ui_beside_tinkerglass_ui():
     assert e.value.code == 'B9'
 
 
-@pytest.mark.xfail(strict=True, reason='after_stop returns while tinkerglass UI still runs (it left at t=30)')
 def test_after_stop_waits_until_tinkerglass_ui_is_gone():
     clk = Clock()
     adb = UiAdb(clk, both(tg_ui_until(30), stock_from(3)))
@@ -46,7 +43,6 @@ def test_after_stop_waits_until_tinkerglass_ui_is_gone():
     assert clk.t >= 30
 
 
-@pytest.mark.xfail(strict=True, reason='after_stop accepts two stock dji_glasses (a second UI) as "one UI"')
 def test_after_stop_never_accepts_two_stock_uis():
     clk = Clock()
     adb = UiAdb(clk, both(stock_from(3), stock_from(3, pid=701)))
@@ -67,7 +63,6 @@ class Once:
         return self.out
 
 
-@pytest.mark.xfail(strict=True, reason='RULE_R is cached per process: a GUI run reuses an earlier session\'s ram')
 @pytest.mark.parametrize('first', ['ram=true\n', OSError('adb gone')], ids=['ram_true', 'no_answer'])
 def test_rule_r_never_reuses_another_sessions_answer(first):
     st1 = tc.parse_tg_state(base())
@@ -99,8 +94,6 @@ def session(monkeypatch):
     return dg.SESSION
 
 
-@pytest.mark.xfail(strict=True, reason='lock not held by this run (mac backend, or no lock L in main yet) is B6: '
-                                       '"Another program is working on the goggles" with no other program')
 def test_gate_without_this_runs_lock_does_not_blame_another_program(session, monkeypatch):
     monkeypatch.setattr(tc.LOCK, 'held', False)
     adb = StateAdb(base())
@@ -110,7 +103,6 @@ def test_gate_without_this_runs_lock_does_not_blame_another_program(session, mon
     assert 'Another program' not in e.value.text and 'Another Shramko' not in e.value.text
 
 
-@pytest.mark.xfail(strict=True, reason='after DONE_TG_PAUSED (tg_paused) a refusal still says "Nothing was changed"')
 def test_refusal_after_this_run_paused_analog_never_says_nothing_changed(session, monkeypatch):
     monkeypatch.setattr(tc.LOCK, 'held', True)
     session['tg_paused'] = True                         # round 1 of this run sent `tgd stop`
@@ -136,9 +128,6 @@ class UiModel:
         return ''
 
 
-@pytest.mark.xfail(strict=True, reason='restore_stock_ui sends `start dji_glasses` beside tinkerglass UI (C1d not '
-                                       'done); stop_once reaches it after a refusal when SESSION flags of an earlier '
-                                       'run in the same GUI process (unrestorable, selinux_wrote) were never reset')
 def test_stop_hook_never_starts_a_second_ui_beside_tinkerglass(monkeypatch):
     monkeypatch.setattr(dg.time, 'sleep', lambda *_: None)
     adb = UiModel()

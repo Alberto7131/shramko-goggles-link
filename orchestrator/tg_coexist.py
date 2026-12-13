@@ -57,7 +57,9 @@ TG_STATE = ' '.join((
     'sed "s/^/t5a./" $D/run/analog/status 2>/dev/null; echo;',
     'F=$D/data/analog/analog.status; if [ -r $F ]; then echo "t5b=$(head -n 1 $F)";',
     'echo "t5b_age=$(( $(date +%s) - $(stat -c %Y $F) ))"; fi;',
-    'sed "s/^/t5d./" $D/data/analog/analog.conf 2>/dev/null; echo;',
+    # T5d: absent reads as mode 0, as tinkerglass reads it (entry.c:396,468,480 `conf[0] = 0`); unreadable = doubt
+    'C=$D/data/analog/analog.conf; if [ ! -e $C ]; then echo t5d_rc=absent;',
+    'elif sed "s/^/t5d./" $C 2>/dev/null; then echo; echo t5d_rc=0; else echo; echo t5d_rc=unread; fi;',
     'echo "sel=$(getenforce 2>&1)"; echo "enf=$(cat /sys/fs/selinux/enforce 2>&1)";',
     'echo "p_boot=$(getprop init.svc.tinkerglass_boot)"; echo "p_tg=$(getprop init.svc.tinkerglass)";',
     'echo "p_ui=$(getprop init.svc.dji_glasses)"; echo "p_sdrs=$(getprop init.svc.dji_sdrs_agent)";',
@@ -95,6 +97,9 @@ TEXTS = {
             'finished. ' + SAME),
     'B6': ('Another program is working on the goggles (the Analog FPV panel or Shramko Goggles Link). Start again '
            'when it has finished. ' + SAME),
+    # this run holds no lock L (a caller without main()'s lock: the mac backend, or before C1f): no other program
+    'B6n': ('Analog FPV is installed, and this program cannot check it from here, so the PC screen did not start. '
+            + SAME),
     'B7': 'Analog FPV was started from a computer (Temporary). End it in the Analog FPV panel first. Nothing was changed.',
     'B7b': ('Analog FPV was started from a computer. Switch the goggles off and on, then start again. ' + SAME),
     'B8': 'A run of another version of this program is still ending on the goggles. Wait two minutes, then start again.',
@@ -118,8 +123,9 @@ TEXTS = {
     'R1': ("The goggles' own O4 radio did not come back after Analog FPV paused. Switch the goggles off and on before "
            'you fly.'),
 }
-REFUSALS = ('B0', 'B1', 'B1_on', 'B1_o4', 'B2', 'B2b', 'B3', 'B4', 'B5', 'B6', 'B6a', 'B6g', 'B7', 'B7b', 'B8', 'B9',
-            'B10', 'P1_no')
+REFUSALS = ('B0', 'B1', 'B1_on', 'B1_o4', 'B2', 'B2b', 'B3', 'B4', 'B5', 'B6', 'B6a', 'B6g', 'B6n', 'B7', 'B7b', 'B8',
+            'B9', 'B10', 'P1_no')
+_SAME_RE = re.compile(r'\s*Nothing was changed(?: on the goggles)?\.')
 
 
 class TgRefused(RuntimeError):
@@ -129,6 +135,15 @@ class TgRefused(RuntimeError):
         self.code = code
         self.text = text if text is not None else TEXTS.get(code, TEXTS['B3'])
         super().__init__(self.text)
+
+
+def refusal(code, paused=False):
+    """TgRefused for `code`. `paused`: this run already sent `tgd stop` (DONE_TG_PAUSED), so the text never says
+    "Nothing was changed" and ends with E1 instead."""
+    e = TgRefused(code)
+    if paused:
+        e = TgRefused(code, (_SAME_RE.sub('', e.text).strip() + ' ' + TEXTS['E1']).strip())
+    return e
 
 
 # -- T1-T10 -----------------------------------------------------------------------------------------------------------
@@ -146,9 +161,9 @@ def _num(v, kind=float):
 def _sel(word, enf):
     w = {'enforcing': 'enforcing', 'permissive': 'permissive'}.get((word or '').strip().lower())
     e = {'1': 'enforcing', '0': 'permissive'}.get((enf or '').strip())
-    if w and e and w != e:
-        return None             # two readings disagree: doubt
-    return w or e
+    if not (w and e) or w != e:
+        return None             # one reading missing, or two that disagree: doubt
+    return w
 
 
 def parse_tg_state(text):
@@ -217,11 +232,12 @@ def parse_tg_state(text):
     st['t5b_state'] = dict(_KV.findall(t5b)).get('state') if t5b else None
     st['t5b_age'] = _num(kv.get('t5b_age'))
     st['t5d'] = dict(kv_ for line in lists['t5d'] for kv_ in _KV.findall(line))
+    st['t5d_rc'] = kv.get('t5d_rc')        # '0' read, 'absent' (mode 0, as tinkerglass reads it), else doubt
     st['t5c'] = bool(st['analog_view']) or (st['svlock_ino'] is not None and st['svlock_ino'] in st['locks'])
     for name, bad in (('complete', not st['complete']), ('uptime', st['uptime'] is None),
                       ('boot_id', st['boot_id'] is None), ('selinux', st['sel'] is None),
                       ('locks', not st['locks_readable']), ('state', kv.get('state_rc') != '0'),
-                      ('watchdog', not st['wd_check'])):
+                      ('watchdog', not st['wd_check']), ('analog_conf', st['t5d_rc'] not in ('0', 'absent'))):
         if bad:
             st['doubt'].append(name)
     return st
@@ -243,16 +259,23 @@ def analog_state(st):
     return 'off'
 
 
-RULE_R = {'asked': False, 'ram': None}      # rule R: `tgd status` at most once per run
+RULE_R = {'asked': False, 'ram': None, 'key': None}      # rule R: `tgd status` at most once per session
+
+
+def new_run():
+    """The start of a run (sgl main, GUI runs included): rule R asks again."""
+    RULE_R.update(asked=False, ram=None, key=None)
 
 
 def tg_status_ram(adb, st):
-    """Rule R: `tgd status` field `ram`, only beside a live session, at most once per run. True/False, None = doubt."""
+    """Rule R: `tgd status` field `ram`, only beside a live session, at most once per session (boot_id and tgd pids;
+    a later run of the same GUI process after a power cycle asks again). True/False, None = doubt."""
     if not st.get('live'):
         return None
-    if RULE_R['asked']:
+    key = (st.get('boot_id'), (st.get('session') or {}).get('tgd'), tuple(st.get('live_tgd') or ()))
+    if RULE_R['asked'] and RULE_R.get('key') == key:
         return RULE_R['ram']
-    RULE_R['asked'] = True
+    RULE_R.update(asked=True, key=key, ram=None)
     try:
         out = adb.shell(TGD_STATUS, timeout=15)
     except Exception:  # noqa: BLE001 - doubt
@@ -392,8 +415,42 @@ class AnalogLock:
             os.mkdir(self.path)
         except FileExistsError:
             return False
-        (self.path / 'owner').write_text(self.owner_line(version) + '\n', encoding='utf-8')
+        try:
+            (self.path / 'owner').write_text(self.owner_line(version) + '\n', encoding='utf-8')
+        except OSError:
+            for undo in (lambda: (self.path / 'owner').unlink(), lambda: os.rmdir(self.path)):
+                try:
+                    undo()          # never a lock without its owner line (B6 for every side from then on)
+                except OSError:
+                    pass
+            raise TgRefused('B6') from None
         self.held = True
+        return True
+
+    def _bury(self, owner):
+        """A dead owner's lock: one rename aside, then delete it only when it still holds that owner's line. A lock
+        that changed meanwhile (the panel's CLI took it over at the same moment) is put back. True when it is gone."""
+        p = self.path
+        tomb = p.with_name(f'{p.name}.dead-{self.pid}-{os.urandom(4).hex()}')
+        try:
+            os.rename(p, tomb)
+        except OSError:
+            return False
+        try:
+            now = (tomb / 'owner').read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            now = None
+        if now != owner:
+            try:
+                os.rename(tomb, p)
+            except OSError:
+                pass
+            return False
+        try:
+            (tomb / 'owner').unlink()
+            os.rmdir(tomb)
+        except OSError:
+            pass                    # a tombstone left behind holds nothing
         return True
 
     def take(self, version):
@@ -412,11 +469,8 @@ class AnalogLock:
                 raise TgRefused('B6g' if owner.split()[1].startswith('goggles-link-') else 'B6a')
             if _ != 0:
                 break
-            try:
-                (self.path / 'owner').unlink()
-                os.rmdir(self.path)
-            except OSError:
-                raise TgRefused('B6') from None
+            if not self._bury(owner):
+                raise TgRefused('B6')
             if self._mkdir(version):
                 return True
         raise TgRefused('B6')
@@ -488,7 +542,8 @@ def tg_stop_cmd(st, data=TG_DATA, tgd=TGD, marker=MARKER, proc='/proc'):
         f'if [ -n "$A" ] || {{ [ -n "$I" ] && grep -Eq "FLOCK.*:$I( |$)" {proc}/locks; }}; then',
         'case "$(head -n 1 $D/data/analog/analog.status 2>/dev/null)" in *state=viewing*) r B1;; *) r B1_on;; esac;',
         'fi;',
-        'M=$(sed -n "s/^mode=//p" $D/data/analog/analog.conf 2>/dev/null | head -n 1); [ "${M:-0}" = 0 ] || r B1_o4;',
+        'C=$D/data/analog/analog.conf; if [ -e $C ]; then M=$(sed -n "s/^mode=//p" $C 2>/dev/null) || r B3;',
+        'M=$(echo "$M" | head -n 1); [ "${M:-0}" = 0 ] || r B1_o4; fi;',
         'case " $S " in *" healthy=1 "*) ;; *) r B2;; esac;',
         'if [ -n "$R" ]; then echo REFUSED_$R;',
         f'elif echo "{boot} $S" > {marker}; then ( ulimit -c 0; {tgd} stop ); echo "S_END rc=$?";',
@@ -566,9 +621,10 @@ UI_AFTER = ' '.join((
 
 
 def after_stop(adb, log=print, clock=None, session=None):
-    """Steps 5 and 6 after the stop returned. Waits for one UI mapping neither tree, at least 20 s old, at most 60 s
-    (else TgRefused B9: `inject.sh` must never run); rule P: dji_sdrs_agent `running` within 10 s, else
-    `session['radio_not_back']` (the run goes on; never a setprop). Returns the UI's pid."""
+    """Steps 5 and 6 after the stop returned. Waits for exactly one dji_glasses, mapping neither tree, at least 20 s
+    old (tinkerglass' UI gone, never a second UI), at most 60 s (else TgRefused B9: `inject.sh` must never run); rule
+    P: dji_sdrs_agent `running` within 10 s, else `session['radio_not_back']` (the run goes on; never a setprop).
+    Returns the UI's pid."""
     clock = clock or time
     t0 = clock.monotonic()
     radio, ready = None, None
@@ -578,13 +634,15 @@ def after_stop(adb, log=print, clock=None, session=None):
             out = adb.shell(UI_AFTER, timeout=15) or ''
         except Exception:  # noqa: BLE001 - no answer: wait on, the bound decides
             out = ''
+        ready = None                # read again every poll: one UI now, not one seen earlier
         if 'ui_check=done' in out:
             st = parse_tg_state(out)
             if radio is None and t <= SDRS_S and st['props']['p_sdrs'] == 'running':
                 radio = True
-            if ready is None and st['uptime'] is not None:
-                ready = next((u['pid'] for u in st['uis'] if not u['tg'] and not u['ours'] and u['start'] is not None
-                              and st['uptime'] - u['start'] / CLK_TCK >= UI_SETTLE_S), None)
+            one = st['uis'][0] if len(st['uis']) == 1 else None
+            if (one is not None and not one['tg'] and not one['ours'] and one['start'] is not None
+                    and st['uptime'] is not None and st['uptime'] - one['start'] / CLK_TCK >= UI_SETTLE_S):
+                ready = one['pid']
         if radio is None and t > SDRS_S:
             radio = False
             if session is not None:

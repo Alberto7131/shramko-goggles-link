@@ -61,6 +61,18 @@ SESSION = {'selinux_addr': None, 'selinux_wrote': False, 'blocked': False, 'rece
            'unrestorable': False, 'buttons': False,   # buttons: this session's bridge runs with -b
            'wd_cgroup': None,   # 'outside'/'inside'/'unknown': the watchdog's cpuacct group, last read (D7)
            'wd_cgroup_warned': False}   # an 'inside' was seen and warned in this process: no wait, no warning again
+RUN_FLAGS = {'unrestorable': False, 'tg_installed': None, 'selinux_owner': None, 'tg_paused': False,
+             'radio_not_back': False}
+
+
+def new_run():
+    """171 coexist: the start of one run (sgl main; the GUI calls it many times in one process). The flags that one
+    run derives again go back to their start values, rule R asks again. 'selinux_wrote'/'selinux_addr'/'blocked' stay:
+    they carry an owed or failed SELinux restore across runs on purpose (see 'blocked' above)."""
+    SESSION.update(RUN_FLAGS)
+    tg_coexist.new_run()
+
+
 EP_PORT = 42420
 
 
@@ -1196,17 +1208,18 @@ def coexist_gate(adb, log=print, wd_sha=None):
     SESSION['selinux_owner'] = None
     if st['installed'] is False:
         return 'today'
-    if not tg_coexist.LOCK.held:            # a caller that skipped main()'s lock L
-        log('      tinkerglass found; the analog lock is not held by this run: B6')
-        raise TgRefused('B6')
+    paused = bool(SESSION.get('tg_paused'))     # this run sent `tgd stop`: no refusal says "Nothing was changed"
+    if not tg_coexist.LOCK.held:            # a caller without main()'s lock L (mac backend; Windows until C1f)
+        log('      tinkerglass found; this run holds no analog lock: B6n')
+        raise tg_coexist.refusal('B6n', paused)
     d = tg_coexist.decide(st, wd_sha, ram=lambda: tg_coexist.tg_status_ram(adb, st))
     log('      tinkerglass found: decision %s (session %s, %s)' % (
         d, st['session'].get('mode', '-') if st['session_ok'] else ('stale' if st['stale'] else 'none'),
         st['sel'] or 'SELinux unread'))
     if d == 'C':
-        raise TgRefused('B0')               # C1 ships refusals only; the handover is stage C2
+        raise tg_coexist.refusal('B0', paused)      # C1 ships refusals only; the handover is stage C2
     if d not in COEXIST_GO:
-        raise TgRefused(d if d in tg_coexist.REFUSALS else 'B3')
+        raise tg_coexist.refusal(d if d in tg_coexist.REFUSALS else 'B3', paused)
     if d == 'owner_tg':
         SESSION['selinux_owner'] = 'tinkerglass'
     return d
@@ -1418,8 +1431,9 @@ INJECT_PID = TMP + '/natartos_inject.pid'
 # toybox grep finds nothing in /proc/<pid>/cmdline (seen live 2026-12-01), so a shell `case` reads it.
 UI_STATE = ('echo svc=$(getprop init.svc.dji_glasses); for p in $(pidof sh); do [ "$p" != "$$" ] && '
             'case "$(cat /proc/$p/cmdline 2>/dev/null)" in *natartos/injec[t].sh*) echo loop=$p;; esac; done; '
-            'for p in $(pidof dji_glasses); do grep -q natartos /proc/$p/maps 2>/dev/null && echo ours=$p '
-            '|| echo stock=$p; done')
+            'for p in $(pidof dji_glasses); do if grep -q natartos /proc/$p/maps 2>/dev/null; then echo ours=$p; '
+            'elif grep -q /vendor/tinkerglass /proc/$p/maps 2>/dev/null; then echo foreign=$p; '
+            'else echo stock=$p; fi; done')
 
 
 def _recovery(log, warn, text):
@@ -1431,8 +1445,9 @@ def _recovery(log, warn, text):
 
 
 def ui_state(adb):
-    """{'svc': init.svc.dji_glasses, 'loop': [pid], 'ours': [pid], 'stock': [pid]}. Read-only."""
-    st = {'svc': '', 'loop': [], 'ours': [], 'stock': []}
+    """{'svc': init.svc.dji_glasses, 'loop': [pid], 'ours': [pid], 'stock': [pid], 'foreign': [pid]}. Read-only.
+    'foreign' (171 coexist): a dji_glasses that maps /vendor/tinkerglass, tinkerglass' own UI."""
+    st = {'svc': '', 'loop': [], 'ours': [], 'stock': [], 'foreign': []}
     for ln in adb.shell(UI_STATE).split():
         k, _, v = ln.partition('=')
         if k == 'svc':
@@ -1443,7 +1458,8 @@ def ui_state(adb):
 
 
 def _stock_ok(st):
-    return st['svc'] == 'running' and st['stock'] and not st['ours'] and not st['loop']
+    return (st['svc'] == 'running' and st['stock'] and not st['ours'] and not st['loop']
+            and not st.get('foreign'))
 
 
 # Rule E (defect E, live 02.12): under enforcing the PC's root shell (u:r:su:s0) cannot see processes of
@@ -1468,7 +1484,8 @@ BLIND_UNKNOWN = ('The goggles report their screen service running; this PC could
 
 def _nothing_visible(st):
     """Service running and no dji_glasses (ours or theirs) and no inject loop visible to the PC's shell."""
-    return st['svc'] == 'running' and not st['stock'] and not st['ours'] and not st['loop']
+    return (st['svc'] == 'running' and not st['stock'] and not st['ours'] and not st['loop']
+            and not st.get('foreign'))
 
 
 def _shell_blind(adb):
@@ -1542,6 +1559,9 @@ def restore_stock_ui(adb, log=print, warn=None):
                 adb.shell('kill -9 ' + ' '.join(st['ours']))
                 time.sleep(1)
         st = ui_state(adb)
+        if st.get('foreign'):   # 171 coexist (C1d): tinkerglass' UI runs; never a start or a kill beside it
+            log("      Analog FPV's dji_glasses runs on the goggles (nothing of ours loaded); no start")
+            return not st['ours'] and not st['loop']
         if st['svc'] != 'running':
             adb.shell('start dji_glasses')
         for _ in range(10):

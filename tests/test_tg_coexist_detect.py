@@ -30,7 +30,7 @@ def base(**over):
           'p_sdrs': 'running', 'marker': '', 'wd_check': 'done', 'wd_sha': '', 'tg_check': 'done',
           'tgd': ['500 boot'], 'ui': [f'600 tg=1 ours=0 start={UI_START}'],
           'lock': [flock(SL)], 'wd': [], 't5a': [f'pid=600 start={UI_START} tone=grey value=Off'],
-          't5d': ['mode=0', 'locked=0', 'freq=']}
+          't5d': ['mode=0', 'locked=0', 'freq='], 't5d_rc': '0'}
     st.update(over)
     out = []
     for k, v in st.items():
@@ -356,12 +356,12 @@ def test_gate_refuses_with_zero_writes(held, over, code):
     assert set(adb.calls) <= {tc.TG_STATE, tc.TGD_STATUS} and adb.calls[0] == tc.TG_STATE
 
 
-def test_gate_lock_not_held_b6_before_any_status(monkeypatch):
+def test_gate_lock_not_held_b6n_before_any_status(monkeypatch):
     monkeypatch.setattr(tc.LOCK, 'held', False)
     adb = fake(base())
     with pytest.raises(dg.TgRefused) as e:
         dg.coexist_gate(adb, log=lambda s: None, wd_sha=WD)
-    assert e.value.code == 'B6' and adb.calls == [tc.TG_STATE]
+    assert e.value.code == 'B6n' and adb.calls == [tc.TG_STATE]      # its own text: no other program is blamed
 
 
 def test_gate_no_tinkerglass_and_no_answer(monkeypatch):

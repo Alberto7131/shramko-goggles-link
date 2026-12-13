@@ -158,9 +158,17 @@ class Unit(FakeAdb):
         super()._watchdog_acts()
 
 
+# 171 coexist (C1d) added the read-only 'foreign' class (tinkerglass' UI) to UI_STATE; the golden keeps 1.5.0's text
+UI_STATE_1_5_0 = ('echo svc=$(getprop init.svc.dji_glasses); for p in $(pidof sh); do [ "$p" != "$$" ] && '
+                  'case "$(cat /proc/$p/cmdline 2>/dev/null)" in *natartos/injec[t].sh*) echo loop=$p;; esac; done; '
+                  'for p in $(pidof dji_glasses); do grep -q natartos /proc/$p/maps 2>/dev/null && echo ours=$p '
+                  '|| echo stock=$p; done')
+
+
 def norm(calls):
     d = str(dg.DIST)
-    return [c.replace(d, '<DIST>').replace('<DIST>\\', '<DIST>/') for c in calls]
+    return [UI_STATE_1_5_0 if c == dg.UI_STATE else c.replace(d, '<DIST>').replace('<DIST>\\', '<DIST>/')
+            for c in calls]
 
 
 def run_open(kind):
