@@ -628,6 +628,20 @@ Lead decisions after wave 2b (13.12 evening; read first):
   files gave stage_check's other 38 passes and 11 skips (its full list is not printed).
   Not verified (no goggles): the power-cycle and Keep gates live (G8 line above); the 7 new locale texts by a native
   speaker (lead decides).
+- [x] 7h. Re-review of 7g (595db4e..44b4b89; this commit): HOLD. Fixed and proven: Check never clears Keep, restored
+  remove/end without stock_now keeps a power-cycle fact, `--cli` refuses before service mode (a probe that uses only names
+  present at 12bbaeb: old main() reached deadman_install and service_mode, new main() raises Fatal). MAJOR
+  gui/analog.py `_finished` try branch (`out in ('refused','needs_risk')` -> `_power_cycle(ran_on, False)`): a refused
+  Try clears a power-cycle fact it did not set. Probe: Keep on A, remove read-back not_installed stock_now false, Check,
+  Try whose CLI exits 3 -> pc_screen_gate(A) and pc_screen_gate() are None while tgd is still in memory (the 7f harm);
+  fix: on refused/needs_risk restore try_up and the key's fact to their values before the spawn, test as probed. MAJOR,
+  lead decides (G8 serial line): the power-cycle fact is cleared by any Check under the same key with stock_now true,
+  so with a shared serial a Check of goggles 2 frees goggles 1 (probe confirms); the goggles_key docstring says the
+  opposite. MINOR gui/analog.py keep_gate: the no-panel path (console, restart) never reads try_up. MINOR tests: of the
+  6 NEG failures 3 are KeyError 'stock_now' (lines 78, 88) or AttributeError POWER_CYCLE_FACTS (126), not assertions
+  as 7g says; the behaviour is proven by the probe above. stage_check --run: 954 passed, 11 skipped, exit 0, STAGE
+  FLAGGED (11 outside-lane files, 32 old-door asserts, as explained in 6c-1/7g); the same 53 files with
+  SHRAMKO_GOGGLES_BRIDGE at the pin f153064: 964 passed, 1 skipped (os.kill on Windows). Not live-verified (no goggles).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -678,3 +692,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
   code (the fake stream loops forever); cheaper: a lane note on which launcher fixture stops at reach_service_mode, and
   stage_check printing skip reasons (a second 140 s run only to read them).
 - 13.12 adversary 7f: most turns went into reading the runner's restored rule, the fake runner and World harness before a test could script a read-back; cheaper: a lane fixture helper `world_with_final(verb, **fields)` and the contract's read-back field definitions copied into the lane file.
+- 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.
