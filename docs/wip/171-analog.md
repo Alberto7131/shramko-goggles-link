@@ -93,6 +93,11 @@ or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when yo
 - **`analog_cli.py` stdlib imports** (for `hiddenimports`): argparse, collections, contextlib, ctypes, hashlib, io, json,
   ntpath, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, uuid, zipfile. It imports
   Goggles Link modules only inside functions and only from the program's own paths.
+- **Never let the CLI start a second Goggles Link.** `analog_cli.py` v0.5.1 `bring_up_adb` (line 160): with no adb
+  device it searches Downloads for a Goggles Link installer and runs it (`--cli --scan-report`). The panel raises service
+  mode itself before any verb and passes `--no-service-mode` (asked of the analog lead 13.12; with it the CLI answers
+  `needs_service_mode`, exit 3, and starts nothing). Until the flag exists the runner refuses to call a verb when its
+  own `adb devices` shows no device (test: zero spawns of anything but the CLI).
 - **01.00.1400:** recommended stays v0.4.2 with `oneclick/1`; the panel shows its version and notes with no Start (no
   1400 goggles for a live run). A `menu-cli/1` package for 1400 comes after a tester run.
 - **Keep gate (power cut), lead decision revised:** the analog lead read tinkerglass f5042f0: each start-up file is
@@ -167,7 +172,20 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   for the first-screen lane to merge into train-171 (both edit `en.json`). Analog lead answers to A8 (q1, q2, q6, q8)
   are needed before G8, not before code; the lead writes them here when they come.
 - [x] 1. Verifier from #301 with RFC 8032 vectors (gui/_ed25519.py as in da742bb; tests/test_ed25519_verifier.py 5 pass; NEG OK vs b5b3a90)
-- [ ] 2. Channel module and its tests, NEG against #301
+- [x] 2. Channel module and its tests, NEG against #301 (gui/analog_channel.py, tests/test_analog_channel.py 32 pass,
+  fixtures tests/fixtures/analog/channel_kit.py with test-only keys; NEG OK vs da742bb on the 404 test, the failure is
+  the "pinned fallback offered" assertion; NEG OK vs b5b3a90, 32 failed). Notes for the lead and stage 3:
+  - Field names follow the analog repo's contract doc (`docs/goggles-link-contract.md` on its branch
+    `feat/goggles-link-channel`, PR #137 there): `firmwares[]` of {name, incremental, versions}, `zip_size`,
+    `zip_sha256`, flat `headline`/`status_text`/`limits`, `.sig` = 64 raw bytes, file cap 256 KiB, the built-in
+    copy's serial as the floor. Spec r3 items the contract lacks are optional fields: firmware `device` (default
+    e3t_zv902, key `device/incremental`), version `adb_version`, `writes`, `remove_with`, `needs_channel`, `use`,
+    `changes`, `reason`. Unknown keys are ignored. Serial at most 10 digits (spec) vs the contract's < 2^53: the
+    analog lead must keep serials to 10 digits (A8 q1).
+  - Stage 2 has only the protocol part of Startable (`ChannelView._offer`, `startable`); stage 3 adds adb_version,
+    the permanent allowlist and the writes lists there. Install gate: `ChannelView.install_allowed` (24 h).
+  - `gui/analog_channel_builtin.json` (the built-in copy) is not shipped yet: the lead adds it at release time with
+    a packaging `datas` line; absent means no floor and no offline texts.
 - [ ] 3. Package handling and Startable rule
 - [ ] 4. Runner, journal, stop, restored rule, no-kill grep test
 - [ ] 5. Read path, slot and lock, state machine
@@ -182,4 +200,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 
 - 13.12 (spec r3 + this plan, one worker): the most turns went into matching 39 review findings against the code and
   the contract; a contract note with the package's exact CLI and stop semantics would have settled half of them at once.
+- 13.12 stage 2: most turns went into reconciling spec r3's channel layout with the analog repo's own contract doc
+  (found only on its unmerged branch); the lane file naming that doc and its field list would have saved the search.
+  The 32 tests take ~30 s because of pure-Python Ed25519 signing and checking.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.
