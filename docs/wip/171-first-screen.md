@@ -98,6 +98,11 @@ the Integra on USB, screenshot each, in the G8 report of the train.
 - [ ] 3. Review `SHIP`
 - [~] 4. e3t Goggles 3 (field bug, base 22e09bd): console path, tests, NEG OK done (commit: see `git log --grep "e3t Goggles 3: console"`);
   the window part is NOT done (next worker: section "e3t Goggles 3", "Left").
+  - Review of 22e09bd..94a2625 (review + goggles-safety adversary): HOLD. Safety holds (00/ff only before a strict ZV902,
+    no driver setup, one present DJI device only, no Integra service mode). Fix: ZV902 + failed handshake gives the
+    'no answer' text "Only the identity request was sent" (false: handshake went out; red test
+    tests/test_e3t_goggles3_review.py); window part not done (Home still "Integra connected"); first line of the e3t
+    refusal still says "identified as Goggles 2 / Integra by its USB layout"; --selfcheck still prints e3t as "not Goggles 3".
 
 ## e3t Goggles 3
 
@@ -148,3 +153,4 @@ check G-e3t: Goggles 3 switched on by charging, cable in, run the console once.
 - Review-2 fixes: one wrong slice (my script cut past not_goggles3_text); anchor on the next def, not a later one.
 - Review-3 fixes: most turns went to the reach_service_mode signature: an always-passed kwarg broke 53 tests in 15 files with old fakes; grep 'reach_service_mode.*lambda' in tests before threading a new argument saves a full run.
 - e3t Goggles 3: most turns went to reading the decision path across 5 files and a 3.5-minute run that found the window tests fake only `list_goggles` (real-bus guard); an agent-map line "GUI tests fake winpnp.list_goggles only: a new winpnp call in gui/home needs fixture updates" and splitting console and window into two stages would save ~8 turns.
+- Review e3t: most turns went to tracing Goggles.open -> detect -> _classify -> reach_service_mode across 3 files; an agent-map line "what goes on USB per verdict (asked / handed / zv902)" with file:line would save ~3 turns.
