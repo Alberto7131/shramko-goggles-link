@@ -1175,7 +1175,7 @@ def loader_evidence(adb, log, out=None):
 
 
 # 171 coexist (design docs/wip/train-plan/171-analog-coexist.md, stage C1): which decisions go on to the writes.
-# C1b: only 'today' (no tinkerglass). 'today_e' (rule E) and 'owner_tg' join when dg3 and the watchdog carry rule E
+# C1b: coexist_gate is not yet called by deploy (C1b-rest in the lane status). Only 'today' (no tinkerglass). 'today_e' (rule E) and 'owner_tg' join when dg3 and the watchdog carry rule E
 # and the SELinux ownership (C1c, C1d); until then they are refused as B3, so no tinkerglass state is written to.
 COEXIST_GO = ('today',)
 TG_NO_ANSWER = 'the goggles did not answer the read-only check for Analog FPV (tinkerglass)'
@@ -1228,7 +1228,6 @@ def deploy(adb, log=print, warn=None, buttons=False):
     model_gate(adb)
     need = payload_kb()
     vendor_gate(adb, need, log=log)
-    coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'])
     _STEP_DONE[:] = []
     _LAST['silent'] = False          # C5: only this round's SELinux step may set it
     first = take_guard(adb, sums['natartos_watchdog.sh'], log=log, warn=warn) == 'selinux_first'

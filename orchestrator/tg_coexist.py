@@ -39,7 +39,8 @@ TG_STATE = ' '.join((
     'for f in armed disabled; do if [ -e $D/state/$f ]; then echo $f=1; else echo $f=0; fi; done;',
     'for f in attempts last_boot last_crash; do echo "t4.$f=$(head -n 1 $D/state/$f 2>/dev/null)"; done;',
     'echo "session=$(head -n 1 $D/run/session 2>/dev/null)";',
-    r"""for p in $(pidof tgd); do echo "tgd=$p $(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)"; done;""",
+    'for p in $(pidof tgd); do case "$(cat /proc/$p/cmdline 2>/dev/null)" in *tgdboot*|*tgd?boot*) echo "tgd=$p boot";;',
+    '*tgdstart*|*tgd?start*) echo "tgd=$p start";; *) echo "tgd=$p other";; esac; done;',
     'for p in $(pidof dji_glasses); do m=0; o=0; grep -q /vendor/tinkerglass /proc/$p/maps 2>/dev/null && m=1;',
     'grep -q natartos /proc/$p/maps 2>/dev/null && o=1;',
     'echo "ui=$p tg=$m ours=$o start=$(cut -d " " -f 22 /proc/$p/stat 2>/dev/null)"; done;',
@@ -118,7 +119,6 @@ class TgRefused(RuntimeError):
 
 # -- T1-T10 -----------------------------------------------------------------------------------------------------------
 _FLOCK = re.compile(r'\bFLOCK\b.*?\s[0-9a-fA-F]+:[0-9a-fA-F]+:(\d+)\s')
-_TGD_LIVE = re.compile(r'(?:^|/)tgd (?:boot|start)\b')
 _KV = re.compile(r'(\w+)=(\S*)')
 
 
@@ -181,7 +181,7 @@ def parse_tg_state(text):
         uis.append({'pid': pid, 'tg': f.get('tg') == '1', 'ours': f.get('ours') == '1',
                     'start': _num(f.get('start'), int)})
     st['uis'] = uis
-    live_tgd = [v.split(' ', 1)[0] for v in lists['tgd'] if _TGD_LIVE.search(v.partition(' ')[2])]
+    live_tgd = [v.partition(' ')[0] for v in lists['tgd'] if v.partition(' ')[2] in ('boot', 'start')]
     st['live_tgd'] = live_tgd
     st['live'] = bool(live_tgd) or (st['slock_ino'] is not None and st['slock_ino'] in st['locks'])
     st['session_line'] = kv.get('session', '')

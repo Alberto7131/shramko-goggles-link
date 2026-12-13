@@ -22,10 +22,24 @@ nothing built or run.
     CLK_TCK 100 (not read live); lock: an owner line that cannot be read or matched, or a dead owner whose takeover
     loses a race = B6; `other_live()` is True for an unreadable or unmatched owner (no `kill_server` then);
     VENDOR_RW refuses when /vendor's inode or /proc/locks cannot be read.
-  - [ ] C1b: dg3 `coexist_gate(adb, log)` in `deploy` after `vendor_gate` (C -> B0; B6 if T1 and lock not held;
-    `SESSION['tg_installed']`, `SESSION['selinux_owner']`); `sgl.stream_rounds` catches `deploy.TgRefused` before
-    `(RuntimeError, SystemExit)` -> Fatal (C1 test 14). Interim rule until C1c lands: `today_e` also refused (B3),
-    so no T1 state writes anything before rule E exists in dg3 and wd.
+  - [x] C1b part 1: dg3 `coexist_gate(adb, log, wd_sha)` (C -> B0; B6 if T1 and lock L not held, before any
+    `tgd status`; `SESSION['tg_installed']` (doubt counts as installed), `SESSION['selinux_owner']`; an answer without
+    `t1=` raises RuntimeError, not a refusal: the goggles went away, today's retry path, zero writes) and
+    `COEXIST_GO = ('today',)`: interim, `today_e` and `owner_tg` are refused as B3 until C1c/C1d carry rule E and the
+    SELinux ownership. `sgl.stream_rounds` catches `getattr(deploy, 'TgRefused', ())` right after `TmpRefused` ->
+    Fatal, never retried (C1 test 14 passes). `tests/fake_adb.FakeAdb` answers TG_STATE as "no tinkerglass".
+    tgd liveness read by `case "$(cat /proc/$p/cmdline)"` (tests/test_proc_reads.py bans `tr < /proc`);
+    `tg_coexist` added to the spec's hiddenimports. Commits `9d685d0` and the next one.
+  - [ ] C1b part 2 (next worker starts here): call `coexist_gate(adb, log=log, wd_sha=sums['natartos_watchdog.sh'])`
+    in `deploy` right after `vendor_gate` (it was wired in `9d685d0` and taken out again: 47 tests failed because
+    their own fakes answer '' to TG_STATE -> RuntimeError). Fakes to teach the no-tinkerglass answer
+    (`t1=0\nt1dir=0\ntg_check=done\n` for a command starting `D=/data/tinkerglass;`): `Unit.shell` in
+    tests/test_fix_tmp_order.py and the shell overrides in test_fix_tmp_order_adversary.py, _adversary_r3.py, _r2.py,
+    _r3.py; `FakeAdb.shell` in test_gui_stop_at_selinux.py and test_gui_stop_at_selinux_adv.py; the fake in
+    test_web360_fixd6b_only_in_360.py (`shell(self, cmd)`, ~line 182) (or patch `dg.coexist_gate` where those tests
+    already patch `vendor_gate`). Then drop the strict xfail on `test_deploy_gate_runs_before_any_write` and rerun
+    every test file that greps `deploy_goggles3|stream_rounds|fake_adb|tg_coexist|shramko_goggles_link` (154 files,
+    ~5 min; last run before the unwiring: 2773 passed, 47 failed, all from the fakes, test_proc_reads and the spec).
   - [ ] C1c: rule E in dg3 (`_owed`, `restore_enforcing`, `_closed_watchdog_stop`, no restore file) and owner
     tinkerglass (`_adopt_permissive`/`selinux_permissive`/`take_guard`/`tmp_probe`); adopt line reworded for no T1;
     then open `today_e` (E2). C1 tests 6, 7, 12.
@@ -48,6 +62,11 @@ nothing built or run.
   tests updated. Commit `7c3ff4b`.
 
 ## Cost notes
+
+- C1a-C1b part 1: most turns went to the broad test run (154 files, 5 min) showing that ~10 custom fakes answer ''
+  to any new goggles read, plus the repo bans (`tr < /proc`, spec hiddenimports); a lane note listing the custom
+  fakes that a new `deploy` read must teach, and the static source scans (test_proc_reads, test_spec_hiddenimports),
+  would have saved ~3 turns and one 5-minute run.
 
 - Rev 4 (design only): most turns went to re-checking the adversary's cites (sgl rounds and kill-server, the package's
   lock path in `_wt/analog-channel/release/v0.5.1`, tg install.c/session.c/entry.c); a lane note giving the real

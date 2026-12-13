@@ -28,7 +28,7 @@ def base(**over):
           'slock_ino': str(SL), 'vendor_ino': str(VI), 'svlock_ino': str(SV), 'analog_view': '',
           'sel': 'Permissive', 'enf': '0', 'p_boot': 'stopped', 'p_tg': '', 'p_ui': 'stopped',
           'p_sdrs': 'running', 'marker': '', 'wd_check': 'done', 'wd_sha': '', 'tg_check': 'done',
-          'tgd': ['500 /vendor/tinkerglass/current/bin/tgd boot'], 'ui': [f'600 tg=1 ours=0 start={UI_START}'],
+          'tgd': ['500 boot'], 'ui': [f'600 tg=1 ours=0 start={UI_START}'],
           'lock': [flock(SL)], 'wd': [], 't5a': [f'pid=600 start={UI_START} tone=grey value=Off'],
           't5d': ['mode=0', 'locked=0', 'freq=']}
     st.update(over)
@@ -124,7 +124,7 @@ def young(age):
     ({'session': 'garbage'}, 'B3'),
     ({'session': '', 'tgd': [], 'lock': []}, 'B3'),
     ({'session': 'mode=start tgd=500 ui=600 started=1 healthy=1 dir=v1',
-      'tgd': ['500 /vendor/tinkerglass/current/bin/tgd start --detach']}, 'B7b'),
+      'tgd': ['500 start']}, 'B7b'),
     ({'wd': ['4242'], 'wd_sha': 'b' * 64}, 'B8'),
     ({'wd': ['4242'], 'wd_sha': ''}, 'B8'),
     ({'sel': 'Enforcing', 'enf': '1'}, 'B3'),
@@ -165,7 +165,7 @@ def test_marker_rules():
     m = {'marker': 'b00t-1 mode=boot tgd=500'}
     assert run(base(**m))[0] == 'B4'
     assert run(base(**m, session='mode=start tgd=500 ui=600 started=1 healthy=1 dir=v1',
-                    tgd=['500 /vendor/tinkerglass/current/bin/tgd start --detach']))[0] == 'B7b'
+                    tgd=['500 start']))[0] == 'B7b'
     assert run(base(**m, **STALE))[0] == 'owner_tg'
     assert run(base(**m, **STALE, sel='Enforcing', enf='1'))[0] == 'B3'
     assert run(base(marker='other-boot mode=boot', **STALE))[0] == 'B3'      # another power-on: no owner
@@ -373,6 +373,7 @@ def test_gate_no_tinkerglass_and_no_answer(monkeypatch):
     assert not isinstance(e.value, dg.TgRefused)
 
 
+@pytest.mark.xfail(strict=True, reason='C1b-rest: deploy does not call coexist_gate yet (custom test fakes first)')
 def test_deploy_gate_runs_before_any_write(held, monkeypatch):
     monkeypatch.setattr(dg, 'verify_dist', lambda *a, **k: {'natartos_watchdog.sh': WD})
     monkeypatch.setattr(dg, 'model_gate', lambda adb: None)
