@@ -322,6 +322,8 @@
  "py.home.log_folder_failed": "A naplómappa nem nyitható meg: {error}",
  "py.home.nogoggles": "Csatlakoztasd a DJI szemüveget USB-kábellel ehhez a PC-hez, és kapcsold be. Működik ezekkel: {supported}; ez kísérleti: {experimental}.",
  "py.home.n3": "Megtaláltam: {name}. A program még nem tud képet megjeleníteni rajta. Semmi nem lett elküldve.",
+ "py.home.e3t": "DJI szemüveg csatlakoztatva ({name}): Goggles 3 vagy Goggles Integra, az USB-neve nem árulja el, melyik. Az Indítás először a modelljét kérdezi le.",
+ "py.home.e3t_nodriver": "DJI szemüveget találtam ({name}): Goggles 3 vagy Goggles Integra, az USB-neve nem árulja el, melyik. A Windowsnak nincs működő USB-illesztőprogramja hozzá, így a modellje nem olvasható be; semmi nem lett elküldve neki. A töltéssel bekapcsolt DJI Goggles 3 így is megjelenhet: kapcsolja be a bekapcsológombbal, és csatlakoztassa újra. A Goggles Integrához a DJI Assistant 2 USB-illesztőprogramja kell.",
  "py.home.joiner": " és ",
  "py.home.not_ready": "Az ablaknak ez a része a következő lépésben érkezik.",
  "py.home.ready": "{name} csatlakoztatva.",

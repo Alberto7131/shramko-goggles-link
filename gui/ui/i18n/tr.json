@@ -315,6 +315,8 @@
  "py.home.log_folder_failed": "Günlük klasörü açılamadı: {error}",
  "py.home.nogoggles": "DJI gözlüğünüzü bu bilgisayara USB kablosuyla bağlayın ve açın. {supported} ile çalışır; {experimental} deneyseldir.",
  "py.home.n3": "{name} bulundu. Bu program henüz üzerinde görüntü gösteremiyor. Hiçbir şey gönderilmedi.",
+ "py.home.e3t": "DJI gözlük bağlandı ({name}): Goggles 3 ya da Goggles Integra, USB adı hangisi olduğunu söylemiyor. Başlat önce modelini sorar.",
+ "py.home.e3t_nodriver": "DJI gözlük bulundu ({name}): Goggles 3 ya da Goggles Integra, USB adı hangisi olduğunu söylemiyor. Windows’ta bunun için çalışan bir USB sürücüsü yok, bu yüzden modeli okunamıyor; ona hiçbir şey gönderilmedi. Şarjla açılmış DJI Goggles 3 böyle görünebilir: güç düğmesiyle açın ve yeniden bağlayın. Goggles Integra için DJI Assistant 2’nin USB sürücüsü gerekir.",
  "py.home.joiner": " ve ",
  "py.home.not_ready": "Pencerenin bu bölümü sonraki aşamada eklenecek.",
  "py.home.ready": "{name} bağlandı.",

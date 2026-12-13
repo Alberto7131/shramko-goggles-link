@@ -141,6 +141,20 @@ Lanes so that one file belongs to one lane:
 - First-run CI approval for first-time authors (#306, #307, #316, #331): after the diff is read in intake.
 - Changed since 12.12: #317 closed, #291 merged, #304 closed, #315 windows check fails, #301 conflicting.
 
+## From the lead-38 retro (next train unless the lead takes one now)
+
+- R1 `scripts/stage_check.py` in the repo, from `C:/dev/ggl-wt/lead-tools/stage_check.py`, with a test that it lists
+  `tests/test_n3_report.py` for the diff `04a4c49..b6cabf6`. Done: the test is green and NEG OK. Gap to close: an
+  f-string text change (`3e20ae5..a49e809`) does not list `tests/test_goggles3_hand_over.py`.
+- R2 Machine lock for heavy runs (`scripts/gates.py` G4 and the build): a second heavy run waits, as `.goggles-lock`
+  does. Done: two parallel `gates.py` runs, the second prints "waiting".
+- R3 A test fails when a start text in `gui/ui/i18n/en.json` or `shramko_goggles_link.py` names one goggles model
+  outside data from `device_profiles`.
+- R4 `train_intake.py --reports`: program reports grouped by error signature, each group with an issue or task id; a
+  G8 failure is matched against the groups before it is called new.
+- R5 `scripts/gates.py`: default `--timeout` 3600 s (G4 alone takes about 2150 s; the 900 s default ended G4 with
+  rc=124). Then `--timeout` leaves `C:/dev/ggl-wt/ENV.md` and the lead's commands.
+
 ## Status
 
 - 12.12.2026: GitHub sweep: 32 open items decided `1.7.1` (19 PRs, 13 issues; the table above), 7 close with the 1.7.0

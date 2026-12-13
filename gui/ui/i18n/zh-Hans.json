@@ -315,6 +315,8 @@
  "py.home.log_folder_failed": "无法打开日志文件夹：{error}",
  "py.home.nogoggles": "请用 USB 数据线将 DJI 眼镜连接到此电脑并开机。支持 {supported}；{experimental} 为实验性支持。",
  "py.home.n3": "已发现 {name}。本程序暂时还不能在它上面显示画面。未向它发送任何内容。",
+ "py.home.e3t": "已连接 DJI 眼镜（{name}）：Goggles 3 或 Goggles Integra，USB 名称无法区分是哪一种。点击开始时会先询问型号。",
+ "py.home.e3t_nodriver": "已发现 DJI 眼镜（{name}）：Goggles 3 或 Goggles Integra，USB 名称无法区分是哪一种。Windows 没有可用的 USB 驱动程序，因此无法读取型号；未向它发送任何内容。通过充电开机的 DJI Goggles 3 可能会这样显示：请用电源键开机后重新连接。Goggles Integra 需要 DJI Assistant 2 的 USB 驱动程序。",
  "py.home.joiner": " 和 ",
  "py.home.not_ready": "窗口的这一部分将在后续版本中提供。",
  "py.home.ready": "已连接 {name}。",
