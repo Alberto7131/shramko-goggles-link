@@ -70,6 +70,30 @@ Status file: `docs/wip/171-assistant.md`.
   does not watch for Assistant (checked at start and each `reach_service_mode` round only); after the "background"
   state the console text ASSISTANT_STAYS_TEXT says "Look at its window" though none is left. CI run 49162223446 of
   d86a55e was still running at review time.
+- [ ] 6. Goggles-safety adversary of origin/train-171..a5f20d8: HOLD, 2 major. Failing tests (not committed: they
+  fail by design; the fixer copies them into `tests/`): `U:/Temp/goggles-video/intake/1313/test_assistant_adversary.py`,
+  3 tests, all 3 fail on a5f20d8 at their safety assert.
+  M1 Goggles 2 / Integra: `bridge_path` checks for Assistant once; every reconnect of the engine
+  (`bridge_goggles2.transport_factory` factory, called again after a replug) opens the goggles and sends the identity
+  request and the stream with no check, while the Goggles 3 path checks each `reach_service_mode` round. Fix: check
+  `winpnp.dji_assistant_processes()` before every open in `transport_factory`/`engine_factory` and stop the engine
+  (a `Refused` subtype sets `stop`). Not as a `pnp` wrapper in `bridge_path`: `test_bridge_one_device.py::
+  test_launcher_hands_the_pnp_list_to_the_bridge` pins `pnp is winpnp.dji_devices`. Request to the lead:
+  `orchestrator/bridge_goggles2.py` is not a file this lane owns.
+  M2 `winpnp.close_dji_assistant(end_background=True)` (console second "y", window "End it"): `_windows_of` counts
+  only visible windows, so `DJI Assistant 2.exe` with a hidden window (tray, or hidden by its own close handler while
+  an update finishes) is "no window left" and gets TerminateProcess: close, then kill. Fix: never `_terminate` the
+  main program (treat it as 'window'); the owner decides whether DJIService (it talks to the device) may be ended at all.
+  Positive control (candidate fixes applied, then `git checkout`): the 3 tests pass, `test_assistant_safety.py`,
+  `test_bridge_launcher.py`, `test_assistant_e3t.py` pass; only the `pnp is` pin above fails with the wrapper variant.
+  Minor (lead decides, known): a running stream does not watch for Assistant; macOS `_processes()` sees none.
+  No default-Yes found: console `[y/N]`, EOF and redirected stdin/stdout (analog launchers `> file`) are No, the
+  elevated `--restore-usb` copy and the window's `main` get no `ask`, `--selfcheck` opens no link while Assistant
+  runs, the window focuses "Do not close it", Escape/backdrop/a second dialog are No.
+  Security over 863 added lines: no text for an agent, 0 hidden characters, no exec/network/obfuscation/downloads;
+  build and CI touched (`.github/workflows/ci.yml` timeouts, `tests/conftest.py` autouse fake): needs the lead's build.
+  stage_check --run on a5f20d8 plus this status edit: "pytest on the touched files (exit 0): 2226 passed, 4 skipped",
+  "files outside the lane: 0", "removed assert/raises lines ...: 7" and STAGE FLAGGED, both as explained in step 1.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -88,3 +112,4 @@ Request to the lead: #342 changes `tests/conftest.py` (autouse fake: no DJI Assi
 ## Cost notes
 - 13.12 worker: most turns went to finding why #342 was red (two runs of one commit, then G4 timings of main and train-171 by run id) and to locating the 4 skip reasons (stage_check prints only 60 of 115 files); a stage_check --rs option that prints SKIPPED reasons, and a CI step that prints the G4 duration per run, would save about 6 turns.
 - 13.12 reviewer: most turns went to the two stage_check runs (3 min each, the second only to see the skip reasons) and to waiting for the first; a stage_check that prints the SKIPPED lines of its -rs run would have made the second run unnecessary.
+- 13.12 adversary: most turns went to tracing every path that opens the goggles (main, bridge_path, the engine's reconnect, selfcheck, the window) by reading code; an agent-map row "every place that opens the goggles' USB or adb" would have cut about 5 turns.
