@@ -95,7 +95,7 @@ the Integra on USB, screenshot each, in the G8 report of the train.
     has no model name (Mac prints it after the name; Mac test checks the name once).
   - Red test of this lane fixed: test_web360_fixd6c_launcher_gates fake device_profiles had no `code`/`bridge_codes`
     (red since a49e809, green on b5b3a90).
-- [ ] 3. Review `SHIP`
+- [x] 3. Review `SHIP` (e3t round 2 on 81352f9: both majors fixed; NEG OK fix tests vs 205f508 (8 failed), window vs eb23ce6 (12 failed); 111 test files that grep the changed names 2247 passed 4 skipped, mac-app 48 passed 1 skipped). Open: live check G-e3t, proofreading of 7 locales, 360 tab on WinUSB e3t not looked at.
 - [~] 4. e3t Goggles 3 (field bug, base 22e09bd): console path, tests, NEG OK done (commit: see `git log --grep "e3t Goggles 3: console"`);
   the window part is NOT done (next worker: section "e3t Goggles 3", "Left").
   - Review of 22e09bd..94a2625 (review + goggles-safety adversary): HOLD. Safety holds (00/ff only before a strict ZV902,
@@ -172,4 +172,5 @@ check G-e3t: Goggles 3 switched on by charging, cable in, run the console once.
 - Review-3 fixes: most turns went to the reach_service_mode signature: an always-passed kwarg broke 53 tests in 15 files with old fakes; grep 'reach_service_mode.*lambda' in tests before threading a new argument saves a full run.
 - e3t Goggles 3: most turns went to reading the decision path across 5 files and a 3.5-minute run that found the window tests fake only `list_goggles` (real-bus guard); an agent-map line "GUI tests fake winpnp.list_goggles only: a new winpnp call in gui/home needs fixture updates" and splitting console and window into two stages would save ~8 turns.
 - Review e3t fixes: cheap because the window patch and the locale script were kept in the scratchpad; most turns went to the reviewer's test pinning one handshake (it decided refuse-with-own-text over the silent wait) and the system python failing sync_shell_i18n.py (needs venv313; say so in the stage plan).
+- Review e3t round 2: most time went to one 4.5-minute run of 111 test files (a broad grep incl. i18n/list_goggles); a lane-listed "files that grep the e3t names" set would cut it to the ~60 that matter.
 - Review e3t: most turns went to tracing Goggles.open -> detect -> _classify -> reach_service_mode across 3 files; an agent-map line "what goes on USB per verdict (asked / handed / zv902)" with file:line would save ~3 turns.
