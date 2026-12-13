@@ -1,3 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Origin: goggles_bridge/mac_capture.swift of goggles-bridge by Ammaar-Alam
+//   (https://github.com/Ammaar-Alam/goggles-bridge), commit f15306426c0ba063daec9acf4dfdcf4538f5be69 (0.3.2),
+//   upstream file SHA-256 f069ef304065349a49eac4a765d0df8e83efdd68dddfaa7636a108d2a27dab63
+//   (the same hash is pinned in orchestrator/goggles_bridge.sha256). License: GPL-3.0, as upstream;
+//   see THIRD_PARTY.md and packaging/licenses/goggles-bridge-SOURCE.txt.
+// MODIFIED (GPL-3.0 section 5a) by alvarogarmu, 2026-12-12, for mac/goggles_link_bridge_mac.py:
+//   a fixed 1920x1080 canvas, a `--format raw` mode (NV12 to stdout on a fixed-rate pacer timer),
+//   VideoToolbox rate control changed (EnableLowLatencyRateControl no longer set; DataRateLimits and
+//   PrepareToEncodeFrames added). This is not the unmodified upstream file.
+//
 // Capture a display with ScreenCaptureKit and write hardware-encoded H.264 to stdout,
 // framed like FFmpeg's nonseekable AVI or Annex-B output so the bridge readers work unchanged
 import CoreMedia
@@ -231,7 +242,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         VTCompressionSessionEncodeFrame(session, imageBuffer: image, presentationTimeStamp: now, duration: .invalid,
                                         frameProperties: nil, infoFlagsOut: nil) { [self] status, _, sample in
             guard status == noErr else { fail("Encoding failed: \(status)") }
-            guard let sample else { return }  // frame descartado por VideoToolbox (normal, no es un fallo)
+            guard let sample else { return }  // frame dropped by VideoToolbox (normal, not a failure)
             let unit = annexB(sample)
             output.write(options.format == "avi" ? chunk("00dc", unit) : unit)
             sent += 1
