@@ -1,0 +1,44 @@
+# Lane 171-native: TN000's native helper and sender series
+
+Branch `lane/171-native` from `origin/train-171` (fb36995). Rules: `docs/wip/train-plan/00-common.md`. Register rows:
+`docs/wip/train-plan/171-tasks.md` (native + encoder). Intake rules: vault skill `pr-intake` (merge commit of the PR
+head unchanged, no rebase, no squash; our fixes as separate commits after).
+
+Owner's words (register, 13.12): "#343, #310, #311, #312, #313, #314, then #320 (review owed first), #315 (rebased on
+#314), ... Rig A/B for the stream-changing ones." How this lane meets it: each PR head merged `--no-ff` in that order
+after its diff was read line by line; the tests the change touches run on the merge; the A/B the lead runs on goggles
+is listed below. Reply drafts for the lead: `U:/Temp/goggles-video/intake/1313/r-native-<N>.md`.
+
+## Files this lane owns
+
+- `eyepiece-pc/eyepiece_pc.py`, `eyepiece-pc/native_sender.py`
+- `windows-native/sgl-capture-win.cpp`, `windows-native/README.md`
+- `tests/test_native_sender_win.py`, `tests/test_native_screen_rhythm.py`, `tests/test_native_key_pictures.py`,
+  `tests/test_native_colour.py`, `tests/test_native_late_alone.py`, `tests/test_native_no_screen_note.py`,
+  `tests/fake_native_helper.py`, `tests/test_native_synthetic.py`, `tests/test_native_red_knee.py`,
+  `tests/test_native_blue_knee.py`, `tests/test_native_key_asked_again.py`, `tests/test_nvenc_refs0.py`
+- `docs/ARCHITECTURE.md` (one sentence of #320 only)
+- `tools/colour-tests/README.md`, `tools/colour-tests/check_scale.py`, `tools/colour-tests/make_film.py`,
+  `tools/colour-tests/make_pictures.py`, `tests/test_colour_tests_strong.py`
+- `docs/wip/171-native.md`
+
+## Credit
+
+All nine PRs: TN000 (commits authored as `TNO <95405751+TN000@users.noreply.github.com>`, the noreply address, so
+GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
+
+## Status
+
+- [x] 0. Threads and diffs read (all nine), security scan: regex over every added line (exec, network, obfuscation, hidden Unicode 0, skips, agent text), no forbidden file touched (`.github`, `.claude`, conftest, pins, packaging, scripts: 0); every code and test hunk read; README prose of #314, #315 read by the regex and skimmed
+- [x] 1. #343 merged (fa897c8): `tests/test_native_sender_win.py` 25 passed. Test-only; `late-dropped 0` kept, its clock made lenient (`FRESH_PERIODS` 1000) and a count assertion added (helper wrote <= received + 3). jonkers71 found the assertion in #322 (recovered traceback, 13.12)
+- [ ] 2. #310 merged
+- [ ] 3. #311 merged
+- [ ] 4. #312 merged
+- [ ] 5. #313 merged
+- [ ] 6. #314 merged
+- [ ] 7. #320 merged
+- [ ] 8. #315 merged
+- [ ] 9. #346 merged
+- [ ] 10. Reply drafts written, rig A/B list final
+
+## Cost notes
