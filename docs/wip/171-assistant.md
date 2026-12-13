@@ -63,6 +63,13 @@ Status file: `docs/wip/171-assistant.md`.
   rule; our three commits carry the Opus 5.5 trailer. Skip reasons read with `-rs`: 2 review-range guards
   (`test_gui_u161_quality_r2.py:123,141`), 1 `os.kill ends the process on Windows` (`test_gl_session.py:274`); the 4th
   not identified (the 18 touched files that can skip on goggles-bridge, ffmpeg or moderngl: 294 passed, 0 skipped).
+- [x] 5. Independent review of origin/train-171..d86a55e: SHIP. stage_check --run: 2226 passed, 4 skipped (4th skip:
+  `test_launcher_one_copy_sigterm.py:16` Linux only; none is goggles-bridge/needs_upstream/ffmpeg/moderngl); the 7
+  removed asserts and the PR trailers confirmed as explained above; NEG OK against origin/train-171 for
+  `test_assistant_safety.py` (20 failed) and `test_assistant_e3t.py` (2 failed). Minor, lead decides: a running stream
+  does not watch for Assistant (checked at start and each `reach_service_mode` round only); after the "background"
+  state the console text ASSISTANT_STAYS_TEXT says "Look at its window" though none is left. CI run 49162223446 of
+  d86a55e was still running at review time.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -80,3 +87,4 @@ Request to the lead: #342 changes `tests/conftest.py` (autouse fake: no DJI Assi
 
 ## Cost notes
 - 13.12 worker: most turns went to finding why #342 was red (two runs of one commit, then G4 timings of main and train-171 by run id) and to locating the 4 skip reasons (stage_check prints only 60 of 115 files); a stage_check --rs option that prints SKIPPED reasons, and a CI step that prints the G4 duration per run, would save about 6 turns.
+- 13.12 reviewer: most turns went to the two stage_check runs (3 min each, the second only to see the skip reasons) and to waiting for the first; a stage_check that prints the SKIPPED lines of its -rs run would have made the second run unnecessary.
