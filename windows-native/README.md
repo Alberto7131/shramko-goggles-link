@@ -44,7 +44,7 @@ The sender looks for the helper in this order:
 3. `windows-native\sgl-capture-win.exe` in the repository.
 
 Before the session starts, the sender probes the helper on the chosen display: 10 pictures with `--probe`. With `--control`, the helper also takes commands from the sender:
-- an IDR when the queue breaks or the goggles send EP_NEEDKEY, so the pipeline isn't restarted;
+- an IDR when the queue breaks or the goggles send EP_NEEDKEY, so the pipeline isn't restarted, and one more when the IDR the sender waits for is dropped as late itself;
 - a picture budget derived from EP_CREDIT;
 - the head pose in pan mode.
 
