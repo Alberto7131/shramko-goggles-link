@@ -336,7 +336,8 @@ class Desktop:
     """The `js_api` object. Built by lane A's host with the lanes' handlers and lane A's Session. `sim` and
     `community` (lane D) default to the contract classes, which answer NotImplementedError like a missing lane."""
 
-    def __init__(self, home, goggles, report, session, version='', sim=None, community=None, update=None):
+    def __init__(self, home, goggles, report, session, version='', sim=None, community=None, update=None,
+                 analog=None):
         self.home = home
         self.goggles = goggles
         self.report = report
@@ -345,6 +346,12 @@ class Desktop:
         self.update = update if update is not None else UpdateApi()
         self._session = session
         self._version = version
+        if analog is not None:
+            # lane 171-analog: the window's Analog FPV panel (gui/analog.py AnalogApi). Active = the PC screen's Start
+            # asks it (stream._analog_gate), the exit waits for its run, and its slot asks this Session.busy first.
+            from gui import analog as analog_mod
+            analog_mod.set_active(analog, session_busy=session.busy)
+            self.analog = analog
 
     def api_version(self):
         return API_VERSION

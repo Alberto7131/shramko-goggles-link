@@ -80,6 +80,15 @@ hiddenimports += ['gui.report', 'gui.update', 'gui.links']
 hiddenimports += ['gui.stats']   # 1.6.9: optional anonymous version statistics (started by gui.host)
 hiddenimports += ['gui.texts']   # u161-ux S2: window words for the launcher's texts
 hiddenimports += ['gui.i18n']    # u161-i18n: the window's languages (a package; its tables are gui/ui/i18n/*.json)
+# --- lane 171-analog: the Analog FPV panel ---
+hiddenimports += ['gui._ed25519', 'gui.analog', 'gui.analog_channel', 'gui.analog_runner']
+# The analog package's Python (analog_cli.py and its menu/orchestrator/*.py, v0.5.1-alpha 570d9d16) runs inside this
+# exe in the hidden --analog-run mode: every standard module it imports must be in the build (A8 q8; the same 20
+# names over all 7 .py files of that zip). tests/test_analog_release.py pins the list.
+ANALOG_STDLIB = ['argparse', 'collections', 'contextlib', 'ctypes', 'hashlib', 'io', 'json', 'ntpath', 'os', 'pathlib',
+                 're', 'shutil', 'struct', 'subprocess', 'sys', 'tempfile', 'threading', 'time', 'uuid', 'zipfile']
+hiddenimports += ANALOG_STDLIB
+# --- end lane 171-analog ---
 hiddenimports += collect_submodules('usb')
 # train GUI contract: pywebview (requirements-gui.txt) when the build Python has it; stage A0 measures what it adds.
 # Without it the build goes on and --gui says the window is not in this build.

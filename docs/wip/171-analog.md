@@ -347,6 +347,13 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   - Not verified (no window, no goggles in a worker): `winforms_caller` on a real pywebview window (pythonnet
     `Form.Invoke`, `Handle.ToInt64()`) and Windows' shutdown screen; the Update flow on goggles (G8 Permanent line).
 - [ ] 6b. Panel, i18n, jsapi `Desktop.analog` + `set_active`, community doors removed, spec hiddenimports
+  - [x] 6b-1 item 1: `gui/host.py` `analog_panel(bus)` -> `analog.window_api(emit)`; `Desktop(..., analog=)` sets
+    `Desktop.analog` and calls `analog.set_active(api, session_busy=session.busy)`; `stream._KNOWN` has
+    `py.stream.analog_busy` and `py.stream.analog_after_try`; spec hiddenimports + the 4 panel modules + the package's
+    20 stdlib names (`ANALOG_STDLIB`, same over all 7 .py of zip 570d9d16); test_gui_adversary sweeps the panel on fakes.
+    For 6b-2: en.json keys `py.stream.analog_busy` / `py.stream.analog_after_try` (English in stream.py; until then
+    test_gui_i18n test_b_every_python_message is red by design); `analog` is not in `jsapi.NAMESPACES` (pywebview
+    exposes every public AnalogApi method, also `closing`, `pc_screen_gate`, `facts`: 6b-2/review decide).
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left

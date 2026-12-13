@@ -94,12 +94,22 @@ POLL_S = 1.0                    # Update: how often the USB list is read while t
 UPDATE_WAIT_S = 15 * 60.0       # Update: how long the window waits for that power cycle
 
 
-def set_active(api):
-    """The window's panel: the PC screen's gate, the exit wait and the shutdown hooks go to it."""
+def set_active(api, session_busy=None):
+    """The window's panel: the PC screen's gate, the exit wait and the shutdown hooks go to it. `session_busy` is the
+    window's PC screen `Session.busy` (gui/jsapi.py Desktop): the panel's slot asks it before it takes the goggles."""
     global ACTIVE
     ACTIVE = api
     if api is not None:
+        if session_busy is not None:
+            api._session_busy = session_busy
         _apply_shutdown(api)
+
+
+def window_api(emit=None):
+    """gui/host.py build(): the window's panel with its production parts. Nothing here reads USB, adb or the network;
+    the page's open() and check() do. gui/jsapi.py Desktop makes it active with the PC screen's Session.busy."""
+    store = ch.ChannelStore()
+    return AnalogApi(runner=ar.Runner(), packages=ch.PackageStore(), channel=store.refresh, emit=emit)
 
 
 def set_shutdown_hooks(create, destroy):
