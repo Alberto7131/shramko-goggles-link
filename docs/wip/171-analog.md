@@ -354,6 +354,11 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     For 6b-2: en.json keys `py.stream.analog_busy` / `py.stream.analog_after_try` (English in stream.py; until then
     test_gui_i18n test_b_every_python_message is red by design); `analog` is not in `jsapi.NAMESPACES` (pywebview
     exposes every public AnalogApi method, also `closing`, `pc_screen_gate`, `facts`: 6b-2/review decide).
+  - [x] 6b-1 item 2: `WRITES_ALLOWED_DIRS` += `/cache/upgrade_test` (in place of the two file names),
+    `/mnt/media_rw/sdcard0/DCIM`; `WRITES_ALLOWED_FILES = ('/tmp/odji_rows.shm',)`; a path ending in '/' is a folder
+    (allowed only at or inside an allowed folder, never a named file; one '/' only); `wrote_as_declared` takes folder
+    forms. Tests on the real `writes` of v0.5.1, v0.4.2, v0.3.1 (channel serial 1). For 6b-2, the DCIM panel line:
+    `analog.writes.dcim`: "Videos you record in analog mode on the goggles' SD card get their timing fixed in place."
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left

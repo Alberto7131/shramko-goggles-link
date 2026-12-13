@@ -71,7 +71,7 @@ def test_entry_outside_the_builtin_lists_gets_no_start_and_no_keep(case, why):
     elif case == 'writes_reboot':
         v['writes'] = ['/data/local/tmp/reboot.sh']
     elif case == 'writes_other_cache_file':
-        v['writes'] = ['/vendor/tinkerglass', '/cache/upgrade_test/other']
+        v['writes'] = ['/vendor/tinkerglass', '/cache/recovery/command']    # /cache/upgrade_test/ is a folder now
     elif case == 'adb_36':
         v['adb_version'] = '36.0.0'
     elif case == 'adb_unknown':
@@ -105,15 +105,16 @@ def test_32055_oneclick_is_listed_without_any_card():
 
 def test_builtin_lists_are_the_spec_lists():
     assert ch.WRITES_ALLOWED_DIRS == ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass',
-                                      '/data/local/tmp')     # lead decision 6a item 5: tinkerglass' old folder only
-    assert ch.WRITES_ALLOWED_FILES == ('/cache/upgrade_test/upgrade_info',
-                                       '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
+                                      '/data/local/tmp', '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM')
+    assert ch.WRITES_ALLOWED_FILES == ('/tmp/odji_rows.shm',)       # lead decisions 6a item 5 and 13.12 (6b-1)
     for bad in ('/system', '/system/bin/sh', '/dev/block/by-name/boot', '/vendor/tinkerglassX', '/vendor',
-                '/cache/upgrade_test', 'vendor/tinkerglass', '/vendor/tinkerglass/', '/data//tinkerglass',
-                '/data/tinkerglass/bootloader.img', '/data/local/tmp/radio', '\\vendor\\tinkerglass'):
+                '/cache', '/cache/upgrade_testX', 'vendor/tinkerglass', '/data//tinkerglass', '/vendor/tinkerglass//',
+                '/data/tinkerglass/bootloader.img', '/data/local/tmp/radio', '\\vendor\\tinkerglass', '/',
+                '/mnt/media_rw/sdcard0', '/mnt/media_rw/sdcard0/DCIMX', '/tmp', '/tmp/other', '/tmp/odji_rows.shm/'):
         assert ch.write_allowed(bad) is False, bad
     for good in ('/vendor/tinkerglass', '/vendor/tinkerglass/current/bin/tgd', '/data/local/tmp/shramko-analog-menu',
-                 '/cache/upgrade_test/upgrade_info'):
+                 '/cache/upgrade_test/upgrade_info', '/cache/upgrade_test', '/cache/upgrade_test/', '/vendor/tinkerglass/',
+                 '/mnt/media_rw/sdcard0/DCIM/100MEDIA/a.mp4', '/tmp/odji_rows.shm'):
         assert ch.write_allowed(good) is True, good
 
 

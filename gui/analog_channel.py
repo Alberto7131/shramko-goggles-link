@@ -80,10 +80,14 @@ BUILTIN_COPY = Path(__file__).with_name('analog_channel_builtin.json')
 # The built-in allowlists of the Startable rule (spec A0, A6.1). Widening one is a Goggles Link release and the
 # goggles-safety review; the channel can only narrow what runs.
 PERMANENT_KEYS = frozenset({'e3t_zv902/38460'})      # Keep only on these device/incremental keys (01.00.1600)
-# /data/vendor/tinkerglass: tinkerglass' own old folder, which `remove` purges (lead decision 6a item 5); nothing else
-WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass', '/data/local/tmp')
-# the two trigger files tinkerglass writes its start line into (analog_menu.py TRIGGER_FILES, v0.5.1)
-WRITES_ALLOWED_FILES = ('/cache/upgrade_test/upgrade_info', '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
+# /data/vendor/tinkerglass: tinkerglass' own old folder, which `remove` purges (lead decision 6a item 5).
+# /cache/upgrade_test: the folder of the two start-up files (tinkerglass writes `.tmp.<pid>` temps there, renames them
+# and makes the folder 0700), lead decision 13.12 in place of the two file names.
+# /mnt/media_rw/sdcard0/DCIM: videos recorded in analog mode get their timing fixed in place (lead decision 13.12).
+WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass', '/data/local/tmp',
+                       '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM')
+# v0.3.1's shared picture rows (tmpfs, gone at power-off)
+WRITES_ALLOWED_FILES = ('/tmp/odji_rows.shm',)
 WRITES_DENIED_DIRS = ('/system', '/dev/block')
 WRITES_DENIED_WORDS = ('bootloader', 'radio', 'reboot')
 _GOGGLES_PATH = re.compile(r'(/[A-Za-z0-9._-]+)+\Z')
@@ -297,8 +301,17 @@ def _under(path, root):
     return path == root or path.startswith(root + '/')
 
 
+def _bare(path):
+    """(path without its one trailing '/', True when it had one): the channel names a folder with a trailing '/'."""
+    if isinstance(path, str) and len(path) > 1 and path.endswith('/'):
+        return path[:-1], True
+    return path, False
+
+
 def write_allowed(path):
-    """True when goggles path `path` is inside the built-in allowlist and outside the deny list."""
+    """True when goggles path `path` is inside the built-in allowlist and outside the deny list. A path ending in '/'
+    is a folder: allowed only at or inside an allowed folder, never as a named file."""
+    path, folder = _bare(path)
     if not isinstance(path, str) or not _GOGGLES_PATH.match(path):
         return False
     if any(p in ('.', '..') for p in path.split('/')[1:]):
@@ -306,7 +319,7 @@ def write_allowed(path):
     low = path.lower()
     if any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS):
         return False
-    return path in WRITES_ALLOWED_FILES or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
+    return (not folder and path in WRITES_ALLOWED_FILES) or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
 
 
 def writes_ok(writes):
@@ -321,7 +334,8 @@ def wrote_as_declared(writes, wrote):
         return True
     if not isinstance(wrote, list) or not isinstance(writes, list):
         return False
-    return all(write_allowed(p) and any(_under(p, w) for w in writes if isinstance(w, str)) for p in wrote)
+    declared = [_bare(w)[0] for w in writes if isinstance(w, str)]
+    return all(write_allowed(p) and any(_under(_bare(p)[0], w) for w in declared) for p in wrote)
 
 
 def parse_adb_version(text):

@@ -105,3 +105,39 @@ def test_the_page_sweep_of_the_panel_spawns_nothing_before_a_check(tmp_path, mon
             except Exception:  # noqa: BLE001 - a refusal by exception is fine; only runs count
                 pass
     assert w.fp.calls == []
+
+
+# -- item 2: the writes allowlist against the real channel's lists -----------------------------------------------------
+# `writes` of the three versions in the real channel serial 1 (analog repo branch `channel`, 13.12)
+REAL_WRITES = {
+    'v0.5.1-alpha': ['/cache/upgrade_test/', '/data/local/tmp/', '/data/tinkerglass/', '/data/vendor/tinkerglass/',
+                     '/mnt/media_rw/sdcard0/DCIM/', '/vendor/tinkerglass/'],
+    'v0.4.2-alpha': ['/data/local/tmp/shramko-v04/'],
+    'v0.3.1-alpha': ['/data/local/tmp/', '/tmp/odji_rows.shm'],
+}
+
+
+@pytest.mark.parametrize('version', sorted(REAL_WRITES))
+def test_every_real_writes_list_is_inside_the_allowlist(version):
+    writes = REAL_WRITES[version]
+    assert ch.writes_ok(writes) is True, [w for w in writes if not ch.write_allowed(w)]
+    for w in writes:                                        # each one alone, too
+        assert ch.writes_ok([w]) is True, w
+
+
+def test_a_trailing_slash_names_a_folder_and_only_one():
+    assert ch.write_allowed('/cache/upgrade_test/') and ch.write_allowed('/mnt/media_rw/sdcard0/DCIM/')
+    for bad in ('/cache/upgrade_test//', '/cache/', '/mnt/media_rw/', '/tmp/', '/tmp/odji_rows.shm/', '//',
+                '/cache/upgrade_test/../', '/system/', '/data/local/tmp/radio/'):
+        assert ch.write_allowed(bad) is False, bad
+
+
+def test_a_run_inside_folders_declared_with_a_slash_is_as_declared():
+    writes = REAL_WRITES['v0.5.1-alpha']
+    assert ch.wrote_as_declared(writes, ['/cache/upgrade_test/upgrade_info', '/cache/upgrade_test/.tmp.123',
+                                         '/vendor/tinkerglass/current/bin/tgd', '/data/vendor/tinkerglass',
+                                         '/mnt/media_rw/sdcard0/DCIM/100MEDIA/DJI_0001.MP4', '/data/tinkerglass/'])
+    assert not ch.wrote_as_declared(writes, ['/tmp/odji_rows.shm'])           # allowed, but not this version's
+    assert not ch.wrote_as_declared(writes, ['/cache/upgrade_testX'])
+    assert not ch.wrote_as_declared(REAL_WRITES['v0.4.2-alpha'], ['/data/local/tmp/other'])
+    assert ch.wrote_as_declared(REAL_WRITES['v0.3.1-alpha'], ['/tmp/odji_rows.shm', '/data/local/tmp/x'])
