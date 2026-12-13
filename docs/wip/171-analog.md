@@ -65,6 +65,43 @@ edit `en.json`). This lane only reads `device_profiles.classify_usb`.
 - **#299 (drop):** `analog/pin.py` and the pin rule; its state names were read into spec A3.
 - Closing #301, #344, #299 with a link and thanks is the lead's step after merge (workers never comment).
 
+## Update 13.12 ~16:00 UTC from the analog lead (overrides the spec, the stage prompts and the lines above where they differ)
+
+Analog repo PR #137 (da572d1, 3cf0ef2), contract `docs/goggles-link-contract.md` there; v0.5.1 zip
+`f6c8ca798ee81735ad0dd08fa012eb1aabccc6b202790effac7c9177c3ece391`, 1728483 bytes (not published yet; channel after the
+owner's drone run). Read the contract file with `gh api repos/AndriiShramko/shramko-analog-fpv-link/contents/docs/goggles-link-contract.md?ref=da572d1`
+or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when your stage needs a field name.
+
+- **menu-cli/1 verbs are short, there is no long run and no `stop.request`.** `try` returns when the analog session is
+  up; stopping is the verb `end`. The runner runs one verb at a time and waits for its exit (with a timeout per verb and
+  a "still working" line after 10 min; never kill). Closing the window during a verb waits for it. The stop-by-file
+  design is dropped; the "never kill, never a second process while one runs" rule stays.
+- **New CLI options:** `--expect-device <serial>`, `--expect-incremental <build>`, `--label <A-Za-z0-9._->`
+  (ps1: `-ExpectDevice`, `-ExpectIncremental`, `-Label`). Wrong goggles: exit 3, `code: "wrong_device"`, before any
+  write. The panel always passes `--expect-incremental` (the firmware it read) and `--label` (its run id).
+- **New JSON fields after every verb that reached the goggles** (a read-back): `stock_now` (nothing of ours on the
+  goggles, DJI USB), `needs_power_cycle` (the state changes at the next power-on: the panel asks to switch the goggles
+  off and on and never says "as before" while it is true), `firmware` (e.g. 38460), `pinned_bundle`, `label`;
+  `tinkerglass_usb: {now, at_power_on}` (`now` read from `sys.usb.config`). New state `firmware_changed` (DJI updated
+  the firmware after Keep): the panel offers Remove, then Install.
+- **Signature rule:** a channel that has a non-withdrawn entry with `permanent` in `modes` is accepted only when signed
+  by `mainpc-2026-12`; the laptop key may publish Temporary entries and withdrawals only. Serial floor is per
+  `contract`. (Stage 2 or, if stage 2 is done, stage 3 adds this with tests: a laptop-signed channel with a permanent
+  entry is refused; with only temporary entries it is accepted.)
+- **Maintenance verbs** (status, end, remove, boot-off, usb-off) run through the recommended `menu-cli/1` entry for that
+  firmware; if there is none, through the cached package that installed. `remove_with` is gone.
+- **`analog_cli.py` stdlib imports** (for `hiddenimports`): argparse, collections, contextlib, ctypes, hashlib, io, json,
+  ntpath, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, uuid, zipfile. It imports
+  Goggles Link modules only inside functions and only from the program's own paths.
+- **01.00.1400:** recommended stays v0.4.2 with `oneclick/1`; the panel shows its version and notes with no Start (no
+  1400 goggles for a live run). A `menu-cli/1` package for 1400 comes after a tester run.
+- **Keep gate (power cut), lead decision revised:** the analog lead read tinkerglass f5042f0: each start-up file is
+  temp, fsync, rename, fsync of the folder (`tgc.c:89-103`), `/vendor` rw only during the write, and the start trigger is
+  armed only after a healthy start (`settle ... arm`, `install.c:567`), so a cut during install gives a normal DJI boot;
+  the analog side now `sync`s after the backup copy. Gate (b) becomes: the goggles-safety adversary (stage 7) confirms
+  this by reading the pinned bundle's source in the package zip. Keep shows "Do not switch the goggles off while
+  installing" during install.
+
 ## Stages (one kind of work each)
 
 1. **Verifier** (copy). `_ed25519.py` from #301 at da742bb. Done: RFC 8032 test vectors 1-3 pass; a flipped bit fails.
@@ -114,8 +151,8 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - **Power cut at the start-up file write** (A8 q5), lead decision 13.12: no deliberate power cut on the owner's goggles.
   Keep ships when (a) the analog package writes the start-up files by temp file, fsync, rename on the same filesystem,
   with the backup and its manifest fsynced first (read in `analog_cli.py`/`analog_menu` of the exact sha256 in the
-  channel), (b) the analog repo has a fault-injection test that stops the write after each step and shows that the
-  goggles' files are either the old or the new set, never a mix, and (c) the Permanent checks above pass on our goggles.
+  channel), (b) the goggles-safety adversary confirms the atomic write and the arm-after-healthy-start in the pinned bundle's
+  source (see the Update 13.12 section), and (c) the Permanent checks above pass on our goggles.
   Any of (a)-(c) missing: 1.7.1 ships with an empty permanent allowlist (Try only) and Keep says "coming soon".
   Why: the analog project already ships Permanent to people outside our program; the panel adds no new write, it runs
   the same verb, so the lever is the package's write method, proven by its code and test, not a bricked unit.
