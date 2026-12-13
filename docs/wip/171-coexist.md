@@ -334,8 +334,21 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   touched files (exit 0): 3082 passed, 24 skipped" (0 xfailed: both adversary xfails pass); flagged only OUTSIDE and
   detect:388 (explained in C2b); skip count = C2b's. Not live-verified (G8: charger boot refusal on G-e3t, P1_win in the
   window, E1 path).
+- [x] Second review round on `5a8a786` (read-only): SHIP. Major (charger boot) fixed: the boot mode is read in
+  `coexist_gate` before `take_guard` in deploy (dg3:1359 < 1365) and --uninstall (2425 < 2428), B11 with or without
+  tinkerglass, stop hook sends nothing. NEG against `0c826b0`: NEG OK (11 failed, 2 passed). stage_check over
+  `5bbcfd0` (bridge release-168): "pytest on the touched files (exit 0): 3082 passed, 24 skipped"; flags OUTSIDE and
+  detect:388 (C2b). 15 of the 24 skip reasons checked: Linux only; 9 not printed. Minors for the lead: (1) unread boot
+  mode passes with no log line, so a normal-boot G8 log cannot show the guard works (log the value read); (2) tgd also
+  skips aging modes (boot.c:106-112, `/data/dji/amt/state`), the gate does not; (3) `restore_stock_ui` still sends
+  `start dji_glasses` on a charger boot outside the gate (mac `--stop-receiver`; stop_once after a gate RuntimeError
+  with an earlier run's `selinux_wrote`). G-e3t may resume on the train with this commit; not live-verified.
 
 ## Cost notes
+
+- Second review of `5a8a786`: about 20 turns; most wall time went to stage_check (14 min) plus one restart, because
+  this worktree has no `_upstream/goggles-bridge` and the lane does not name the bridge path; a lane line "bridge =
+  C:/dev/ggl-wt/release-168/_upstream/goggles-bridge" would have saved the 3-turn restart.
 
 - Final fix stage: about 25 turns; most went to text collisions (a neutral text that still contained the word the test
   bans, an existing assert that pinned the old wording) and to the long stage_check; a lane list of the asserts that
