@@ -240,7 +240,39 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   - Not verified (no frozen build in a worker): the hidden mode in the windowed exe (std handles fall back to run.log),
     CREATE_BREAKAWAY_FROM_JOB there (fallback without it on ERROR_ACCESS_DENIED is tested), PYINSTALLER_RESET_ENVIRONMENT
     (needs PyInstaller >= 6.9 to unpack the child on its own), the real v0.5.1 CLI under the hidden mode.
-- [ ] 5. Read path, slot and lock, state machine
+- [x] 5. Read path, slot and lock, state machine (gui/analog.py `AnalogApi`, `choose_row`, `UsbSlot`/`SLOT`;
+  tests/test_analog_read.py 70 pass (3 runs), test_analog_runner + test_analog_package 107 pass; fixture
+  tests/fixtures/analog/a2_rows.json (33 A2 cases, stage 6 drives the DOM from it); NEG OK vs b5b3a90 (module absent,
+  collection error) and vs 14564c1 on gui/analog_runner.py (the journal-reader test fails with PermissionError)).
+  Notes for the lead and stage 6:
+  - API: `AnalogApi(runner=, packages=, channel=<() -> ChannelView>, usb_nodes=, guard=, assistant=, adb_path=,
+    adb_factory=, adb_version=, reach=, session_busy=, pid_alive=, cli_adb=, slot=, emit=)`; it sets the runner's
+    `adb_devices` and `on_event`. Calls: `open()` (USB list + channel, no adb), `check()`, `start(version, consent)`,
+    `install(consent)` (install, then usb-off as step 2 of 2), `remove()`, `boot(on, consent)`, `usb_off()`,
+    `clean_up()` (our leftovers only), `retry_restore()`, `stop()`, `closing(timeout)`, `status()`,
+    `pc_screen_gate()`, `report_context()`. Every answer carries `state`, `still_working`, `step`, `last_code`, `row`
+    = `choose_row(facts())` {row, primary, actions, banner, try_only, params}; refusals are `{ok: false, code}`
+    (busy, consent, not_checked, foreign, not_startable, changed, dji_assistant, pc_screen, lock_held, run_live,
+    usb_<kind>, write_verb, status:<code>, package:<why>). Emits event `analog` with the snapshot on every state change.
+  - Persisted in `<runner base>/panel-state.json`: not_restored + restore_verb, unfinished (install/remove), try_up
+    (cleared when a check's `status` shows no Try), last verb (the "removed, not yet off" row).
+  - Wiring for stage 6: `session_busy` = the PC screen Session's `busy`; `reach` default = the launcher's
+    `reach_service_mode(adb)` (lazy import); the production factories (`winpnp.usb_nodes`,
+    `tinkerglass_guard.present`, `winpnp.dji_assistant_processes`, `deploy_goggles3.find_adb/Adb`, `adb version`) are
+    defaults in gui/analog.py and never ran in a test.
+  - Request to the lead (files outside this lane): (1) `gui/stream.py` `Session.run_session` must refuse while
+    `analog.pc_screen_gate()` is not None ("The analog panel is using the goggles" / after a Try: "check first", A8
+    q7), under its own lock; the panel already asks `session_busy` when it takes `SLOT`. (2) The launcher's
+    `reach_service_mode` closes DJI Assistant 2 on a busy DUML claim (~line 1579); the panel checks DJI Assistant 2
+    right before `reach()`, but one started in between would be closed: add a `close_assistant=False` parameter (or
+    the adversary accepts the window).
+  - Stage-4 fix found here: on Windows the panel's status poll reading `journal.json` made the runner's rename fail
+    (WinError 5) and the run ended as failed; `analog_runner._write_atomic` now retries the rename for up to 1 s and
+    the panel reads the journal only while its own runner is idle.
+  - Not done in stage 5 (spec items without a stage-5 test): Cancel during a download (A3), the Update flow (A2 Keep
+    "Update": remove, power cycle, install), the `needs_channel` band/channel picker arguments. The Stop of an up Try
+    session (`end` after `try` exited) goes straight to the runner (no identity re-read; the runner still requires the
+    serial in `adb devices`). An unparseable lock file counts as held.
 - [ ] 6. Panel, i18n, jsapi, community doors removed, spec hiddenimports
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
@@ -261,4 +293,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 4: most turns went into reconciling the stage line (`stop.request`) with the update (short verbs, `end`)
   and the contract's state names (read via gh); the lane file listing the contract's `state` values and the lock
   default would have saved that call. A fake Popen that writes the done marker keeps 46 of the 50 tests at ~0 s.
+- 13.12 stage 5: most turns went into reading the shapes of four existing APIs (winpnp nodes, Adb, ChannelView offers,
+  Runner) and one Windows race (journal reader vs rename) that only showed under pytest's status polling; a short API
+  card per stage module in the lane file (signatures + return shapes) would have saved three reads. 70 tests ~5 s.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.
