@@ -623,7 +623,9 @@ Lead decisions after wave 2b (13.12 evening; read first):
   the 7f tests as the adversary wrote them: 11 pass. NEG OK vs 12bbaeb (analog.py, stream.py, launcher): 6 failed (4
   new + 2 7f, by assertion), 5 passed. ruff clean. stage_check --run: 53 files, 954 passed, 11 skipped, pytest exit
   0, STAGE FLAGGED only for outside-lane files (gui/stream.py: gate text, as lead item 1 allows; 7 locales,
-  test_analog_package.py, two .js fakes: as 6c-1/6c-2) and the 32 old-door asserts explained in 6c-1. stage_check does not print skip reasons: read in a second run (next line).
+  test_analog_package.py, two .js fakes: as 6c-1/6c-2) and the 32 old-door asserts explained in 6c-1. stage_check does not print skip reasons (it sets no SHRAMKO_GOGGLES_BRIDGE): a second run of the
+  52 test files its list names, with SHRAMKO_GOGGLES_BRIDGE set and -rs: 916 passed, 0 skipped. Not matched: which
+  files gave stage_check's other 38 passes and 11 skips (its full list is not printed).
   Not verified (no goggles): the power-cycle and Keep gates live (G8 line above); the 7 new locale texts by a native
   speaker (lead decides).
 - [ ] 8. G8 Temporary on 01.00.1600
