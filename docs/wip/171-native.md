@@ -32,7 +32,7 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
 - [x] 0. Threads and diffs read (all nine), security scan: regex over every added line (exec, network, obfuscation, hidden Unicode 0, skips, agent text), no forbidden file touched (`.github`, `.claude`, conftest, pins, packaging, scripts: 0); every code and test hunk read; README prose of #314, #315 read by the regex and skimmed
 - [x] 1. #343 merged (fa897c8): `tests/test_native_sender_win.py` 25 passed. Test-only; `late-dropped 0` kept, its clock made lenient (`FRESH_PERIODS` 1000) and a count assertion added (helper wrote <= received + 3). jonkers71 found the assertion in #322 (recovered traceback, 13.12)
 - [x] 2. #310 merged (b03a3ab, clean): `tests/test_native*.py` (8 files), `test_step_policy.py`, `test_nvenc_refs0.py`, `test_stream_guard.py`: 227 passed, 16 skipped (built helper or ffmpeg with libx264; see the run with SHRAMKO_FFMPEG below)
-- [ ] 3. #311 merged
+- [x] 3. #311 merged (55f0d33 on b03a3ab, clean): native + sender tests (8 native files, step_policy, nvenc_refs0, stream_guard, sender_options, au_framing, latency_stats) 276 passed, 10 skipped (all: built helper). From here PATH carries the Shutter Encoder ffmpeg, so the libx264 tests run
 - [ ] 4. #312 merged
 - [ ] 5. #313 merged
 - [ ] 6. #314 merged
