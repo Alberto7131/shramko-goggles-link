@@ -96,6 +96,21 @@ def test_every_row_banner_state_and_code_has_its_english():
         assert k not in EN, k                                   # 6b-1 item 4: no channel picker
 
 
+def test_the_backup_folder_gets_its_own_line_in_the_writes_list():
+    # lead decisions after wave 2b: analog v0.5.2 keeps its backup in /data/local/shramko-analog; the panel's list of
+    # places it may write says what that folder is, in words without paths (other locales: stage 6c-2)
+    text = EN.get('analog.writes.backup', '')
+    assert 'Remove' in text and not BANNED.search(text)
+    m = re.search(r"const notes = (.*?);\n\s*anaFill\(ul, writes\.concat\(notes\)\);", SRC, re.S)
+    assert m, 'writes list notes not found'
+    assert "ggl.t('analog.writes.dcim')" in m.group(1) and "ggl.t('analog.writes.backup')" in m.group(1)
+    rx = re.search(r"/\^(\\/data\\/local\\/shramko-analog\(\\/\|\$\))/\.test\(w\)", m.group(1))
+    assert rx, 'backup folder test not found'
+    py = re.compile('^' + rx.group(1).replace('\\/', '/'))
+    assert py.search('/data/local/shramko-analog/') and py.search('/data/local/shramko-analog')
+    assert not py.search('/data/local/shramko-analog-x/') and not py.search('/data/local/tmp/')
+
+
 def test_the_built_in_english_has_no_banned_words_and_says_the_two_rules():
     texts = {k: v for k, v in EN.items() if k.startswith('analog.')}
     assert len(texts) > 150

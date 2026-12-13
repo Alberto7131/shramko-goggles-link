@@ -105,7 +105,8 @@ def test_32055_oneclick_is_listed_without_any_card():
 
 def test_builtin_lists_are_the_spec_lists():
     assert ch.WRITES_ALLOWED_DIRS == ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass',
-                                      '/data/local/tmp', '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM')
+                                      '/data/local/tmp', '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM',
+                                      '/data/local/shramko-analog')
     assert ch.WRITES_ALLOWED_FILES == ('/tmp/odji_rows.shm',)       # lead decisions 6a item 5 and 13.12 (6b-1)
     for bad in ('/system', '/system/bin/sh', '/dev/block/by-name/boot', '/vendor/tinkerglassX', '/vendor',
                 '/cache', '/cache/upgrade_testX', 'vendor/tinkerglass', '/data//tinkerglass', '/vendor/tinkerglass//',
@@ -116,6 +117,19 @@ def test_builtin_lists_are_the_spec_lists():
                  '/cache/upgrade_test/upgrade_info', '/cache/upgrade_test', '/cache/upgrade_test/', '/vendor/tinkerglass/',
                  '/mnt/media_rw/sdcard0/DCIM/100MEDIA/a.mp4', '/tmp/odji_rows.shm'):
         assert ch.write_allowed(good) is True, good
+
+
+def test_analog_backup_folder_is_allowed_and_only_that_folder():
+    # analog v0.5.2 keeps its backup in /data/local/shramko-analog (lead decisions after wave 2b): that folder and
+    # what is under it, never a sibling that only starts with the same name, never /data/local itself
+    for good in ('/data/local/shramko-analog', '/data/local/shramko-analog/', '/data/local/shramko-analog/backup.tar'):
+        assert ch.write_allowed(good) is True, good
+    for bad in ('/data/local/shramko-analog-x', '/data/local/shramko-analogx', '/data/local/shramko-analog-x/a',
+                '/data/local', '/data/local/', '/data/local/shramko', '/data/local/shramko-analog/../tmp2',
+                '/data/local/shramko-analog/radio'):
+        assert ch.write_allowed(bad) is False, bad
+    assert ch.writes_ok(['/vendor/tinkerglass/', '/data/local/shramko-analog/']) is True
+    assert ch.writes_ok(['/data/local/shramko-analog-x/']) is False
 
 
 def test_run_reporting_a_write_outside_writes_is_not_as_declared():

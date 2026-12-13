@@ -513,6 +513,15 @@ Lead decisions after wave 2b (13.12 evening; read first):
     tests/test_analog_keep_per_goggles.py 6 pass (two-goggles probe, same-goggles clear, restart, no-panel gate via
     stream._analog_gate, old flag/broken facts, restored remove of A keeps B); NEG OK vs 595db4e (6 failed: probe,
     restart, no-panel by assertion `None == 'keep'`). stage_check: 11 files, 234 passed, STAGE OK.
+  - [x] point 2, `/data/local/shramko-analog` in `WRITES_ALLOWED_DIRS` (gui/analog_channel.py); panel line
+    `analog.writes.backup` (en.json only, other locales 6c-2; sync_shell_i18n run), shown in the writes list when a
+    write is that folder or under it (shell.html). Tests: test_analog_package.py `test_builtin_lists_are_the_spec_lists`
+    exact tuple extended by the new folder (same exact-equality assert, not weaker), new
+    `test_analog_backup_folder_is_allowed_and_only_that_folder` (`/data/local/shramko-analog-x`, `...analogx`,
+    `/data/local` refused); test_analog_panel.py new `test_the_backup_folder_gets_its_own_line_in_the_writes_list`.
+    NEG OK vs 94f11f2 (3 failed by assertion). stage_check: 12 files, 293 passed; FLAGGED only "outside the lane:
+    tests/test_analog_package.py": the lane's own stage-3 test file, missing from "Files this lane owns". Request to
+    the lead: list `tests/test_analog_package.py`, `tests/test_analog_read.py`, `tests/test_analog_wiring.py` there.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
