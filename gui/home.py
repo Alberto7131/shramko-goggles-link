@@ -24,7 +24,12 @@ NOT_READY = 'This part of the window comes in the next step.'
 DEVICE_EVERY_S = 2.0          # task limit: the PnP listing at most every 2 s, and only while no session runs
 IDLE_STATES = ('idle', 'nogoggles', 'ready')   # an 'ended' / 'error' result stays on Home until the next Start
 RESULT_STATES = ('ended', 'error')            # R1: listed too (DeviceWatch.seen), but no status replaces the result
-NOGOGGLES_TEXT = 'Connect the DJI Goggles 3 to this PC with a USB cable and switch them on.'
+NOGOGGLES_TEMPLATE = ('Connect your DJI goggles to this PC with a USB cable and switch them on. '
+                      'Works with {supported}; {experimental} is experimental.')
+import shramko_goggles_link  # noqa: E402,F401 - puts orchestrator/ on sys.path
+import device_profiles  # noqa: E402,I001
+NOGOGGLES_TEXT = device_profiles.supported_sentence(NOGOGGLES_TEMPLATE)   # English, models from PROFILES
+N3_TEXT = '{name} found. This program cannot show a picture on it yet. Nothing was sent to it.'
 READY_TEXT = '%s connected.'
 TWO_TEXT = 'Two or more goggles are connected: choose one on the Goggles screen.'
 # U5 (lead 26, G8 B: the Integra showed as "e3t connected." and Start failed with the console's refusal): a device the
@@ -45,6 +50,14 @@ from gui.texts import BEFORE_START_G3  # noqa: E402
 STEP_KEYS = ('step', 'step_id', 'step_n', 'steps_total', 'since', 'device', 'path')
 
 
+def nogoggles_text():
+    """The first-screen line with nothing on USB: models named from PROFILES, in the window's language."""
+    import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+    import device_profiles
+    return device_profiles.supported_sentence(i18n.tr('py.home.nogoggles', NOGOGGLES_TEMPLATE),
+                                               i18n.tr('py.home.joiner', ' and '))
+
+
 def goggles_on_usb(bus_name=None):
     """(state, text, device) from the PnP listing the launcher itself uses before service mode (winpnp.list_goggles:
     SetupAPI enumeration, read-only; no adb, no USB write). Raises where there is no listing (not Windows).
@@ -58,11 +71,16 @@ def goggles_on_usb(bus_name=None):
     except device_profiles.TwoGoggles:
         return 'ready', i18n.tr('py.home.two', TWO_TEXT), None
     if not nodes:
-        return 'nogoggles', i18n.tr('py.home.nogoggles', NOGOGGLES_TEXT), None
+        return 'nogoggles', nogoggles_text(), None
     bus = winpnp.goggles_name(nodes)
     layout = {n['mi']: winpnp.iface_tag(n) for n in nodes if n.get('mi') is not None}
     code, verdict = device_profiles.classify_usb(bus, layout) if (bus or layout) else (None, 'unknown')
-    if device_profiles.dispatch(code, verdict, experimental=True) == 'bridge':
+    route = device_profiles.dispatch(code, verdict, experimental=True)
+    if route == 'refused' and code in device_profiles.PROFILES and device_profiles.PROFILES[code].support == 'no':
+        # a known model this program cannot use (N3): no Start, no steps, nothing is sent to it
+        # 4th item 'found': a device is on USB (Home hides "Looking for them...", DeviceWatch keeps the Goggles 2 marks)
+        return 'nogoggles', i18n.tr('py.home.n3', N3_TEXT, name=device_profiles.PROFILES[code].name), None, 'found'
+    if route == 'bridge':
         from gui.goggles import bridge_risk
         # review 28 M1: the full USB name (with the serial) names THIS device for the Goggles 2 marks (with_marks)
         full = next((n.get('bus_name') for n in nodes if n.get('mi') is None and n.get('bus_name')), '') or ''
@@ -79,7 +97,9 @@ def listing_payload(result):
     Integra (Home shows BRIDGE_HINT and the Goggles button)."""
     state, text, device, *path = result
     payload = {'state': state, 'kind': None, 'text': text, 'device': device}
-    if path and path[0]:
+    if path and path[0] == 'found':
+        payload['found'] = True
+    elif path and path[0]:
         payload['path'] = path[0]
         if len(path) > 1 and isinstance(path[1], dict):
             payload.update(path[1])   # S1: 'risk' (Goggles 2: the Goggles screen's box), 'before' (Integra)
@@ -127,7 +147,7 @@ class DeviceWatch:
         except Exception:  # noqa: BLE001 - no listing here: Home keeps its state
             return None
         self.seen = payload
-        if payload.get('state') == 'nogoggles':
+        if payload.get('state') == 'nogoggles' and not payload.get('found'):
             from gui.goggles import marks_for
             marks_for(self.bus).keep(())   # review 28 m4: nothing on USB, so no device keeps a Goggles 2 mark
         if result:

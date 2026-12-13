@@ -1130,24 +1130,52 @@ class AbsentWait:
             log_only('wait hint failed: %r' % e)
 
 
-def refuse_service_mode(info):
-    """Fatal unless the device that answered is one service mode is allowed on (device-safety rule 2)."""
+# U5 (lead 26): the experimental path needs this screen on the goggles; said with the refusal, not only after a start.
+VIRTUAL_FLIGHT_LINE = 'Before that, on the goggles open More > DJI Virtual Flight and keep that screen.'
+
+
+def bridge_run_of(argv):
+    """True when this run goes the Goggles 2 / Integra bridge path first. `argv` is the list main() received: the
+    program window passes its options there (gui/stream.py), never in sys.argv, so sys.argv is not read here."""
+    return BRIDGE_FLAG in argv and os.name == 'nt' and '--scan-report' not in argv and '--uninstall' not in argv
+
+
+def bridge_way_lines(bridge_run=False):
+    """The shared tail of both bridge refusals: the experimental path, its risk, the Virtual Flight screen."""
+    import device_profiles
+    if bridge_run:      # the run already carries the flag: pressing the button again changes nothing
+        # review 3 m1: no cause stated as fact (after a hand-over Windows did list the layout)
+        return ('  The goggles did not show up as Goggles 2 / Integra on USB this time:\n'
+                '  unplug them, plug them in again and start again.\n'
+                f'  {VIRTUAL_FLIGHT_LINE}')
+    return ('  For Goggles 2 and Goggles Integra there is an experimental path (no service mode, at your own risk;\n'
+            '  it reads the model first and goes on only with a Goggles 2 / Integra): in the program window the\n'
+            f'  "Start Goggles 2 / Integra" button on the Goggles screen; in the console, run again with '
+            f'{device_profiles.BRIDGE_FLAG}.\n'
+            f'  {VIRTUAL_FLIGHT_LINE}')
+
+
+def refuse_service_mode(info, bridge_run=False):
+    """Fatal unless the device that answered is one service mode is allowed on (device-safety rule 2).
+    `bridge_run`: bridge_run_of() of the argv main() received (review 3 M1: the window's flag is in its options)."""
     import device_profiles
     if not (info.get('refused') or info.get('handshake_ok')):
         return                  # silent: nothing identified yet, nothing was sent beyond identification
     prof = device_profiles.lookup(info.get('device_id'))
+    if prof.code in device_profiles.bridge_codes() and (info.get('refused') or not prof.service_mode_allowed):
+        # 1.7.1: Goggles 2 / Integra are not "unsupported": service mode is never used on them, the way in is the bridge path
+        raise Fatal(f'{prof.name} found on USB. This program did not use service mode on it and changed nothing on the device.\n'
+                    f'{bridge_way_lines(bridge_run)}\n'
+                    f'  Progress: {device_profiles.ROADMAP}')     # review 3 m2: the path is said once, above
     if info.get('refused') or not prof.service_mode_allowed:
         raise Fatal(f'{prof.name} found on USB. It is not supported yet, so this program left it as it is:\n'
                     f'  no service mode, nothing changed on the device. {device_profiles.SUPPORTED_TEXT}\n'
                     f'  {prof.why}')
 
 
-# U5 (lead 26): the experimental path needs this screen on the goggles; said with the refusal, not only after a start.
-VIRTUAL_FLIGHT_LINE = 'Before that, on the goggles open More > DJI Virtual Flight and keep that screen.'
-
-
-def not_goggles3_text(bus_name, code):
-    """The refusal for a DJI device known from PnP data as another model (nothing sent, no driver change)."""
+def not_goggles3_text(bus_name, code, bridge_run=False):
+    """The refusal for a DJI device known from PnP data as another model (nothing sent, no driver change).
+    `bridge_run`: bridge_run_of() of the argv main() received, as for refuse_service_mode."""
     import device_profiles
     prof = device_profiles.lookup(code)
     name = prof.name if code else 'The DJI device %s' % (bus_name or '2CA3:0020')
@@ -1161,11 +1189,7 @@ def not_goggles3_text(bus_name, code):
         return (f'{name} found on USB: {how}.\n'
                 '  The normal path of this program is for DJI Goggles 3 only, so it leaves these goggles as they are.\n'
                 '  Nothing was sent to them and their USB driver was not changed.\n'
-                '  For Goggles 2 and Goggles Integra there is an experimental path (no service mode, at your own risk;\n'
-                '  it reads the model first and goes on only with a Goggles 2 / Integra): in the program window the\n'
-                f'  "Start Goggles 2 / Integra" button on the Goggles screen; in the console, run again with '
-                f'{device_profiles.BRIDGE_FLAG}.\n'
-                f'  {VIRTUAL_FLIGHT_LINE}\n'
+                f'{bridge_way_lines(bridge_run)}\n'
                 '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).')
     return (f'{name} found on USB. It is not a DJI Goggles 3, so this program leaves it as it is.\n'
             f'  {device_profiles.SUPPORTED_TEXT} Nothing was sent to it and its USB driver was not changed.\n'
@@ -1384,7 +1408,7 @@ def bridge_path(argv):
     if path != 'bridge':
         if dev['code']:
             remember_device(device_profiles.lookup(dev['code']).name)       # contract 6, hook 2
-        raise Fatal(not_goggles3_text(dev['bus_name'], dev['code']))
+        raise Fatal(not_goggles3_text(dev['bus_name'], dev['code'], bridge_run_of(argv)))
     try:
         procs = winpnp.dji_assistant_processes()       # read only: never closed or ended on this path (D6)
     except Exception as e:  # noqa: BLE001
@@ -1435,8 +1459,9 @@ def hand_over_driver_text(nodes):
                '  Unplug the USB cable, plug it in again and run this program again.')
 
 
-def reach_service_mode(adb, first=True, close_assistant=True):
+def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
     """Bring the goggles into service (ADB) mode whatever state the PC and goggles are in.
+    `bridge_run`: bridge_run_of() of the argv main() received; only the refusal texts read it.
 
     `close_assistant=False` (the Analog FPV panel): DJI Assistant 2 on a busy claim is never closed; Fatal instead.
     The adb server is never restarted while an analog step runs (its journal, 1.7.1 A0).
@@ -1538,10 +1563,10 @@ def reach_service_mode(adb, first=True, close_assistant=True):
         except goggles_usb.NotGoggles3 as e:
             if e.code:
                 remember_device(device_profiles.lookup(e.code).name)    # contract 6, hook 2
-            raise Fatal(logged_refusal(not_goggles3_text(e.bus_name, e.code))) from None
+            raise Fatal(logged_refusal(not_goggles3_text(e.bus_name, e.code, bridge_run))) from None
         except goggles_usb.NoDriver as e:
             if e.verdict not in ('zv902', 'unknown', hand_over.VERDICT):     # never a driver change on another model
-                raise Fatal(logged_refusal(not_goggles3_text(winpnp.goggles_name(nodes), None))) from None
+                raise Fatal(logged_refusal(not_goggles3_text(winpnp.goggles_name(nodes), None, bridge_run))) from None
             # Right after plugging in, Windows is still attaching the interfaces and installing its
             # own drivers (on a PC that sees the goggles for the first time this takes a while).
             # Acting on a half-built device list would ask for a driver setup nobody needs.
@@ -1598,7 +1623,7 @@ def reach_service_mode(adb, first=True, close_assistant=True):
                             'and run this program again.')
             time.sleep(2.0)
             continue
-        refuse_service_mode(info)
+        refuse_service_mode(info, bridge_run)
         if not info.get('handshake_ok'):
             # On USB but silent. Seen live: goggles that are switched off while the cable is in sit in
             # a charging mode that still shows all the USB interfaces - and answers nothing.
@@ -1884,7 +1909,7 @@ def main(argv=None, hooks=None):
         monitor_option(argv, options, parsed)   # an unknown --monitor stops here, before the goggles
         return parsed, play360_option(parsed)   # no file / not a 360 video stops here, before the goggles
 
-    bridge_run = BRIDGE_FLAG in argv and os.name == 'nt' and '--scan-report' not in argv and '--uninstall' not in argv
+    bridge_run = bridge_run_of(argv)
     checked = play360_info = None
     if not bridge_run:
         checked, play360_info = sender_checks()
@@ -2242,11 +2267,14 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     watch_screen(args, seen)
     buttons = BUTTONS_FLAG in argv       # without it: bridge without -b, Back never ends the program (as 1.3.0)
     dlog = stamped(log_only)             # I1: a stamp before each setup step
+    # review 3 M1: the flag of main()'s argv (the window passes it in its options, not in sys.argv) reaches the
+    # refusal texts; a run without it calls reach_service_mode exactly as before
+    bridge_kw = {'bridge_run': True} if bridge_run_of(argv) else {}
     while True:
         park()                           # review 21 m1: no new round after dead-man fired (only --web360 sets it)
         rounds += 1
         set_phase('setup')               # d1.3: R previews the log; a key never marks during setup
-        reach_service_mode(adb, first=(rounds == 1))
+        reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
         if dropped >= LINK_DROP_MAX:     # I1: ADB is up again here, so main()'s stop_once reaches the goggles
             log_only('short connections in a row: %d; no new install' % dropped)
             raise Fatal(LINK_DROP_TEXT % dropped)

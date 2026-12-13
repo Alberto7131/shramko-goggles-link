@@ -52,7 +52,7 @@ def test_goggles3_and_n3_are_unchanged(monkeypatch):
     name = device_profiles.lookup('zv902').name
     assert home.goggles_on_usb() == ('ready', home.READY_TEXT % name, name)
     monkeypatch.setattr(winpnp, 'list_goggles', lambda: [{'mi': None, 'bus_name': 'GogglesN3-FAKE01'}] + INTEGRA[1:])
-    assert len(home.goggles_on_usb()) == 3                                      # N3: refused path, not the bridge
+    assert home.goggles_on_usb()[3:] == ('found',)                                      # N3: refused path, not the bridge
 
 
 def test_device_watch_carries_the_bridge_path():
