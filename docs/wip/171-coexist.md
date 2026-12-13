@@ -51,7 +51,34 @@ nothing built or run.
   - [ ] C1f: sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
     freed after `stop_once`), `_analog_run_live()` on `LOCK.other_live()`, `gui/analog_runner.default_lock_path()` ->
     `tg_coexist.lock_path()`, refusal codes to texts in sgl and `gui/stream.py`. C1 tests 5 (sgl part), 11.
-- [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7).
+- [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7). NEG ref for C2: `a9b924b`.
+  - [x] C2a (module part): `tg_coexist.py` `tg_stop_cmd(st)` (rule S text: `S_BEGIN`; marker for this boot_id ->
+    `REFUSED_B4`; same `tgd=`/`ui=`/`mode=boot`, tgd cmdline, UI maps /vendor/tinkerglass, boot_id, /proc/locks readable
+    else B3; T5c -> B1 (viewing) or B1_on; T5d mode != 0 -> B1_o4; `healthy=1` else B2; marker (`boot_id` + session
+    line) written before `( ulimit -c 0; .../tgd stop )`; `S_END rc=`), `handover(adb, st, log, ask, session,
+    on_pause)` (P1 via `ask`, None -> B5, declined -> `P1_no`; `session['tg_paused']`/`on_pause` = DONE_TG_PAUSED: set
+    before S, cleared only when proven no stop was sent; no `S_BEGIN` -> RuntimeError, round lost, flag kept; timeout,
+    no `S_END` or rc != 0 -> TG_STATE re-read: our marker + live -> B4, our marker + ended -> go on, no marker + live ->
+    RuntimeError, no marker + ended -> B3), `UI_AFTER` + `after_stop(adb, log, clock, session)` (UI of neither tree
+    >= 20 s old, 60 s bound -> B9; rule P `p_sdrs=running` within 10 s else `session['radio_not_back']`),
+    `end_lines(session)` (E1 if `tg_paused`, else E2 if `tg_installed` and `selinux_wrote`; R1 if `radio_not_back`),
+    `TG_RETURN_SESSION = False`, texts P1, P1_no, B5, B9, E1, R1 (REFUSALS += B5, B9, P1_no).
+    Tests `tests/test_tg_coexist_handover.py` (36 passed; rule S runs in Git's sh on a stand-in /data/tinkerglass,
+    /proc and marker, `tgd`/`pidof` as shell functions; NEG OK against `a9b924b`). Commit: see git log
+    (`tg_coexist: handover`). Choices (plan left open, safer
+    side): declined P1 is refusal `P1_no` (new text, "Nothing was changed"); the shell itself refuses B4 on our marker
+    (a stale C can never stop twice); a marker write that fails = `REFUSED_B3`, no stop; the shell checks tgd by its
+    cmdline only (not `session.lock`).
+  - [ ] C2b (dg3, sgl, gui wiring; needs C1b part 2 first, the gate is not in `deploy` yet): `DONE_TG_PAUSED` and
+    `coexist_gate` on `C` -> `handover` (instead of B0) with `ask` from the caller, then `after_stop` before
+    `take_guard`/`inject.sh`, and rule S before any `remount`; `deploy` unwind (`_STEP_DONE` reset moves before the
+    handover, own try/finally, `_done(DONE_TG_PAUSED)` mirrored from `on_pause`); `stopped_before_selinux_line` and the
+    H8 text: E1 with DONE_TG_PAUSED, never "nothing was changed"; owner tinkerglass on later rounds (C1c). `sgl`:
+    `--pause-analog` (else `ask=None` -> B5), `stream_rounds` later rounds through the marker rule (B4/B7b terminal,
+    no further DUML send), `end_lines(SESSION)` printed on every exit, Ctrl+C included. `gui/stream.py`: P1 dialog after
+    the reads as `ask`, the end lines. C2 tests still owed at that level: (3) `inject.sh` only after `after_stop`, (6)
+    second round same/other `boot_id`, own lock line, our watchdog, Fatal with no further DUML send, (7) Ctrl+C after
+    DONE_TG_PAUSED -> E1, (8) exit after C -> E1.
 - [ ] G8 coexist checklist (lead, goggles lock; design section 5).
 - [x] Goggles-safety adversary round 2 on rev 3 (at `31362b9`, read-only): HOLD, 2 major (lock L scope and timing;
   later rounds: lock re-entry, B8 on our own watchdog, terminal refusals, no second `tgd stop`), 6 minor; rev 4 due.
@@ -62,6 +89,10 @@ nothing built or run.
   tests updated. Commit `7c3ff4b`.
 
 ## Cost notes
+
+- C2a (module part): few turns (about 15); the design's exact rules plus the C1 test helpers (`base`, `posix_sh`)
+  made the module and its shell tests a single write. What would make C2b cheaper: finish C1b part 2 first (the
+  custom fakes), since every `deploy` change otherwise costs a 5-minute run of 154 files.
 
 - C1a-C1b part 1: most turns went to the broad test run (154 files, 5 min) showing that ~10 custom fakes answer ''
   to any new goggles read, plus the repo bans (`tr < /proc`, spec hiddenimports); a lane note listing the custom

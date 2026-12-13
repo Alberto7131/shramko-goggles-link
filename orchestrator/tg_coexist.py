@@ -4,7 +4,8 @@
 Design: docs/wip/train-plan/171-analog-coexist.md (sections 2 and 3, Code plan stage C1). Stage C1 ships refusals
 only: every state with tinkerglass present is a refusal with zero writes (`TgRefused`), except `today_e` (no live
 session, SELinux enforcing: today's path under rule E) and `owner_tg` (our own marker for this power-on). The
-handover through `tgd stop` (state `C`) is stage C2; here `C` is refused with text B0.
+handover through `tgd stop` (state `C`) is stage C2 (`tg_stop_cmd`, `handover`, `after_stop`, `end_lines` at the
+end of this file); until `deploy` calls them, `C` is refused with text B0.
 
 Everything here that touches the goggles is a read: `cat`, `ls`, `stat`, `getprop`, `pidof`, /proc, `sha256sum`
 (TG_STATE), and `tgd status` once per run and only beside a live session (rule R). `VENDOR_RW` is the one command
@@ -18,6 +19,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 TG_ROOT = '/vendor/tinkerglass'
@@ -104,8 +106,20 @@ TEXTS = {
                  'nothing to it.'),
     'LOG_MARKER': ('SELinux was already permissive: permissive since this program paused Analog FPV earlier in this '
                    'power-on. This run writes nothing to it.'),
+    # stage C2: the handover through `tgd stop` (P1, E1 and R1 are "by code" until G8 steps 8-9 pass)
+    'P1': ("These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' menu until "
+           'you switch the goggles off and on. Continue?'),
+    'P1_no': 'Analog FPV was left running, so the PC screen did not start. ' + SAME,
+    'B5': 'These goggles have Analog FPV (Permanent). Add --pause-analog to pause it until the next power-on.',
+    'B9': ("The goggles' own screen did not come back after Analog FPV paused, so the PC screen did not start. Switch "
+           'the goggles off and on.'),
+    'E1': ('The PC screen has ended. Switch the goggles off and on to get ANALOG back. SELinux stays permissive until '
+           'then, as Analog FPV set it.'),
+    'R1': ("The goggles' own O4 radio did not come back after Analog FPV paused. Switch the goggles off and on before "
+           'you fly.'),
 }
-REFUSALS = ('B0', 'B1', 'B1_on', 'B1_o4', 'B2', 'B2b', 'B3', 'B4', 'B6', 'B6a', 'B6g', 'B7', 'B7b', 'B8', 'B10')
+REFUSALS = ('B0', 'B1', 'B1_on', 'B1_o4', 'B2', 'B2b', 'B3', 'B4', 'B5', 'B6', 'B6a', 'B6g', 'B7', 'B7b', 'B8', 'B9',
+            'B10', 'P1_no')
 
 
 class TgRefused(RuntimeError):
@@ -433,3 +447,165 @@ class AnalogLock:
 
 
 LOCK = AnalogLock()
+
+
+# -- handover (stage C2): rule S, the UI wait, rule P, the end texts --------------------------------------------------
+# Return policy (decided: no C+ in 1.7.1). A tgd started from our adb shell stays in adbd's cgroup and dies with adbd,
+# its modded UI too, after init's UI was stopped: a black eyepiece until power-off. So nothing of ours ever starts a
+# session again (no `tgd start`, `ctl.start`, ping): the end text asks for a power cycle, and Permanent starts by itself.
+TG_RETURN_SESSION = False
+STOP_TIMEOUT = 40       # rule S's adb timeout, >= 35 s (tgd's TGD_STOP_WAIT_MS is 26 s)
+UI_SETTLE_S = 20.0      # step 5: one UI mapping neither tree, at least this old
+UI_BOUND_S = 60.0       # step 5: at most this long after the stop returned, else B9
+SDRS_S = 10.0           # rule P: dji_sdrs_agent running within this long after the stop returned
+POLL_S = 2.0
+_SAFE_ID = re.compile(r'[0-9A-Za-z-]+')
+
+
+def tg_stop_cmd(st, data=TG_DATA, tgd=TGD, marker=MARKER, proc='/proc'):
+    """Rule S as one shell text for the session `st` read (decision C), or None when its fields are not plain ids.
+
+    Prints S_BEGIN first; re-reads T3 and T5 and refuses (REFUSED_<code>, nothing written, nothing stopped) unless it is
+    the same live boot session, healthy, no picture, analog not on and not chosen, and no marker of ours for this
+    boot_id (tgd stop is never sent twice in one power-on); then writes the marker (boot_id + session line) and runs
+    `ulimit -c 0; <tgd> stop`; prints S_END rc=<n> last. The paths are parameters only for the shell tests."""
+    ses, boot = st.get('session') or {}, st.get('boot_id') or ''
+    p, q = ses.get('tgd', ''), ses.get('ui', '')
+    if not (p.isdigit() and q.isdigit() and _SAFE_ID.fullmatch(boot)):
+        return None
+    return ' '.join((
+        f'echo S_BEGIN; D={data}; R=; r() {{ [ -n "$R" ] || R=$1; }};',
+        f'case "$(head -n 1 {marker} 2>/dev/null)" in "{boot} "*) r B4;; esac;',
+        'S=$(head -n 1 $D/run/session 2>/dev/null);',
+        f'case " $S " in *" tgd={p} "*) ;; *) r B3;; esac;',
+        f'case " $S " in *" ui={q} "*) ;; *) r B3;; esac;',
+        'case " $S " in *" mode=boot "*) ;; *) r B3;; esac;',
+        f'case "$(cat {proc}/{p}/cmdline 2>/dev/null)" in *tgdboot*|*tgd?boot*) ;; *) r B3;; esac;',
+        f'grep -q /vendor/tinkerglass {proc}/{q}/maps 2>/dev/null || r B3;',
+        f'[ "$(cat {proc}/sys/kernel/random/boot_id 2>/dev/null)" = "{boot}" ] || r B3;',
+        f'[ -r {proc}/locks ] || r B3;',
+        'I=$(stat -c %i $D/data/analog/service.lock 2>/dev/null); A=$(pidof analog_view 2>/dev/null);',
+        f'if [ -n "$A" ] || {{ [ -n "$I" ] && grep -Eq "FLOCK.*:$I( |$)" {proc}/locks; }}; then',
+        'case "$(head -n 1 $D/data/analog/analog.status 2>/dev/null)" in *state=viewing*) r B1;; *) r B1_on;; esac;',
+        'fi;',
+        'M=$(sed -n "s/^mode=//p" $D/data/analog/analog.conf 2>/dev/null | head -n 1); [ "${M:-0}" = 0 ] || r B1_o4;',
+        'case " $S " in *" healthy=1 "*) ;; *) r B2;; esac;',
+        'if [ -n "$R" ]; then echo REFUSED_$R;',
+        f'elif echo "{boot} $S" > {marker}; then ( ulimit -c 0; {tgd} stop ); echo "S_END rc=$?";',
+        'else echo REFUSED_B3; fi',
+    ))
+
+
+def _set_paused(session, on_pause, flag):
+    if session is not None:
+        session['tg_paused'] = flag
+    if on_pause is not None:
+        on_pause(flag)
+
+
+def handover(adb, st, log=print, ask=None, session=None, on_pause=None):
+    """The C order, steps 1-4, for a session decided `C`. `ask(text)`: P1 (None = `--cli` without `--pause-analog`).
+    `session['tg_paused']` / `on_pause(flag)` mirror DONE_TG_PAUSED: set before rule S, cleared only when it is proven
+    that no stop was sent. Returns when tgd stop ended the session; raises TgRefused (terminal) or RuntimeError (the
+    goggles went away: the round is lost and the next round's reads decide by the marker)."""
+    _set_paused(session, on_pause, False)       # decision C: no marker for this boot_id, nothing of ours paused it
+    if ask is None:
+        raise TgRefused('B5')
+    if not ask(TEXTS['P1']):
+        raise TgRefused('P1_no')
+    cmd = tg_stop_cmd(st)
+    if cmd is None:
+        raise TgRefused('B3')
+    _set_paused(session, on_pause, True)
+    log('Pausing Analog FPV (tgd stop) ...')
+    try:
+        out, err = adb.shell(cmd, timeout=STOP_TIMEOUT) or '', None
+    except Exception as e:  # noqa: BLE001 - a timeout or the goggles gone: the re-read decides
+        out, err = '', e
+    begun = re.search(r'^S_BEGIN\s*$', out, re.M) is not None
+    refused = re.search(r'^REFUSED_(\w+)', out, re.M)
+    if begun and refused:
+        _set_paused(session, on_pause, False)   # the shell refused before the marker: nothing written
+        code = refused.group(1)
+        raise TgRefused(code if code in TEXTS else 'B3')
+    end = re.search(r'^S_END rc=(\d+)', out, re.M)
+    if begun and end and end.group(1) == '0':
+        log('Analog FPV paused (tgd stop rc=0).')
+        return {'rc': 0}
+    if not begun and err is None:
+        raise RuntimeError('the goggles went away before Analog FPV was paused (no S_BEGIN)')
+    # S_BEGIN without S_END, a non-zero rc or a timeout: re-read T3 and the UI service, then B4 or go on
+    log(f'tgd stop: {"timeout or adb error" if err is not None else "rc=" + (end.group(1) if end else "none")}; '
+        're-reading the session.')
+    try:
+        st2 = parse_tg_state(adb.shell(TG_STATE, timeout=30))
+    except Exception:  # noqa: BLE001
+        st2 = None
+    if st2 is None or not st2['complete']:
+        raise RuntimeError('the goggles went away while Analog FPV was pausing')
+    mine = bool(st2['marker']) and st2['marker'].split()[0] == st.get('boot_id') == st2['boot_id']
+    if not mine:
+        _set_paused(session, on_pause, False)   # the marker is written before the stop: no stop was sent
+        if st2['live']:
+            raise RuntimeError('the goggles went away before Analog FPV was paused (no marker)')
+        raise TgRefused('B3')
+    if st2['live']:
+        raise TgRefused('B4')                   # still running after our stop: never a second `tgd stop`
+    log(f"Analog FPV session ended (dji_glasses: {st2['props']['p_ui'] or 'unknown'}).")
+    return {'rc': int(end.group(1)) if end else None}
+
+
+# Read-only: the UI processes (tree of each), uptime, the O4 radio's service.
+UI_AFTER = ' '.join((
+    'for p in $(pidof dji_glasses); do m=0; o=0; grep -q /vendor/tinkerglass /proc/$p/maps 2>/dev/null && m=1;',
+    'grep -q natartos /proc/$p/maps 2>/dev/null && o=1;',
+    'echo "ui=$p tg=$m ours=$o start=$(cut -d " " -f 22 /proc/$p/stat 2>/dev/null)"; done;',
+    'echo "uptime=$(cut -d " " -f 1 /proc/uptime 2>/dev/null)";',
+    'echo "p_sdrs=$(getprop init.svc.dji_sdrs_agent)"; echo ui_check=done',
+))
+
+
+def after_stop(adb, log=print, clock=None, session=None):
+    """Steps 5 and 6 after the stop returned. Waits for one UI mapping neither tree, at least 20 s old, at most 60 s
+    (else TgRefused B9: `inject.sh` must never run); rule P: dji_sdrs_agent `running` within 10 s, else
+    `session['radio_not_back']` (the run goes on; never a setprop). Returns the UI's pid."""
+    clock = clock or time
+    t0 = clock.monotonic()
+    radio, ready = None, None
+    while True:
+        t = clock.monotonic() - t0
+        try:
+            out = adb.shell(UI_AFTER, timeout=15) or ''
+        except Exception:  # noqa: BLE001 - no answer: wait on, the bound decides
+            out = ''
+        if 'ui_check=done' in out:
+            st = parse_tg_state(out)
+            if radio is None and t <= SDRS_S and st['props']['p_sdrs'] == 'running':
+                radio = True
+            if ready is None and st['uptime'] is not None:
+                ready = next((u['pid'] for u in st['uis'] if not u['tg'] and not u['ours'] and u['start'] is not None
+                              and st['uptime'] - u['start'] / CLK_TCK >= UI_SETTLE_S), None)
+        if radio is None and t > SDRS_S:
+            radio = False
+            if session is not None:
+                session['radio_not_back'] = True
+            log("dji_sdrs_agent was not running 10 s after Analog FPV paused (the O4 radio); the PC screen goes on.")
+        if ready is not None and radio is not None:
+            log(f"The goggles' own screen is back (dji_glasses {ready}).")
+            return ready
+        if ready is None and t >= UI_BOUND_S:
+            raise TgRefused('B9')
+        clock.sleep(POLL_S)
+
+
+def end_lines(session):
+    """The end texts of a run: E1 after a pause (every exit, Ctrl+C included), else E2 (T1 + our own permissive write);
+    R1 whenever the O4 radio did not come back."""
+    out = []
+    if session.get('tg_paused'):
+        out.append(TEXTS['E1'])
+    elif session.get('tg_installed') and session.get('selinux_wrote'):
+        out.append(TEXTS['E2'])
+    if session.get('radio_not_back'):
+        out.append(TEXTS['R1'])
+    return out
