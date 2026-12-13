@@ -62,6 +62,7 @@ After the pull request is open: tell the person that the maintainer answers in t
 - **Keep the AGPL obligations** (THIRD_PARTY.md / NOTICE). Goggles-side code from natartos / Eyepiece stays AGPL; toolya attribution is kept.
 - **Two DJI devices can share one VID:PID (`2ca3:0020`)**, for example Goggles 3 and an Integra. Select every USB open by bus name or port; never scan or send to "the first DJI device". Service mode only for a device already identified as Goggles 3 (`zv902`); any other identity is refused.
 - **Device-safety rules** (never `/system`, `/vendor` back to read-only after writes, checksums before and after push, `/dev/mem` only after a read-check, one live run at a time): [docs/wip/train-plan/00-common.md](docs/wip/train-plan/00-common.md). No live run against real goggles unless the task says so; use the simulation and fake adb/receiver tests.
+- **Pull requests** (maintainer decision, 1.7.1): the description says whether an AI tool helped write the change and which one; people who come from the 24 Pull Requests event open one pull request at a time.
 - **Agent-steering files** (`CLAUDE.md`, `AGENTS.md`, `AGENT_SETUP.md`, `llms.txt`, `.claude/`, `.github/`) change only in a separate PR that says so, for the owner to review.
 - **Do not commit** build output (`work/`, `dist/` except `goggles-mods/dist/`, `_upstream/`, `platform-tools/`, `*.h264`, `*.mp4`) — see `.gitignore`.
 
