@@ -60,7 +60,7 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
     among them: not verified here, covered by the lead's G4. Skips in the native and sender files: only "needs the
     built sgl-capture-win.exe" (17).
 - [x] 12. Independent review (13.12): SHIP, no finding. Default Windows path (no `--capture native`) unchanged but for #320's `-refs 0 -dpb_size 1` on a card that refuses `-refs 1` (on purpose); FreshQueue's late-alone and ask-again rules and KeyRequests act only with the native helper (`on_need_idr`/control None otherwise). Negative control per test file against origin/train-171 (sources swapped in a temporary worktree): 12/12 NEG OK (red/blue knee and colour-tests files fail at collection: new names). stage_check `--run` with SHRAMKO_GOGGLES_BRIDGE at the pin f153061 and SHRAMKO_FFMPEG set: "pytest on the touched files (exit 0): 5491 passed, 52 skipped in 2020.30s", files outside the lane 0; skips from the junit file: none for goggles-bridge, needs_upstream, SHRAMKO_FFMPEG or moderngl (17 built helper, 27 POSIX/Linux/macOS paths, 1 numpy absent in test_world_screen, 4 opt-in guards, 2 AMF/QSV absent, 1 Linux launcher); the FLAGGED lines are step 11's 7 asserts and 2 trailer kinds, confirmed. Logs: `U:/Temp/goggles-video/intake/1313/review-native-{stage-check.log,junit.xml,neg.log}`
-- [ ] 13. Goggles-safety adversary (13.12): **HOLD**, one major finding, fix not in the lane yet (the adversary does
+- [x] 13. Goggles-safety adversary (13.12): **HOLD**, one major finding, fixed in step 14 (the adversary does
   not fix). Failing test + the one-line fix as a patch: `U:/Temp/goggles-video/intake/1313/adv-pan-fresh.patch`
   (new test fails on HEAD with `{60}`, passes with the fix; `test_native_screen_rhythm.py`, `test_native_late_alone.py`,
   `test_native_key_pictures.py` with the fix: 50 passed). Findings:
@@ -98,9 +98,30 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
   `U:/Temp/goggles-video/intake/1313/adv-stage-check.log`): "changed names 61, removed text fragments 3; test files
   that name them: 354 / files outside the lane: 0 / removed assert/raises lines: 7 / Co-Authored-By kinds: 2 / STAGE
   FLAGGED", the same lines step 11 explains.
+- [x] 14. Fix of step 13's major finding (14.12): `eyepiece-pc/eyepiece_pc.py` session builds FreshQueue with
+  `fresh_fps(fps, display_mode(display))` only `if is_native and not native_pan`, else `fps` (comment says why).
+  Confirmed against the helper first: `sgl-capture-win.cpp:2194` `screen_rule = screen_hz && screen_hz < fps && !pan`,
+  `:1992` `rc_fps` returns `want` when `o.pan_ppd > 0`, so in pan mode pictures come at up to `--fps`. New test
+  `tests/test_native_screen_rhythm.py::test_a_native_pan_session_counts_late_with_the_streams_rate` (from the
+  adversary's patch `U:/Temp/goggles-video/intake/1313/adv-pan-fresh.patch`, applied as is): negative control against
+  cc7bf50 with `eyepiece_pc.py` swapped: NEG OK (`assert ([60] and {60} == {100}`), log `fix-pan-neg.log`.
+  `test_native_screen_rhythm.py`, `test_native_late_alone.py`, `test_native_key_pictures.py`,
+  `test_native_sender_win.py`: 75 passed; ruff clean. The A/B table's "pan unchanged" (#310) is now what the code
+  does. The adversary's three minor findings are left to the lead (not part of this fix stage).
+  stage_check `--run` (SHRAMKO_GOGGLES_BRIDGE at f153064, log `U:/Temp/goggles-video/intake/1313/fix-pan-stage-check.log`,
+  junit `fix-pan-junit.xml`): "changed names 61, removed text fragments 3; test files that name them: 354 / files
+  outside the lane: 0 / removed assert/raises lines in tests that existed at the base: 7 / Co-Authored-By kinds in
+  origin/train-171..: 2 / pytest on the touched files (exit 0): 5482 passed, 62 skipped in 1987.28s / STAGE
+  FLAGGED": the 7 asserts and 2 trailer kinds are step 11's. Skips from the junit file: none for goggles-bridge,
+  needs_upstream, SHRAMKO_FFMPEG or moderngl; 10 were "ffmpeg not on PATH / with libx264" in this shell
+  (`test_native_synthetic` 6, `test_idle_dim` 2, `test_health_pause` 1, mac-app `test_gl_picture` 1): those files
+  rerun with the Shutter Encoder ffmpeg on PATH: 114 passed, 17 skipped (15 built helper, 1 Linux launcher, 1 numpy
+  absent in `test_world_screen`), log `fix-pan-ffmpeg.log`. The rest as step 12 lists. Not live-verified: a pan
+  session on a 60 Hz screen at `--fps 100` (G8 row #310, "one pan-mode session": late pictures 0 as in A).
 
-No PR was left out: all nine came in; only #314 had conflicts (with #311), resolved in its merge commit. No fix
-commits of ours, so no new tests of ours and no negative control (each PR's own tests ran on the merged tree).
+No PR was left out: all nine came in; only #314 had conflicts (with #311), resolved in its merge commit. One fix
+commit of ours (step 14, the adversary's major finding) with its own test and negative control; the PRs' own tests
+ran on the merged tree.
 Findings for the agent-text scan: none (the PR bodies name their agent in a section "Agent", data only).
 
 ### Rig A/B for the lead (G8; I touch no goggles)
@@ -150,3 +171,7 @@ each, the same screen content; then every other goggles on USB as G8 says.
   KeyRequests, the screen rule, VBV and key sizes) and to looking for the receiver's `dropped` meaning (not in this
   repo); cheaper: a table in `docs/agent-map.md` of the helper's rules and which ones pan mode switches off, and the
   eyepiece receiver's EP_FRAME fields documented next to `ep_protocol.py`.
+- 14.12 fix worker (pan FreshQueue): most turns went to waiting for stage_check `--run` (the generic `session` name
+  again pulls most of the suite) for a one-line fix whose test and patch were ready; cheaper: for a fix stage that
+  only applies a ready, verified patch, stage_check `--run` limited to the files the patch touches plus the
+  reviewer's last full run, or the stop-list of generic names asked for above.

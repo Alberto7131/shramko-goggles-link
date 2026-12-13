@@ -2734,8 +2734,9 @@ def session(args, ffmpeg, capture, encoder, fps):
             pts = RenderPts(player, pts)              # pts = the moment the view was rendered (contract 7)
             stats['capture_clock'] = RENDER_CLOCK
         stats['render_pts'] = pts if player is not None else None
-        # the native helper makes at most one picture per refresh of the screen: "late" counts with that spacing
-        q = FreshQueue(native_sender.fresh_fps(fps, display_mode(display)) if is_native else fps,
+        # the native helper makes at most one picture per refresh of the screen: "late" counts with that spacing;
+        # not in pan mode (its screen rule and rc_fps are off there: pictures follow the head, up to --fps)
+        q = FreshQueue(native_sender.fresh_fps(fps, display_mode(display)) if is_native and not native_pan else fps,
                        args.keyframe_seconds)
         if is_native:
             # the helper's stdin: an IDR when a drop broke the chain (no restart, no waiting for the

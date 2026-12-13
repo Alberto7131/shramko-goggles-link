@@ -54,6 +54,21 @@ def test_a_native_session_counts_late_with_the_screens_rate(monkeypatch, tmp_pat
     assert made and set(made) == {100}
 
 
+def test_a_native_pan_session_counts_late_with_the_streams_rate(monkeypatch, tmp_path):
+    # the helper's screen rule and rc_fps are off in pan mode (its pictures follow the head, up to --fps on any
+    # screen): counted with the screen's 60 Hz, late would be 33 ms instead of 20 ms in the head-tracked mode
+    made = []
+
+    class Recorded(e.FreshQueue):
+        def __init__(self, fps, *a, **k):
+            super().__init__(fps, *a, **k)
+            made.append(fps)
+    monkeypatch.setattr(e, 'FreshQueue', Recorded)
+    monkeypatch.setattr(e, 'display_mode', lambda display: (1920, 1080, 60))
+    run_session(monkeypatch, tmp_path, life_s=1.0, pan=True, margin=(2304, 1296))
+    assert made and set(made) == {100}
+
+
 def test_late_on_a_60_hz_screen_is_two_of_its_periods():
     q = e.FreshQueue(native.fresh_fps(100, (1920, 1080, 60)), 1, clock=lambda: 0.0)
     q.put('P1', False, t=0.0)
