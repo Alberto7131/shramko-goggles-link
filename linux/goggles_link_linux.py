@@ -10,7 +10,7 @@ Steps:
   2. if they are not in service (ADB) mode yet: DUML handshake + enable  (temporary root, gone on reboot)
   3. wait for adb to see them
   4. deploy the receiver onto the goggles (deploy_goggles3.deploy, same as Windows)
-  5. stream the screen (eyepiece_pc: x11grab capture + NVENC/VAAPI/QSV or x264)
+  5. stream the screen (eyepiece_pc: x11grab capture, or --capture pipewire on Wayland, + NVENC/VAAPI/QSV or x264)
 
     python3 linux/goggles_link_linux.py                # full run
     python3 linux/goggles_link_linux.py --detect       # read-only: is it the goggles, which firmware
@@ -30,11 +30,39 @@ for p in (ROOT / 'orchestrator', ROOT / 'eyepiece-pc'):
 
 import goggles_usb  # noqa: E402
 import deploy_goggles3 as deploy  # noqa: E402
+import instance_guard  # noqa: E402
+import notices  # noqa: E402
 import tinkerglass_guard  # noqa: E402
 
 
 def say(msg):
     print(msg, flush=True)
+
+
+SECOND_COPY_RC = 3      # as the Windows launcher
+SECOND_COPY_TEXT = ('Shramko Goggles Link is already running on this PC (another terminal window).\n'
+                    'Stop it there first, then start this one again. Nothing was sent to the goggles.')
+STOP_WAIT_S = 10        # --stop-receiver: how long it waits for a copy that is ending
+
+
+def take_one_copy_guard(args):
+    """#69: one running copy per PC, as the Windows launcher and the Mac one. Every run takes it right after the
+    options, before the first USB, adb or goggles contact: two copies would install, stop and restore the same
+    goggles at once, and --detect claims the USB interface and does the handshake. -> the Guard, or None when
+    --stop-receiver goes on without it."""
+    if args.stop_receiver:
+        # the rescue waits a little for a copy that is ending (a Stop right before it), and is never refused
+        guard = instance_guard.wait_free(
+            STOP_WAIT_S, lambda: say('Another copy is still running; waiting for it to end (at most %d s)...'
+                                     % STOP_WAIT_S), log=say, sleep=time.sleep)
+        if guard is None:
+            say('The other copy is still running; stopping the receiver anyway.')
+        return guard
+    guard = instance_guard.acquire(log=say)
+    if guard is None:
+        say(notices.BUSY_OTHER_MODE.replace('{mode}', '--detect').rstrip() if args.detect else SECOND_COPY_TEXT)
+        raise SystemExit(SECOND_COPY_RC)
+    return guard
 
 
 def wait_for_goggles(timeout_s=120):
@@ -54,30 +82,65 @@ def wait_for_goggles(timeout_s=120):
     raise SystemExit('Goggles not found on USB. Check the cable (data, not charge-only) and power them on.')
 
 
+def stream_args_or_exit(argv):
+    """The sender's own parse of the stream options, before adb, USB or the goggles (as sender_args in
+    shramko_goggles_link.py): a refused option, or a Wayland session about to stream black with x11grab (L5),
+    stops here in one line."""
+    import contextlib
+    import io
+    import eyepiece_pc
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            eyepiece_pc.parse_args(argv)
+    except SystemExit:
+        lines = [x for x in err.getvalue().splitlines() if x.strip()]
+        say('%s: nothing was started' % (lines[-1] if lines else 'wrong stream option'))
+        raise SystemExit(2) from None
+
+
 def reach_service_mode(adb):
     g = wait_for_goggles()
     if tinkerglass_guard.present(g, log=say):   # read-only; before any adb query or DUML packet (tinkerglass_guard.py)
         raise SystemExit(tinkerglass_guard.GUARD_TEXT)
     say('Goggles found (%s).' % (g.driver or 'libusb-1.0'))
-    if g.adb_mode or adb.online():
-        say('Already in service mode.')
+    if adb.online():        # first, also when USB shows service mode: it pins adb to the goggles (device-safety rule 2);
+        say('Already in service mode.')     # a bare `adb shell` reaches whatever else answers adb on this PC
         return
-    info = g.detect()
-    say('Model: %s, firmware: %s' % (info.get('model'), info.get('firmware')))
-    say('Enabling temporary service mode (undone by rebooting the goggles)...')
-    if not g.enable(log=say):
-        raise SystemExit('The goggles did not switch to service mode.')
+    if not g.adb_mode:      # in service mode on USB, adb does not list them (yet): only wait for it below
+        info = g.detect()
+        say('Model: %s, firmware: %s' % (info.get('model'), info.get('firmware')))
+        say('Enabling temporary service mode (undone by rebooting the goggles)...')
+        if not g.enable(log=say):
+            raise SystemExit('The goggles did not switch to service mode.')
     say('Waiting for adb...')
     for _ in range(60):
         time.sleep(1)
         if adb.online():
             say('adb sees the goggles.')
             return
-    raise SystemExit('adb never saw the goggles. Try: adb devices')
+    seen = (getattr(adb, 'seen', None) or {}).get('adb') or ()      # what find_goggles() saw: models only, never a serial
+    names = sorted({product or state for _serial, state, product in seen})
+    raise SystemExit('adb never saw the goggles%s. Try: adb devices'
+                     % (' (it lists: %s)' % ', '.join(names) if names else ''))
+
+
+def tie_before_stop(adb):
+    """adb tied to the goggles by the number they have now: a replugged cable or a restarted adb server gives them
+    another one, and a Stop sent to the old one reaches nothing. Not found, or two of them: the old tie stays, so
+    that the Stop never becomes a bare `adb shell` that some other device on this PC answers."""
+    tie = getattr(adb, 'serial', None), getattr(adb, 'transport', None)
+    try:
+        if (any(tie) and adb.product_of(*tie) == deploy.GOGGLES3_PRODUCT) or adb.online():
+            return
+    except Exception:  # noqa: BLE001 - the Stop itself says what it could not do
+        pass
+    adb.serial, adb.transport = tie
 
 
 def main():
-    p = argparse.ArgumentParser(description='Mirror the Linux (X11) screen into DJI Goggles 3.')
+    p = argparse.ArgumentParser(description='Mirror the Linux screen (X11, or Wayland with --capture pipewire) '
+                                            'into DJI Goggles 3.')
     p.add_argument('--detect', action='store_true', help='only identify the goggles, change nothing')
     p.add_argument('--stop-receiver', action='store_true',
                    help='stop the receiver and restore the goggles, then exit')
@@ -88,7 +151,19 @@ def main():
                    help='leave the receiver installed and the watchdog running when the stream ends')
     p.add_argument('--source', choices=('desktop', 'test'), default='desktop')
     args, rest = p.parse_known_args()
+    stream_argv = ['--source', args.source, '--headtrack', *rest]
+    if not (args.detect or args.stop_receiver or args.no_stream):
+        stream_args_or_exit(stream_argv)
 
+    guard = take_one_copy_guard(args)
+    try:
+        run(args, stream_argv)
+    finally:
+        if guard is not None:
+            guard.release()          # after the stop that gives the goggles back
+
+
+def run(args, stream_argv):
     if args.detect:
         g = wait_for_goggles()
         say('Interfaces: %s' % '; '.join(g.iface_summary))
@@ -97,6 +172,7 @@ def main():
 
     adb = deploy.Adb(deploy.find_adb(args.adb))
     if args.stop_receiver:
+        tie_before_stop(adb)
         result = deploy.stop_receiver(adb, log=say, warn=say)
         if result != 'finished':
             raise SystemExit('receiver cleanup is incomplete (%s)' % result)
@@ -121,19 +197,25 @@ def main():
         say('Streaming to the goggles (Ctrl+C to stop)...')
         import eyepiece_pc
 
-        # SIGTERM (the app's Stop) should unwind cleanly like Ctrl+C does
-        def _on_sigterm(*_):
-            raise KeyboardInterrupt
-        signal.signal(signal.SIGTERM, _on_sigterm)
+        # #69: SIGTERM and SIGHUP stay with deadman.install(): Deadman.on_signal sends the stop request to the goggles
+        # at once and ends the process. Not with --no-restore: the receiver must stay (the Mac app's zoom and restart
+        # end the launcher with SIGTERM and start it again), so SIGTERM unwinds like Ctrl+C and sends nothing.
+        if args.no_restore:
+            def _on_sigterm(*_):
+                raise KeyboardInterrupt
+            signal.signal(signal.SIGTERM, _on_sigterm)
         try:
-            deadman.run_stream(eyepiece_pc, ['--source', args.source, '--headtrack', *rest])
+            deadman.run_stream(eyepiece_pc, stream_argv)
         except KeyboardInterrupt:
             pass
+        except eyepiece_pc.StreamError as e:     # e.g. the screen share refused or stopped (L5): one line
+            raise SystemExit('Stream stopped: %s' % e) from None
     finally:
         # Stop only when something of ours runs, as stop_once does in shramko_goggles_link.py: a run that
         # never reached the goggles has nothing to give back and must not print the power-cycle line.
         ours = adopted or any(deploy.SESSION.get(k) for k in ('receiver_started', 'selinux_wrote', 'unrestorable'))
         if ours and not args.no_restore and not args.no_stream:
+            tie_before_stop(adb)
             deploy.stop_receiver(adb, log=say, warn=say)
 
 

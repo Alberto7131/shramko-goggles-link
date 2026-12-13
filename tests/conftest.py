@@ -10,7 +10,7 @@ import threading
 import pytest
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _sub in ('orchestrator', 'eyepiece-pc'):
+for _sub in ('orchestrator', 'eyepiece-pc', 'tools/goggles-recv'):
     _p = os.path.join(_ROOT, _sub)
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -19,7 +19,7 @@ for _sub in ('orchestrator', 'eyepiece-pc'):
 # Lead 22 (CI run 47334490316): a background thread of the program must end inside the test that started it and
 # never use the owner's own folders. update-check GETs the feed after 0-30 s of jitter; started by a launcher test
 # with the real %LOCALAPPDATA% it outlived that test and its GETs reached the next test's recorded transport.
-_NET_THREADS = ('update-check', 'feedback-queue', 'feedback-post')
+_NET_THREADS = ('update-check', 'feedback-queue', 'feedback-post', 'version-stats')
 _STARTED = []                  # (thread, folder it uses or None)
 _REAL_START = threading.Thread.start
 
@@ -32,6 +32,20 @@ def _thread_folder(t):
     if t.name == 'feedback-queue':
         base = (getattr(t, '_kwargs', None) or {}).get('base')
         return str(base) if base else os.environ.get('LOCALAPPDATA') or os.path.expanduser('~')
+    if t.name == 'version-stats':     # 169-stats: the settings folder it reads and writes (None = the program's own)
+        base = (getattr(t, '_kwargs', None) or {}).get('base')
+        if base:
+            return str(base)
+        # review-38 B1: with base None the thread reads `gui.i18n.settings_path(None)` at run time, which the
+        # `_window_language_is_english` fixture has already pointed at tmp_path; ask that function, not %APPDATA%.
+        # When it is not redirected it still names the owner's real folder, so the guard keeps failing that case.
+        i18n = sys.modules.get('gui.i18n')
+        if i18n is not None:
+            try:
+                return os.path.dirname(str(i18n.settings_path(None)))
+            except Exception:  # noqa: BLE001 - fall back to the folder the program would use
+                pass
+        return os.environ.get('APPDATA') or os.path.expanduser('~')
     return None
 
 
@@ -72,6 +86,15 @@ def _no_real_deovr_time_watch(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_sim_cap_note(monkeypatch):
+    """Every start of the launcher puts back what a killed --sim-cap run left (the NVIDIA driver, the sims' files):
+    a launcher test must not do it for real on the developer's PC. tests/test_simcaps_put_back.py runs it on fakes."""
+    launcher = sys.modules.get('shramko_goggles_link')
+    if launcher is not None and hasattr(launcher, 'sim_cap_leftover'):
+        monkeypatch.setattr(launcher, 'sim_cap_leftover', lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_window_update_check(monkeypatch):
     """Lane gui-andrey: gui/host.main() starts the update check of the window (the console's check_once on the
     owner's %LOCALAPPDATA% state file and the real feed URLs). Window tests that run main() must not: it is off
@@ -80,6 +103,13 @@ def _no_window_update_check(monkeypatch):
     if host is not None and hasattr(host, 'start_update_check'):
         monkeypatch.setattr(host, 'start_update_check', lambda program, argv: None)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_wayland_session(monkeypatch):
+    """L5: on Linux the sender stops a Wayland session that would grab the desktop with x11grab (a black picture).
+    Tests run as on the CI's Ubuntu without a desktop: no XDG_SESSION_TYPE; tests of that stop set it themselves."""
+    monkeypatch.delenv('XDG_SESSION_TYPE', raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -225,3 +255,17 @@ def _one_copy_guard_freed_after_each_test():
         if name.split('.')[-1] == 'instance_guard':
             for guard in list(getattr(mod, '_HELD', ())):
                 guard.release()
+
+
+@pytest.fixture(autouse=True)
+def _no_host_ip_powershell(monkeypatch):
+    """ensure_host_ip (n3_adb) shells out to a real PowerShell adapter check that can set 192.168.60.1/24 on the
+    PC; unit tests must not touch the network stack or change a real address. The fw-06 host-address step is proven
+    on real N3 goggles in #113, not here, so it is stubbed out of every test."""
+    try:
+        import n3_adb
+    except Exception:  # noqa: BLE001 - a test run without orchestrator/ imports
+        yield
+        return
+    monkeypatch.setattr(n3_adb, 'ensure_host_ip', lambda log=None: None)
+    yield

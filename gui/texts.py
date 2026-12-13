@@ -48,23 +48,155 @@ BEFORE_START_BRIDGE = ('Before Start: switch the goggles on, connect a data cabl
                        'USB driver, and closed), then on the goggles open More > DJI Virtual Flight.')
 SWITCH_ON_HINT = 'Switch the goggles on (screen lit). The program goes on by itself once they answer.'
 BRIDGE_PICTURE_HINT = 'If the goggles still show the Virtual Flight screen, press Stop and Start again.'
+# the launcher's own sentences that end a session (F5 and F7 of lead 37): the same words as shramko_goggles_link's
+# constants of the same names (tests/test_adb_not_seen.py, tests/test_screen_held.py compare them)
+ADB_NOT_SEEN_TEXT = ('Windows sees the goggles, but adb on this PC does not reach them.\n'
+                     '  Close phone-mirroring and remote-control programs (many of them bring their own adb), unplug the '
+                     'USB cable,\n  plug it in again and run this program again.')
+# C3 (1.6.9): every adb row offline and only this program's adb runs (shramko_goggles_link.ADB_OFFLINE_TEXT)
+ADB_OFFLINE_TEXT = ('Windows sees the goggles, but adb on this PC lists them as offline.\n'
+                    '  Switch the goggles off and on, plug the cable into a USB port on the PC itself (not a hub or '
+                    'the front panel),\n  then try again.')
+SCREEN_HELD_TEXT = ("It looks like the goggles' own video holds the screen, so the picture could not start.\n"
+                    '  Switch the drone or the air unit off, or leave the live view on the goggles, then start again.')
 # for u161-f1 (gui/stream.py): launcher / bridge log lines -> the window's hint at that moment
 AT_THE_MOMENT = (
     ('The goggles are connected but not answering yet', SWITCH_ON_HINT),      # Goggles 3, shramko_goggles_link.py
     ('Control handshake timed out', SWITCH_ON_HINT),                         # Integra / Goggles 2, bridge engine
 )
 
+# F9 (1.6.7): the sender's refusal of a 360 start on a PC without Chrome and Edge (eyepiece_pc.web360_check)
+NO_CHROME = 'This 360 mode needs Google Chrome or Microsoft Edge on this PC. Install Chrome and start again'
+
 # the fixed sentences above that reach the page, each with its key in gui/ui/i18n/en.json (test (b) checks them)
 _KNOWN = {GENERIC: 'py.texts.generic', CONSENT_TEXT: 'py.texts.consent', BOX_START_TEXT: 'py.texts.box_start',
           BEFORE_START_G3: 'py.texts.before_g3', BEFORE_START_BRIDGE: 'py.texts.before_bridge',
-          SWITCH_ON_HINT: 'py.texts.switch_on', BRIDGE_PICTURE_HINT: 'py.texts.bridge_picture'}
+          NO_CHROME: 'py.texts.no_chrome', SWITCH_ON_HINT: 'py.texts.switch_on', BRIDGE_PICTURE_HINT: 'py.texts.bridge_picture'}
+
+
+# Train 1.7.0 lane 3: the stop and hint texts of lanes 1 and 2 (docs/wip/170-l1.md, 170-l2.md "Texts for lane 3"),
+# without the launcher's leading spaces and with `{name}` where its constant has %d / %s
+# (tests/test_window_texts_170.py formats both and compares). localize() finds them at a line start of a longer text.
+# I2: adb lists nothing and only this program's adb runs (shramko_goggles_link.ADB_NOT_LISTED_TEXT)
+ADB_NOT_LISTED_TEXT = ('Windows sees the goggles, but adb on this PC does not list them.\n'
+                       '  Switch the goggles off and on, plug the cable into a USB port on the PC itself (not a hub or '
+                       'the front panel),\n  then try again.')
+SETUP_FAILED = 'Setting up the receiver in the goggles failed:'      # the 1.6.9 head of a failed setup (its reason follows)
+SETUP_AGAIN = 'Switch the goggles off and on, connect them again and run this program again.'
+SETUP_LINK_LOST_TEXT = ('The goggles went away from this PC during setup, so the receiver was not installed.\n'
+                        '  Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another '
+                        'USB-C cable,\n  switch the goggles off and on, then run this program again.')
+SETUP_LOST_LINE = 'The goggles went away from this PC during this setup (times: {n}).'
+REPORT_FW_LINE = 'If it repeats, send us the report file named below - it has the firmware version.'
+REPORT_LINE = 'If it repeats, send us the report file named below.'
+LINK_DROP_HINT = ('The connection to the goggles keeps ending soon after the start. Plug the cable into a USB port '
+                  'on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles '
+                  'off and on.')
+LINK_DROP_TEXT = ('The connection to the goggles kept ending soon after the start, so this program stopped '
+                  '(times in a row: {n}).\n'
+                  '  Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another '
+                  'USB-C cable,\n  switch the goggles off and on, then run this program again.')
+LINK_DROP_LAST = ('Leave this window open: when the goggles are back, this program stops the receiver on them and '
+                  'ends. It does not start the picture again.')
+SILENT_BLOCK_TEXT = ('SELinux: the goggles stopped answering right after the one write, so this PC could not check '
+                     'it; nothing more was written. It may stay permissive until the goggles restart: switch the '
+                     'goggles off and on.')
+ADB_LOST_SETUP = 'adb lost the goggles during setup ({where}): {words}'     # deploy_goggles3; adb's words stay English
+LOADER_FAILED = 'dji_glasses did not come up with the loader'                # the facts after it stay English
+NVENC_OLD_CARD_TEXT = ("This program's FFmpeg needs NVIDIA driver {need} or newer for NVENC, and NVIDIA's drivers for "
+                       'the {card} end before that version{installed}, so a driver update does not help. This version '
+                       'cannot encode on this card for Goggles 2 / Integra; please tell us with "Report a problem".')
+INSTALLED = ' (installed: {v})'    # the {installed} of NVENC_OLD_CARD_TEXT (bridge_goggles2: ' (installed: %s)' or '')
+_INSTALLED_RX = re.compile(r' \(installed: ([^()\n]+)\)\Z')
+
+
+def _installed(value):
+    """review-l3 n2: the driver this PC has, said in the window's language; anything else stays as it is."""
+    m = _INSTALLED_RX.match(value or '')
+    return i18n.tr('py.texts.installed', INSTALLED, v=m.group(1)) if m else value
+
+
+
+NO_NVIDIA_AMD_MODEL_TEXT = ('These goggles answered as {model} ({code}). This PC has no NVIDIA or AMD video card that can '
+                            'encode (video cards found: {cards}): this version sends the picture to {model} only '
+                            'through an NVIDIA or AMD encoder.')
+ONLY_IDENTITY_SENT = 'Nothing but the identity request was sent to the goggles.'   # bridge_goggles2, may follow it
+# launcher lines that are the hint of the 'looking' step (gui/stream.py Events.line)
+HINT_LINES = (LINK_DROP_HINT, LINK_DROP_LAST)
+FORMS = {ADB_NOT_LISTED_TEXT: 'py.texts.adb_not_listed', SETUP_FAILED: 'py.texts.setup_failed',
+         SETUP_AGAIN: 'py.texts.setup_again', SETUP_LINK_LOST_TEXT: 'py.texts.setup_link_lost',
+         SETUP_LOST_LINE: 'py.texts.setup_lost_line', REPORT_FW_LINE: 'py.texts.report_fw_line',
+         REPORT_LINE: 'py.texts.report_line', LINK_DROP_HINT: 'py.texts.link_drop_hint',
+         LINK_DROP_TEXT: 'py.texts.link_drop_stop', LINK_DROP_LAST: 'py.texts.link_drop_last',
+         SILENT_BLOCK_TEXT: 'py.texts.silent_block', ADB_LOST_SETUP: 'py.texts.adb_lost_setup',
+         LOADER_FAILED: 'py.texts.loader_failed', NVENC_OLD_CARD_TEXT: 'py.texts.nvenc_old_card',
+         NO_NVIDIA_AMD_MODEL_TEXT: 'py.texts.no_nvidia_amd_model', ONLY_IDENTITY_SENT: 'py.texts.only_identity'}
+_FIELD = re.compile(r'\{(\w+)\}')
+
+
+def form_rx(english):
+    """The regex of a braced FORMS sentence: literal parts as they are, `{n}` digits, a placeholder used before = the
+    same text, the last one = the rest of the line, any other the shortest run inside the line. It must end at the
+    end, at a line break or before a non-word character ('loader' never matches 'loaders')."""
+    parts, seen, out = _FIELD.split(english), set(), []
+    for i, part in enumerate(parts):
+        if i % 2 == 0:
+            out.append(re.escape(part))
+        elif part in seen:
+            out.append('(?P=%s)' % part)
+        elif part == 'n':
+            out.append(r'(?P<n>\d+)')
+        else:
+            out.append(r'(?P<%s>[^\n]+)' % part if i == len(parts) - 2 and not parts[-1] else
+                       r'(?P<%s>[^\n]*?)' % part)
+        seen.add(part)
+    return re.compile(''.join(out) + r'(?=\W|\Z)')
+
+
+_FORM_RX = tuple((form_rx(en), key, en) for en, key in sorted(FORMS.items(), key=lambda kv: -len(kv[0])))
+
+
+def _walk(text):
+    """`text` with each FORMS sentence that starts a line (after its spaces) or follows another one in the window's
+    language; everything else (adb rows, the facts in brackets, log lines) stays as it is. Unchanged when none."""
+    out, i, hit, end = [], 0, False, len(text)
+    while i < end:
+        j = i
+        while j < end and text[j] == ' ':
+            j += 1
+        for rx, key, english in _FORM_RX:
+            m = rx.match(text, j)
+            if m:
+                found = m.groupdict()
+                if 'installed' in found:
+                    found['installed'] = _installed(found['installed'])
+                out.append(text[i:j] + i18n.tr(key, english, **found))
+                i, hit = m.end(), True
+                break
+        else:
+            k = text.find('\n', j)
+            k = end if k < 0 else k + 1
+            out.append(text[i:k])
+            i = k
+    return ''.join(out) if hit else text
 
 
 def localize(text):
     """A fixed window sentence of this file in the window's language; any other text comes back unchanged (launcher
     log lines and report payloads stay English). Called where the sentence leaves for the page."""
     key = _KNOWN.get(text) if isinstance(text, str) else None
-    return i18n.tr(key, text) if key else text
+    for head in (ADB_NOT_SEEN_TEXT, ADB_OFFLINE_TEXT, ADB_NOT_LISTED_TEXT):
+        if key is None and isinstance(text, str) and text.startswith(head + '\n'):
+            # F5, C3, I2: what adb listed stands under the sentence, as it is
+            return i18n.tr(_KNOWN[head], head) + text[len(head):]
+    if key:
+        return i18n.tr(key, text)
+    return _walk(text) if isinstance(text, str) else text
+
+
+_KNOWN.update({ADB_NOT_SEEN_TEXT: 'py.texts.adb_not_seen', SCREEN_HELD_TEXT: 'py.texts.screen_held',
+               ADB_OFFLINE_TEXT: 'py.texts.adb_offline'})
+_KNOWN.update(FORMS)
 
 
 def window_text(text):
