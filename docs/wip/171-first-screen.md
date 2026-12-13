@@ -111,6 +111,12 @@ the Integra on USB, screenshot each, in the G8 report of the train.
     Goggles 2 / Integra". m2 --selfcheck: asks_model -> "model unknown (identity request only)", not refused.
     Adversary: `if not hand_over.accept(dev): raise Fatal`. Tests tests/test_e3t_goggles3_fix.py (+ review test green);
     NEG OK against 205f508 (8 failed on old code); 51 test files that grep the changed names + mac gl_session: 863 passed.
+  - [x] 4b. Window part (review e3t M2), from the scratchpad patch: gui/home.py `e3t_on_usb` (DJI driver -> 'ready' +
+    path 'bridge'; WinUSB -> 'ready', receiver Start; no driver -> 'nogoggles' + 'found'), gui/goggles.py `E3T_MODEL`
+    row; keys py.home.e3t, py.home.e3t_nodriver in 8 locales + scripts/sync_shell_i18n.py (venv313 python: the system
+    python is too old for it). Fixture: tests/test_gui_u161_integra.py `_home` and the ready-line test also fake
+    winpnp.usb_nodes (Home counts DJI devices for the e3t); its Integra row/device asserts now E3T_MODEL / E3T_DEVICE.
+    Tests tests/test_e3t_window.py, NEG OK against eb23ce6 (12 failed on old code).
 
 ## e3t Goggles 3
 

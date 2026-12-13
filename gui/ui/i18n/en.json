@@ -360,6 +360,8 @@
  "py.home.log_folder_failed": "The log folder could not be opened: {error}",
  "py.home.nogoggles": "Connect your DJI goggles to this PC with a USB cable and switch them on. Works with {supported}; {experimental} is experimental.",
  "py.home.n3": "{name} found. This program cannot show a picture on it yet. Nothing was sent to it.",
+ "py.home.e3t": "DJI goggles connected ({name}): a Goggles 3 or a Goggles Integra, their USB name does not say which. Start asks them for their model first.",
+ "py.home.e3t_nodriver": "DJI goggles found ({name}): a Goggles 3 or a Goggles Integra, their USB name does not say which. Windows has no working USB driver for them, so their model cannot be read; nothing was sent to them. DJI Goggles 3 that were switched on by charging can show like this: switch them on with the power button and connect them again. A Goggles Integra needs the USB driver of DJI Assistant 2.",
  "py.home.joiner": " and ",
  "py.home.not_ready": "This part of the window comes in the next step.",
  "py.home.ready": "{name} connected.",
