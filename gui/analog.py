@@ -89,7 +89,6 @@ class UsbSlot:
 SLOT = UsbSlot()
 ACTIVE = None                   # the window's AnalogApi (set_active; Desktop.analog, stage 6b)
 _SHUTDOWN = [None, None]        # the window's ShutdownBlockReasonCreate/Destroy hooks (gui/host.py)
-BANDS = ('A', 'B', 'E', 'F', 'R')   # needs_channel: the analog project's bands (its v0.4 README), 8 channels each
 POLL_S = 1.0                    # Update: how often the USB list is read while the goggles are switched off and on
 UPDATE_WAIT_S = 15 * 60.0       # Update: how long the window waits for that power cycle
 
@@ -138,16 +137,6 @@ def closing(timeout=None):
     """Every exit of the window process (gui/host.py): during a Try one Stop, during a write verb no Stop, then wait."""
     api = ACTIVE
     return True if api is None else api.closing(timeout)
-
-
-def channel_arg(band, channel):
-    """'R1' for band 'R' and channel 1 (or '1'); None for anything else."""
-    b = band.strip().upper() if isinstance(band, str) else ''
-    if isinstance(channel, bool) or not (isinstance(channel, int) or (isinstance(channel, str)
-                                                                      and channel.strip().isdigit())):
-        return None
-    n = int(channel)
-    return '%s%d' % (b, n) if b in BANDS and 1 <= n <= 8 else None
 
 
 def lock_owner(path):
@@ -681,10 +670,11 @@ class AnalogApi:
                 pass
 
     # -- verbs that change the goggles -----------------------------------------------------------------------------------
-    def start(self, version=None, consent=False, band=None, channel=None):
-        """Start analog (Try) with the main or an Other version of the read firmware. A `needs_channel` version needs
-        `band` (A B E F R) and `channel` (1-8); they go to `try` as `--channel R1`, never to another version."""
-        return self._act('try', version=version, consent=consent, tune=(band, channel))
+    def start(self, version=None, consent=False):
+        """Start analog (Try) with the main or an Other version of the read firmware. Contract 1 has no
+        `needs_channel` and menu-cli/1 no `--channel` (the goggles scan the channels): a version that says
+        `needs_channel` is never startable (analog_channel.start_problems), and nothing passes a band or channel."""
+        return self._act('try', version=version, consent=consent)
 
     def update(self, consent=False):
         """Keep's Update (A2): step 1 of 2 `remove` of the installed version, then the person switches the goggles off
@@ -742,7 +732,7 @@ class AnalogApi:
                 return o
         return None
 
-    def _act(self, verb, version=None, consent=False, cleanup=False, tune=(None, None), update=False):
+    def _act(self, verb, version=None, consent=False, cleanup=False, update=False):
         with self._lock:
             if self._state in BUSY_STATES or self._runner.busy():
                 return fail('busy', **self.snapshot())
@@ -768,11 +758,6 @@ class AnalogApi:
                 offer = self._offer_for(verb, version)
                 if offer is None:
                     return fail('not_startable', **self.snapshot())
-            chan = None
-            if verb == 'try' and offer.get('needs_channel'):
-                chan = channel_arg(*tune)
-                if chan is None:
-                    return fail('channel', **self.snapshot())
             self._pending_stop = False
             self._still_working = False
             self._cancel.clear()
@@ -783,8 +768,7 @@ class AnalogApi:
                 self._step = {'n': 1, 'm': 2, 'verb': verb} if verb == 'install' else {'n': 1, 'm': 1, 'verb': verb}
             self._set('starting' if verb == 'try' else 'writing')
         try:
-            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS,
-                                      channel=chan)
+            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS)
         except _Refused as e:
             with self._lock:
                 self._last_code = e.code
@@ -795,7 +779,7 @@ class AnalogApi:
             return fail(e.code, **self.snapshot())
         return ok(label=run.label, **self.snapshot())
 
-    def _spawn_checked(self, verb, offer, accept_risk, channel=None):
+    def _spawn_checked(self, verb, offer, accept_risk):
         """Gates, slot, identity re-read, status, then the verb; raises _Refused before any write."""
         why = self._gate()
         if why is not None:
@@ -848,7 +832,7 @@ class AnalogApi:
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
         return self._runner.start(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
-                                  writes=self._writes, accept_risk=accept_risk, channel=channel)
+                                  writes=self._writes, accept_risk=accept_risk)
 
     # -- Stop analog -----------------------------------------------------------------------------------------------------
     def stop(self):

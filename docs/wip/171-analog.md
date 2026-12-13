@@ -366,6 +366,11 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     38460 runnable with cards temporary+permanent, 1400 lists v0.4.2 + v0.3.1 with no Start, offline = builtin texts
     only. For the lead: `shramko_goggles_link.__version__` is still '1.7.0' and the channel asks `min_ggl_version`
     1.7.1, so nothing is startable until the release bump (tested).
+  - [x] 6b-1 item 4: the `--channel` path is gone: no `channel_arg`/`BANDS` (analog.py), no `_CHANNEL`/`channel=`
+    (runner), `AnalogApi.start(version, consent)`; a version with `needs_channel: true` gets `why_not` `needs_channel`
+    (start_problems), so it is never startable. Tests: argv of every CLI call has no `--channel`/`--band`, the old
+    keyword raises TypeError, source grep of the three modules. For 6b-2: DROP the 6a texts `analog.channel.label`,
+    `.band`, `.channel`, `.note` and `analog.code.channel` (no picker).
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left

@@ -224,3 +224,38 @@ def test_the_build_ships_the_builtin_copy_and_its_signature():
     spec = (ch.BUILTIN_COPY.parents[1] / 'packaging' / 'ShramkoGogglesLink-Setup.spec').read_text(encoding='utf-8')
     for name in ('analog_channel_builtin.json', 'analog_channel_builtin.json.sig'):
         assert "(os.path.join(ROOT, 'gui', '%s'), 'gui')" % name in spec, name
+
+
+# -- item 4: contract 1 has no needs_channel, menu-cli/1 no --channel: nothing passes --channel or --band -------------------
+def test_a_needs_channel_version_is_never_startable(tmp_path):
+    doc = tr.kit.channel(serial=5)
+    for v in doc['firmwares'][0]['versions']:
+        v['needs_channel'] = True
+    w = tar.World(tmp_path, chan=tar.view(doc))
+    w.api.check()
+    main = w.api._read['main']
+    assert main['runnable'] is False and 'needs_channel' in main['why_not'] and main['cards'] == []
+    r = w.api.start(consent=True)
+    assert not r['ok'] and r['code'] == 'not_startable'
+    assert 'band' not in inspect.signature(w.api.start).parameters
+    assert 'try' not in w.fp.verbs                           # (not runnable = no maintenance package either)
+
+
+def test_no_cli_call_carries_a_channel_or_a_band(tmp_path):
+    w = tar.World(tmp_path)
+    w.api.check()
+    assert w.api.start(consent=True)['ok']
+    w.wait_state('running')
+    argvs = [a for a, _kw in w.fp.calls]
+    assert 'try' in w.fp.verbs and argvs
+    assert not [a for a in argvs if any(x.startswith(('--channel', '--band')) for x in a)]
+    p = inspect.signature(ar.Runner.params).parameters
+    assert 'channel' not in p and 'band' not in p
+    with pytest.raises(TypeError):
+        ar.Runner.params('try', None, channel='R1', **tr._args(tmp_path))
+
+
+def test_the_panel_modules_have_no_channel_argument_left():
+    for mod in (an, ar, ch):
+        src = inspect.getsource(mod)
+        assert "'--channel'" not in src and "'--band'" not in src and 'channel_arg' not in src, mod.__name__

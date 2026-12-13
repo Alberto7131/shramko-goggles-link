@@ -84,7 +84,6 @@ LOCK_NAME = 'shramko-analog-goggles.lock'   # the CLI's own default name (contra
 _LABEL = re.compile(r'[A-Za-z0-9._-]{1,40}\Z')
 _SERIAL = re.compile(r'[A-Za-z0-9._:-]{1,64}\Z')
 _INCREMENTAL = re.compile(r'[0-9]{1,12}\Z')
-_CHANNEL = re.compile(r'[ABEFR][1-8]\Z')     # needs_channel: band + channel, e.g. R1 (the analog v0.4 bands A B E F R)
 _ADB_VERSION = re.compile(r'[0-9][0-9A-Za-z.+-]{0,39}\Z')
 
 CREATE_NO_WINDOW = 0x08000000
@@ -475,18 +474,17 @@ class Runner:
         return dict(self._session) if self._session else None
 
     def start(self, verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False,
-              label=None, channel=None):
+              label=None):
         """Starts `verb` of `package` (analog_channel.Package, checked just before by PackageStore.prepare) and returns
         its Run once the process is up (or refused). Raises RunError (bad arguments) or Busy; nothing is started then.
-        `channel` (a `needs_channel` version's band and channel, e.g. R1) goes to `try` only, as `--channel`."""
+        menu-cli/1 has no `--channel` or `--band` (contract 1): nothing here can pass one."""
         params = self.params(verb, package, adb=adb, expect_device=expect_device,
                              expect_incremental=expect_incremental, writes=writes, accept_risk=accept_risk,
-                             label=label, channel=channel)
+                             label=label)
         return self._launch(verb, params)
 
     @staticmethod
-    def params(verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False, label=None,
-               channel=None):
+    def params(verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False, label=None):
         if verb not in VERBS:
             raise RunError('unknown verb %r' % (verb,))
         entry = Path(getattr(package, 'entry', package))
@@ -504,11 +502,9 @@ class Runner:
             raise RunError('--label must be 1-40 of A-Z a-z 0-9 . _ -')
         if writes is not None and not (isinstance(writes, (list, tuple)) and all(isinstance(w, str) for w in writes)):
             raise RunError('writes must be a list of goggles paths')
-        if channel is not None and (verb != 'try' or not isinstance(channel, str) or not _CHANNEL.match(channel)):
-            raise RunError('--channel is a band and channel (A B E F R, 1-8) for try only')
         return {'entry': str(entry), 'adb': str(adb), 'expect_device': expect_device,
                 'expect_incremental': expect_incremental, 'writes': list(writes) if writes is not None else None,
-                'accept_risk': bool(accept_risk) and verb != 'status', 'label': label, 'channel': channel}
+                'accept_risk': bool(accept_risk) and verb != 'status', 'label': label}
 
     def cli_args(self, verb, params, run_dir):
         args = [verb, '--json', '--adb', params['adb'], '--out', str(run_dir), '--expect-device',
@@ -516,8 +512,6 @@ class Runner:
                 params['label'], '--no-service-mode']
         if params['accept_risk'] and verb != 'status':
             args.append('--accept-risk')
-        if params.get('channel') and verb == 'try':
-            args += ['--channel', params['channel']]
         return args
 
     def request_stop(self):

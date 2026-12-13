@@ -357,6 +357,9 @@ def start_problems(v, adb_version):
         why.append('adb_version')
     if not writes_ok(v.get('writes')):
         why.append('writes')
+    if v.get('needs_channel'):
+        # contract 1 has no needs_channel and menu-cli/1 no --channel (analog release 13.12): never run such a version
+        why.append('needs_channel')
     return why
 
 

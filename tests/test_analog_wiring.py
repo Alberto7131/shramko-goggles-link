@@ -340,48 +340,4 @@ def test_update_needs_a_newer_keep_version(tmp_path):
     assert not r['ok'] and r['code'] == 'not_startable' and w.fp.verbs == ['status']
 
 
-@pytest.mark.parametrize('band, channel, arg', [('R', 1, 'R1'), ('r', '8', 'R8'), ('A', 3, 'A3'), ('Q', 1, None),
-                                                ('R', 9, None), ('R', 0, None), ('R', True, None), ('R', 1.0, None),
-                                                (None, 1, None), ('R', None, None), ('RR', 1, None)])
-def test_channel_arg(band, channel, arg):
-    assert an.channel_arg(band, channel) == arg
-
-
-def _try_argv(w):
-    return [a for a, _kw in w.fp.calls if a[len(tr.FAKE_PROGRAM) + 1] == 'try'][0]
-
-
-def test_needs_channel_version_needs_band_and_channel(tmp_path):
-    doc = kit.channel(serial=5)
-    for v in doc['firmwares'][0]['versions']:
-        v['needs_channel'] = True
-    w = tar.World(tmp_path, chan=tar.view(doc))
-    r = w.api.check()
-    assert r['row']['row'] == 'ready' and w.api._read['main']['needs_channel'] is True
-    for kw in ({}, {'band': 'Q', 'channel': 1}, {'band': 'R', 'channel': 9}):
-        res = w.api.start(consent=True, **kw)
-        assert not res['ok'] and res['code'] == 'channel'
-    assert w.fp.verbs == ['status']
-    assert w.api.start(consent=True, band='r', channel='1')['ok']
-    w.wait_state('running')
-    argv = _try_argv(w)
-    assert argv[argv.index('--channel') + 1] == 'R1'
-    assert all('--channel' not in a for a, _kw in w.fp.calls if a is not argv)
-
-
-def test_a_version_without_needs_channel_never_gets_a_channel(tmp_path):
-    w = tar.World(tmp_path)
-    w.api.check()
-    assert w.api.start(consent=True, band='R', channel=1)['ok']
-    w.wait_state('running')
-    assert '--channel' not in _try_argv(w)
-
-
-def test_runner_takes_a_channel_for_try_only(tmp_path):
-    a = tr._args(tmp_path)
-    _s, _o, pkg = tr._pkg(tmp_path)
-    p = ar.Runner.params('try', pkg, channel='E5', **a)
-    assert p['channel'] == 'E5'
-    for verb, chan in (('end', 'R1'), ('install', 'R1'), ('try', 'R9'), ('try', 'r1'), ('try', 'R1 --x')):
-        with pytest.raises(ar.RunError):
-            ar.Runner.params(verb, pkg, channel=chan, **a)
+# needs_channel / --channel: gone in 6b-1 (contract 1 has neither); tests/test_analog_release.py item 4
