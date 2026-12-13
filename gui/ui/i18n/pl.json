@@ -599,5 +599,15 @@
  "community.pilots_line": "Pracę tych osób pobrało {n}+ pilotów",
  "community.pilots_next": "Następny cel: {n} pilotów",
  "community.pilots_how": "Piloci, którzy pobrali program z naszej strony, każdy liczony raz, aktualizacja codziennie.",
- "community.pilots_as_of": "Stan na {day}."
+ "community.pilots_as_of": "Stan na {day}.",
+ "py.texts.assistant_open": "DJI Assistant 2 jest otwarty, więc program nie rusza gogli.\n  Jeśli aktualizuje oprogramowanie, najpierw poczekaj na koniec aktualizacji: przerwana może unieruchomić gogle.\n  Potem zamknij DJI Assistant 2 i uruchom ponownie.",
+ "py.texts.assistant_stays": "DJI Assistant 2 nadal działa i nie został zamknięty na siłę, więc program nie rusza gogli.\n  Zajrzyj do jego okna (może o coś pytać albo aktualizować), zamknij go sam i uruchom ponownie.",
+ "py.texts.assistant_background": "DJI Assistant 2 nie ma już okna, ale jeden z jego programów nadal działa.",
+ "shell.assistant_title": "DJI Assistant 2 jest otwarty",
+ "shell.assistant_body": "Trzyma gogle tylko dla siebie. Jeśli właśnie aktualizuje oprogramowanie, nie zamykaj go: poczekaj na koniec aktualizacji. Przerwana aktualizacja może unieruchomić gogle.",
+ "shell.assistant_close": "Zamknij DJI Assistant 2",
+ "shell.assistant_keep": "Nie zamykaj",
+ "shell.assistant_end_title": "Program w tle nadal działa",
+ "shell.assistant_end_body": "Okna DJI Assistant 2 już nie ma, ale jeden z jego programów nadal działa i trzyma gogle. Zakończ go tylko wtedy, gdy nie trwała aktualizacja.",
+ "shell.assistant_end": "Zakończ"
 }

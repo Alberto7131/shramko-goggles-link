@@ -679,11 +679,16 @@ def run_elevated(args, wait_s=120):
 # ---------------------------------------------------------------------------------------------
 # Programs that keep the goggles' USB link to themselves (DJI Assistant 2)
 # ---------------------------------------------------------------------------------------------
+# DJI Assistant 2 also updates the goggles' firmware, and an update that is cut off can leave them unusable. So it is
+# never closed without the person's yes, and a program of it that has a window is never ended (13.12.2026: this file
+# ended it five seconds after asking it to close, in the middle of an update).
 
 DJI_PROCESS_NAMES = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
 
 
 def _processes():
+    if not hasattr(C, 'WinDLL'):
+        return []                   # DJI Assistant 2 and this check are Windows things
     class PROCESSENTRY32W(C.Structure):
         _fields_ = [('dwSize', W.DWORD), ('cntUsage', W.DWORD), ('th32ProcessID', W.DWORD),
                     ('th32DefaultHeapID', C.c_void_p), ('th32ModuleID', W.DWORD), ('cntThreads', W.DWORD),
@@ -735,25 +740,33 @@ def dji_assistant_processes():
     return out
 
 
-def _post_wm_close(pids):
-    """Post WM_CLOSE to every top-level window of `pids` (a polite "please close"). Returns the count."""
+def _windows_of(pids):
+    """The top-level windows of `pids` that show on the screen (minimised ones count)."""
     u32 = C.WinDLL('user32', use_last_error=True)
     proto = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
     u32.EnumWindows.argtypes = [proto, W.LPARAM]
     u32.GetWindowThreadProcessId.argtypes = [W.HWND, C.POINTER(W.DWORD)]
-    u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+    u32.IsWindowVisible.argtypes = [W.HWND]
     want = set(pids)
-    sent = [0]
+    found = []
 
     def each(hwnd, _lp):
         pid = W.DWORD(0)
         u32.GetWindowThreadProcessId(hwnd, C.byref(pid))
-        if pid.value in want and u32.PostMessageW(hwnd, 0x0010, 0, 0):     # WM_CLOSE
-            sent[0] += 1
+        if pid.value in want and u32.IsWindowVisible(hwnd):
+            found.append(hwnd)
         return True
 
     u32.EnumWindows(proto(each), 0)
-    return sent[0]
+    return found
+
+
+def _post_wm_close(pids):
+    """Press the close button of every window of `pids` that shows (WM_CLOSE). A program may refuse or ask first.
+    Returns the count."""
+    u32 = C.WinDLL('user32', use_last_error=True)
+    u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+    return sum(1 for hwnd in _windows_of(pids) if u32.PostMessageW(hwnd, 0x0010, 0, 0))     # WM_CLOSE
 
 
 def _terminate(pid):
@@ -770,24 +783,32 @@ def _terminate(pid):
     return ok
 
 
-def close_dji_assistant(log=print, wait_s=5.0):
-    """Ask DJI Assistant 2 to close (WM_CLOSE), wait up to `wait_s`, and only then end what is
-    still running, so it lets go of the goggles. Returns (closed, still_running)."""
+def close_dji_assistant(end_background=False, wait_s=10.0):
+    """Only after the person said yes (launcher.assistant_gate, the window's question). Returns:
+
+      'closed'      no program of DJI Assistant 2 is left
+      'window'      it still has a window: it may be asking something or updating; nothing is ever ended then
+      'background'  only programs without a window are left; `end_background=True` (a second yes) ends them
+
+    Without `end_background` it only presses the windows' close button and waits up to `wait_s`."""
     procs = dji_assistant_processes()
+    if procs and not end_background:
+        _post_wm_close([pid for pid, _n, _p in procs])
+        end = time.monotonic() + wait_s
+        while procs and time.monotonic() < end:
+            time.sleep(0.5)
+            procs = dji_assistant_processes()
     if not procs:
-        return 0, 0
-    _post_wm_close([pid for pid, _n, _p in procs])
-    end = time.monotonic() + wait_s
-    left = procs
-    while left and time.monotonic() < end:
-        time.sleep(0.5)
-        left = dji_assistant_processes()
-    closed = len(procs) - len(left)
-    if left:
-        log(f'DJI Assistant did not close within {wait_s:.0f} s; ending it')
-        closed += sum(1 for pid, _n, _p in left if _terminate(pid))
-        time.sleep(1.5)
-    return closed, len(dji_assistant_processes())
+        return 'closed'
+    pids = [pid for pid, _n, _p in procs]
+    if _windows_of(pids):
+        return 'window'
+    if not end_background:
+        return 'background'
+    for pid in pids:
+        _terminate(pid)
+    time.sleep(1.5)
+    return 'closed' if not dji_assistant_processes() else 'background'
 
 
 def pci_vendor_id(device_id):

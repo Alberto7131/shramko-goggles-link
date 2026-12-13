@@ -95,7 +95,8 @@ def test_reach_service_mode_asks_nothing_after_deadman_fired(monkeypatch, quiet)
             pass
     monkeypatch.setitem(sys.modules, 'goggles_usb', types.SimpleNamespace())
     monkeypatch.setitem(sys.modules, 'winpnp', types.SimpleNamespace(list_goggles=lambda: [],
-                                                                    mode=lambda nodes: 'adb'))
+                                                                    mode=lambda nodes: 'adb',
+                                                                    dji_assistant_processes=lambda: []))
     monkeypatch.setattr(sl.time, 'sleep', lambda s: deadman.STOPPING.set())
     with pytest.raises(_EndOfTest):
         sl.reach_service_mode(Adb(), first=False)
@@ -128,7 +129,8 @@ def test_no_service_mode_switch_after_deadman_fired(monkeypatch, quiet):
         Goggles=types.SimpleNamespace(open=lambda: G()), NotConnected=exc, NotGoggles3=exc, NoDriver=exc,
         UsbBusy=exc))
     monkeypatch.setitem(sys.modules, 'winpnp', types.SimpleNamespace(list_goggles=lambda: [],
-                                                                    mode=lambda nodes: 'stock'))
+                                                                    mode=lambda nodes: 'stock',
+                                                                    dji_assistant_processes=lambda: []))
     with pytest.raises(_EndOfTest):
         sl.reach_service_mode(Adb(), first=False)
     assert events == [], events

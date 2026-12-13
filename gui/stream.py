@@ -734,6 +734,10 @@ class Session(js.Session):
                 return js.fail('closing', shown(CLOSING_TEXT))
             if self._thread is not None:
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
+            import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+            import winpnp
+            if winpnp.dji_assistant_processes():   # every kind talks to the goggles; the page asks the person
+                return js.fail('assistant_open', shown(texts.ASSISTANT_OPEN_TEXT))
             events = Events(self, kind)
             if kind == 'bridge':
                 events.bridge_chip(opts)   # m4 (review 29): the bridge's 'settings' event names the chip it started

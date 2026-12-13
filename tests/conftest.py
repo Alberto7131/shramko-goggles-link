@@ -149,6 +149,20 @@ def _display_note_in_tmp(tmp_path):
         ep.WEB360_OS = old[2]
 
 
+@pytest.fixture(autouse=True)
+def _no_dji_assistant_by_default(monkeypatch):
+    """The launcher and the window look for a running DJI Assistant 2 before anything reaches the goggles, and can
+    close it after a yes. No test sees or touches the programs of this PC: by default none runs; the tests of that
+    check set it (tests/test_assistant_safety.py)."""
+    try:
+        import winpnp
+    except Exception:  # noqa: BLE001 - a test without orchestrator/ imports
+        yield
+        return
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])
+    yield
+
+
 REAL_BUS_TEXT = 'REAL-USB-BUS-READ: this test read the PC\'s real USB bus (winpnp.usb_nodes); fake it in the test'
 
 

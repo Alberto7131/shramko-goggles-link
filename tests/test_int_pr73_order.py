@@ -150,7 +150,7 @@ def sc(monkeypatch, tmp_path):
     usb = types.SimpleNamespace(Goggles=Goggles, NoDriver=type('NoDriver', (Exception,), {}), libusb0_dlls=lambda: [])
     pnp = types.SimpleNamespace(dji_devices=lambda: rig['devs'], mode=lambda nodes: 'service' if nodes else 'absent',
                                 list_goggles=lambda: [n for d in rig['devs'] for n in d['nodes']],
-                                describe=lambda nodes: 'DESCRIBE')
+                                describe=lambda nodes: 'DESCRIBE', dji_assistant_processes=lambda: [])
     bridge = types.SimpleNamespace(
         selfcheck_lines=lambda d: (['INFO  BRIDGE LINE'] if device_profiles.dispatch(
             d['code'], d['verdict'], experimental=True) == 'bridge' else []),
