@@ -9,6 +9,34 @@ nothing built or run.
   live), R (`tgd status` only with a live session), E (never enforcing while tinkerglass is installed), P (O4 radio
   after `tgd stop`), Return policy (no C+ in 1.7.1); section 7 Code plan (stages C1, C2); "Rev 3" section. Commit `742674d`.
 - [ ] Stage C1: detection, refusals with zero writes, SELinux ownership, watchdog rule, `--uninstall` (design section 7).
+  NEG ref for C1: `f87cb7b`.
+  - [x] C1a: `orchestrator/tg_coexist.py` (TG_STATE, parse_tg_state, analog_state, tg_status_ram rule R, decide,
+    TgRefused, VENDOR_RW rule V, AnalogLock lock L with lock_path/pid_alive/other_live, TEXTS) and
+    `tests/test_tg_coexist_detect.py` (C1 tests 1-5 module part, 13 shell part; 52 passed, NEG OK). Commit: see git log
+    (`tg_coexist: detection module`).
+    Choices (safer, plan left open): T1 unread, or a `/vendor/tinkerglass` folder without an executable tgd = B3;
+    `tgd status` without a parseable `ram` = B3; a live T3 whose session fields cannot be confirmed (tgd=P not a live
+    tgd, Q not a UI mapping /vendor/tinkerglass, or live only by the lock) = B3; mandatory reads (end marker, uptime,
+    boot_id, SELinux with both readings agreeing, /proc/locks, `state/`, WD_PROC end) missing = B3 after B8/B2b;
+    /proc/locks matched by inode only (no device), so a collision gives more refusals, never fewer; UI age assumes
+    CLK_TCK 100 (not read live); lock: an owner line that cannot be read or matched, or a dead owner whose takeover
+    loses a race = B6; `other_live()` is True for an unreadable or unmatched owner (no `kill_server` then);
+    VENDOR_RW refuses when /vendor's inode or /proc/locks cannot be read.
+  - [ ] C1b: dg3 `coexist_gate(adb, log)` in `deploy` after `vendor_gate` (C -> B0; B6 if T1 and lock not held;
+    `SESSION['tg_installed']`, `SESSION['selinux_owner']`); `sgl.stream_rounds` catches `deploy.TgRefused` before
+    `(RuntimeError, SystemExit)` -> Fatal (C1 test 14). Interim rule until C1c lands: `today_e` also refused (B3),
+    so no T1 state writes anything before rule E exists in dg3 and wd.
+  - [ ] C1c: rule E in dg3 (`_owed`, `restore_enforcing`, `_closed_watchdog_stop`, no restore file) and owner
+    tinkerglass (`_adopt_permissive`/`selinux_permissive`/`take_guard`/`tmp_probe`); adopt line reworded for no T1;
+    then open `today_e` (E2). C1 tests 6, 7, 12.
+  - [ ] C1d: `foreign` UI class (`UI_STATE`, `ui_state`, `_stock_ok`, `restore_stock_ui`) and wd (`stock_glasses`,
+    `restore_stock_ui` skip, rule E check `[ -e /vendor/tinkerglass ]` before the enforcing write), new wd hash in
+    `SHA256SUMS.txt`. C1 tests 8, 10.
+  - [ ] C1e: `uninstall` with owner tinkerglass (no watchdog, no SELinux step) and rule V in deploy's and uninstall's
+    remount when T1. C1 tests 9, 13 (deploy/uninstall part).
+  - [ ] C1f: sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
+    freed after `stop_once`), `_analog_run_live()` on `LOCK.other_live()`, `gui/analog_runner.default_lock_path()` ->
+    `tg_coexist.lock_path()`, refusal codes to texts in sgl and `gui/stream.py`. C1 tests 5 (sgl part), 11.
 - [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7).
 - [ ] G8 coexist checklist (lead, goggles lock; design section 5).
 - [x] Goggles-safety adversary round 2 on rev 3 (at `31362b9`, read-only): HOLD, 2 major (lock L scope and timing;
