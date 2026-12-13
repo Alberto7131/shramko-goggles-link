@@ -107,6 +107,34 @@ or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when yo
   this by reading the pinned bundle's source in the package zip. Keep shows "Do not switch the goggles off while
   installing" during install.
 
+## Lead decisions after wave 1 (13.12, overrides the stage list below where they differ)
+
+Answers to the stage 2-5 requests:
+1. **PC screen during an analog step** (stage 5, request 1): `gui/stream.py` `Session.run_session` refuses Start while
+   `analog.pc_screen_gate()` is not None. Stage 6a may edit `gui/stream.py` for this check only.
+2. **kill-server** (stage 4): the launcher's reach path (`adb.kill_server()` near line 1520 of `shramko_goggles_link.py`)
+   does not kill the adb server while the analog journal shows a live run. Stage 6a, this check only.
+3. **DJI Assistant 2** (stage 5, request 2): `reach_service_mode(..., close_assistant=True)`; the panel passes False and
+   refuses with its own text when DJI Assistant 2 runs. Default True keeps today's behaviour for the PC screen. Stage 6a.
+4. **Shutdown block** (stage 4): wired in the host with `closing()`. Stage 6a.
+5. **Allowlist:** add `/data/vendor/tinkerglass` (tinkerglass's own old folder, removed by `remove`) to
+   `WRITES_ALLOWED_DIRS`, with a test; nothing else is widened. Stage 6a.
+6. **Left from stage 5:** Cancel during a download, the Update flow, the band and channel arguments for `needs_channel`:
+   Python side in stage 6a; their user texts are listed in Status for 6b.
+7. **Contract fields `adb_version` and `writes`:** asked of the analog lead 13.12 (with the exact paths). Until the real
+   channel carries them nothing is startable; that is the intended behaviour. Tests keep using the fake.
+8. **Built-in channel copy** `gui/analog_channel_builtin.json` and its packaging `datas` line: the lead, at release.
+9. **Keep gate (b):** the stage 7 adversary reads the tinkerglass source at commit f5042f0, pre-cloned read-only at
+   `C:/dev/ggl-wt/_ref/tinkerglass-f5042f0` (`device/runtime/common/tgc.c`, `device/runtime/tgd/install.c`,
+   `device/runtime/tgd/session.c`). Never build or run it. The package zip has no tinkerglass source.
+
+Stage 6 is split: **6a** wiring and safety (items 1-6, no `en.json`, `shell.html` or i18n edits) and **6b** the panel
+(`shell.html`, `en.json`, the 7 other locales, `Desktop.analog`, doors removed, hiddenimports), after the lead merges
+lane/171-first-screen into train-171 and train-171 into this lane. Stage 7 is two agents: an independent code review
+and the goggles-safety adversary.
+
+The lead does not edit this file while a stage runs (`ff59ce6` swept stage 2's uncommitted lines into a lead commit).
+
 ## Stages (one kind of work each)
 
 1. **Verifier** (copy). `_ed25519.py` from #301 at da742bb. Done: RFC 8032 test vectors 1-3 pass; a flipped bit fails.
