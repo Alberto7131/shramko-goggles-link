@@ -360,6 +360,7 @@
  "py.home.log_folder_failed": "The log folder could not be opened: {error}",
  "py.home.nogoggles": "Connect your DJI goggles to this PC with a USB cable and switch them on. Works with {supported}; {experimental} is experimental.",
  "py.home.n3": "{name} found. This program cannot show a picture on it yet. Nothing was sent to it.",
+ "py.home.joiner": " and ",
  "py.home.not_ready": "This part of the window comes in the next step.",
  "py.home.ready": "{name} connected.",
  "py.home.settings_busy": "Settings cannot change while a session runs. Press Stop first.",

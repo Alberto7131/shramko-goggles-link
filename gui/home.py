@@ -54,7 +54,8 @@ def nogoggles_text():
     """The first-screen line with nothing on USB: models named from PROFILES, in the window's language."""
     import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
     import device_profiles
-    return device_profiles.supported_sentence(i18n.tr('py.home.nogoggles', NOGOGGLES_TEMPLATE))
+    return device_profiles.supported_sentence(i18n.tr('py.home.nogoggles', NOGOGGLES_TEMPLATE),
+                                               i18n.tr('py.home.joiner', ' and '))
 
 
 def goggles_on_usb(bus_name=None):

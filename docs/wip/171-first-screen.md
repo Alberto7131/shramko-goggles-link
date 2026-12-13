@@ -76,8 +76,9 @@ the Integra on USB, screenshot each, in the G8 report of the train.
     test_gui_i18n valid-file) fail: expected, they are the stage 2 guard.
   - Not done: the "unknown DJI device" line from the spec (verdict unknown still shows 'ready' with the bus name).
   - Edited outside lane: tests/test_gui_bridge_gate.py:46 (the N3 console text may now name Integra).
-- [ ] 2. Eight locales, i18n guard tests
+- [x] 2. Eight locales, i18n guard tests (7 files translated; new keys py.home.joiner (the language's "and", used by home.nogoggles_text) and py.home.n3 in all; shell.html inline table synced)
 - [ ] 3. Review `SHIP`
 
 ## Cost notes
 - Stage 1: most turns went to finding how html/JS fill a template (no helper for placeholders in static screens); an agent-map note on that would save ~4 turns.
+- Stage 2: one failed i18n test needed scripts/sync_shell_i18n.py (inline table); say so in the stage plan to save a turn.
