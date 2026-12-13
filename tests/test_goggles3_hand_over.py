@@ -317,6 +317,8 @@ def test_the_probe_flag_never_hands_over(rig):
 
 
 def test_without_the_flag_e3t_is_refused_with_nothing_sent(rig):
+    # 1.7.1: with a driver bound the one e3t is asked first (tests/test_e3t_goggles3.py); without one, nothing is sent
+    rig.nodes = pnp_nodes(driver='')
     rig.device = Device(G3)
     with pytest.raises(sl.Fatal, match='Nothing was sent to them'):
         rig.goggles3()
@@ -407,7 +409,8 @@ def test_the_device_disappears_between_the_requests(rig):
 def test_another_device_comes_back_instead(rig, back):
     """Another port, instance id or name is not the device that answered: nothing more is sent."""
     rig.device = Device(G3)
-    rig.on_hand_over = lambda: setattr(rig, 'nodes', pnp_nodes(**back))
+    # 1.7.1: a device with a driver bound would be asked for itself (tests/test_e3t_goggles3.py); this one has none
+    rig.on_hand_over = lambda: setattr(rig, 'nodes', pnp_nodes(driver='', **back))
     out = rig.both()
     assert 'Nothing was sent to them' in out and only_asked(rig, 1)
 
@@ -631,6 +634,7 @@ def test_window_flag_in_options_only_flags_the_layout_refusal_too(rig):
 
 def test_flag_in_sys_argv_only_gives_the_plain_text(rig):
     """A window started with --experimental-bridge keeps it in sys.argv; Home's Start strips it from options."""
+    rig.nodes = pnp_nodes(driver='')       # 1.7.1: with a driver bound the e3t would be asked first (test_e3t_goggles3)
     rig.device = Device(G3)
     out, passed = window_main(rig, [], sys_argv=[FLAG])
     assert passed == [False] and 'Nothing was sent to them' in out

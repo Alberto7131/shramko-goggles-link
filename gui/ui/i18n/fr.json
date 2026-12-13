@@ -345,6 +345,8 @@
  "py.home.log_folder_failed": "Impossible d'ouvrir le dossier des journaux : {error}",
  "py.home.nogoggles": "Branchez vos lunettes DJI sur ce PC avec un câble USB et allumez-les. Compatible avec {supported} ; {experimental} est expérimental.",
  "py.home.n3": "{name} détecté. Ce programme ne peut pas encore y afficher d’image. Rien n’a été envoyé.",
+ "py.home.e3t": "Lunettes DJI connectées ({name}) : des Goggles 3 ou des Goggles Integra, leur nom USB ne dit pas lesquelles. Démarrer leur demande d’abord leur modèle.",
+ "py.home.e3t_nodriver": "Lunettes DJI détectées ({name}) : des Goggles 3 ou des Goggles Integra, leur nom USB ne dit pas lesquelles. Windows n’a pas de pilote USB fonctionnel pour elles, leur modèle ne peut donc pas être lu ; rien ne leur a été envoyé. Des DJI Goggles 3 allumées par la charge peuvent apparaître ainsi : allumez-les avec le bouton d’alimentation et reconnectez-les. Des Goggles Integra ont besoin du pilote USB de DJI Assistant 2.",
  "py.home.joiner": " et ",
  "py.home.not_ready": "Cette partie de la fenêtre arrive à la prochaine étape.",
  "py.home.ready": "{name} connecté.",

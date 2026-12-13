@@ -44,6 +44,14 @@ BRIDGE_SCREEN = 'goggles'
 # "before Start" line, not a refusal (only the bridge's own "no answer to the simulator-mode request" says it is
 # closed). A Goggles 2 keeps the Goggles screen with its risk box (gui/goggles.RISK_CODES).
 INTEGRA_DEVICE = 'DJI Goggles Integra'
+# 1.7.1 field finding: a Goggles 3 switched on by charging can show as e3t-<serial> with the Integra's USB layout
+E3T_DEVICE = 'DJI Goggles 3 or Goggles Integra'
+E3T_TEXT = ('DJI goggles connected ({name}): a Goggles 3 or a Goggles Integra, their USB name does not say which. '
+            'Start asks them for their model first.')
+E3T_NODRIVER_TEXT = ('DJI goggles found ({name}): a Goggles 3 or a Goggles Integra, their USB name does not say which. '
+                     'Windows has no working USB driver for them, so their model cannot be read; nothing was sent to '
+                     'them. DJI Goggles 3 that were switched on by charging can show like this: switch them on with the '
+                     'power button and connect them again. A Goggles Integra needs the USB driver of DJI Assistant 2.')
 # u161-ux S2 item 4: only the steps that really matter, per detected model (gui/texts.py, diag-a.md section 9)
 from gui.texts import BEFORE_START_BRIDGE as BEFORE_START_VF  # noqa: E402
 from gui.texts import BEFORE_START_G3  # noqa: E402
@@ -80,6 +88,11 @@ def goggles_on_usb(bus_name=None):
         # a known model this program cannot use (N3): no Start, no steps, nothing is sent to it
         # 4th item 'found': a device is on USB (Home hides "Looking for them...", DeviceWatch keeps the Goggles 2 marks)
         return 'nogoggles', i18n.tr('py.home.n3', N3_TEXT, name=device_profiles.PROFILES[code].name), None, 'found'
+    if route == 'bridge' and code is None and bus.lower() == device_profiles.E3T_NAME \
+            and layout == device_profiles.SHARED_LAYOUT:
+        e3t = e3t_on_usb(nodes)
+        if e3t:
+            return e3t
     if route == 'bridge':
         from gui.goggles import bridge_risk
         # review 28 M1: the full USB name (with the serial) names THIS device for the Goggles 2 marks (with_marks)
@@ -90,6 +103,29 @@ def goggles_on_usb(bus_name=None):
                                                                                'before': texts.localize(BEFORE_START_VF)}
     name =device_profiles.lookup(code).name if code else (bus or 'DJI goggles')   # the model name ('DJI Goggles 3')
     return 'ready', i18n.tr('py.home.ready', READY_TEXT.replace('%s', '{name}'), name=name), name
+
+
+def e3t_on_usb(nodes):
+    """1.7.1 field finding: Home for the one e3t device with the layout Goggles 3 and Integra share, as the console
+    treats it (device_profiles.asks_model). No usable driver: the console refuses, so no Start here either. DJI's driver
+    (libusb0_device): Start runs the bridge session, which asks the model first (Integra: its picture; Goggles 3: handed
+    over to the Goggles 3 path). Another usable driver (WinUSB): Start runs the Goggles 3 session, which asks the model
+    first and refuses anything but a Goggles 3, as the console does. None: not that device (two DJI devices, ...)."""
+    import device_profiles
+    import winpnp
+    devs = winpnp.dji_devices()
+    if len(devs) != 1 or not device_profiles.asks_model(devs[0], devs):
+        return None
+    full = devs[0].get('bus_name') or ''
+    short = full.split('-')[0]
+    if not device_profiles.driver_bound(nodes):
+        return 'nogoggles', i18n.tr('py.home.e3t_nodriver', E3T_NODRIVER_TEXT, name=short), None, 'found'
+    text = i18n.tr('py.home.e3t', E3T_TEXT, name=short)
+    control = next((n for n in nodes if n.get('mi') == device_profiles.CONTROL_MI), {})
+    if (control.get('service') or '').lower() == 'libusb0_device':      # bridge_goggles2.DRIVER_SERVICE
+        return 'ready', text, E3T_DEVICE, 'bridge', {'risk': False, 'bus_name': full,
+                                                     'before': texts.localize(BEFORE_START_VF)}
+    return 'ready', text, E3T_DEVICE
 
 
 def listing_payload(result):
