@@ -1,10 +1,13 @@
 # 1.7.1: the PC screen on goggles with the analog Permanent mode (coexist design)
 
-Status: design rev 2 (after the device-safety adversary, HOLD), 13.12.2026, read-only work (no adb, no goggles, nothing
-built or run). English. Owner: lane `171-analog`.
+Status: design rev 3 (rev 2 plus the analog lead's answers to section 6, all closed), 13.12.2026, read-only work (no
+adb, no goggles, nothing built or run). English. Owner: lane `171-analog`; code in lane `171-coexist` (section 7).
 Cites: `tg:` = `C:/dev/ggl-wt/_ref/tinkerglass-f5042f0/` (f5042f0; `session.c`, `tgd.c`, `tgd.h` under
-`device/runtime/tgd/`), `pkg:` = the analog v0.5.1 package (`analog_cli.py`, `menu/orchestrator/analog_menu.py`), `dg3` =
-`orchestrator/deploy_goggles3.py`, `wd` = `goggles-mods/dist/natartos_watchdog.sh`, `rig:` = `C:/dev/ggl-wt/lead-tools/rig/kit/`.
+`device/runtime/tgd/`; `entry.c`, `view/*.c` under `mods/analog/`), `pkg:` = the final analog v0.5.1-alpha package
+(zip sha256 570d9d16..., read as text; `analog_cli.py`, `menu/orchestrator/analog_menu.py`), `pkg206:` = the earlier
+206c6383 build (not rechecked), `dg3` = `orchestrator/deploy_goggles3.py`, `wd` = `goggles-mods/dist/natartos_watchdog.sh`,
+`sgl` = `shramko_goggles_link.py`, `rig:` = `C:/dev/ggl-wt/lead-tools/rig/kit/`, `A1`-`A9` = the analog lead's answers
+(section 6; from tinkerglass code, nothing verified on goggles unless said).
 Measured 13.12 (fw 01.00.1600/38460, Permanent, usb-off, bus REV_0504): after power-on Permissive, /vendor ro, nothing of
 ours, tgd boot session running, `run/analog/status` tone=grey value=Off with O4 chosen, no `analog_view`. No 1.7.0 run
 was made on these goggles (the rig refused it, `rig:run_live.py:790-792`), so section 1 is by code only.
@@ -13,139 +16,149 @@ was made on these goggles (the rig refused it, `rig:run_live.py:790-792`), so se
 
 | # | 1.7.0 | tgd / tinkerglass at that moment |
 |---|---|---|
-| 1 | Guard: REV_0504 is not `REV_0540` and no interface under tinkerglass' GUID (usb-off), so `present()` is False (`orchestrator/tinkerglass_guard.py:28-29,140-147`) and `reach_service_mode` sends DUML and raises adb (`shramko_goggles_link.py:1438-1470`). | Nothing: its USB mode is off; `tg-usbd` outlives sessions (`session.c:294`). |
+| 1 | Guard: REV_0504 is not `REV_0540` and no interface under tinkerglass' GUID (usb-off), so `present()` is False (`orchestrator/tinkerglass_guard.py:28-29,140-147`) and `reach_service_mode` sends DUML and raises adb (`sgl:1462-1500`). | Nothing: its USB mode is off; `tg-usbd` outlives sessions (`session.c:294`). |
 | 2 | Read-only gates (`dg3:1187-1190`, `956-976`). | Nothing. |
 | 3 | `take_guard`: ends an old watchdog, `tmp_probe` sees `Permissive` and calls the folder "refused" (`dg3:1828-1832`), so the closed order `selinux_first` (`dg3:1743-1746`). | Nothing. |
-| 4 | `permissive_first` -> `selinux_permissive` finds permissive (`dg3:782-789`) -> `_adopt_permissive` (`dg3:700-717`): 1600 is not in `KNOWN_BUILDS` (`dg3:44`), so a structural search for one match (`dg3:684-695`). One match reading the permissive word: `selinux_wrote=True` and the false line "an earlier run did not finish ... set back to enforcing when this run ends" (`dg3:711-712`), `_owed()` gives the watchdog a restore file. Else `unrestorable` (`dg3:714`), and every exit prints RECOVERY claiming "permissive when this run began" (`dg3:1539-1541`, `751`). Which branch 1600 takes: not known. | tgd made it permissive at boot, after its gates (`session.c:663-672`, `tg:.../selinux.c:18-50`); tinkerglass never sets it back (`pkg:analog_menu.py:506-509`). |
+| 4 | `permissive_first` -> `selinux_permissive` finds permissive (`dg3:782-789`) -> `_adopt_permissive` (`dg3:700-717`): 1600 is not in `KNOWN_BUILDS` (`dg3:44`), so a structural search for one match (`dg3:684-695`). One match: `selinux_wrote=True` and the false line "an earlier run did not finish ... set back to enforcing when this run ends" (`dg3:711-712`), `_owed()` gives the watchdog a restore file. Else `unrestorable` (`dg3:714`), and every exit prints RECOVERY claiming "permissive when this run began" (`dg3:1539-1541`, `751`). Which branch 1600 takes: not known. | tgd made it permissive at boot, after its gates (`session.c:663-672`, `tg:.../selinux.c:18-50`); it never checks or restores it again (A4, A5). |
 | 5 | `ui_state` (`dg3:1207`): tgd's modded `dji_glasses` maps `/vendor/tinkerglass`, not `natartos`, so `UI_STATE` counts it as `stock` (`dg3:1379-1382`); no "earlier receiver" branch. | Its UI is a child of tgd, `init.svc.dji_glasses` is `stopped` (`session.c:388`, `tg:docs/architecture.md:92,98`). |
 | 6 | `/vendor` rw, push `/vendor/natartos`, ro (`dg3:1215-1237`). | Holds its index open read-only (`session.c:492-494`); its admission flock was released (`session.c:657`). A ro remount beside its read-only mapped files: expected fine, not verified. |
-| 7 | `inject.sh`: sleep 3, `stop dji_glasses` (no-op: already stopped), `kill $(pidof dji_glasses)` = SIGTERM to **tgd's UI**, sleep 1, own loop starts `/system/bin/dji_glasses -g -f` with our `LD_PRELOAD` (`goggles-mods/dist/inject.sh:27-34,48-56`). | `waitpid` sees its UI die (`session.c:826-827`), `stop_apps` (kills `analog_view` if any, `:830`), no restart request so `record_crash("killed by signal 15")` writes `state/last_crash` (`:836`, `:200-208`), crash count 1 (window reset, session older than 120 s, `:837-840`), sleeps 2 s (`:43,:848`) and **respawns its modded UI** (`:850-855`). |
-| 8 | Loader poll finds our loader in an environ (`dg3:1262-1269`), bridge starts. | Two `dji_glasses` processes run: ours and tgd's. Each exec has one `LD_PRELOAD` (`session.c:409`, `inject.sh:54`). tgd never looks at other UIs while it supervises (`kill_leftover_ui` only in `stop_stock`, `session.c:328-344,395`). What two UIs do to planes, buttons, DUML: not known. |
-| 9 | (during the run) | tgd's UI healthy at 35 s: session goes on beside ours. Not healthy, or 3 deaths in 120 s: `restore_stock` = init `start dji_glasses` (a third UI) and the session ends (`session.c:841-847,857-881,884-890`; limits `tg:device/sdk/tg_contract.h:134-140`). |
-| 10 | Stop (`dg3:2105-2145`, closed branch `2119-2122` -> `_closed_stop` `1942-1966`): kill our loop and UI, then `start dji_glasses` because the service is not `running` (`dg3:1505-1506`, `wd:140`). `_stock_ok` then passes on tgd's modded UI counted as stock (`dg3:1405-1406`, `wd:106-110`): a false "own dji_glasses again". Adopted case: the watchdog writes **enforcing** (`wd:164-193`). Unrestorable case: `_closed_watchdog_stop` waits 30 s for an enforcing read that cannot come (`dg3:1918,1924-1939`), stop 'left', RECOVERY. | If its session still runs: its modded UI plus init's stock UI. Under enforcing the mods lose what needs permissive (`ptrace`, `EVIOCGRAB`, su to `dji_services`: `tg:docs/architecture.md:100-106,112-115`), until power-off. |
+| 7 | `inject.sh`: sleep 3, `stop dji_glasses` (no-op), `kill $(pidof dji_glasses)` = SIGTERM to **tgd's UI**, sleep 1, own loop starts `/system/bin/dji_glasses -g -f` with our `LD_PRELOAD` (`goggles-mods/dist/inject.sh:27-34,48-56`). | `waitpid` sees its UI die (`session.c:826-827`), `stop_apps` (`:830`; SIGTERM to `analog_view`, radio back by `radio_stock`, A8), `record_crash("killed by signal 15")` (`:836`, `:200-208`), sleeps 2 s and **respawns its modded UI** (`:848-855`). |
+| 8 | Loader poll finds our loader in an environ (`dg3:1262-1269`), bridge starts. | Two `dji_glasses` run: ours and tgd's (`session.c:409`, `inject.sh:54`). tgd never looks at other UIs while it supervises (`kill_leftover_ui` only at a session start, `session.c:328-344,395`). What two UIs do to planes, buttons, DUML: not known. |
+| 9 | (during the run) | tgd's UI healthy at 35 s: session goes on beside ours. Not healthy, or 3 deaths in 120 s: `restore_stock` = init `start dji_glasses` (a third UI), session ends (`session.c:841-847,857-890`; `tg:device/sdk/tg_contract.h:134-140`). |
+| 10 | Stop (`dg3:2105-2145`, `_closed_stop` `1942-1966`): kill our loop and UI, then `start dji_glasses` (`dg3:1505-1506`, `wd:140`). `_stock_ok` passes on tgd's modded UI counted as stock (`dg3:1405-1406`, `wd:106-110`). Adopted case: the watchdog writes **enforcing** (`wd:164-193`). Unrestorable case: `_closed_watchdog_stop` waits 30 s for an enforcing read that cannot come (`dg3:1918,1924-1939`), RECOVERY. | If its session still runs: its modded UI plus init's stock UI. Enforcing mid-session: EVIOCGRAB and su to the hub refused; the analog service may fail 4 times and `forget_mode()` resets ANALOG to O4 (A4). |
 
 Boot counter: `attempts` is counted only by `tgd boot` and given back at the first healthy UI (`session.c:601-644,76-82,
-857-868`). The attempt is open from `tgd boot`'s start (`session.c:706`) until the modded UI is healthy, 35 s after its
-last spawn (`:857-868`), not "the first 35 s after power-on". A failure while it is open is a failed start (`:844,:878`,
-`62-74`); two such boots pause boot start until `tg arm` (`TG_LIMIT_BOOT_ATTEMPTS_MAX 2`, `tg_contract.h:136`;
-`session.c:629-635`). A host's stop while it is open gives it back (`:737`, also before the takeover `:687-692`), so the
-counter is not at risk from option C. `started=` in the session file is wall clock, rewritten at every spawn and at
-healthy (`session.c:709,804,821,854,865`): not an age. Age = `/proc/<ui>/stat` against `/proc/uptime` (`session.c:212-226`).
-Does tgd fight our loader? Not while it supervises. A starting session SIGTERMs every UI whose cmdline is
-`/system/bin/dji_glasses` or `dji_glasses` (`session.c:328-344,362,395`): our loop's UI matches (`inject.sh:56`).
-
+857-868`). The attempt is open from `tgd boot`'s start (`:706`) until the modded UI is healthy, 35 s after its last spawn
+(`:857-868`). A failure while it is open is a failed start (`:844,:878`); two such boots pause boot start until `tg arm`
+(`tg_contract.h:136`; `session.c:629-635`). `tgd stop` while it is open writes attempts=0 and last_boot "ok (stopped from
+a host)" (`:735-737`, A1), so option C never costs the counter. `started=` in the session file is wall clock, rewritten
+at every spawn (`session.c:709,804,821,854,865`): not an age. Age = `/proc/<ui>/stat` against `/proc/uptime` (`:212-226`).
+A starting session SIGTERMs every UI whose cmdline is `/system/bin/dji_glasses` or `dji_glasses` (`session.c:328-344`).
 State after our normal exit (by code): /vendor ro, `/vendor/natartos` left (`dg3:1314-1316`); SELinux enforcing
-(adopted) or permissive plus a RECOVERY text (unrestorable); one to two UIs; menu ANALOG likely broken until power-off
-(live only); `state/last_crash` holds our SIGTERM unless a later healthy UI cleared it (`session.c:863-864`). After the
-next power-on tgd's gates (`session.c:535-672`) pass as before, if our run did not overlap an open attempt.
+(adopted) or permissive plus RECOVERY (unrestorable); one to two UIs; ANALOG likely broken until power-off;
+`state/last_crash` holds our SIGTERM until a later healthy UI clears it (`session.c:863-864`, A7).
 
 ## 2. Read-only markers (adb after service mode, before any write)
 
 | Marker | Read | Source |
 |---|---|---|
-| T1 installed | `[ -x /vendor/tinkerglass/current/bin/tgd ]`; also true for a Temporary (RAM) install | `pkg:analog_menu.py:53-54,423,690-706`; `tg_contract.h:13` |
-| T2 Permanent | `ls state/armed state/disabled`; `grep ' /vendor/tinkerglass ' /proc/mounts` (tmpfs = RAM install) | `tgd.c:215-218`; `tg_contract.h:23,65-66`; `tg:.../install.c:30-32,153-161` |
-| T3 session | `cat /data/tinkerglass/run/session` = `mode=boot|start tgd=P ui=Q started=W healthy=0|1 dir=v...`; `/proc/P/cmdline` = `.../tgd boot|start`; Q maps `/vendor/tinkerglass` | `session.c:415-421,592-593,887-888,409` |
-| T4 counter, record | `cat state/attempts last_boot last_crash` | `tg_contract.h:67,70-71`; `session.c:52-58,200-208` |
-| T5 analog live | `cat run/analog/status` (home text: `pid=`,`start=` then `tone=`,`value=`); `pidof analog_view` | `tg:mods/analog/entry.c:151-202,465-474,543`; `tg_status.h:9,196`; `tg:mods/analog/test/entry_test.c:283-303` |
+| T1 installed | `[ -x /vendor/tinkerglass/current/bin/tgd ]`; also true for a RAM install | `tg_contract.h:13`; `pkg206:analog_menu.py:53-54` |
+| T2 Permanent, RAM | `ls state/armed state/disabled`; RAM = `tgd status` field `ram` (A9, rule R); the tmpfs line of `/proc/mounts` is logged only (a Permanent can lie under a tmpfs) | `tgd.c:193,215-218`; `install.c:153-185,216-220` |
+| T3 session | `cat /data/tinkerglass/run/session` = `mode=boot|start tgd=P ui=Q started=W healthy=0|1 dir=v...`; live = P alive with `/proc/P/cmdline` `.../tgd boot|start`; Q maps `/vendor/tinkerglass` | `session.c:415-421,592-593,887-888,409` |
+| T4 counter, record | `cat state/attempts last_boot last_crash`: logged, never shown (A7) | `tg_contract.h:67,70-71`; `session.c:52-58,200-208` |
+| T5 analog | a) `run/analog/status` (`pid=`,`start=`,`tone=`,`value=`); b) `data/analog/analog.status` first line and age `$(date +%s)` minus `stat -c %Y`; c) `data/analog/service.lock` held: its inode (`stat -c %i`) in a FLOCK line of `/proc/locks`, or `pidof analog_view`; d) `data/analog/analog.conf` `mode=` | `entry.c:85,324-331,466-474,553,558`; `tg_status.h:166-200`; `view/view.c:652`; `view/service.c:32` (A3) |
 | T6 SELinux | `getenforce; cat /sys/fs/selinux/enforce` (today's read) | `dg3:387-397` |
 | T7 boot markers | `getprop init.svc.tinkerglass_boot init.svc.tinkerglass init.svc.dji_glasses`; `cat /proc/uptime /proc/sys/kernel/random/boot_id`; our marker `/data/local/tmp/natartos_tg_paused` | `tg:device/runtime/boot/boot.rc:22-32`; `session.c:388` |
+| T8 O4 radio | `getprop init.svc.dji_sdrs_agent` (before: logged; after `tgd stop`: rule P) | `view/load.c:21-22,250-259,331-338` (A8) |
 
-T5 states (`entry.c:168-198`): grey/Off = not live; red/Failed ("Back to O4", `:171-172`) = not live; amber
-(Starting, Searching, No video, Stopping), blue (Pick a channel, Paused), green (picture) = live. T5 counts only when T3
-holds and its `pid=` equals the session's `ui=`: `run/` is on /data and survives power-off, and `clear_run` removes only
-tgd's own files (`session.c:125-136`), so a status without a session is stale and ignored.
-All are `cat`/`ls`/`getprop`/`pidof`//proc reads, the class of today's pre-write reads and the rig's `state_goggles`
-(`rig:run_live.py:262-263`). Never `tgd status` from this path: its shared non-blocking flock on `run/session.lock`
-(`tg:device/runtime/common/tgc.c:180-188`) can make a boot session that tries its lock in that instant give up for that
-boot (`session.c:586-591`). `tgd stop` takes the same flock every 100 ms (`tgd.c:85-95`), so it is used only inside the
-command that proved T3 (rule S). Enforcing does not mean "no session": the SELinux switch is gated by `boot &&` only
-(`session.c:664`), a host session runs under whatever it finds, and a 1.7.0 run leaves a boot session under enforcing
-(section 1 row 10). Under enforcing the root shell may not see `dji_services` processes (`dg3:1409-1412`).
+T5 (A3): **picture live** = T5b `state=viewing` at most 6 s old (written at least every 3 s, `STALE_MS`) and T5c held.
+**Analog on** = T5c held in any state (searching, paused, picking a channel): a `tgd stop` then SIGTERMs `analog_view`,
+and a SIGKILL after 3 s can leave the O4 radio in reset until power-off (A8). **Analog due** = T5d `mode=1` with T5c
+not held: the UI's thread resumes it ~5 s after a UI start (`entry.c:50,485-496`). T5a counts only if `pid=` is T3's
+`ui=` and `start=` is field 22 of `/proc/<pid>/stat`: it is rewritten at every UI start and never deleted, so a stale one
+is ignored. `state=failed` with T5c free: `forget_mode()` ran, mode=0, not live. T5c is never probed with a flock of
+ours: the analog thread probes that file the same way (`entry.c:324-331`); `/proc/locks` is a pure read.
+**Rule R** (`tgd status`): only when T3 is live, at most once per run. Its shared non-blocking probe of `run/session.lock`
+(`tg:device/runtime/common/tgc.c:180-188`) can only spoil a session taking that lock (a boot session then gives up for
+that boot, `session.c:586-591`), which cannot happen while a live session holds it. Never in the B2b window.
+`tgd stop` only inside rule S (it takes the same lock every 100 ms, `tgd.c:85-95`; with no session it starts init's UI
+itself, `tgd.c:412-418`). Enforcing does not mean "no session" (`session.c:664`: switch gated by `boot &&` only).
+All reads are `cat`/`ls`/`stat`/`getprop`/`pidof`//proc, the class of today's pre-write reads and the rig's
+`state_goggles` (`rig:run_live.py:262-263`); a missing or unreadable item is doubt.
 
 ## 3. Options, ranked by safety, then usefulness
 
 1. **(B) Refuse** while anything reads as doubt. Zero writes. Alone, the PC screen is unusable on Permanent goggles.
-2. **(C) Hand over through tinkerglass' own stop**: `tgd stop` (stop request; the session stops apps, cores, its UI after
-   settle, starts init's UI, gives an open attempt back: `session.c:727-743`; `tgd.c:412-418`). The package's own stop on a
-   Permanent install is `boot_never`: `tgd stop`, then `safe on`, under its lock (`pkg:analog_menu.py:836-841`); its
-   `:686-688` is never reached on Permanent (`:677-678` refuses first). Then init's UI at least 20 s old
-   (`tg:docs/safety.md:104-110`, `session.c:228-237`), today's PC screen with SELinux not ours. ANALOG returns at the next
-   power-on by code (needs the /cache trigger, `safety.md:100-104`; G8 steps 8-9).
-3. **(C+) C, plus give the session back at exit**, only through init: `setprop dji.tinkerglass.ping 1`, read
-   `dji.tinkerglass.pong` (`boot.rc:19-20`), then `start tinkerglass` (`boot.rc:28-32`), or a menu-cli verb under the
-   package's lock. Never `tgd start --detach` from the adb shell: `daemonize` only calls `setsid` (`session.c:456-478`),
-   and stopping adbd kills its cgroup, children included (`boot.rc:34-35`); the session's UI would die with it after init's
-   UI was stopped, and nothing restarts a UI for that boot (`safety.md:109-110`). Only after Q6.2.
+2. **(C) Hand over through tinkerglass' own stop**: `ulimit -c 0; /vendor/tinkerglass/current/bin/tgd stop` (A1, A2; the
+   package's own stop, `pkg:analog_menu.py:716,867`). The session stops apps and its UI, starts init's UI, gives an
+   open attempt back (`session.c:727-743`; `tgd.c:412-422`); `armed`, `disabled` and the trigger stay, so ANALOG returns at
+   the next power-on with the same channel (`data/analog/analog.conf` `mode=1` kept, A1). Never `safe on` (A1: it writes
+   `state/disabled`, `tgd.c:394-400`; the next power-on stays stock, `session.c:537-542`), so not `boot_never`
+   (`pkg:analog_menu.py:864-869`).
+3. **(C+) C, plus give the session back at our exit**: only `ulimit -c 0; runcon u:r:dji_services:s0
+   /vendor/tinkerglass/current/bin/tgd start --detach` (A2; `pkg:analog_menu.py:656,733`), never init's `ctl.start
+   tinkerglass` (known only if boot.rc was loaded this boot, setprop always "succeeds": A2, `tg:host/core/src/tgd.ts:93-96`).
+   **Not in 1.7.1** (Return policy below).
 4. **(A) Run beside the live session**: rejected (section 1).
 
-**Chosen for 1.7.1: C for a healthy, not-live, Permanent boot session, inside one guarded goggles command under the
-analog lock; B for every other state with tinkerglass present; C+ only after Q6.2.** If Q6.1 is no, 1.7.1 ships B.
+**Chosen for 1.7.1: C for a healthy, analog-off, Permanent boot session, inside one guarded goggles command under the
+analog lock; B for every other state with tinkerglass present; no C+.** Stage C1 alone ships B only (section 7).
 
 ### Exact rules (deploy and `--uninstall`)
 
-- **Lock (L).** Before the first T read, take the package's folder lock non-blocking: `mkdir` of
-  `%TMP%/shramko-analog-goggles.lock` with an `owner` line (`pkg:analog_cli.py:196-205,268-270`; the GUI uses the same
-  name, `gui/analog_runner.py:82`); held until the run ends, freed in `finally`. Held by someone else: B6. Without T1 it
-  is freed after the reads.
-- **Reads.** `tg_state(adb)` (new, `dg3`): one shell command printing T1-T7 with an end marker (like `WD_PROC`,
-  `dg3:1359-1361`); a missing or unreadable item is doubt.
+- **Lock (L).** Before the first T read, `mkdir` of the package's own default `%TMP%\shramko-analog-goggles.lock`
+  (`pkg:analog_cli.py:332-334`; `gui/analog_runner.py:82,116-117`), non-blocking, then at once the file `owner` with
+  `analog goggles-link-<version> pc-screen, pid <P>, <YYYY-mm-dd HH:MM:SS>` (P = `os.getpid()` of the process that runs
+  `deploy` and frees the lock in `finally`; in the onefile exe the Python child, which outlives a killed bootloader; no
+  spaces in the two tokens; under 90 characters). Their takeover (`pkg:analog_cli.py:245-260`: `re.match(r'analog \S+
+  \S+, pid (\d+), ', owner[:90])`, then `pid_alive`) parses our line: a live P is `busy` for them (their `pid_alive` is
+  True also for access denied and pid <= 0), a dead P is freed and taken once, so a killed Goggles Link never blocks the
+  panel. Our side uses the same regex and their `pid_alive`: their line with a dead pid is freed and taken once; a live
+  pid, an unreadable owner (they write it just after `mkdir`) or a line that does not match: B6. A reused pid only
+  delays a takeover until that process ends. Without T1 the lock is freed after the reads.
+- **Reads.** `tg_state(adb)`: one shell command printing T1-T8 with an end marker (like `WD_PROC`, `dg3:1359-1361`).
 - **No T1.** Enforcing: today's path. Permissive: today's adopt path, its line reworded "SELinux was already permissive
-  (cause not known)" (`dg3:711-712`; the analog Temporary leaves it so, `pkg:analog_menu.py:495-509`).
+  (cause not known)" (`dg3:711-712`; the analog Temporary leaves it so, `pkg206:analog_menu.py:495-509`).
 - **T1 + Enforcing.** B3 if `init.svc.tinkerglass_boot` or `init.svc.tinkerglass` is `running`, or `run/session` exists
   or cannot be read, or `init.svc.dji_glasses`=stopped with no UI of ours. **B2b** if `armed` present, `disabled` absent,
   `tinkerglass_boot` empty and uptime < 180 s (`tgd boot` not run yet: trigger ~11 s after the stock UI,
-  `safety.md:109`). Else (`tinkerglass_boot`=stopped, or uptime >= 180 s, or not armed, or disabled): today's path.
-- **T1 + Permissive.** A running natartos watchdog (old run): B8 (its stop could write enforcing or start a UI,
-  `wd:140,164-193`). T2 tmpfs, or T3 with `mode=start`: B7. T3 with `mode=boot`, `armed`, no `disabled`: owner
-  `tinkerglass` (`SESSION['selinux_owner']`); then B1 if T5 live, B2 if `healthy=0`, else C. No T3: our marker with
-  this `boot_id` = owner `tinkerglass`, no handover (paused by us earlier this power-on); else B3 (crash-loop wording
-  when `last_crash` exists: `session.c:841-846` end the session, SELinux stays).
+  `tg:docs/safety.md:109`). Else: today's path under rule E (our own permissive write, never undone; text E2).
+- **T1 + Permissive.** A running natartos watchdog (old run): B8 (`wd:140,164-193`). T3 live: rule R; `ram`=true or
+  `mode=start`: B7. T3 live `mode=boot`, `armed`, no `disabled`: owner `tinkerglass` (A5: no boot_id record exists in
+  tinkerglass; `mode=boot` with a held `session.lock` means its switch succeeded this power-on, `session.c:664-672`);
+  then B1 if picture live or analog on, B2 if `healthy=0` or analog due, else C. No T3: our marker with this `boot_id` =
+  owner `tinkerglass`, no handover (we paused it earlier this power-on); else B3 (T4 logged; no crash-loop wording, A7).
+- **Rule E (enforcing).** While T1 reads installed (or is doubt) nothing of ours writes enforcing: no restore file,
+  `_owed()` False, `restore_enforcing` and `_closed_watchdog_stop` neither write nor wait, and the watchdog checks
+  `[ -e /vendor/tinkerglass ]` right before its write and skips it with a log line. Reason (A4): enforcing mid-session
+  can make the analog service fail 4 times, `forget_mode()` resets ANALOG to O4 (`view/service.c:34,154,259,275`); the
+  watchdog check also covers a panel that took over a dead run's lock and started a session while our watchdog waits.
 - **Owner tinkerglass** means: no `_adopt_permissive`, no address search, no devmem, no restore file, no `_owed()`;
-  `tmp_probe` ignores `Permissive` for the order; `restore_enforcing`/`_closed_watchdog_stop` never wait for enforcing;
-  start log from `mode=` (texts below).
+  `tmp_probe` ignores `Permissive` for the order; start log from `mode=` (texts below).
 - **C order.** (1) GUI P1, or `--pause-analog` on `--cli` (else B5); asked after the reads, lock held. (2) `_done(
-  DONE_TG_PAUSED)`. (3) Rule S, one goggles shell command, adb timeout >= 35 s (`TGD_STOP_WAIT_MS` = 15+5+6 = 26 s,
-  `tgd.h:44`): re-read `run/session`; same `tgd=`,`ui=`, `mode=boot`, `healthy=1`, empty `pidof analog_view`, T5 not
-  live, else print `REFUSED_B1`/`REFUSED_B3` and stop nothing; then write the marker (`boot_id` + the session line) and
-  run `tgd stop`. (4) After a timeout or non-zero exit: re-read T3 and `init.svc.dji_glasses`, then B4 or go on. (5) Wait
-  for one UI, mapping neither tree, at least 20 s old (`/proc` age as `session.c:212-226`). `tgd stop` is never retried
-  and never sent without rule S: with no session it starts init's UI itself (`tgd.c:412-418`).
+  DONE_TG_PAUSED)`. (3) **Rule S**, one goggles shell command, adb timeout >= 35 s (`TGD_STOP_WAIT_MS` = 26 s,
+  `tgd.h:44`): re-read T3 and T5; same `tgd=`,`ui=`, `mode=boot`, `healthy=1`, no picture live, analog not on and not due,
+  else print `REFUSED_B1`/`REFUSED_B2`/`REFUSED_B3` and stop nothing; then write the marker (`boot_id` + the session
+  line) and run `ulimit -c 0; /vendor/tinkerglass/current/bin/tgd stop`. (4) After a timeout or non-zero exit: re-read T3
+  and `init.svc.dji_glasses`, then B4 or go on. (5) Wait for one UI, mapping neither tree, at least 20 s old
+  (`tg:docs/safety.md:104-110`; `/proc` age as `session.c:212-226`). (6) **Rule P**: `init.svc.dji_sdrs_agent` =
+  `running` within 10 s after the stop returned (A8: `radio_stock` sets the agent back to 1 and returns without waiting,
+  `load.c:331-338`); else log it, set `radio_not_back`, the run goes on (the PC screen does not use the radio) and every
+  end text adds R1. Never `setprop dji.sdrs_agent_service` (A8: unverified). `tgd stop` is never retried.
+- **Return policy (decided: no C+ in 1.7.1).** A tgd started from our adb shell stays in adbd's cgroup (`daemonize` only
+  calls `setsid`, `session.c:456-478`; `boot.rc:34-35`; `tg:device/runtime/tgd/usb.c:22-25`) and dies with adbd, its
+  modded UI too, after init's UI was stopped; nothing brings a UI back (A2): a black eyepiece until power-off. Our code
+  never writes `sys.usb.config` nor stops or starts adbd on Goggles 3 (grep of dg3, wd, `inject.sh`, sgl: the only gadget
+  switch is the N3 flag, `sgl:214`; the exit's `adb kill-server` is the PC's server, `sgl:2397-2420`). Not proven safe:
+  (a) every later round and every later run in the same power-on that does not see adb sends the DUML service-mode
+  command (`sgl:1497-1500,1656-1665`), and the analog CLI starts such a run itself (`pkg:analog_cli.py:203-205`); (b) the
+  goggles leave service mode by themselves (issue #9, every ~20 s on one PC) and `init.e3t.usb.rc` stops adbd when
+  `sys.usb.config` goes to `none` (`docs/releases/1.3.2.md:19-21,57-60`): the reason our watchdog leaves adbd's cpuacct
+  group (`wd:266-277`, `dg3:1675-1711`). So no `tgd start`, `ctl.start`, ping/pong; the end text asks for a power cycle
+  (Permanent starts by itself, A2). Later: the package's v0.5.2 `pause`/`resume` verbs (A2) replace rule S's command.
 - **Unwind.** `_STEP_DONE` reset (`dg3:1191`) moves before the handover; the handover has its own try/finally before
   `take_guard` (`dg3:1193`; deploy's try opens at `:1196`). With `DONE_TG_PAUSED` every exit, Ctrl+C included, ends with
-  the ANALOG power-cycle line; `stopped_before_selinux_line` (`dg3:745-755`) and the H8 text never say "nothing was
-  changed".
+  E1; `stopped_before_selinux_line` (`dg3:745-755`) and the H8 text never say "nothing was changed".
 - **UI classes.** `UI_STATE` gets `foreign=` for a `dji_glasses` mapping `/vendor/tinkerglass`; `_stock_ok` needs no
   `foreign`; `restore_stock_ui` sends no `start dji_glasses` while a `foreign` UI runs (`dg3:1505-1506`). Same in the
-  watchdog: `stock_glasses` (`wd:106-110`) excludes such a UI and `restore_stock_ui` skips its `start` (`wd:140`) with a
-  log line; hash change accepted (tests pinning watchdog lines updated).
-- **Uninstall with owner tinkerglass** (`dg3:2155-2185`): no `take_guard` watchdog, no SELinux step (none owed; else its
-  `stop_by_watchdog` act starts init's UI beside tgd's, `dg3:2125`, `wd:140,210-228`). The PC alone: pkill bridge, kill
-  our loop and UI, no `start` while `foreign` runs, rw, rm, ro, check. Other T1 states: deploy's B rules.
+  watchdog: `stock_glasses` (`wd:106-110`) excludes it and `restore_stock_ui` skips its `start` (`wd:140`) with a log line.
+- **Uninstall with owner tinkerglass** (`dg3:2155-2185`): no `take_guard` watchdog, no SELinux step (else its
+  `stop_by_watchdog` starts init's UI beside tgd's, `dg3:2125`, `wd:140,210-228`). The PC alone: pkill bridge, kill our
+  loop and UI, no `start` while `foreign` runs, rw, rm, ro, check. Other T1 states: deploy's B rules and rule E.
 
-### Files and functions
-
-- `orchestrator/deploy_goggles3.py`: new `tg_state`, `analog_lock`, `tinkerglass_handover(adb, log)` (B rules, rule S,
-  marker, UI age); `deploy` calls them after `vendor_gate` (`dg3:1190`); `take_guard`/`tmp_probe` (`1729-1746`,
-  `1828-1832`), `_adopt_permissive` line (`711-712`), `selinux_permissive` (`782-789`), `stopped_before_selinux_line`
-  (`745-755`), `restore_enforcing` (`1537-1544`), `_closed_stop`/`_closed_watchdog_stop` (`1909-1966`), `UI_STATE`/
-  `ui_state`/`_stock_ok`/`restore_stock_ui` (`1379-1406`, `1478-1521`), `uninstall` (`2155-2185`).
-- `goggles-mods/dist/natartos_watchdog.sh`: the `foreign` rule (new hash, `verify_dist` sums).
-- `shramko_goggles_link.py`: P1 after the reads; `--cli` needs `--pause-analog`, else B5; `stream_rounds` (`:2232-2261`)
-  runs later rounds through the marker rule. `gui/stream.py`: refusal codes to texts. `gui/analog.py` unchanged
-  (`pc_screen_gate`, `:997-1004`, covers only this window's Try; the lock covers the rest).
-
-### User texts (English; P1 and the end text are "by code" until G8 steps 8-9 pass, results recorded)
+### User texts (English; P1, E1 and R1 are "by code" until G8 steps 8-9 pass, results recorded)
 
 - P1: "These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' menu until you
   switch the goggles off and on. Continue?"
+- B0 (stage C1 only, the C state): "Analog FPV (Permanent) runs on these goggles, and this version cannot pause it.
+  Nothing was changed on the goggles."
 - B1: "Analog FPV is showing its picture now. Choose O4 in the goggles' menu, then start the PC screen again. Nothing
-  was changed on the goggles." Log for red: "Analog FPV reports Failed (Back to O4): not running, not a refusal."
+  was changed on the goggles." Analog on without a picture: "Analog FPV is on (searching or waiting for a channel). ..."
+  then the same O4 line.
 - B2: "The goggles are still starting Analog FPV. Wait one minute, then start again. Nothing was changed on the goggles."
 - B2b: "The goggles are still starting. Wait one minute, then start again. Nothing was changed on the goggles."
 - B3: "Analog FPV is installed, but this program cannot tell its state. Open the Analog FPV panel (Status, Boot off or
-  Remove), then start again. Nothing was changed on the goggles." Crash loop: "Analog FPV stopped after repeated
-  faults; ..." then the same panel line.
+  Remove), then start again. Nothing was changed on the goggles."
 - B4: "Analog FPV did not pause when asked, so the PC screen did not start. Switch the goggles off and on. Nothing of
   this program was put on the goggles."
 - B5 (CLI): "These goggles have Analog FPV (Permanent). Add --pause-analog to pause it until the next power-on."
@@ -155,92 +168,147 @@ analog lock; B for every other state with tinkerglass present; C+ only after Q6.
 - B8: "An earlier run of this program is still ending on the goggles. Wait two minutes, then start again."
 - Log, start: `mode=boot`: "SELinux was already permissive: tinkerglass' boot start switched it at power-on. This run
   writes nothing to it." Marker: "... permissive since this program paused Analog FPV earlier in this power-on."
-- End: "SELinux left permissive as found. The PC screen has ended: switch the goggles off and on to get ANALOG back."
-
-### Tests (new `tests/test_tinkerglass_coexist.py`, fake adb with scripted answers; NEG against `b5b3a90` with
-`neg_control.py --files orchestrator/deploy_goggles3.py goggles-mods/dist/natartos_watchdog.sh`)
-
-1. Permissive + T3 boot: no devmem or search call, `selinux_wrote` False, no "earlier run" (fails today).
-2. `restore_enforcing` with owner tinkerglass: no RECOVERY, the end line. 3. `take_guard` with owner: `guarded`.
-4. `deploy`: rule S command before any `remount`; `inject.sh` only after UI age >= 20 s (fake clock); adb timeout >= 35 s.
-5. B1, B2, B2b, B3, B6, B7, B8: zero writes (no `remount`, `tgd stop`, devmem, push, `setsid`, mkdir on the goggles).
-6. Enforcing + T1 + `tinkerglass_boot`=running + unreadable session file: B3, no devmem, remount or inject.
-7. TOCTOU: the fake flips T5 to live between the reads and rule S: `REFUSED_B1`, no `tgd stop`.
-8. RAM: tmpfs line, or `mode=start`: B7 (tests 1-5 also run with a RAM fixture).
-9. Second round: marker with the current `boot_id`, no T3: owner tinkerglass, no handover, no B3; other `boot_id`: B3.
-10. T5 stale (`pid=` not the session `ui=`, or no T3): ignored; red/Failed: not live.
-11. Ctrl+C after `DONE_TG_PAUSED`: the ANALOG line, never "nothing was changed".
-12. `ui_state` `foreign`; `_stock_ok` False; `restore_stock_ui` sends no `start` beside `foreign`.
-13. `uninstall` with owner tinkerglass: no watchdog push or start, no `start dji_glasses`.
-14. Watchdog (fake /proc, `WD_` env as the existing watchdog tests): a tinkerglass-mapped UI, service stopped: no `start`.
-15. Controls (pass on both): no T1 keeps today's commands byte for byte (adopt line text aside).
+- E1 (after C): "The PC screen has ended. Switch the goggles off and on to get ANALOG back. SELinux stays permissive
+  until then, as Analog FPV set it."
+- E2 (T1 + Enforcing, today's path): "SELinux stays permissive until you switch the goggles off and on: Analog FPV is
+  installed, and this program does not switch SELinux back while it is."
+- R1 (rule P failed): "The goggles' own O4 radio did not come back after Analog FPV paused. Switch the goggles off and
+  on before you fly."
 
 ## 4. Rig change (`rig:run_live.py`, `rig:live_lib.py`)
 
-- New precondition `--goggles-state tinkerglass`: `rig:run_live.py:790-792` accepts `Permissive` only with T1, T2 armed
-  and no tmpfs, T3 `mode=boot healthy=1` with a live `tgd boot`, T5 not live, /vendor ro, nothing of ours, no watchdog.
+- New precondition `--goggles-state tinkerglass`: `rig:run_live.py:790-792` accepts `Permissive` only with T1, T2 armed,
+  `ram` false, T3 `mode=boot healthy=1` live, analog off and not due, /vendor ro, nothing of ours, no watchdog.
   `check_after`/`goggles_back` (`rig:live_lib.py:240-250,407-422`) in that mode expect Permissive after C.
-- `state_goggles` (read-only) adds T1-T7 before and after: `getenforce`, enforce file, /vendor and /vendor/tinkerglass
-  mount lines, `pidof tgd` + cmdline, `pidof analog_view`, per-pid maps of `dji_glasses`, the three `init.svc` props,
-  uptime, `boot_id`, our marker, `run/session`, `run/analog/status`, `state/*`, `tail -n 40 log/tinkerglass.log`
-  (`tg_contract.h:24,55`), our watchdog and inject log tails. Never `tgd status`.
+- `state_goggles` (read-only) adds T1-T8 before and after: `getenforce`, enforce file, mount lines, `pidof tgd` +
+  cmdline, `pidof analog_view`, `/proc/locks`, `analog.status` with its age, `analog.conf`, per-pid maps of
+  `dji_glasses`, the `init.svc` props incl. `dji_sdrs_agent`, uptime, `boot_id`, our marker, `run/session`,
+  `run/analog/status`, `state/*`, `tail -n 40 log/tinkerglass.log`, our watchdog and inject log tails. `tgd status`
+  only under rule R.
 - Verdict lines: attempts and last_boot before = after; no new "killed by signal" in last_crash; after C: no session,
-  one `dji_glasses` mapping neither tree, service running.
+  one `dji_glasses` mapping neither tree, `dji_sdrs_agent` running, no enforcing write in any of our logs.
 
 ## 5. G8 coexist checklist (fixed build, lead, goggles lock, evidence under `.../train-171/analog/coexist/`)
 
 1. Power on, wait at least 180 s. R0: Permissive, ro, nothing of ours, `tgd boot` healthy, attempts 0, O4 chosen.
-2. B1: ANALOG (bench drone picture), PC screen: B1, R1 = R0. Choose O4: O4 picture present.
+2. B1: ANALOG (bench drone picture), PC screen: B1, R1 = R0. ANALOG searching (no drone): B1 "on". O4: picture present.
 3. B2b (only once rule B2b is built and tested): power cycle, PC screen within 30 s: B2b or B2, zero writes;
    `tinkerglass_boot` and uptime logged; attempts unchanged and last_boot "ok" after 180 s.
-4. O4 -> PC screen -> P1 -> log: owner line, rule S ok, marker written, UI age wait, no SELinux search or write -> 60 s.
-5. Exit -> R2: Permissive, ro, nothing of ours running, no session, one stock `dji_glasses`, attempts and last_boot as
-   R0, no new last_crash, the end text.
+4. O4 -> PC screen -> P1 -> log: owner line, rule S ok, marker written, UI age wait, rule P running, no SELinux search
+   or write -> 60 s.
+5. Exit -> R2: Permissive, ro, nothing of ours running, no session, one stock `dji_glasses`, `dji_sdrs_agent` running,
+   attempts and last_boot as R0, no new last_crash, E1.
 6. Second PC-screen start in the same power-on: no B3, no handover, picture 60 s, exit as step 5.
 7. Goggles' menu without a power cycle: ANALOG absent (C); O4 picture present.
 8. Power cycle -> R3: `tgd boot` healthy, ANALOG in the menu, ANALOG picture, back to O4; attempts 0, last_boot "ok".
-9. Record 7-8 against P1 and the end text; only then they lose "by code".
+9. Record 4-8 against P1, E1 and R1; only then they lose "by code".
 10. `--uninstall` with `/vendor/natartos` present and a live session: no watchdog started, exactly one `dji_glasses`
     (tgd's), no `start dji_glasses` in any log, session and its files untouched.
 11. Temporary (goggles after Remove, Temporary started in the panel): PC screen gives B7, zero writes.
-12. Not run: a 1.7.0 run on these goggles; two UIs at once; 01.00.1400 (not verified).
+12. Boot off in the panel, power cycle (Enforcing, T1, no session): PC screen 60 s, exit: Permissive, E2, the watchdog
+    log has the skip line and no enforcing write.
+13. Lock: the panel's `status` during a PC screen run says `busy` naming Goggles Link; after the GUI is killed, `status`
+    takes the lock over (owner pid dead).
+14. Not run: a 1.7.0 run on these goggles; two UIs at once; 01.00.1400 (not verified).
 
-Only a live run can settle: whether the 1600 structural search finds one match (how bad the power-on race is today);
-whether adb comes up before `tgd boot`'s gates; whether the root shell reads `/data/tinkerglass/run` and the props under
-enforcing; whether `analog_view` hands the O4 radio back after SIGTERM/SIGKILL (`tg:mods/analog/view/load.c:21-30`);
-whether the mod rewrites `run/analog/status` at session start; whether adbd's group is killed before power-off; the
-goggles' wall clock; `boot_id` readable; what two UIs do to planes, buttons, DUML; behaviour on 01.00.1400.
+Only a live run can settle: whether the 1600 structural search finds one match; whether adb comes up before `tgd boot`'s
+gates; whether the root shell reads `/data/tinkerglass`, `/proc/locks` and the props under enforcing; toybox `stat -c`
+and `date +%s` on these goggles; whether O4 comes back a few seconds after `tgd stop` (A8: estimate); whether adbd's
+group is killed before power-off; `boot_id` readable; what two UIs do to planes, buttons, DUML; behaviour on 1400.
 
-## 6. Open questions for the analog lead
+## 6. Answers of the analog lead (closed 13.12.2026)
 
-1. Is `tgd stop` without `safe on` (your `boot_never` does both, `pkg:analog_menu.py:836-841`), run by Goggles Link
-   holding your folder lock (by `mkdir`, own `owner` line), acceptable on a Permanent install? Is the O4/ANALOG choice
-   and the mod config kept across that stop and the next power-on?
-2. Give the session back at exit: through init (`ping`/`pong`, `start tinkerglass`) or a menu-cli verb (e.g. `resume`)
-   under your lock? A tgd started from the adb shell is in adbd's cgroup (`boot.rc:34-35`): does it survive an adbd
-   restart on these goggles?
-3. `run/analog/status`: is `pid=` always the UI's pid (`tg_status.h:196`), is the path stable in the contract, is it
-   rewritten at session start, and is `analog_view` the only live-picture process?
-4. Which mod features break if SELinux turns enforcing mid-session (a 1.7.0 run did this by code), and what do your
-   status and menu show then?
-5. Can tinkerglass leave "this boot was made permissive by tgd" with a `boot_id` (e.g. in `last_boot`), so ownership
-   does not rest on a session that may have ended (crash loop)?
-6. Is tinkerglass' PC Display (`pcdisplay_bridge`) in the pinned bundle? Is it a better path for the PC screen here
-   (`orchestrator/tinkerglass_guard.py:34-38` names it)?
-7. Does your panel show `last_crash` ("killed by signal 15") left by a 1.7.0 run as a fault, and should users be told?
-8. After `analog_view` is stopped (SIGTERM, SIGKILL after 3 s, `session.c:274-319`), is the O4 radio
-   (`dji.sdrs_agent_service`, reset and power GPIOs, console; `load.c:21-30`) handed back?
-9. Is a tmpfs on `/vendor/tinkerglass` in `/proc/mounts` the stable sign of a RAM install (`install.c:153-161`)?
+Source: the analog lead's answers of 13.12, ~16:35 and ~17:10 UTC, from tinkerglass f5042f0 code (full text with line
+refs kept in the lane notes); nothing verified on goggles unless said.
 
-## Adversary round 1
+1. `tgd stop` without `safe on` under their lock: **yes** (A1). It writes `run/stop.req` only (`tgd.c:412-422`,
+   `session.c:727-743`); the O4/ANALOG choice (`data/analog/analog.conf` `mode=`) and mod settings (`config/analog.conf`)
+   survive stop and power-off (`entry.c:79-92,552`; `view/service.c:275`). `safe on` would harm. Rules: C, section 3.
+2. Give the session back: the only code path is `runcon u:r:dji_services:s0 .../tgd start --detach` from the adb shell;
+   init's `ctl.start` is no path (`tgd.ts:93-96`); a shell-started tgd dies with adbd (`usb.c:22-25`, `boot.rc:34-35`);
+   1.7.1 calls the two tgd commands itself under their lock; v0.5.2 adds `pause`/`resume` (A2). Rule: Return policy.
+3. Status: `run/analog/status` `pid=` is always the modded UI (`entry.c:466`, `tg_status.h:187-196`), rewritten at every
+   UI start, never deleted: check `pid` with `start=`. Picture live = fresh `state=viewing` in `data/analog/analog.status`
+   plus `service.lock` held; `analog_view` is several processes (A3). Rule: T5.
+4. Enforcing mid-session: nothing checks it, `tgd status` looks normal; possible 4 failures -> `state=failed`,
+   `forget_mode()`, ANALOG reset to O4 (A4, `view/service.c:34,154`). Rule: E.
+5. No "permissive by tgd this boot" record with a `boot_id` (A5; `session.c:52-58`); use `mode=boot` with a held
+   `session.lock`, and our own `boot_id` marker as analog does in `data/analog/radio` (`entry.c:388-389`). Rule: owner.
+6. PC Display (`pcdisplay_bridge`): in the pinned zip but not installed (`mods=('analog',)`), needs tinkerglass' USB mode
+   (which they keep off) and takes the same display lease as the analog picture (A6). Not a path: keep our PC screen.
+7. `last_crash`: cleared only by a healthy UI, may be from an earlier power-on, their package does not read it; no need
+   to warn users (A7, `session.c:200-208,861-864`). Rule: T4 logged only; B3 without crash-loop wording.
+8. O4 radio after SIGTERM: `radio_stock` gives it back in ~2.2 s of the 3 s by code; after SIGKILL the radio can stay in
+   reset until power-off (A8, `load.c:250-283,329-338`). Rules: B1 on "analog on" (no stop while `analog_view` runs), P.
+9. tmpfs on `/vendor/tinkerglass` = RAM: yes, but prefer `tgd status` field `ram` (`tgd.c:193`, `install.c:216-220`);
+   a Permanent can lie under it (A9). Rule: T2 by rule R, B7.
 
-All 15 findings were checked against the code and hold. None is refuted, all are applied: F1 T1+Enforcing rule; F2 B2b
-and G8 step 3; F3 rule S; F4 uninstall without watchdog and the watchdog `foreign` rule; F5 B7; F6 marker and G8 step 6;
-F7 T5 states; F8 C+ through init; F9 boot counter paragraph, B2; F10 rule S timeout; F11 `DONE_TG_PAUSED`; F12 `boot_never`
-precedent; F13 texts; F14 lock L; F15 G8 steps. Found while checking: `tgd stop` with no session starts init's UI if the
-service is not running (`tgd.c:412-418`); the Temporary makes SELinux permissive through our own `selinux_permissive`
-(`pkg:analog_menu.py:495-503,675`); an old run's watchdog that still runs would do the 1.7.0 harm (B8).
+## 7. Code plan
 
-Cost note: rev 1 spent most turns following one `dji_glasses` through four actors; rev 2 spent most turns verifying
-cites across three trees. Line-numbered cites of tgd's stop and supervision (`session.c:686-891`, `tgd.c:85-95,412-418`)
-and the analog status writer (`entry.c:151-202`) in the lane notes would have saved ~6 reads.
+Fake adb for all new tests: a dict of command prefixes to scripted answers (sequences for re-reads), recording every
+command; "zero writes" = none of `remount`, `tgd stop`, `tgd start`, `safe`, `setprop`, devmem, push, `setsid`, `mkdir`,
+`rm`, `>` reached the goggles. Before each stage's commit run every test file under `tests/` and `mac-app/backend/tests/`
+that greps a changed name. NEG against `b5b3a90`: `neg_control.py --repo <wt> --ref b5b3a90 --files <the stage's changed
+source files> -- <pytest of the stage's new test file>` must print NEG OK.
+
+**Stage C1: detection, refusals with zero writes, SELinux ownership, watchdog rule, `--uninstall`.** Ships B only.
+- New `orchestrator/tg_coexist.py`: `TG_STATE` (one shell text, T1-T8, end marker), `parse_tg_state(text)` (dict plus a
+  `doubt` list), `tg_status_ram(adb, st)` (rule R), `decide(st)` (`today`, `today_e`, `owner_tg`, `C`, `B1`, `B1_on`,
+  `B2`, `B2b`, `B3`, `B6`, `B7`, `B8`), `AnalogLock` (`take`/`free`, owner line, their regex and `pid_alive`), `TEXTS`.
+- `dg3`: `coexist_gate(adb, log)` called by `deploy` after `vendor_gate` (`:1190`), `C` -> B0 in this stage;
+  `SESSION['selinux_owner']`, `SESSION['tg_installed']`; `_adopt_permissive` (`:700-717`), `selinux_permissive`
+  (`:758-789`), `_owed`, `restore_enforcing` (`:1528-1544`), `_closed_watchdog_stop` (`:1909-1939`), `take_guard`/
+  `tmp_probe` (`:1720-1746,1817-1832`), `UI_STATE`/`ui_state`/`_stock_ok`/`restore_stock_ui` (`:1379-1406,1478-1521`),
+  `uninstall` (`:2155-2185`).
+- `wd`: `foreign` exclusion in `stock_glasses`, `restore_stock_ui` skip, the rule E check before the enforcing write;
+  new hash in the `verify_dist` sums (`dg3:1031`).
+- `sgl`, `gui/stream.py`: refusal codes to texts; the lock freed on every exit path.
+- Tests `tests/test_tg_coexist_detect.py`: (1) parse every T row; a missing item is doubt -> B3. (2) each B state with
+  zero writes: B1 (fresh viewing + lock), B1_on (lock, searching), B2 (`healthy=0`; `mode=1` without lock), B2b, B3
+  (enforcing + `tinkerglass_boot` running; unreadable session), B6 (live pid; unparsable owner), B7 (`ram` true;
+  `mode=start`), B8. (3) stale: T5a pid or start mismatch ignored; viewing 7 s old not live; `failed` not live.
+  (4) rule R: no `tgd status` without a live T3, at most once, never in B2b. (5) lock: our owner line matches their
+  regex; live pid refused by their rule, dead pid taken over; their dead line taken once by us; freed on Fatal and
+  KeyboardInterrupt. (6) Permissive + T3 boot: no devmem or search, `selinux_wrote` False, no "earlier run" (fails today).
+  (7) rule E: T1 + Enforcing: no restore file, no enforcing write, no 30 s wait (fake clock), E2. (8) `foreign`:
+  `_stock_ok` False, no `start dji_glasses`. (9) `uninstall` with owner tinkerglass: no watchdog, no SELinux step.
+  (10) watchdog (fake /proc and `WD_` env as the existing watchdog tests): tinkerglass UI -> no `start`;
+  `/vendor/tinkerglass` present -> no enforcing write, the log line. (11) C state -> B0, zero writes. (12) controls
+  (pass on both): no T1 keeps today's commands byte for byte (adopt line text aside).
+
+**Stage C2: handover, post-stop checks, return policy, user texts.**
+- `tg_coexist.py`: `TG_STOP` (rule S text), `handover(adb, st, log, ask)`, `after_stop(adb, log, clock)` (UI age, rule
+  P), `end_lines(session)` (E1, E2, R1), `TG_RETURN_SESSION = False` with the Return policy reason.
+- `dg3`: `deploy` unwind (`_STEP_DONE` reset before the handover, own try/finally, `DONE_TG_PAUSED`),
+  `stopped_before_selinux_line` (`:745-755`), the H8 text. `sgl`: `--pause-analog`, B5, `stream_rounds` (`:2257`)
+  later rounds through the marker rule. `gui/stream.py`: P1 after the reads, the end lines.
+- Tests `tests/test_tg_coexist_handover.py`: (1) rule S before any `remount`; the stop text exactly `ulimit -c 0;
+  /vendor/tinkerglass/current/bin/tgd stop`; adb timeout >= 35 s; no command in any test holds `safe on`, `tgd start`,
+  `ctl.start`, `dji.tinkerglass.ping` or `setprop`. (2) TOCTOU: the fake turns viewing fresh, the lock held or `mode=1`
+  between the reads and S -> `REFUSED_B1`/`REFUSED_B2`, no stop. (3) `inject.sh` only after one UI of neither tree is
+  >= 20 s old (fake clock); timeout or non-zero exit -> re-read -> B4. (4) rule P: `running` -> no R1; `stopped` for
+  10 s -> R1 in every end text, the run goes on, no `setprop`. (5) `--cli` without `--pause-analog` -> B5; P1 declined
+  -> zero writes. (6) second round, same `boot_id`: owner tinkerglass, no handover, no B3; other `boot_id`: B3.
+  (7) Ctrl+C after `DONE_TG_PAUSED`: E1, never "nothing was changed". (8) exit after C: E1, no `tgd start`,
+  `TG_RETURN_SESSION` False. (9) RAM fixture through 1-4: B7.
+
+## Rev 3 (changes against rev 2)
+
+- Section 6 closed with A1-A9; `pkg:` cites moved to the final 570d9d16 package where rechecked, the rest `pkg206:`.
+- Stop command fixed to `ulimit -c 0; .../tgd stop`, never `safe on`; lock L: the package's default path and an owner
+  line their takeover regex parses (live pid busy, dead pid taken over), our side the same rule.
+- T5 redefined (A3): picture live = fresh `state=viewing` + `service.lock` held (via `/proc/locks`), T5a with pid+start;
+  new "analog on" (B1) and "analog due" (B2) states; T5c never probed with a flock.
+- `tgd status` allowed under rule R (live session only) for `ram`; the tmpfs line is logged only.
+- New T8 and rule P (`init.svc.dji_sdrs_agent` after the stop, R1, never set the property).
+- New rule E: never write enforcing while tinkerglass is installed (also in the watchdog); T1 + Enforcing keeps our own
+  permissive until power-off (E2).
+- C+ decided: not in 1.7.1 (DUML service-mode command on later rounds and runs, self-exit of service mode); init path
+  dropped. B3 lost its crash-loop wording (A7). Files, functions and tests moved to section 7 (stages C1, C2); G8 12-13.
+
+## Adversary round 1 (rev 2)
+
+All 15 findings held and were applied (F1-F15: T1+Enforcing, B2b, rule S, uninstall and watchdog `foreign`, B7, marker,
+T5 states, C+ through init (dropped in rev 3), boot counter, rule S timeout, `DONE_TG_PAUSED`, `boot_never` precedent
+(rejected in rev 3), texts, lock L, G8 steps). Also found: `tgd stop` with no session starts init's UI
+(`tgd.c:412-418`); an old run's watchdog that still runs would do the 1.7.0 harm (B8).
