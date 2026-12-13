@@ -118,6 +118,16 @@ GitHub links them). #343 cites jonkers71's report in #322 (credit as tester).
   rerun with the Shutter Encoder ffmpeg on PATH: 114 passed, 17 skipped (15 built helper, 1 Linux launcher, 1 numpy
   absent in `test_world_screen`), log `fix-pan-ffmpeg.log`. The rest as step 12 lists. Not live-verified: a pan
   session on a 60 Hz screen at `--fps 100` (G8 row #310, "one pan-mode session": late pictures 0 as in A).
+- [x] 15. Second round of the adversary on step 14 (14.12, read-only but this file): **SHIP**, the major finding is
+  fixed, no new finding. Checked: 08412bf changes only `eyepiece_pc.py` (one condition + comment), the new test and
+  this file; `native_pan` (`is_native and args.pan`, session start) is exactly when the helper gets `--pan`
+  (`pan_ppd=args.pan_ppd`, default 38 > 0), and the helper's `screen_rule` (`:2194`, `&& !pan`) and `rc_fps`
+  (`:1992`) are off then, so `fps` is the right rate; outside pan the queue is unchanged. Rerun here: the four
+  native files 75 passed, ruff clean; negative control of the new test against cc7bf50 (`eyepiece_pc.py` swapped):
+  NEG OK (`assert ([60] and {60} == {100}`), log `U:/Temp/goggles-video/intake/1313/r2-fix-pan-neg.log`. Step 14's
+  stage_check log and junit confirmed: 5482 passed, 62 skipped, failures 0, errors 0, no goggles-bridge or
+  needs_upstream skip; ffmpeg rerun 114 passed. This commit changes only this file, so stage_check ran without
+  `--run` (the code is the one step 14 ran). The three minor findings of step 13 stay with the lead.
 
 No PR was left out: all nine came in; only #314 had conflicts (with #311), resolved in its merge commit. One fix
 commit of ours (step 14, the adversary's major finding) with its own test and negative control; the PRs' own tests
@@ -175,3 +185,4 @@ each, the same screen content; then every other goggles on USB as G8 says.
   again pulls most of the suite) for a one-line fix whose test and patch were ready; cheaper: for a fix stage that
   only applies a ready, verified patch, stage_check `--run` limited to the files the patch touches plus the
   reviewer's last full run, or the stop-list of generic names asked for above.
+- 14.12 second-round adversary: 9 replies; the most went to confirming the pan wiring (session -> helper option -> C++ rule) across three files; cheaper: the fix report quoting the line numbers of `native_pan` and of the `pan_ppd` hand-off with the C++ lines.
