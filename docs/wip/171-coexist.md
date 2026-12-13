@@ -93,8 +93,21 @@ nothing built or run.
   SELinux reading accepted when the other is unreadable; lock takeover read-unlink not atomic. Tests: 3028 passed,
   2 failed in `test_gui_spec_lane_modules.py` (gui.analog* hiddenimports; also fail on the `f87cb7b` spec: not this
   lane); NEG OK for detect (f87cb7b), the terminal test (sgl only) and handover (a9b924b).
+- [x] Goggles-safety adversary on the code `f87cb7b..60bc281`: HOLD. Tests `tests/test_tg_coexist_adversary_code.py`
+  (8 strict xfails, each fails on today's code with `--runxfail`; coexist files 96 passed, 9 xfailed). Major: (1)
+  `after_stop` takes a stock UI beside tinkerglass' UI, and two stock UIs (still open); (2) the stop hook after a
+  zero-write refusal: `restore_stock_ui` sends `start dji_glasses` beside tgd's UI (no `foreign`, C1d), and `stop_once`
+  reaches it via `SESSION` flags never reset per GUI run (`unrestorable` only set True, dg3:716): C1d (or a per-run
+  reset) must land with C1b part 2; (3) no lock L held by this run (mac `gl_session`, Windows until C1f) gives B6
+  "Another program is working". Minor: `RULE_R` per process (None -> B3 for every later GUI run); a refusal after
+  DONE_TG_PAUSED still says "Nothing was changed"; t1dir without tgd (tinkerglass Remove leaves busy versions or
+  leftovers, tg install.c:639-656) is B3 with "Remove" advice, a loop. Commit: see git log (`adversary on the code`).
 
 ## Cost notes
+
+- Adversary on the code: most turns went to tracing the refusal's way out (stream_rounds -> stop_once ->
+  stop_receiver -> restore_stock_ui) and the SESSION resets; a lane note naming what runs after a Fatal and which
+  SESSION flags persist across GUI runs would have saved ~3 reads.
 
 - Review of `f87cb7b..6f52fc6`: most time went to the 5-minute run of 166 grep-matched test files; a lane note
   marking known pre-existing failures (gui spec lane modules) would have saved the extra NEG run on the spec.
