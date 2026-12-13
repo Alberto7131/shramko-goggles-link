@@ -301,7 +301,52 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     "Update": remove, power cycle, install), the `needs_channel` band/channel picker arguments. The Stop of an up Try
     session (`end` after `try` exited) goes straight to the runner (no identity re-read; the runner still requires the
     serial in `adb devices`). An unparseable lock file counts as held.
-- [ ] 6. Panel, i18n, jsapi, community doors removed, spec hiddenimports
+- [x] 6a. Wiring and safety, lead items 1-6 (tests/test_analog_wiring.py 42 pass; with test_analog_read/runner/package/
+  channel, ed25519, test_gui_i18n and the 82 test files that touch gui.stream, gui.host or reach_service_mode: 1601
+  pass, 3 failed before the package-list fix, of which 2 (test_gui_spec_lane_modules hiddenimports) fail on 221b11a too
+  (NEG run) = 6b's hiddenimports; NEG OK vs 221b11a: 34 failed, 8 passed (the unchanged-behaviour controls)).
+  - 1: `gui/stream.py` `Session.run_session` asks `stream._analog_gate()` = `analog.pc_screen_gate()` under the session
+    lock (fail code `analog_busy`); module-level `analog.ACTIVE`/`set_active(api)`; without a panel a live journal
+    still refuses; ImportError = no panel = None, any other error = busy. `UsbSlot.take` sets the owner before it asks
+    `busy()` (no window where both start).
+  - 2: both `adb.kill_server()` of the launcher's reach path skip while `_analog_run_live()`.
+  - 3: `reach_service_mode(adb, first=True, close_assistant=True)`; False: a busy claim with DJI Assistant 2 open is a
+    Fatal, never closed. The panel's `_default_reach` passes False and maps it to `NotRead('dji_assistant')`; `check()`
+    then answers `fail('dji_assistant')`, row `dji_assistant`, zero CLI runs.
+  - 4: `gui/host.py` `ShutdownBlock(on_window_thread)` + `winforms_caller(window)` (pywebview WinForms `Form.Invoke`,
+    hwnd from `form.Handle`) + `wire_analog_shutdown()` in `run_window` -> `analog.set_shutdown_hooks()` -> the active
+    panel's `runner.power`. `Program._exit_stop` (window, signal, exception, atexit) ends with `analog_closing()` =
+    `analog.closing()` (Try: one Stop, write verb: no Stop, wait; an Update waiting for the power cycle is ended).
+  - 5: `WRITES_ALLOWED_DIRS` + `/data/vendor/tinkerglass` only (test with the neighbours refused).
+  - 6: `cancel()` (states downloading/verifying: the download stops at its next chunk, PackageError `cancelled`, nothing
+    kept, no fallback to the cached package; state power_cycle: the Update ends, state `removed`); `update(consent)`
+    (remove -> state `power_cycle`, slot kept, waits for the goggles off USB and back, max `UPDATE_WAIT_S` 15 min,
+    `last_code` `update_timeout` -> reach -> install of the newer Keep offer -> usb-off; step dict `{n, m, verb, update,
+    old, new}`); `start(version, consent, band, channel)`: a `needs_channel` offer needs `channel_arg(band, channel)`
+    (bands A B E F R per the analog v0.4 README, 1-8) else `fail('channel')`; the runner passes `--channel R1` to `try`
+    only. `_card` carries `needs_channel`.
+  - For 6b (wiring): `Desktop.analog` must call `analog.set_active(api)` with `session_busy=<Session>.busy`; without it
+    the gate is journal-only and the exit wait and shutdown hooks do nothing. New codes: `cancelled`, `channel`,
+    `nothing_to_cancel`, `usb_guard`; `last_code` `update_timeout`; state `power_cycle` (in BUSY_STATES).
+  - New user texts for 6b (key: English): `py.stream.analog_busy`: "The Analog FPV panel is using the goggles. Start
+    again when it is done." and `py.stream.analog_after_try`: "Analog FPV may still run on the goggles. Open Analog FPV
+    and press Check my goggles first, then start again." (add both to `stream._KNOWN` with en.json, else test (b)
+    fails; until then shown English); `analog.state.power_cycle`: "Switch the goggles off and on and connect them
+    again. This window continues by itself."; `analog.update.step1`: "Step 1 of 2: removing {old}...";
+    `analog.update.step2`: "Step 2 of 2: installing {new}..."; `analog.btn.update`: "Update"; `analog.btn.cancel`:
+    "Cancel"; `analog.state.downloading`: "Downloading {version}: {done} of {total} MB."; `analog.state.verifying`:
+    "Checking the download..."; `analog.code.cancelled`: "Cancelled. Nothing was changed on the goggles. Press Check my
+    goggles to start again."; `analog.code.update_timeout`: "The goggles did not come back within 15 minutes. Analog
+    is removed: press Check my goggles, then Install."; `analog.channel.label`: "Your drone's video channel:";
+    `analog.channel.band`: "Band"; `analog.channel.channel`: "Channel"; `analog.channel.note`: "This version shows
+    only this channel; set the same on your drone."; `analog.code.channel`: "Pick your drone's band and channel
+    first."; `analog.code.dji_assistant`: "Close DJI Assistant 2 first (it may be only an icon next to the clock),
+    then press Check my goggles." The shutdown-screen reason stays the runner's English line (Windows shows it).
+  - Request to the analog lead (via the lead): menu-cli/1 has no `--channel`; the real CLI answers exit 64 (usage,
+    nothing written) until the contract names it. No v0.5.1 entry sets `needs_channel`.
+  - Not verified (no window, no goggles in a worker): `winforms_caller` on a real pywebview window (pythonnet
+    `Form.Invoke`, `Handle.ToInt64()`) and Windows' shutdown screen; the Update flow on goggles (G8 Permanent line).
+- [ ] 6b. Panel, i18n, jsapi `Desktop.analog` + `set_active`, community doors removed, spec hiddenimports
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
@@ -324,4 +369,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 5: most turns went into reading the shapes of four existing APIs (winpnp nodes, Adb, ChannelView offers,
   Runner) and one Windows race (journal reader vs rename) that only showed under pytest's status polling; a short API
   card per stage module in the lane file (signatures + return shapes) would have saved three reads. 70 tests ~5 s.
+- 13.12 stage 6a: most turns went into reading the stage-5 API and three host/stream/launcher paths before any edit,
+  and the 3-minute run of the 82 files that touch gui.stream/gui.host/reach_service_mode; a list of the exact test files
+  per shared function in agent-map, and the module-level `ACTIVE` decided in the lead items, would have saved ~5 replies.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.

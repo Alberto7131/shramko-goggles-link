@@ -80,7 +80,8 @@ BUILTIN_COPY = Path(__file__).with_name('analog_channel_builtin.json')
 # The built-in allowlists of the Startable rule (spec A0, A6.1). Widening one is a Goggles Link release and the
 # goggles-safety review; the channel can only narrow what runs.
 PERMANENT_KEYS = frozenset({'e3t_zv902/38460'})      # Keep only on these device/incremental keys (01.00.1600)
-WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/local/tmp')
+# /data/vendor/tinkerglass: tinkerglass' own old folder, which `remove` purges (lead decision 6a item 5); nothing else
+WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass', '/data/local/tmp')
 # the two trigger files tinkerglass writes its start line into (analog_menu.py TRIGGER_FILES, v0.5.1)
 WRITES_ALLOWED_FILES = ('/cache/upgrade_test/upgrade_info', '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
 WRITES_DENIED_DIRS = ('/system', '/dev/block')
@@ -820,9 +821,10 @@ class PackageStore:
             raise PackageError('entry', 'entry path')
 
     # download
-    def download(self, offer, progress=None):
+    def download(self, offer, progress=None, cancel=None):
         """zips/<sha>.zip from the offer's `zip_url`: at most size + 1 bytes are read, then the size, the sha256 and
-        the zip rules are checked before the file gets its name. Nothing is kept from a refused download."""
+        the zip rules are checked before the file gets its name. Nothing is kept from a refused download. `cancel()`
+        true before a chunk: PackageError('cancelled') and nothing kept (A3 Cancel)."""
         url, size, sha = offer.get('zip_url'), offer.get('zip_size'), offer['zip_sha256']
         if not zip_url_ok(url):
             raise PackageError('url', 'not under the analog releases')
@@ -837,6 +839,8 @@ class PackageStore:
                 try:
                     with self._urlopen(url, timeout=PACKAGE_TIMEOUT_S) as r:
                         while got <= size:
+                            if cancel is not None and cancel():
+                                raise PackageError('cancelled', 'by the person')
                             chunk = r.read(min(self._chunk, size + 1 - got))
                             if not chunk:
                                 break
@@ -845,6 +849,8 @@ class PackageStore:
                             got += len(chunk)
                             if progress is not None:
                                 progress(min(got, size), size)
+                except PackageError:
+                    raise
                 except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
                     raise PackageError('network', type(e).__name__) from None
                 out.flush()
@@ -941,7 +947,7 @@ class PackageStore:
         folder = self._folder(sha)
         return Package(sha, version, folder, folder.joinpath(*entry_path.split('/')))
 
-    def prepare(self, offer, view=None, progress=None):
+    def prepare(self, offer, view=None, progress=None, cancel=None):
         """The checked package of a channel offer (ChannelView.for_goggles), ready to run, before every run: the
         offer must be runnable (Startable) and, with `view`, neither withdrawn nor from a list that allows no
         download; the kept zip's size and sha256 again (else downloaded again); the unpacked folder against its list
@@ -950,7 +956,7 @@ class PackageStore:
         sha, size = offer['zip_sha256'], offer['zip_size']
         if not self._zip_ok(sha, size):
             _remove(self._zip(sha))
-            self.download(offer, progress)
+            self.download(offer, progress, cancel)
         return self._ready(sha, size, offer['entry']['path'], offer.get('version'))
 
     # keep-installed

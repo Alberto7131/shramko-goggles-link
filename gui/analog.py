@@ -37,8 +37,8 @@ GETPROP_TIMEOUT_S = 10
 LABEL_PREFIX = 'gl-'
 MODEL_NAMES = {'zv901': 'DJI Goggles Integra', 'zv900': 'DJI Goggles 2', 'zv300': 'DJI Goggles N3'}
 STATES = ('idle', 'checking', 'downloading', 'verifying', 'starting', 'running', 'writing', 'stopping', 'installed',
-          'restored', 'removed', 'not_as_declared', 'not_restored', 'error')
-BUSY_STATES = frozenset(('checking', 'downloading', 'verifying', 'starting', 'writing', 'stopping'))
+          'restored', 'removed', 'not_as_declared', 'not_restored', 'error', 'power_cycle')
+BUSY_STATES = frozenset(('checking', 'downloading', 'verifying', 'starting', 'writing', 'stopping', 'power_cycle'))
 CONSENT_VERBS = frozenset(('try', 'install', 'boot-on', 'usb-on'))
 TRY_OK_STATES = frozenset(('not_installed',))
 INSTALL_OK_STATES = frozenset(('not_installed',))
@@ -66,12 +66,15 @@ class UsbSlot:
         self._owner = None
 
     def take(self, owner, busy=None):
+        """The owner is set BEFORE the PC screen is asked (`busy`): a Start that reads `holder()` under its own lock
+        either sees it, or ran first and makes `busy()` true here (no window where both go on)."""
         with self._lock:
             if self._owner is not None and self._owner is not owner:
                 return False
+            prev, self._owner = self._owner, owner
             if busy is not None and busy():
+                self._owner = prev
                 return False
-            self._owner = owner
             return True
 
     def release(self, owner):
@@ -84,6 +87,57 @@ class UsbSlot:
 
 
 SLOT = UsbSlot()
+ACTIVE = None                   # the window's AnalogApi (set_active; Desktop.analog, stage 6b)
+_SHUTDOWN = [None, None]        # the window's ShutdownBlockReasonCreate/Destroy hooks (gui/host.py)
+BANDS = ('A', 'B', 'E', 'F', 'R')   # needs_channel: the analog project's bands (its v0.4 README), 8 channels each
+POLL_S = 1.0                    # Update: how often the USB list is read while the goggles are switched off and on
+UPDATE_WAIT_S = 15 * 60.0       # Update: how long the window waits for that power cycle
+
+
+def set_active(api):
+    """The window's panel: the PC screen's gate, the exit wait and the shutdown hooks go to it."""
+    global ACTIVE
+    ACTIVE = api
+    if api is not None:
+        _apply_shutdown(api)
+
+
+def set_shutdown_hooks(create, destroy):
+    """gui/host.py: ShutdownBlockReasonCreate/Destroy on the window's own thread, for the runner's write verbs."""
+    _SHUTDOWN[:] = [create, destroy]
+    if ACTIVE is not None:
+        _apply_shutdown(ACTIVE)
+
+
+def _apply_shutdown(api):
+    power = getattr(api._runner, 'power', None)
+    if power is not None and _SHUTDOWN[0] is not None:
+        power.shutdown_create, power.shutdown_destroy = _SHUTDOWN
+
+
+def pc_screen_gate():
+    """For gui/stream.py's Start (lead item 1): None, or why the PC screen must not start ('analog_busy',
+    'after_try'). Without a panel in this window: a live journal (a run another window left) still says busy."""
+    api = ACTIVE
+    if api is not None:
+        return api.pc_screen_gate()
+    return 'analog_busy' if ar.journal_live() is not None else None
+
+
+def closing(timeout=None):
+    """Every exit of the window process (gui/host.py): during a Try one Stop, during a write verb no Stop, then wait."""
+    api = ACTIVE
+    return True if api is None else api.closing(timeout)
+
+
+def channel_arg(band, channel):
+    """'R1' for band 'R' and channel 1 (or '1'); None for anything else."""
+    b = band.strip().upper() if isinstance(band, str) else ''
+    if isinstance(channel, bool) or not (isinstance(channel, int) or (isinstance(channel, str)
+                                                                      and channel.strip().isdigit())):
+        return None
+    n = int(channel)
+    return '%s%d' % (b, n) if b in BANDS and 1 <= n <= 8 else None
 
 
 def lock_owner(path):
@@ -297,12 +351,17 @@ def _default_adb_version(path):
 
 
 def _default_reach(adb):
-    """Service mode as the PC screen's Start raises it (the launcher's own path, Windows)."""
+    """Service mode as the PC screen's Start raises it (the launcher's own path, Windows), except that the panel never
+    closes DJI Assistant 2: on a busy claim with it open the reach ends and the panel refuses (lead item 3)."""
     import shramko_goggles_link as sl
     try:
-        sl.reach_service_mode(adb)
+        sl.reach_service_mode(adb, close_assistant=False)
     except sl.Fatal as e:
-        raise NotRead('reach', str(e)) from None
+        try:
+            assistant = bool(_default_assistant())
+        except Exception:  # noqa: BLE001
+            assistant = False
+        raise NotRead('dji_assistant' if assistant else 'reach', str(e)) from None
 
 
 class AnalogApi:
@@ -340,6 +399,9 @@ class AnalogApi:
         self._adb = None
         self._adb_ver = None
         self._pending_stop = False
+        self._cancel = threading.Event()
+        self._update = None             # Update in progress: {'old', 'new', 'offer'}
+        self._sleep, self._clock = time.sleep, time.monotonic
         self._step = None
         self._history = []
         self._last_code = None
@@ -489,19 +551,28 @@ class AnalogApi:
             if why is not None:
                 return fail(why, **self.snapshot())
             self._read = None
+            self._cancel.clear()
             self._set('checking')
+        code = None
         try:
             self._refresh_channel()
             self._read = self._read_goggles()
             if self._read.get('ok') and self._read.get('state') not in ('temporary_until_power_off', None):
                 self._save(try_up=False)
+            if self._read.get('why') == 'dji_assistant':     # seen by reach(): refused, never closed (item 3)
+                self._gates['dji_assistant'] = True
+                code = 'dji_assistant'
+            self._set('idle')
+        except _Cancelled:
+            self._read = {'ok': False, 'why': 'cancelled'}
+            code = self._last_code = 'cancelled'
             self._set('idle')
         except Exception as e:  # noqa: BLE001 - the check never leaves the panel stuck in `checking`
             self._read = {'ok': False, 'why': 'error', 'detail': str(e)}
             self._set('idle')
         finally:
             self._slot.release(self)
-        return ok(**self.snapshot())
+        return fail(code, **self.snapshot()) if code else ok(**self.snapshot())
 
     def _read_goggles(self):
         adb = self._adb_obj()
@@ -573,8 +644,11 @@ class AnalogApi:
         if offer is not None:
             self._set('downloading')
             try:
-                return offer, self._packages.prepare(offer, v, progress=self._progress)
-            except (ch.PackageError, ch.ChannelError, OSError):
+                return offer, self._packages.prepare(offer, v, progress=self._progress, cancel=self._cancel.is_set)
+            except ch.PackageError as e:
+                if e.why == 'cancelled':
+                    raise _Cancelled() from None   # Cancel: no fallback to the cached package, no status
+            except (ch.ChannelError, OSError):
                 pass
             finally:
                 self._state = 'checking'
@@ -590,11 +664,38 @@ class AnalogApi:
 
     def _progress(self, done, total):
         self._step = {'done_mb': round(done / 1e6, 1), 'total_mb': round(total / 1e6, 1)}
+        if self._emit is not None:      # "Downloading ...: {done} of {total} MB" with Cancel (A3)
+            try:
+                self._emit('analog', dict(self.snapshot(), state='downloading'))
+            except Exception:  # noqa: BLE001
+                pass
 
     # -- verbs that change the goggles -----------------------------------------------------------------------------------
-    def start(self, version=None, consent=False):
-        """Start analog (Try) with the main or an Other version of the read firmware."""
-        return self._act('try', version=version, consent=consent)
+    def start(self, version=None, consent=False, band=None, channel=None):
+        """Start analog (Try) with the main or an Other version of the read firmware. A `needs_channel` version needs
+        `band` (A B E F R) and `channel` (1-8); they go to `try` as `--channel R1`, never to another version."""
+        return self._act('try', version=version, consent=consent, tune=(band, channel))
+
+    def update(self, consent=False):
+        """Keep's Update (A2): step 1 of 2 `remove` of the installed version, then the person switches the goggles off
+        and on (the window waits for them to leave USB and come back), step 2 of 2 `install` of the newer version and
+        its `usb-off`. Needs the install consent; Cancel during the wait leaves the goggles as `remove` left them."""
+        return self._act('remove', consent=consent, update=True)
+
+    def cancel(self):
+        """Cancel (A3): while a package downloads (the download stops at its next chunk and keeps nothing) or while an
+        Update waits for the power cycle. Never during a run on the goggles."""
+        with self._lock:
+            if self._state in ('downloading', 'verifying'):
+                self._cancel.set()
+                return ok(pending=True, **self.snapshot())
+            if self._state == 'power_cycle':
+                self._update = None
+                self._last_code = 'cancelled'
+                self._slot.release(self)
+                self._set('removed')
+                return ok(**self.snapshot())
+            return fail('nothing_to_cancel', **self.snapshot())
 
     def install(self, consent=False):
         """Keep: install, then usb-off (the contract: PC screen and ANALOG on one pair of goggles)."""
@@ -631,15 +732,22 @@ class AnalogApi:
                 return o
         return None
 
-    def _act(self, verb, version=None, consent=False, cleanup=False):
+    def _act(self, verb, version=None, consent=False, cleanup=False, tune=(None, None), update=False):
         with self._lock:
             if self._state in BUSY_STATES or self._runner.busy():
                 return fail('busy', **self.snapshot())
             r = self._read or {}
             if not r.get('ok'):
                 return fail('not_checked', **self.snapshot())
-            if verb in CONSENT_VERBS and not consent:
+            if (verb in CONSENT_VERBS or update) and not consent:
                 return fail('consent', **self.snapshot())
+            plan = None
+            if update:                  # the newer Keep version of the read firmware, else no Update
+                new = self._offer_for('install', None)
+                if r.get('state') not in INSTALLED or not r.get('newer') or new is None \
+                        or new['version'] != r['newer'].get('version'):
+                    return fail('not_startable', **self.snapshot())
+                plan = {'old': r.get('installed_version'), 'new': new['version'], 'offer': new}
             if verb in ('try', 'install') and (r.get('foreign') or r.get('state') == 'leftovers'
                                               and not r.get('ours')):
                 return fail('foreign', **self.snapshot())
@@ -650,22 +758,34 @@ class AnalogApi:
                 offer = self._offer_for(verb, version)
                 if offer is None:
                     return fail('not_startable', **self.snapshot())
+            chan = None
+            if verb == 'try' and offer.get('needs_channel'):
+                chan = channel_arg(*tune)
+                if chan is None:
+                    return fail('channel', **self.snapshot())
             self._pending_stop = False
             self._still_working = False
-            self._step = {'n': 1, 'm': 2, 'verb': verb} if verb == 'install' else {'n': 1, 'm': 1, 'verb': verb}
+            self._cancel.clear()
+            self._update = plan
+            if plan is not None:
+                self._step = {'n': 1, 'm': 2, 'verb': 'remove', 'update': True, 'old': plan['old'], 'new': plan['new']}
+            else:
+                self._step = {'n': 1, 'm': 2, 'verb': verb} if verb == 'install' else {'n': 1, 'm': 1, 'verb': verb}
             self._set('starting' if verb == 'try' else 'writing')
         try:
-            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS)
+            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS,
+                                      channel=chan)
         except _Refused as e:
             with self._lock:
                 self._last_code = e.code
-                self._set('error' if e.code != 'changed' else 'idle')
+                self._update = None
+                self._set('idle' if e.code in ('changed', 'cancelled') else 'error')
                 self._slot.release(self)
                 self._pending_stop = False
             return fail(e.code, **self.snapshot())
         return ok(label=run.label, **self.snapshot())
 
-    def _spawn_checked(self, verb, offer, accept_risk):
+    def _spawn_checked(self, verb, offer, accept_risk, channel=None):
         """Gates, slot, identity re-read, status, then the verb; raises _Refused before any write."""
         why = self._gate()
         if why is not None:
@@ -683,10 +803,15 @@ class AnalogApi:
             self._read = None
             raise _Refused('changed')
         if offer is not None:
+            back, step = self._state, self._step
+            self._state = 'downloading'     # Cancel works here: nothing has run on the goggles yet
             try:
-                pkg = self._packages.prepare(offer, self._view)
+                pkg = self._packages.prepare(offer, self._view, progress=self._progress, cancel=self._cancel.is_set)
             except (ch.PackageError, ch.ChannelError, OSError) as e:
-                raise _Refused('package:%s' % getattr(e, 'why', 'os')) from None
+                why = getattr(e, 'why', 'os')
+                raise _Refused('cancelled' if why == 'cancelled' else 'package:%s' % why) from None
+            finally:
+                self._state, self._step = back, step
         else:
             _offer, pkg = self._maintenance(r['device'], incremental)
             self._state = 'starting' if verb == 'try' else 'writing'
@@ -713,7 +838,7 @@ class AnalogApi:
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
         return self._runner.start(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
-                                  writes=self._writes, accept_risk=accept_risk)
+                                  writes=self._writes, accept_risk=accept_risk, channel=channel)
 
     # -- Stop analog -----------------------------------------------------------------------------------------------------
     def stop(self):
@@ -742,6 +867,11 @@ class AnalogApi:
     def closing(self, timeout=None):
         """The window closes: during a try one Stop and wait; during a write verb no Stop, wait. A Try on an older
         firmware (runs only while this window is open) is ended too."""
+        with self._lock:
+            if self._state == 'power_cycle':        # an Update waiting for the power cycle never goes on after this
+                self._update = None
+                self._slot.release(self)
+                self._set('removed')
         older = bool((self._read or {}).get('known')) and not (self._read or {}).get('main_fw')
         return self._runner.close(timeout, stop_session=older)
 
@@ -761,18 +891,26 @@ class AnalogApi:
             self._finished(run)
 
     def _finished(self, run):
-        follow = None
+        follow = wait = None
         with self._lock:
             last = run.stop_run or run
             self._last_code = last.code
             out = last.outcome
+            if not (last.verb == 'remove' and out == 'restored' or last.verb == 'install' and out == 'done'):
+                self._update = None     # an Update goes on only after its remove and its install
             if out == 'not_as_declared':
                 self._set('not_as_declared')
             elif last.verb in ar.RESTORE_VERBS:
                 if out == 'restored':
                     self._save(not_restored=False, restore_verb=None, try_up=False, last=last.verb,
                                unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
-                    self._set('removed' if last.verb == 'remove' else 'restored')
+                    if last.verb == 'remove' and self._update is not None:     # Update: the slot stays taken
+                        self._step = {'n': 1, 'm': 2, 'verb': 'power_cycle', 'update': True,
+                                      'old': self._update['old'], 'new': self._update['new']}
+                        self._set('power_cycle')
+                        wait = True
+                    else:
+                        self._set('removed' if last.verb == 'remove' else 'restored')
                 else:
                     self._save(not_restored=True, restore_verb=last.verb)
                     self._set('not_restored')
@@ -797,10 +935,54 @@ class AnalogApi:
                     self._set('installed')
                 else:
                     self._set('error')
-            if follow is None:
+            if follow is None and wait is None:
                 self._slot.release(self)
         if follow is not None:
             threading.Thread(target=self._follow, args=(follow,), name='analog-follow', daemon=True).start()
+        if wait is not None:
+            threading.Thread(target=self._await_power_cycle, name='analog-update-wait', daemon=True).start()
+
+    def _await_power_cycle(self):
+        """Update between its two steps: the goggles leave USB and come back (switched off and on), then service mode
+        as Check raises it and step 2 of 2: `install` of the newer version (the usual gates, identity and `status`
+        first), then its `usb-off`. Any other state meanwhile (Cancel, the window closing) ends the wait; nothing more
+        is written then. No answer within UPDATE_WAIT_S: the goggles stay as `remove` left them."""
+        seen_off, t0 = False, self._clock()
+        while True:
+            self._sleep(POLL_S)
+            with self._lock:
+                if self._state != 'power_cycle' or self._update is None:
+                    return
+                if self._clock() - t0 > UPDATE_WAIT_S:
+                    self._update = None
+                    self._last_code = 'update_timeout'
+                    self._slot.release(self)
+                    self._set('removed')
+                    return
+            if self._look_usb()['usb'] != 'goggles3':
+                seen_off = True
+            elif seen_off:
+                break
+        with self._lock:
+            if self._state != 'power_cycle' or self._update is None:
+                return
+            plan = self._update
+            self._step = {'n': 2, 'm': 2, 'verb': 'install', 'update': True, 'old': plan['old'], 'new': plan['new']}
+            self._set('writing')
+        try:
+            if self._usb.get('guard'):
+                raise _Refused('usb_guard')
+            try:
+                self._reach(self._adb_obj())
+            except NotRead as e:
+                raise _Refused('dji_assistant' if e.why == 'dji_assistant' else 'not_read:' + e.why) from None
+            self._spawn_checked('install', plan['offer'], accept_risk=True)
+        except _Refused as e:
+            with self._lock:
+                self._update = None
+                self._last_code = e.code
+                self._set('error')
+                self._slot.release(self)
 
     def _follow(self, verb):
         try:
@@ -838,12 +1020,16 @@ class _Refused(Exception):
         self.code = code
 
 
+class _Cancelled(Exception):
+    """Cancel during the check's download."""
+
+
 def _card(o):
     if not o:
         return None
     return {'version': o['version'], 'status': o['status'], 'cards': list(o['cards']), 'runnable': o['runnable'],
             'why_not': list(o['why_not']), 'headline': o.get('headline'), 'zip_size': o['zip_size'],
-            'writes': list(o.get('writes') or [])}
+            'writes': list(o.get('writes') or []), 'needs_channel': bool(o.get('needs_channel'))}
 
 
 def _installed_writes(packages, pkg):

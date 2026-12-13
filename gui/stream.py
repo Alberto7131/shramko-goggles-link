@@ -70,6 +70,22 @@ STOP_LATE_TEXT = ('The stop did not finish in time. The goggles return to their 
 ENDED_TEXT = 'The session ended.'
 # FA2-2a (G8 A2, lead 26): the program's exit never ends the process while a session thread still runs.
 CLOSING_TEXT = 'The program is closing: nothing new is started.'
+ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
+ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Open Analog FPV and press Check my goggles first, '
+                         'then start again.')
+
+
+def _analog_gate():
+    """gui/analog.py pc_screen_gate(): None, or why the PC screen must not start now. A build without the panel has
+    no analog run to wait for; a gate that fails otherwise keeps the goggles to the panel."""
+    try:
+        from gui import analog
+    except ImportError:
+        return None
+    try:
+        return analog.pc_screen_gate()
+    except Exception:  # noqa: BLE001
+        return 'analog_busy'
 EXIT_WAIT_TEXT = ('Stopping: the goggles finish their current step safely, then the program closes. '
                   'Keep the cable in.')
 EXIT_WAIT_SLICE_S = 0.5
@@ -734,6 +750,9 @@ class Session(js.Session):
                 return js.fail('closing', shown(CLOSING_TEXT))
             if self._thread is not None:
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
+            gate = _analog_gate()          # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles
+            if gate is not None:
+                return js.fail('analog_busy', shown(ANALOG_AFTER_TRY_TEXT if gate == 'after_try' else ANALOG_BUSY_TEXT))
             events = Events(self, kind)
             if kind == 'bridge':
                 events.bridge_chip(opts)   # m4 (review 29): the bridge's 'settings' event names the chip it started

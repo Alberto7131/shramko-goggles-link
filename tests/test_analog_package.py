@@ -104,7 +104,8 @@ def test_32055_oneclick_is_listed_without_any_card():
 
 
 def test_builtin_lists_are_the_spec_lists():
-    assert ch.WRITES_ALLOWED_DIRS == ('/vendor/tinkerglass', '/data/tinkerglass', '/data/local/tmp')
+    assert ch.WRITES_ALLOWED_DIRS == ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass',
+                                      '/data/local/tmp')     # lead decision 6a item 5: tinkerglass' old folder only
     assert ch.WRITES_ALLOWED_FILES == ('/cache/upgrade_test/upgrade_info',
                                        '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
     for bad in ('/system', '/system/bin/sh', '/dev/block/by-name/boot', '/vendor/tinkerglassX', '/vendor',

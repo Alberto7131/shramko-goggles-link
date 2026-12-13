@@ -1435,8 +1435,11 @@ def hand_over_driver_text(nodes):
                '  Unplug the USB cable, plug it in again and run this program again.')
 
 
-def reach_service_mode(adb, first=True):
+def reach_service_mode(adb, first=True, close_assistant=True):
     """Bring the goggles into service (ADB) mode whatever state the PC and goggles are in.
+
+    `close_assistant=False` (the Analog FPV panel): DJI Assistant 2 on a busy claim is never closed; Fatal instead.
+    The adb server is never restarted while an analog step runs (its journal, 1.7.1 A0).
 
     The tinkerglass guard: goggles in tinkerglass' USB mode end this with one Fatal text before any adb query or
     DUML packet (orchestrator/tinkerglass_guard.py). It covers every caller: the picture, --uninstall, --scan-report,
@@ -1513,10 +1516,12 @@ def reach_service_mode(adb, first=True):
                 adb_bound = True       # older Windows without the in-box ADB entry: bind WinUSB ourselves
                 log_only('ADB interface has no driver:\n' + winpnp.describe(nodes))
                 setup_winusb(node['id'], 'ADB Device', 'service-mode interface')
-                adb.kill_server()
+                if not _analog_run_live():
+                    adb.kill_server()
                 adb_restarted = time.monotonic()
             elif waited > 45 and time.monotonic() - adb_restarted >= 30:    # F5: never a second a slow round steps over
-                adb.kill_server()      # a stale adb server sometimes misses a new device
+                if not _analog_run_live():
+                    adb.kill_server()      # a stale adb server sometimes misses a new device
                 adb_restarted = time.monotonic()
             if waited > 150:
                 log_only(winpnp.describe(nodes))
@@ -1577,6 +1582,8 @@ def reach_service_mode(adb, first=True):
             busy_rounds += 1
             log_only('USB link busy: %s' % e)
             procs = winpnp.dji_assistant_processes()
+            if procs and not close_assistant:
+                raise Fatal('DJI Assistant 2 is open and keeps the goggles to itself. Close it and check again.')
             if procs and busy_rounds <= 3:
                 say('DJI Assistant 2 is open and keeps the goggles to itself. Closing it...')
                 closed, left = winpnp.close_dji_assistant()

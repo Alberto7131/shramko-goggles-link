@@ -84,7 +84,7 @@ class FakePackages:
         self.calls = []
         self._installed = {}
 
-    def prepare(self, offer, view=None, progress=None):
+    def prepare(self, offer, view=None, progress=None, cancel=None):
         self.calls.append(('prepare', offer['version']))
         return self.pkg
 
