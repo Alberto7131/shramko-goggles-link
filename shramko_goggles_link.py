@@ -1166,9 +1166,22 @@ def refuse_service_mode(info, bridge_run=False):
                     f'  {prof.why}')
 
 
-def not_goggles3_text(bus_name, code, bridge_run=False):
+# 1.7.1 field finding: said with the refusal of the e3t device whose model could not be read (no driver, no answer).
+E3T_CHARGING_LINE = ('  DJI Goggles 3 that were switched on by charging can show on USB like this. If these are Goggles 3,\n'
+                     '  switch them on with the power button and run this program again.')
+
+
+def not_goggles3_text(bus_name, code, bridge_run=False, unread=None):
     """The refusal for a DJI device known from PnP data as another model (nothing sent, no driver change).
-    `bridge_run`: bridge_run_of() of the argv main() received, as for refuse_service_mode."""
+    `bridge_run`: bridge_run_of() of the argv main() received, as for refuse_service_mode.
+    `unread` (1.7.1, code None only): 'no driver' (nothing sent) or 'no answer' (only the identity request was sent):
+    the e3t device of device_profiles.asks_model whose model could not be read; E3T_CHARGING_LINE is added."""
+    if unread and code is None:
+        text = not_goggles3_text(bus_name, None, bridge_run)
+        if unread == 'no answer':
+            text = text.replace('  Nothing was sent to them and',
+                                '  Only the identity request was sent to them (no usable answer) and')
+        return text + '\n' + E3T_CHARGING_LINE
     import device_profiles
     prof = device_profiles.lookup(code)
     name = prof.name if code else 'The DJI device %s' % (bus_name or '2CA3:0020')
@@ -1551,7 +1564,8 @@ def reach_service_mode(adb, first=True, bridge_run=False):
         except goggles_usb.NotGoggles3 as e:
             if e.code:
                 remember_device(device_profiles.lookup(e.code).name)    # contract 6, hook 2
-            raise Fatal(logged_refusal(not_goggles3_text(e.bus_name, e.code, bridge_run))) from None
+            raise Fatal(logged_refusal(not_goggles3_text(e.bus_name, e.code, bridge_run,
+                                                         getattr(e, 'unread', None)))) from None
         except goggles_usb.NoDriver as e:
             if e.verdict not in ('zv902', 'unknown', hand_over.VERDICT):     # never a driver change on another model
                 raise Fatal(logged_refusal(not_goggles3_text(winpnp.goggles_name(nodes), None, bridge_run))) from None
@@ -1610,6 +1624,15 @@ def reach_service_mode(adb, first=True, bridge_run=False):
             time.sleep(2.0)
             continue
         refuse_service_mode(info, bridge_run)
+        if getattr(g, 'asked', False):       # 1.7.1: the e3t device was asked for its model (00/ff only)
+            dev = g.pnp_device
+            if not info.get('handshake_ok'):     # no answer, or no Goggles 3 handshake: refused, nothing more sent
+                log_only('e3t: %s (%s) gave no Goggles 3 answer' % (dev['bus_name'], dev['instance_id']))
+                raise Fatal(logged_refusal(not_goggles3_text(dev['bus_name'], None, bridge_run, 'no answer')))
+            if not hand_over.active():           # answered ZV902: from here on exactly the handed-over device
+                hand_over.accept(dev)
+                log_only('e3t: %s (%s at %s) answered ZV902: the Goggles 3 path, asked again at every open'
+                         % (dev['bus_name'], dev['instance_id'], dev['port']))
         if not info.get('handshake_ok'):
             # On USB but silent. Seen live: goggles that are switched off while the cable is in sit in
             # a charging mode that still shows all the USB interfaces - and answers nothing.

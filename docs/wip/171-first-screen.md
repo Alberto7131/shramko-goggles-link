@@ -96,6 +96,50 @@ the Integra on USB, screenshot each, in the G8 report of the train.
   - Red test of this lane fixed: test_web360_fixd6c_launcher_gates fake device_profiles had no `code`/`bridge_codes`
     (red since a49e809, green on b5b3a90).
 - [ ] 3. Review `SHIP`
+- [~] 4. e3t Goggles 3 (field bug, base 22e09bd): console path, tests, NEG OK done (commit: see `git log --grep "e3t Goggles 3: console"`);
+  the window part is NOT done (next worker: section "e3t Goggles 3", "Left").
+
+## e3t Goggles 3
+
+Field finding 13.12 (lead's analog notes, "Field finding"): a Goggles 3 switched on by charging (tgd "bootmode 1 is not a
+normal boot") showed as `e3t-<serial>` with the layout it has as `Goggles3-<serial>` (MI_00 usbrndis6, MI_02 USBSTOR,
+MI_03..07 libusb0_device); 1.7.0 refused it as "Goggles 2 / Integra by its USB layout". The Integra shows as e3t too.
+
+Design (done for the console, `reach_service_mode` without the bridge flag):
+- `device_profiles.asks_model(dev, devices)`: exactly one DJI device (2ca3:0020), code None, verdict `not_zv902`, bus
+  name prefix `e3t`, layout exactly `SHARED_LAYOUT` {0 rndis, 2 storage, 3..7 bulk}. `driver_bound(nodes)`: MI_04 on
+  libusb0* or WinUSB, problem 0.
+- `goggles_usb.Goggles.open`: such a device is opened as unknown with `ask_every_open` (strict first-answer rule of the
+  hand-over); no bound driver, or `_open_windows` NoDriver -> `NotGoggles3(unread='no driver')` before any USB access,
+  never a driver setup. `g.asked`, `g.pnp_device` set.
+- What is sent: only the identity request 00/ff (device-safety rule 2: a node not known as zv902 gets at most 00/ff;
+  the deploy's own `_classify` request), then the Goggles 3 handshake only after ZV902.
+- Launcher after `detect()`: other model -> `refuse_service_mode` (named by its answer); no answer / no handshake ->
+  `not_goggles3_text(..., unread='no answer')` = today's text with "Only the identity request was sent" + `E3T_CHARGING_LINE`
+  ("can show on USB like this ... switch them on with the power button and run this program again"); ZV902 + handshake
+  -> `hand_over.accept(dev)`: from then on exactly the hand-over rules (asked at every open, no driver this session).
+- With the bridge flag nothing changed: the bridge asks first and hands ZV902 over (test kept).
+- Old tests that pinned "e3t without the flag is refused, nothing sent" now use a driverless MI_04 (still refused):
+  test_goggles3_hand_over (3 tests), test_libusb0_device (1).
+
+Left (window, not committed; a patch of my attempt is in the session scratchpad, may be gone, design below is enough):
+- Home (`gui/home.py goggles_on_usb`) still says "DJI Goggles Integra connected." for the e3t; Goggles screen row
+  (`gui/goggles.py device_rows`) still `BRIDGE_MODEL`. Wanted: one e3t + SHARED_LAYOUT -> "a Goggles 3 or a Goggles
+  Integra, the USB name does not say which; Start asks the model first"; DJI driver -> path 'bridge' (asks, hands ZV902
+  over); WinUSB -> receiver Start (console path asks); no driver -> 'nogoggles' + 'found', no Start, careful line.
+  Keys `py.home.e3t`, `py.home.e3t_nodriver` in 8 locales + `python scripts/sync_shell_i18n.py`.
+- Trap: counting DJI devices with a second `winpnp.dji_devices()` call reads the real bus in tests that fake only
+  `list_goggles` (conftest REAL-USB-BUS-READ: 9 tests in test_gui_u161_integra, _quality_b2, _r1, _r2,
+  test_u161_quality_b2_adversary_r1). Those fixtures (e3t + full layout, often MI_04 without service) also pin
+  "Integra" texts and a Start without a driver: update them with the new rule, or pass the count another way.
+
+## Checks
+
+Would have caught this before release (for the project's checks list): a table test over recorded PnP layouts from the
+field logs, one row per (bus name, layout, driver) seen on real devices, incl. `Goggles3-*` and `e3t-*` with the same
+layout, asserting what goes on USB per row (nothing / 00/ff only / handshake). The 1.7.0 rule "layout says Integra"
+was only tested with the Integra's e3t; the same layout under the Goggles 3 never appeared in a test. Plus a live
+check G-e3t: Goggles 3 switched on by charging, cable in, run the console once.
 
 ## Cost notes
 - Stage 1: most turns went to finding how html/JS fill a template (no helper for placeholders in static screens); an agent-map note on that would save ~4 turns.
@@ -103,3 +147,4 @@ the Integra on USB, screenshot each, in the G8 report of the train.
 - Review fixes: the neg_control against an old ref is trivial for a new test file; use --ref HEAD with the changed source files.
 - Review-2 fixes: one wrong slice (my script cut past not_goggles3_text); anchor on the next def, not a later one.
 - Review-3 fixes: most turns went to the reach_service_mode signature: an always-passed kwarg broke 53 tests in 15 files with old fakes; grep 'reach_service_mode.*lambda' in tests before threading a new argument saves a full run.
+- e3t Goggles 3: most turns went to reading the decision path across 5 files and a 3.5-minute run that found the window tests fake only `list_goggles` (real-bus guard); an agent-map line "GUI tests fake winpnp.list_goggles only: a new winpnp call in gui/home needs fixture updates" and splitting console and window into two stages would save ~8 turns.
