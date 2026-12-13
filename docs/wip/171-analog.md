@@ -429,6 +429,21 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   test_gui_contract updated); Stop shown live in `stopping`; raw codes no_package/nothing_runs and raw verb names in
   the step line; Keep `{path}` and the 3 A1/A4 items of LEFT (3).
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
+- [ ] 7b. Goggles-safety adversary over b5b3a90..9934189: HOLD. tests/test_analog_adversary_7b.py: 8 fail on HEAD by
+  design (the findings), 1 passes. (1) BLOCKER: after Keep (install + usb-off, the button "Let the PC screen work")
+  pc_screen_gate() is None, and the PC screen path has no Permanent check (the guard sees nothing with usb-off); the
+  coexist design section 1 (kill of tgd's UI, two UIs, tgd's UI counted as stock) is not built: gate the PC screen on
+  a known Permanent install (rule B) or empty PERMANENT_KEYS until it is. (2) A failed `try` clears `try_up`: the PC
+  screen may start over a Temporary the CLI read back as up. (3) After Try/Keep/Remove the row comes from the stale
+  check: after Try "Analog is not on these goggles now", no Stop, Try and Keep offered; after Keep Try/Keep offered;
+  after Remove "Installed: ANALOG ..." with Remove and the boot switch; `running`/`removed` show "This step did not
+  finish (done)". (4) After a DJI firmware update `_maintenance` looks for the installing package by the NEW key:
+  no status, row fw_unknown, Permanent never shown, no Remove (firmware_changed unreachable). (5) minor: an install
+  refused with exit 3 keeps `unfinished`; the CLI's lock is a folder, the panel reads it as a file (a dead CLI's lock
+  holds the panel forever); the view between check and press is not refreshed (a withdrawal or the 24 h limit after
+  the check is not seen). Keep gate (b) confirmed by reading tinkerglass f5042f0 (tgc.c:89-103 temp/fsync/rename/
+  fsync dir; boot.c:256-318 block then tag, both atomic, refused when DJI's own command is pending, read back;
+  install.c:559-567 arm only after tgd_session_healthy).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -464,3 +479,5 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 7a review: most turns went into the shell.html diff (the inline i18n table is one 60k-char line that broke
   Read) and a first test run that picked up .js fixtures; cheaper: `git diff -- shell.html | awk 'length<400'` and
   `grep -l` limited to `test_*.py`.
+- 13.12 stage 7b adversary: most turns went into reading analog.py, the runner and shell.html's anaRender to see which
+  row a state shows; cheaper: a lane test helper that prints snapshot()['row'] after each verb of the fake World.
