@@ -420,8 +420,9 @@ class AnalogApi:
 
     def __init__(self, *, runner, packages, channel, usb_nodes=None, guard=None, assistant=None, adb_path=None,
                  adb_factory=None, adb_version=None, reach=None, session_busy=None, pid_alive=None, cli_adb=None,
-                 slot=None, emit=None):
+                 slot=None, emit=None, opener=None):
         self._runner = runner
+        self._open = opener or _default_open
         self._packages = packages
         self._channel = channel
         self._usb_nodes = usb_nodes or _default_usb_nodes
@@ -485,8 +486,46 @@ class AnalogApi:
                 pass
 
     def snapshot(self):
+        # 6b-2: `news` (A1 items 1 and 5) and `read` (the check's view: fw_name, cards with their texts and writes,
+        # other versions) are data for the page, shown with textContent only
         return {'state': self._state, 'still_working': self._still_working, 'step': self._step,
-                'last_code': self._last_code, 'last': self._last, 'row': choose_row(self.facts())}
+                'last_code': self._last_code, 'last': self._last, 'row': choose_row(self.facts()),
+                'news': self._news(), 'read': self._read}
+
+    def _news(self):
+        """What's new: the recommended version for the firmware the check read; before a check the newest Goggles 3
+        firmware's recommended one. Texts only (headline, status_text, the channel's limits lines, notes_url)."""
+        v = self._view
+        if v is None or not v.channel:
+            return None
+        r = self._read or {}
+        main, fw_name = (r.get('main'), r.get('fw_name')) if r.get('known') else (None, None)
+        if main is None:
+            fws = [fw for fw in v.channel['firmwares'].values() if fw['device'] == GOGGLES3_DEVICE]
+            if not fws:
+                return None
+            top = max(fws, key=lambda fw: int(fw['incremental']))
+            g = v.for_goggles(GOGGLES3_DEVICE, top['incremental'])
+            main, fw_name = (_card(g.get('main')), g.get('fw_name')) if g.get('known') else (None, None)
+        if not main:
+            return None
+        return {'version': main['version'], 'headline': main.get('headline'), 'status_text': main.get('status_text'),
+                'limits': list(main.get('limits') or [])[:6], 'notes_url': main.get('notes_url'),
+                'colour': main.get('colour'), 'fw_name': fw_name, 'source': v.source,
+                'date': str(v.channel.get('published') or '')[:10]}
+
+    def more(self):
+        """"More on GitHub" (A1 item 13), the panel's only link out: the shown version's notes_url (the channel allows
+        it only under the analog repository), else the repository. The page never passes an address."""
+        n = self._news() or {}
+        url = n.get('notes_url')
+        if not (isinstance(url, str) and ch.notes_url_ok(url)):
+            url = ch.ANALOG_REPO_URL
+        try:
+            opened = self._open(url)
+        except Exception:  # noqa: BLE001 - no browser: the page says so
+            opened = False
+        return ok(url=url) if opened is not False else fail('no_browser', url=url)
 
     def facts(self):
         v = self._view
@@ -1088,7 +1127,15 @@ def _card(o):
         return None
     return {'version': o['version'], 'status': o['status'], 'cards': list(o['cards']), 'runnable': o['runnable'],
             'why_not': list(o['why_not']), 'headline': o.get('headline'), 'zip_size': o['zip_size'],
-            'writes': list(o.get('writes') or []), 'needs_channel': bool(o.get('needs_channel'))}
+            'writes': list(o.get('writes') or []), 'needs_channel': bool(o.get('needs_channel')),
+            'status_text': o.get('status_text'), 'limits': list(o.get('limits') or [])[:6],
+            'notes_url': o.get('notes_url'), 'colour': o.get('colour'),
+            'use': [s for s in o.get('use') or [] if isinstance(s, str)][:8] if isinstance(o.get('use'), list) else []}
+
+
+def _default_open(url):
+    import webbrowser
+    return webbrowser.open(url)
 
 
 def _installed_writes(packages, pkg):

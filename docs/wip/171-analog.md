@@ -400,6 +400,28 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     greps a changed name passes (688 + 269 tests) except test_gui_i18n test_b_every_python_message (by design, the two
     py.stream keys come with 6b-2's en.json + shell.html sync). Not verified: the built exe (no build in a worker),
     the real CLI v0.5.1 under the hidden mode, pywebview exposure of `Desktop.analog` in a real window.
+  - [x] 6b-2 part 1 (panel, en.json, doors): `shell.html` drawer `#analog` rebuilt per A1-A4 (chip, title, what, "Your
+    goggles" box with the A2 row `#ana-row`, A3 line `#ana-state`, Details of `last`, action buttons `[data-act]`, the
+    two cards with consent boxes and folds, Using it, Other versions, did-you-see buttons, disclaimer, A4 help with
+    Copy the helper prompt, More on GitHub `#ana-more` = the one `[data-ext]`); script renders the snapshot with
+    textContent only, `ggl.analogRender` exposed for the DOM test; `gui/analog.py` snapshot + `news` (version,
+    headline, status_text, six `limits`, notes_url, date) + `read`, `_card` texts, `more()` (notes_url under the repo,
+    else the repo; `opener=`); `gui/community.py` ANALOG_DOORS/ANALOG_MEDIA and the `analog`/`analog_media` fields gone
+    (LINKS keeps `analog_repo/issues/join` for the Mac app's ProjectLink.swift); en.json +171 `analog.*` keys (incl.
+    the 6a/6b-1 texts and `py.stream.analog_*`), 30 `shell.analog_*` keys removed from all 8 files (the 3 nav-button
+    keys stay), inline table synced. tests/test_analog_panel.py 9 pass (incl. the Edge DOM test over all 33 A2 rows:
+    one primary = the row's, one link out, row text, cards, six limits); test_gui_i18n + ui_rules a/b/c 93 pass; NEG OK
+    vs fc2d122 (shell.html, en.json, analog.py, community.py swapped; collection error).
+  - [ ] 6b-2 LEFT for the next worker: (1) old-door tests to rewrite for the new panel (11 fail now, by design):
+    test_gui_u166_analog.py (drawer content, languages, honesty, doors, Edge doors run: the fake
+    u166_analog_fake_api.js presses `[data-door]`), test_gui_168_building.py (media/doors tests, the en keys test,
+    u168_building_fake_api.js presses `#analog [data-media]` and reads `#analog-msg`), test_gui_u167_recv_tab.py:92
+    (`r['analog']`), test_gui_169_phone_item.py:75 (`'shell.analog_title' in table` -> `analog.title`). (2) The 7
+    locales: translate the 171 new `analog.*` + `py.stream.analog_*` keys (en.json order; same `{placeholders}`;
+    `analog.help_prompt` may stay English). (3) Not in part 1: A4 item 2 (channel `questions`), the `{path}` of the PC
+    copy in the Keep text and the not-restored row (the snapshot has no backup path), channel `changes` per mode, the
+    "New: {version}" badge on the nav button, `analog.closing` text at window close. (4) `analog` is still not in
+    `jsapi.NAMESPACES` (pywebview exposes every public AnalogApi method): a page facade is the review's call.
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
@@ -428,4 +450,8 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 6b-1: most turns went into finding that host.build's real panel would break the adversary page sweep
   (USB read, network) and reading the runner/panel result paths for the CLI codes; a note that test_gui_adversary
   sweeps every Desktop attribute, and the real CLI's final JSON keys in the lane file, would have saved ~4 replies.
+- 13.12 stage 6b-2 part 1: most turns went into exploring shell.html's i18n/test rules (inline table, icon per
+  button and summary, no URL in shell, computed keys via `ggl.t('x.' + y)` counted as keys) after writing; a list of
+  the shell.html rules (test_gui_ui_rules, test_gui_i18n) in agent-map would have saved two fix rounds. Splicing the
+  panel by a script from scratch fragments (HTML, JS, en keys) kept the big edit to one run.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.
