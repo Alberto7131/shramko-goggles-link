@@ -147,7 +147,17 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     decides). Removed asserts 0, OUTSIDE only. Not live-verified (G8: a stop under enforcing beside tgd's UI).
     Watchdog side unchanged: under rule E it never writes enforcing while /vendor/tinkerglass exists, so after our
     write it is not blind; its `foreign_glasses` is pidof-based too (lead decides whether it needs the marker rule).
-  - [x] C1f (done with C1b part 2 above; mac `gl_session._deploy` still open): sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
+  - [x] mac backend lock L (base `8f68f70`; commit: see git log, `mac gl_session`). Choice: the mac backend never takes
+    lock L, it refuses B6n (its USB guard already refuses tinkerglass' USB mode; the analog panel is Windows-side).
+    `gl_session._deploy` and `run_uninstall` catch `deploy.TgRefused` (via `_tg_refused`, before `(RuntimeError,
+    SystemExit)`) -> `Fatal('tinkerglass', text)`, never "Setting up ... failed", never retried, no stop (zero writes).
+    `coexist_gate(kind='uninstall')` B6n carries new text `B6n_u` ("... so the receiver files were not removed.
+    Nothing was changed on the goggles."). Tests `mac-app/backend/tests/test_gl_session_coexist.py` (4: the real
+    `coexist_gate` with lock L not held, stream and uninstall, one TG_STATE read and nothing else; the no-T1 control):
+    NEG OK against `8f68f70` (3 failed there, the control passed). stage_check (base `5bbcfd0`, bridge set): "pytest
+    on the touched files (exit 0): 2863 passed, 22 skipped", removed asserts 0, flagged only OUTSIDE. Not verified on a
+    Mac (CI GM).
+  - [x] C1f (done with C1b part 2 above; mac `gl_session._deploy`: refuses B6n, see below): sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
     freed after `stop_once`), `_analog_run_live()` on `LOCK.other_live()`, `gui/analog_runner.default_lock_path()` ->
     `tg_coexist.lock_path()`, refusal codes to texts in sgl and `gui/stream.py`. C1 tests 5 (sgl part), 11.
 - [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7). NEG ref for C2: `a9b924b`.
@@ -241,6 +251,11 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
   count unreadable maps as "neither tree" (not doubt).
 
 ## Cost notes
+
+- C1e + round 2 (a) + mac lock L: about 50 turns, over budget. Most went to three 12-minute stage_check runs (any dg3 edit
+  touches 142 test files) and to hunting one unnamed failure: stage_check prints only 60 files and no failing test
+  names, so I rebuilt its list (scratchpad hits.py) and reran parts. A stage_check option that prints `-rf` failures
+  would have saved ~6 turns; writing edit scripts with newline='' from the start would have saved one (CRLF mismatch).
 
 - C1c + C1d: about 30 turns; most wall time went to two stage_check runs (10 min each, 150+ files, because any dg3
   edit touches `deploy`) and the 5-minute watchdog shell tests; the turns went to reading the dg3 SELinux and stop

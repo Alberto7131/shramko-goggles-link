@@ -100,6 +100,8 @@ TEXTS = {
     # this run holds no lock L (a caller without main()'s lock: the mac backend, or before C1f): no other program
     'B6n': ('Analog FPV is installed, and this program cannot check it from here, so the PC screen did not start. '
             + SAME),
+    'B6n_u': ('Analog FPV is installed, and this program cannot check it from here, so the receiver files were not '
+              'removed. ' + SAME),
     'B7': 'Analog FPV was started from a computer (Temporary). End it in the Analog FPV panel first. Nothing was changed.',
     'B7b': ('Analog FPV was started from a computer. Switch the goggles off and on, then start again. ' + SAME),
     'B8': 'A run of another version of this program is still ending on the goggles. Wait two minutes, then start again.',

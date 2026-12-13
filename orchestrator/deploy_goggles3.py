@@ -1251,7 +1251,10 @@ def coexist_gate(adb, log=print, wd_sha=None, kind='deploy'):
         return tg_coexist.refusal(code, paused)
     if not tg_coexist.LOCK.held:            # a caller without main()'s lock L (mac backend; Windows until C1f)
         log('      tinkerglass found; this run holds no analog lock: B6n')
-        raise refuse('B6n')
+        e = refuse('B6n')
+        if kind == 'uninstall':     # the same refusal; its text names the removal, not the PC screen
+            e = tg_coexist.TgRefused('B6n', tg_coexist.TEXTS['B6n_u'] if not paused else e.text)
+        raise e
     d = tg_coexist.decide(st, wd_sha, ram=lambda: tg_coexist.tg_status_ram(adb, st))
     log('      tinkerglass found: decision %s (session %s, %s)' % (
         d, st['session'].get('mode', '-') if st['session_ok'] else ('stale' if st['stale'] else 'none'),
