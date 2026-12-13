@@ -565,6 +565,18 @@ Lead decisions after wave 2b (13.12 evening; read first):
     for this lane), and the 6c-1 items already explained above (test_analog_package.py, two .js fakes, 32 removed
     old-door asserts). No trailer finding. Not verified: how the longer texts fit the panel width (no window run;
     zh and hu are the longest), and a native speaker's read of the 7 locales (lead decides).
+- [ ] 7e. Review round 3 of 595db4e..fcbbff3: HOLD on one MAJOR. Good: allowlist boundary (`_under` = root or
+  root + '/', `..` refused; shell note regex anchored), old analog doors gone from gui/ (data-door left only in other
+  panels; community.py keeps analog_* for the Mac app), 7 locales: 187 keys each, 0 missing/empty, placeholders, tags,
+  numbers and product names kept (script), button names reused in texts; ru, uk, pl read in full: correct, no finding.
+  stage_check --run: 25 files, 588 passed, pytest exit 0, FLAGGED only for the items explained in 6c-1/6c-2.
+  MAJOR: the Keep key is sha256 of the adb serial, but orchestrator/deploy_goggles3.py:276-279 (train-1-fix D9)
+  records that the serial does not tell goggles apart (Goggles 3 and Integra report the same one). If two Goggles 3
+  share it, a Check of goggles B reading not_installed (gui/analog.py:703) clears A's fact and A gets the PC screen:
+  the 7d MAJOR is back in the case it targets. Not verified (no goggles). Fix, lead decides: G8 reads the serial of
+  two Goggles 3 (masked); until shown unique, only a restored Remove clears a Keep fact, or key by a unit-unique id.
+  MINOR: with a Keep fact on A, Start on B (stream passes no serial) shows py.stream.analog_keep "installed on these
+  goggles ... press Remove", untrue for B, and B has no Remove: say "on goggles used with this PC" or pass the serial.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -610,3 +622,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
   `test_*.py` files in the lane file and a probe folder inside tests/ that the reviewer may use.
 - 13.12 stage 6c-1: most turns went into reading the two old-door test files and their JS fakes in full (465 + 168 lines) and the panel JS to build a fake api.analog; one stage_check run is ~95 s. Cheaper: a shared fake api.analog snapshot in tests/fixtures/analog for every Edge harness, and the old-door rewrite split from the safety points.
 - 13.12 stage 6c-2: most turns went into the 7 translation files (185 keys each, one Write per locale) and three ~100 s stage_check runs; a load-merge-dump script with key/placeholder checks made each merge one command. Cheaper: a list of each locale's button and term names (Start, Report a problem, PC screen, register) in the lane file, so a worker does not grep for them first.
+- 13.12 review 7e: most turns went into reading 187 keys x 4 languages (one dump file, two reads) and the ~100 s stage_check; cheaper: a saved side-by-side dump script in lead-tools, and a lane fact line "adb serial is shared across goggles (D9)" next to decision 1.
