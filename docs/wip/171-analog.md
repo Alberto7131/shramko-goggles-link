@@ -577,6 +577,22 @@ Lead decisions after wave 2b (13.12 evening; read first):
   two Goggles 3 (masked); until shown unique, only a restored Remove clears a Keep fact, or key by a unit-unique id.
   MINOR: with a Keep fact on A, Start on B (stream passes no serial) shows py.stream.analog_keep "installed on these
   goggles ... press Remove", untrue for B, and B has no Remove: say "on goggles used with this PC" or pass the serial.
+- [ ] 7f. Goggles-safety adversary over b5b3a90..b4bb8bb (focus 595db4e.., the Keep gate): HOLD. Invariant: the 1.7.0
+  PC screen never starts while something of analog runs or is left on the goggles now. New
+  tests/test_analog_adversary_7f.py, 2 fail on b4bb8bb by design (assertion `None is not None`, not import):
+  (1) BLOCKER gui/analog.py `_finished` (remove restored -> `_keep(ran_on, False)`) and `_note_keep(clear=True)` in
+  check: analog_runner.judge calls remove/end "restored" with stock_now false + needs_power_cycle true (the contract's
+  "a removed version still in memory"), the Keep fact and try_up are cleared at once, pc_screen_gate() is None while
+  tgd's UI still runs (coexist section 1); analog.row.removed itself says ANALOG stays until power-off. Fix: clear Keep
+  and try_up only on a read of the same goggles with stock_now true; until then a 'power_cycle' gate.
+  (2) MAJOR shramko_goggles_link.py main(): the console `--cli` PC screen has no Keep gate (only gui/stream.py
+  run_session asks pc_screen_gate); coexist B5 not built. Fix: refuse before reach_service_mode when
+  gui.analog.pc_screen_gate() is not None (it reads panel-state.json with no window). Not tested here (budget).
+  (3) MAJOR still open from 7e: Keep key = shared adb serial. (4) MINOR: analog.row.installed "press Remove here to
+  use the PC screen again" (all 8 locales) omits the power cycle. ru/pl of Keep, Remove, removed, power-cycle,
+  not_restored read: faithful to en, no false claim beyond (4). Keep gate (b) stays as 7b confirmed. Not re-checked
+  this round: allowlist (7e), refusal codes, two-at-once (7b/7d). stage_check --base 595db4e --run: 26 files,
+  2 failed (the 7f tests), 588 passed, STAGE FLAGGED (7f tests by design; outside-lane items as in 6c-1/6c-2).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -623,3 +639,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 13.12 stage 6c-1: most turns went into reading the two old-door test files and their JS fakes in full (465 + 168 lines) and the panel JS to build a fake api.analog; one stage_check run is ~95 s. Cheaper: a shared fake api.analog snapshot in tests/fixtures/analog for every Edge harness, and the old-door rewrite split from the safety points.
 - 13.12 stage 6c-2: most turns went into the 7 translation files (185 keys each, one Write per locale) and three ~100 s stage_check runs; a load-merge-dump script with key/placeholder checks made each merge one command. Cheaper: a list of each locale's button and term names (Start, Report a problem, PC screen, register) in the lane file, so a worker does not grep for them first.
 - 13.12 review 7e: most turns went into reading 187 keys x 4 languages (one dump file, two reads) and the ~100 s stage_check; cheaper: a saved side-by-side dump script in lead-tools, and a lane fact line "adb serial is shared across goggles (D9)" next to decision 1.
+- 13.12 adversary 7f: most turns went into reading the runner's restored rule, the fake runner and World harness before a test could script a read-back; cheaper: a lane fixture helper `world_with_final(verb, **fields)` and the contract's read-back field definitions copied into the lane file.
