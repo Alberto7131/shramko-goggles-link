@@ -503,7 +503,8 @@ Lead decisions after wave 2b (13.12 evening; read first):
   tests), 1761 passed, 12 skipped. Still open: (1) BLOCKER the 9 old-door tests, (2) BLOCKER 7 locales 0 of 184 keys,
   (3) MAJOR the `keep` fact is one PC-wide flag: a check of OTHER goggles that reads not_installed clears it, and the
   Keep goggles then get the PC screen (probe confirmed); key it by serial, clear only on the same serial's read.
-- [ ] 6c-1. Lead decisions after wave 2b, points 1-3 (base 595db4e):
+- [x] 6c-1. Lead decisions after wave 2b, points 1-3 (base 595db4e; point 1 94f11f2, point 2 7a70dea, point 3 the
+  commit after 7a70dea; locales are 6c-2):
   - [x] point 1, Keep fact per goggles: panel-state.json `keep_goggles` = sorted sha256 of the USB serial (never the
     serial); set by an install spawn and any read of an installed/firmware_changed state, cleared for those goggles
     only by a restored remove (serial = the run's `expect_device`), a refused install, or their own check that read
@@ -522,6 +523,25 @@ Lead decisions after wave 2b (13.12 evening; read first):
     NEG OK vs 94f11f2 (3 failed by assertion). stage_check: 12 files, 293 passed; FLAGGED only "outside the lane:
     tests/test_analog_package.py": the lane's own stage-3 test file, missing from "Files this lane owns". Request to
     the lead: list `tests/test_analog_package.py`, `tests/test_analog_read.py`, `tests/test_analog_wiring.py` there.
+  - [x] point 3, the 9 red old-door tests rewritten to assert the doors are gone (no test deleted: each still had
+    checks that stand, dialog/drawer/focus/Escape/backdrop, the Build list, languages). test_gui_u166_analog.py:
+    drawer = dialog from the right with no `data-door`/`data-media`, the one `data-ext` button is `#ana-more`, JS has
+    `anaCall('more')` and no `#analog [data-door]`/`dataset.media`/`r.analog_media`; every language (and the inline
+    table) has exactly shell.analog_aria/button/new; `shell.analog_links_failed` gone and the honesty regex still runs
+    over the panel's 70 keys; build_with_us has no `analog`/`analog_media`, `ANALOG_DOORS`/`ANALOG_MEDIA` absent, the
+    drawer-only links (CONTRIBUTING, ROADMAP) and the old foreign list refused, before and after the board. Edge run:
+    fake `api.analog` (open/snapshot/more, records args); focus trap checked on the shell's own focusable list; More
+    on GitHub calls `more()` once with no address and nothing reaches community.open. test_gui_168_building.py: drawer
+    has no media/door buttons, `#ana-more` is its link out; links test opens PLAIN + the phone page with its UTM rule
+    (4 opened), video and page now refused; languages: all 8 files have the building keys and none of
+    shell.analog_video/page/title (inline too); Edge run: the item opens the drawer, `api.analog.open` answered, 0
+    media/door buttons, nothing opened. Fakes tests/u166_analog_fake_api.js, tests/u168_building_fake_api.js rewritten.
+    The 32 removed asserts stage_check lists (168:101-134,179,249; u166:94-152,214-215) pinned the removed doors,
+    media, drawer texts and their keys; each is replaced by the "gone" assert above for the same item (u166:215 kept
+    as msg/helpMsg/windowStayed). Check: 17 pass (u166, 168, 169 which imports 168's helpers), Edge present, no skip;
+    control: neg_control --ref b5b3a90 (1.7.0 community.py, shell.html, en.json): NEG OK, 9 failed 5 passed. ruff
+    clean. stage_check: 12 files, 293 passed; FLAGGED for the 32 removed asserts (explained here) and 3 files outside
+    the lane: the two fakes (Request to the lead: list them with the two test files) and test_analog_package.py.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -565,3 +585,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 13.12 stage 7d review 2: most turns went into the 94-file sweep (3.5 min, a fixtures/*.py in the grep list crashed
   the first run) and a probe outside the repo that needed `from conftest import *`; cheaper: a saved sweep list of
   `test_*.py` files in the lane file and a probe folder inside tests/ that the reviewer may use.
+- 13.12 stage 6c-1: most turns went into reading the two old-door test files and their JS fakes in full (465 + 168 lines) and the panel JS to build a fake api.analog; one stage_check run is ~95 s. Cheaper: a shared fake api.analog snapshot in tests/fixtures/analog for every Edge harness, and the old-door rewrite split from the safety points.
