@@ -49,7 +49,34 @@ Status file: `docs/wip/171-assistant.md`.
   not even 00/ff on the console and the bridge path; with it closed it is asked as before. NEG OK against
   origin/train-171 (files `shramko_goggles_link.py`, `orchestrator/winpnp.py`; 2 failed on the old code, at the
   "nothing reached the goggles" assert).
-- [ ] 3. Merge PR #328 head 9546b49.
-- [ ] 4. Tests the changes touch after both merges.
+- [x] 3. Merge PR #328 head 9546b49 (commit e6b814d), no conflicts after #342's edits of `tests/test_bridge_launcher.py`.
+  Test-only diff read line by line: `main_rig` replaces `sl.os` with a proxy that answers `name == 'nt'` and delegates
+  the rest; nothing else changes. With #342's `assistant_gate()` in `main()` the proxied `os.name` reaches only
+  `elevated_restore` (needs `--restore-usb`) and `_stdout_is_shown` (only when stdin is a console, never under pytest).
+  `tests/test_bridge_launcher.py` 22 tests pass here (Windows, Python 3.13); the 3.14-on-Linux failure of issue #324
+  could not be reproduced here.
+- [x] 4. Tests the changes touch after both merges. Last `stage_check.py --base origin/train-171 --run` (e6b814d):
+  "pytest on the touched files (exit 0): 2226 passed, 4 skipped in 198.65s"; "files outside the lane: 0";
+  "removed assert/raises lines in tests that existed at the base: 7" (explained in step 1); "STAGE FLAGGED" only for
+  those 7 lines and for the trailers of the PR commits: 11067c0 and 758d01f (#342) carry
+  `Claude Sonnet 5.5 <noreply@anthropic.com>`, 9546b49 (#328) none. They are the authors' commits, merged unchanged by
+  rule; our three commits carry the Opus 5.5 trailer. Skip reasons read with `-rs`: 2 review-range guards
+  (`test_gui_u161_quality_r2.py:123,141`), 1 `os.kill ends the process on Windows` (`test_gl_session.py:274`); the 4th
+  not identified (the 18 touched files that can skip on goggles-bridge, ffmpeg or moderngl: 294 passed, 0 skipped).
+
+Not verified:
+- Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
+  of #342 itself still uses its own ci.yml until the train lands).
+- The window's DJI Assistant 2 question (shell.html dialog, Tab/Escape, default focus on "Do not close it") in a real
+  window: G8 line "window: Start with DJI Assistant 2 open asks, No keeps it, nothing reaches the goggles".
+- A real DJI Assistant 2 (WM_CLOSE answered or refused, background programs): G8 line, lead decides; tests run on
+  fakes only. Not live-verified.
+- macOS and Linux: `winpnp._processes()` returns [] off Windows, so the gate does not see a DJI Assistant 2 there
+  (#342's design). Lead decides.
+- PR #328 on Python 3.14 on Linux (issue #324): CI ubuntu job, lead.
+
+Request to the lead: #342 changes `tests/conftest.py` (autouse fake: no DJI Assistant 2 runs) and our commit changes
+`.github/workflows/ci.yml`; both are owner/maintainer files, not a foreign PR's.
 
 ## Cost notes
+- 13.12 worker: most turns went to finding why #342 was red (two runs of one commit, then G4 timings of main and train-171 by run id) and to locating the 4 skip reasons (stage_check prints only 60 of 115 files); a stage_check --rs option that prints SKIPPED reasons, and a CI step that prints the G4 duration per run, would save about 6 turns.
