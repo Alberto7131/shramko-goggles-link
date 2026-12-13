@@ -137,12 +137,15 @@ class TgRefused(RuntimeError):
         super().__init__(self.text)
 
 
-def refusal(code, paused=False):
+def refusal(code, paused=False, changed=False):
     """TgRefused for `code`. `paused`: this run already sent `tgd stop` (DONE_TG_PAUSED), so the text never says
-    "Nothing was changed" and ends with E1 instead."""
+    "Nothing was changed" and ends with E1 instead. `changed` (C1e, B10 at the remount): something of this run may be
+    done already, so the text never says "Nothing was changed"."""
     e = TgRefused(code)
     if paused:
         e = TgRefused(code, (_SAME_RE.sub('', e.text).strip() + ' ' + TEXTS['E1']).strip())
+    elif changed:
+        e = TgRefused(code, _SAME_RE.sub('', e.text).strip())
     return e
 
 

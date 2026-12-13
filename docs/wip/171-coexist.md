@@ -112,8 +112,22 @@ Lead decisions after wave 2b (13.12 evening; read first, they settle the for_lea
     51 passed. stage_check (base `5bbcfd0`, bridge set): "pytest on the touched files (exit 0): 1811 passed, 7
     skipped", removed asserts 0, flagged only OUTSIDE. Not live-verified (G8: a watchdog stop with tinkerglass installed; toybox `grep -q` on /proc maps
     of tgd's UI is the same read dg3's UI_STATE already uses).
-  - [ ] C1e: `uninstall` with owner tinkerglass (no watchdog, no SELinux step) and rule V in deploy's and uninstall's
-    remount when T1. C1 tests 9, 13 (deploy/uninstall part).
+  - [x] C1e (base `b0ccba9`; commit: see git log, `C1e`). `uninstall` calls `coexist_gate(..., kind='uninstall')` after
+    `vendor_gate`, before any write. `UNINSTALL_OWNER_TG` (`owner_tg`, and rule 4's live boot session under Permissive:
+    C, B1, B1_on, B1_o4, B2; uninstall touches no session) -> `_uninstall_owner_tg`: no take_guard watchdog, no SELinux
+    step; `stop_watchdog` (a watchdog of ours, our hash), pkill bridge, `restore_stock_ui` (no start beside `foreign`),
+    rule V remount, rm, ro, `_ours_left`; our pause marker stays (rule 3). Other states: deploy's refusals (zero
+    writes) and rule E. Rule V: `_vendor_rw()` in deploy and uninstall: `tg_installed` -> `tg_coexist.VENDOR_RW`,
+    `REFUSED_B10` -> `refusal('B10', changed=True)` (new arg: never "Nothing was changed", the watchdog/SELinux may be
+    done); no T1 -> today's `mount -o remount,rw /vendor`. Uninstall side of for_lead 2 decided: `stop_receiver` returns
+    'finished' when the only thing left is rule E's kept permissive (`_rule_e()`, not blocked), so a today_e uninstall
+    ends with E2 and no UninstallFailed. Changed tests (equal or stronger): `test_fix_tmp_order` golden now pins one
+    TG_STATE read for uninstall too (was "none for uninstall", C1b's interim), before any write and before WD_STOP;
+    `test_deploy_guard::test_uninstall_exact_command_list` gains `tg_coexist.TG_STATE` in its place. Tests
+    `tests/test_tg_coexist_uninstall.py` (C1 tests 9, 13 dg3 part; 11 passed): NEG OK against `b0ccba9` (10 failed
+    there, the no-T1 control passed). stage_check (base `5bbcfd0`, bridge set): "pytest on the touched files (exit 1):
+    1 failed, 2361 passed, 22 skipped" (the failure was that exact list; after the fix test_deploy_guard + uninstall +
+    fix_tmp_order: 108 passed); removed asserts 0, OUTSIDE only. Not live-verified (G8 line 10, and B10 on goggles).
   - [x] C1f (done with C1b part 2 above; mac `gl_session._deploy` still open): sgl `main()` lock L (picture run and `--uninstall`, never `--scan-report`/`--selfcheck`/`--restore-usb`,
     freed after `stop_once`), `_analog_run_live()` on `LOCK.other_live()`, `gui/analog_runner.default_lock_path()` ->
     `tg_coexist.lock_path()`, refusal codes to texts in sgl and `gui/stream.py`. C1 tests 5 (sgl part), 11.

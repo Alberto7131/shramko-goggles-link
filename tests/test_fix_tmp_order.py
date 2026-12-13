@@ -227,11 +227,11 @@ def test_probe_without_answer_is_doubt_not_refusal():
 def test_open_folder_sends_the_commands_of_1_5_0_plus_the_probe(kind):
     adb, lines = run_open(kind)
     calls = norm(adb.calls)
-    # 171 coexist: deploy adds one read-only TG_STATE read (no tinkerglass), after the reads, before any write
+    # 171 coexist: deploy (C1b) and uninstall (C1e) add one read-only TG_STATE read (no tinkerglass), after the reads,
+    # before any write
     tg = [i for i, c in enumerate(calls) if c.startswith(TG_HEAD)]
-    assert len(tg) == (1 if kind == 'deploy' else 0)
-    if tg:
-        assert not any(WRITES.search(c) for c in calls[:tg[0]]) and tg[0] < calls.index(dg.WD_STOP)
+    assert len(tg) == 1
+    assert not any(WRITES.search(c) for c in calls[:tg[0]]) and tg[0] < calls.index(dg.WD_STOP)
     calls = [c for i, c in enumerate(calls) if i not in tg]      # the rest is 1.5.0's list, byte for byte
     assert calls.count(PROBE) == 1 and calls[calls.index(PROBE) - 1] == dg.WD_STOP
     gold = json.loads(GOLDEN.read_text(encoding='utf-8'))[kind]
