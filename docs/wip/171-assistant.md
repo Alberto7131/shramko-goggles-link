@@ -117,6 +117,19 @@ Status file: `docs/wip/171-assistant.md`.
   `test_assistant_e3t.py`: 859 passed, 2 skipped (review-range guards), log `.../1313/m1-poscontrol.log`; then reverted.
   stage_check --run (M2 commit): "pytest on the touched files (exit 0): 2229 passed, 4 skipped in 171.22s",
   "files outside the lane: 0", "removed assert/raises lines ...: 7" and STAGE FLAGGED, both as explained in step 1.
+- [x] 8. Second round of the adversary (base 682c776): HOLD.
+  M2 fixed: the adversary file (`.../1313/test_assistant_adversary.py`, copied into a clean copy of 682c776) gives
+  "1 failed, 2 passed": both two-yeses tests pass; `_terminate` is reached only when `DJI Assistant 2.exe` is not
+  among the processes (`winpnp.py` 808), and `close_dji_assistant` has only the two known callers.
+  M1 still open on the branch: `test_a_bridge_reconnect_opens_nothing_once_assistant_runs` still fails on 682c776
+  (the deferral is valid under 00-common 3.3, but the hole stays until the lead applies the patch). The patch is
+  correct: `git apply --check` clean; `AssistantRefused` is a `Refused`, so `engine_factory` sets `stop`, the sticky
+  `state['refused']` makes `run_bridge` raise it after the engine ends, and `bridge_path` catches it before
+  `BridgeError`. Patch applied in a temporary detached worktree of 682c776 (removed after): the adversary file, the
+  patch's 2 tests, `test_assistant_safety.py`, `test_bridge_one_device.py`, `test_bridge_launcher.py`,
+  `test_assistant_e3t.py`: 79 passed; the 43 test files that name the bridge plus safety and e3t: 847 passed,
+  19 skipped (17 "goggles-bridge not fetched" in the fresh worktree, 2 review-range guards), 0 failed; log
+  `.../1313/m1-poscontrol-r2.log`. CI of 682c776 on `lane/171-assistant`: in progress when checked.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -146,3 +159,4 @@ gone (#342's second yes)? If not, remove `_terminate` and tell the person to end
 - 13.12 reviewer: most turns went to the two stage_check runs (3 min each, the second only to see the skip reasons) and to waiting for the first; a stage_check that prints the SKIPPED lines of its -rs run would have made the second run unnecessary.
 - 13.12 fixer: most turns went to M1 (a fix in a file the lane does not own: patch, positive control, revert) and to the 3-minute stage_check; a lane file that lists the files a fix may need (bridge_goggles2.py) or a lead pre-decision on such findings would have saved about 4 turns.
 - 13.12 adversary: most turns went to tracing every path that opens the goggles (main, bridge_path, the engine's reconnect, selfcheck, the window) by reading code; an agent-map row "every place that opens the goggles' USB or adb" would have cut about 5 turns.
+- 13.12 adversary round 2: most turns went to checking the M1 patch outside the lane (a git-archive copy gave 17 false errors from tests that `git show` an old commit, so a temporary worktree was needed); a lead tool "apply patch P on ref R in a throwaway worktree and run tests T" would save about 3 turns.
