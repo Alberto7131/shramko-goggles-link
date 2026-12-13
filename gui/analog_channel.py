@@ -2,8 +2,8 @@
 
 A new analog version reaches this program as a new signed `analog-channel.json` on the `channel` branch of the analog
 repository, with no new Goggles Link release. This module fetches it (raw.githubusercontent.com, else jsDelivr),
-checks it in the contract's order and keeps the last good copy. It never downloads a package and never runs anything:
-the package part (download, zip rules, hash list, Startable allowlists) is stage 3 of the lane, the runner stage 4.
+checks it in the contract's order and keeps the last good copy. It never runs anything (the runner is
+gui/analog_runner.py): the package part below downloads a version's zip, checks it and unpacks it for the runner.
 
 Checks, in order; the serial and the cache are written only after all of them pass:
 1. bytes: at most MAX_FILE; Ed25519 over SIG_PREFIX + the bytes exactly as fetched, by one of TRUSTED_KEYS; the
@@ -17,17 +17,33 @@ Checks, in order; the serial and the cache are written only after all of them pa
 A sha256 once seen `withdrawn` joins a per-PC sticky set and is never offered again, whatever a later channel says.
 Install needs a channel validated online in the last 24 h; Try may use the cache. The copy built into a release
 gives texts only: it never authorises a download or a run.
+
+Startable (spec A0): an entry may run only when its kind and protocol are python / menu-cli/1, its `adb_version` is
+the bundled adb's, every path in `writes` is inside the built-in allowlist and none in the deny list; `permanent`
+only for the keys in PERMANENT_KEYS. Anything else is listed with its texts and no button.
+
+The package (spec A0, contract "The zip"): the download reads at most size + 1 bytes; size and sha256, then the member
+rules, are checked before the zip gets its name; it unpacks into `<sha>.partial`, the per-file sha256 list is written,
+then the folder is renamed to `<sha>`. Before every run the kept zip's sha256 and the list are checked again (a
+mismatch unpacks again from the kept zip). A package that ever ran `install` is never deleted.
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import http.client
 import json
 import os
 import re
+import shutil
+import stat
+import struct
 import time
+import unicodedata
 import urllib.error
 import urllib.request
+import zipfile
+import zlib
 from pathlib import Path
 
 from gui import _ed25519
@@ -58,7 +74,18 @@ STATUSES = ('recommended', 'test', 'old', 'withdrawn')
 MODES = ('temporary', 'permanent')                  # Try first, always
 MAX_ZIP_SIZE = 512 * 1024 * 1024
 RUNNABLE_KIND, RUNNABLE_PROTOCOL = 'python', 'menu-cli/1'
+RUNNABLE_ENTRY_NAME = 'analog_cli.py'
 BUILTIN_COPY = Path(__file__).with_name('analog_channel_builtin.json')
+
+# The built-in allowlists of the Startable rule (spec A0, A6.1). Widening one is a Goggles Link release and the
+# goggles-safety review; the channel can only narrow what runs.
+PERMANENT_KEYS = frozenset({'e3t_zv902/38460'})      # Keep only on these device/incremental keys (01.00.1600)
+WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/local/tmp')
+# the two trigger files tinkerglass writes its start line into (analog_menu.py TRIGGER_FILES, v0.5.1)
+WRITES_ALLOWED_FILES = ('/cache/upgrade_test/upgrade_info', '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
+WRITES_DENIED_DIRS = ('/system', '/dev/block')
+WRITES_DENIED_WORDS = ('bootloader', 'radio', 'reboot')
+_GOGGLES_PATH = re.compile(r'(/[A-Za-z0-9._-]+)+\Z')
 
 _SHA256 = re.compile(r'[0-9a-f]{64}\Z')
 _INCREMENTAL = re.compile(r'[0-9]{1,12}\Z')
@@ -264,6 +291,60 @@ def check_bytes(data, sig, keys=None):
     return validate(parse_strict(data), signer)
 
 
+# -- Startable -----------------------------------------------------------------------------------------------------------
+def _under(path, root):
+    return path == root or path.startswith(root + '/')
+
+
+def write_allowed(path):
+    """True when goggles path `path` is inside the built-in allowlist and outside the deny list."""
+    if not isinstance(path, str) or not _GOGGLES_PATH.match(path):
+        return False
+    if any(p in ('.', '..') for p in path.split('/')[1:]):
+        return False
+    low = path.lower()
+    if any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS):
+        return False
+    return path in WRITES_ALLOWED_FILES or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
+
+
+def writes_ok(writes):
+    """An entry's `writes`: declared (not empty) and every path allowed."""
+    return isinstance(writes, list) and bool(writes) and all(write_allowed(w) for w in writes)
+
+
+def wrote_as_declared(writes, wrote):
+    """False when a run's `result.wrote` names a path outside the entry's declared `writes` or the allowlist (spec A3
+    "not as declared"). A run that reports no `wrote` (None) gives nothing to compare."""
+    if wrote is None:
+        return True
+    if not isinstance(wrote, list) or not isinstance(writes, list):
+        return False
+    return all(write_allowed(p) and any(_under(p, w) for w in writes if isinstance(w, str)) for p in wrote)
+
+
+def parse_adb_version(text):
+    """'37.0.3-16887417' from the output of `adb version` (its "Version ..." line), else None."""
+    m = re.search(r'^Version ([0-9][0-9A-Za-z.+-]{0,39})[ \t\r]*$', text or '', re.M)
+    return m.group(1) if m else None
+
+
+def start_problems(v, adb_version):
+    """Why version entry `v` may not run on this program, as short words (empty: it may): protocol, entry,
+    adb_version, writes. `adb_version` is the bundled adb's (parse_adb_version); None: nothing may run."""
+    why = []
+    e = v['entry']
+    if not (e['kind'] == RUNNABLE_KIND and e['protocol'] == RUNNABLE_PROTOCOL):
+        why.append('protocol')
+    elif member_problem(e['path']) or e['path'].split('/')[-1] != RUNNABLE_ENTRY_NAME:
+        why.append('entry')
+    if not adb_version or v.get('adb_version') != adb_version:
+        why.append('adb_version')
+    if not writes_ok(v.get('writes')):
+        why.append('writes')
+    return why
+
+
 # -- what the panel reads ----------------------------------------------------------------------------------------------
 def _version_tuple(v):
     return tuple(int(p) for p in str(v).split('.')) if v and _GGL_VERSION.match(str(v)) else (0,)
@@ -280,7 +361,8 @@ def _program_version():
 class ChannelView:
     """One answer of the store: where the list came from, what went wrong, and what it allows."""
 
-    def __init__(self, source, channel, problem=None, validated_at=0.0, now=0.0, withdrawn=(), ggl_version=None):
+    def __init__(self, source, channel, problem=None, validated_at=0.0, now=0.0, withdrawn=(), ggl_version=None,
+                 adb_version=None):
         self.source = source            # 'online' | 'cache' | 'builtin' | None
         self.channel = channel          # validated channel or None
         self.problem = problem          # None | 'offline' | 'check_failed' | 'contract_newer'
@@ -288,6 +370,7 @@ class ChannelView:
         self.now = float(now or 0)
         self.withdrawn = frozenset(withdrawn)
         self.ggl_version = ggl_version
+        self.adb_version = adb_version  # the bundled adb's version; None: no entry is startable
 
     @property
     def serial(self):
@@ -315,26 +398,31 @@ class ChannelView:
     def _is_withdrawn(self, v):
         return v['status'] == 'withdrawn' or v['zip_sha256'] in self.withdrawn
 
-    def _offer(self, v, main):
+    def _offer(self, v, main, key):
         e = dict(v)
         e['entry'] = dict(v['entry'])
+        e['key'] = key
         protocol_ok = (v['entry']['kind'] == RUNNABLE_KIND and v['entry']['protocol'] == RUNNABLE_PROTOCOL)
         newer = self.ggl_version if self.ggl_version is not None else _program_version()
         e['needs_newer_program'] = _version_tuple(v['min_ggl_version']) > _version_tuple(newer)
         e['can_download'] = self.downloads_allowed and not e['needs_newer_program']
         e['protocol_ok'] = protocol_ok
+        why = start_problems(v, self.adb_version)
+        if not e['can_download']:
+            why.append('program' if e['needs_newer_program'] else 'download')
+        e['why_not'] = why
+        e['runnable'] = not why         # the Startable rule; maintenance verbs need only this
         if main:
             cards = list(v['modes'])
         elif v['status'] == 'test':
             cards = ['temporary'] if v['modes'] == ['temporary'] else []   # contract: a test button only for Try
         else:
             cards = ['temporary'] if 'temporary' in v['modes'] else []
-        if not self.install_allowed:
-            cards = [c for c in cards if c != 'permanent']               # Install needs a channel from the last 24 h
-        e['cards'] = cards if e['can_download'] else []
-        # Stage 2 of the lane: only the protocol part of the Startable rule; stage 3 adds adb_version, the permanent
-        # allowlist and the writes lists.
-        e['startable'] = bool(e['cards']) and protocol_ok
+        if key not in PERMANENT_KEYS or not self.install_allowed:
+            # Keep only on the built-in keys, and Install needs a channel from the last 24 h
+            cards = [c for c in cards if c != 'permanent']
+        e['cards'] = cards if e['runnable'] else []
+        e['startable'] = bool(e['cards'])
         return e
 
     def for_goggles(self, device, incremental):
@@ -347,14 +435,15 @@ class ChannelView:
         main = next((v for v in live if v['status'] == 'recommended'), None)
         others = [v for v in live if v is not main and v['status'] in ('test', 'old')]
         return {'known': True, 'key': key, 'fw_name': fw['name'],
-                'main': self._offer(main, True) if main else None,
-                'others': [self._offer(v, False) for v in others]}
+                'main': self._offer(main, True, key) if main else None,
+                'others': [self._offer(v, False, key) for v in others]}
 
     def maintenance_entry(self, device, incremental):
         """The entry that runs status, end, remove, boot-off and usb-off on these goggles: the firmware's recommended
-        menu-cli/1 version (contract). None: the cached package that made the install does it (stage 3)."""
+        menu-cli/1 version when it passes the Startable rule (contract). None: the cached package that made the
+        install does it (PackageStore.prepare_installed)."""
         g = self.for_goggles(device, incremental)
-        return g['main'] if g['known'] and g['main'] is not None and g['main']['protocol_ok'] else None
+        return g['main'] if g['known'] and g['main'] is not None and g['main']['runnable'] else None
 
     def installed_withdrawn(self, device, incremental, installed_sha256):
         """For goggles whose installed package `installed_sha256` is withdrawn: the reason, the entry that removes
@@ -391,13 +480,14 @@ class ChannelStore:
     bytes and the time of its last online validation, and the sticky withdrawn set."""
 
     def __init__(self, base_dir=None, *, keys=None, urlopen=None, clock=None, builtin_path=BUILTIN_COPY,
-                 ggl_version=None):
+                 ggl_version=None, adb_version=None):
         self.dir = Path(base_dir) if base_dir is not None else default_dir()
         self.keys = TRUSTED_KEYS if keys is None else keys
         self._urlopen = urlopen or urllib.request.urlopen
         self._clock = clock or time.time
         self._builtin_path = builtin_path
         self._ggl_version = ggl_version
+        self.adb_version = adb_version  # the bundled adb's (parse_adb_version); None: no entry is startable
         self.errors = []                # [(host, why)] of the last refresh, for the log and the report
 
     # files
@@ -456,7 +546,8 @@ class ChannelStore:
         return self._serial_seen()[0]
 
     def _view(self, source, channel, problem, validated_at=0.0):
-        return ChannelView(source, channel, problem, validated_at, self._clock(), self.withdrawn(), self._ggl_version)
+        return ChannelView(source, channel, problem, validated_at, self._clock(), self.withdrawn(), self._ggl_version,
+                           self.adb_version)
 
     # reading
     def _fetch(self, url):
@@ -530,3 +621,383 @@ class ChannelStore:
         if b is not None:
             return self._view('builtin', b, problem or 'offline')
         return self._view(None, None, problem or 'offline')
+
+
+# -- the package: zip rules --------------------------------------------------------------------------------------------
+PACKAGE_TIMEOUT_S = 60
+UNPACK_FACTOR = 10                  # all members together at most 10 x the zip's size
+MAX_MEMBERS = 5000
+MAX_MEMBER_NAME = 240
+_RESERVED = frozenset(['CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$', 'CLOCK$']
+                      + ['%s%s' % (p, n) for p in ('COM', 'LPT') for n in '0123456789¹²³'])
+_BAD_NAME_CHARS = frozenset('<>:"|?*\\')
+_BAD_EXTRA = (0x7075, 0x6375)       # Info-ZIP unicode path and unicode comment fields (contract "The zip")
+
+
+class PackageError(ValueError):
+    """A package that may not be used. `why`: not_allowed, url, network, size, sha256, zip, member, entry, unpack,
+    hash, missing."""
+
+    def __init__(self, why, detail=''):
+        super().__init__('%s: %s' % (why, detail) if detail else why)
+        self.why = why
+
+
+def member_problem(name):
+    """Why zip member name `name` may not be written on Windows (None: it may). Folders end in '/'."""
+    if not isinstance(name, str) or not name or len(name) > MAX_MEMBER_NAME:
+        return 'empty or too long'
+    if name.startswith('/'):
+        return 'absolute path'
+    if len(name) > 1 and name[1] == ':':
+        return 'drive letter'
+    if any(c in _BAD_NAME_CHARS or ord(c) < 32 or ord(c) == 127 for c in name):
+        return 'a backslash, colon or other character Windows refuses'
+    for p in (name[:-1] if name.endswith('/') else name).split('/'):
+        if p in ('', '.', '..'):
+            return 'an empty, . or .. part'
+        if p[-1] in '. ':
+            return 'a part that ends in a dot or a space'
+        if p.split('.')[0].rstrip(' ').upper() in _RESERVED:
+            return 'a Windows device name'
+    return None
+
+
+def _extra_ids(extra):
+    ids, i = [], 0
+    while i + 4 <= len(extra):
+        hid, n = struct.unpack_from('<HH', extra, i)
+        ids.append(hid)
+        i += 4 + n
+    if i != len(extra):
+        ids.append(None)            # a field that runs past the end
+    return ids
+
+
+def _local_header(f, info):
+    f.seek(info.header_offset)
+    h = f.read(30)
+    if len(h) != 30 or h[:4] != b'PK\x03\x04':
+        raise PackageError('zip', 'no local header for %r' % info.orig_filename)
+    n, m = struct.unpack('<HH', h[26:30])
+    name, extra = f.read(n), f.read(m)
+    if len(name) != n or len(extra) != m:
+        raise PackageError('zip', 'cut local header for %r' % info.orig_filename)
+    return name, extra
+
+
+def check_zip(path, size, entry_path):
+    """[(ZipInfo, relative name, is_folder)] of the zip at `path`, or PackageError before anything is written:
+    every member name (member_problem), plain files and folders only, no encryption, stored or deflated only, no
+    Info-ZIP unicode fields, the local header's name equal to the central directory's, no two names that are one
+    file on Windows, all members together at most UNPACK_FACTOR x `size`, `entry_path` a file member."""
+    out, seen, implied, files, total = [], set(), set(), set(), 0
+    try:
+        with open(path, 'rb') as raw, zipfile.ZipFile(raw) as z:
+            infos = z.infolist()
+            if not infos or len(infos) > MAX_MEMBERS:
+                raise PackageError('zip', '%d members' % len(infos))
+            for info in infos:
+                name = info.orig_filename
+                bad = member_problem(name)
+                if bad:
+                    raise PackageError('member', '%r: %s' % (name, bad))
+                is_dir = name.endswith('/')
+                kind = (info.external_attr >> 16) & 0o170000
+                if (kind not in (0, stat.S_IFREG, stat.S_IFDIR) or info.external_attr & 0x400
+                        or (kind == stat.S_IFDIR and not is_dir) or (kind == stat.S_IFREG and is_dir)):
+                    raise PackageError('member', '%r: not a plain file or folder' % name)
+                if is_dir and (info.file_size or info.compress_size):
+                    raise PackageError('member', '%r: a folder with data' % name)
+                if info.flag_bits & 0x1:
+                    raise PackageError('member', '%r: encrypted' % name)
+                if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    raise PackageError('member', '%r: compression %d' % (name, info.compress_type))
+                lname, lextra = _local_header(raw, info)
+                try:
+                    lname = lname.decode('utf-8' if info.flag_bits & 0x800 else 'cp437')
+                except UnicodeDecodeError:
+                    lname = None
+                if lname != name:
+                    raise PackageError('member', '%r: the local header names %r' % (name, lname))
+                if any(i is None or i in _BAD_EXTRA for i in _extra_ids(info.extra) + _extra_ids(lextra)):
+                    raise PackageError('member', '%r: an Info-ZIP unicode field' % name)
+                rel = name.rstrip('/')
+                folded = unicodedata.normalize('NFC', rel).casefold()
+                if folded in seen:
+                    raise PackageError('member', '%r: two names for one file on Windows' % name)
+                seen.add(folded)
+                parts = folded.split('/')
+                implied.update('/'.join(parts[:i]) for i in range(1, len(parts)))
+                if not is_dir:
+                    files.add(folded)
+                total += info.file_size
+                out.append((info, rel, is_dir))
+    except PackageError:
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, ValueError) as e:
+        raise PackageError('zip', '%s: %s' % (type(e).__name__, str(e)[:120])) from None
+    if files & implied:
+        raise PackageError('member', 'a file and a folder with one name: %s' % sorted(files & implied)[0])
+    if total > UNPACK_FACTOR * size:
+        raise PackageError('zip', 'unpacks to %d bytes, more than %d x %d' % (total, UNPACK_FACTOR, size))
+    if entry_path not in {rel for _i, rel, d in out if not d}:
+        raise PackageError('entry', '%r is not a file in the zip' % entry_path)
+    return out
+
+
+# -- the package store ---------------------------------------------------------------------------------------------------
+Package = collections.namedtuple('Package', 'sha256 version folder entry')
+
+
+def default_packages_dir():
+    return default_dir().parent / 'packages'
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _is_link(p):
+    return os.path.islink(p) or getattr(os.path, 'isjunction', lambda _p: False)(p)
+
+
+def _remove(p):
+    """Removes file or folder `p` of the store; a link is removed, never followed."""
+    if _is_link(p):
+        try:
+            os.unlink(p)
+        except OSError:
+            os.rmdir(p)                 # a junction
+    elif os.path.isdir(p):
+        shutil.rmtree(p)
+    elif os.path.exists(p):
+        os.unlink(p)
+
+
+class PackageStore:
+    """The analog packages of this PC: `zips/<sha>.zip` (kept, to unpack again), `<sha>/` (the unpacked folder the
+    runner uses), `<sha>.files.json` (its per-file sha256 list) and `installed.json` (packages that ran install:
+    never deleted, and the way out when the channel lists no recommended version)."""
+
+    def __init__(self, base_dir=None, *, urlopen=None, chunk=1 << 16):
+        self.dir = Path(base_dir) if base_dir is not None else default_packages_dir()
+        self._urlopen = urlopen or urllib.request.urlopen
+        self._chunk = chunk
+        self.log = []                   # short lines for the run log and the report
+
+    def _zip(self, sha):
+        return self.dir / 'zips' / (sha + '.zip')
+
+    def _folder(self, sha):
+        return self.dir / sha
+
+    def _partial(self, sha):
+        return self.dir / (sha + '.partial')
+
+    def _list(self, sha):
+        return self.dir / (sha + '.files.json')
+
+    @property
+    def _installed_path(self):
+        return self.dir / 'installed.json'
+
+    # the offer
+    @staticmethod
+    def _check_offer(offer, view):
+        if not isinstance(offer, dict) or offer.get('runnable') is not True:
+            raise PackageError('not_allowed', 'this version may not run on this program')
+        sha = offer.get('zip_sha256')
+        if not (isinstance(sha, str) and _SHA256.match(sha)):
+            raise PackageError('not_allowed', 'no sha256')
+        if view is not None and (not view.downloads_allowed or sha in view.withdrawn):
+            raise PackageError('not_allowed', 'withdrawn, or a list that allows no download')
+        if member_problem(offer.get('entry', {}).get('path')):
+            raise PackageError('entry', 'entry path')
+
+    # download
+    def download(self, offer, progress=None):
+        """zips/<sha>.zip from the offer's `zip_url`: at most size + 1 bytes are read, then the size, the sha256 and
+        the zip rules are checked before the file gets its name. Nothing is kept from a refused download."""
+        url, size, sha = offer.get('zip_url'), offer.get('zip_size'), offer['zip_sha256']
+        if not zip_url_ok(url):
+            raise PackageError('url', 'not under the analog releases')
+        if not (_int(size) and 0 < size <= MAX_ZIP_SIZE):
+            raise PackageError('size', 'zip_size')
+        target = self._zip(sha)
+        part = target.with_name(target.name + '.part')
+        part.parent.mkdir(parents=True, exist_ok=True)
+        h, got = hashlib.sha256(), 0
+        try:
+            with open(part, 'wb') as out:
+                try:
+                    with self._urlopen(url, timeout=PACKAGE_TIMEOUT_S) as r:
+                        while got <= size:
+                            chunk = r.read(min(self._chunk, size + 1 - got))
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                            h.update(chunk)
+                            got += len(chunk)
+                            if progress is not None:
+                                progress(min(got, size), size)
+                except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+                    raise PackageError('network', type(e).__name__) from None
+                out.flush()
+                os.fsync(out.fileno())
+            if got != size:
+                raise PackageError('size', '%s bytes, the channel says %d' % ('more' if got > size else got, size))
+            if h.hexdigest() != sha:
+                raise PackageError('sha256', 'the download differs from the channel')
+            check_zip(part, size, offer['entry']['path'])
+            os.replace(part, target)
+        finally:
+            if part.exists():
+                part.unlink()
+        return target
+
+    # unpack and verify
+    def _zip_ok(self, sha, size):
+        z = self._zip(sha)
+        try:
+            return z.is_file() and not _is_link(z) and z.stat().st_size == size and _sha256_file(z) == sha
+        except OSError:
+            return False
+
+    def _unpack(self, sha, size, entry_path):
+        members = check_zip(self._zip(sha), size, entry_path)        # again: nothing is written before this
+        partial, folder = self._partial(sha), self._folder(sha)
+        _remove(partial)
+        partial.mkdir(parents=True)
+        files, dirs = {}, set()
+        try:
+            with zipfile.ZipFile(self._zip(sha)) as z:
+                for info, rel, is_dir in members:
+                    parts = rel.split('/')
+                    dirs.update('/'.join(parts[:i]) for i in range(1, len(parts) + (1 if is_dir else 0)))
+                    dest = partial.joinpath(*parts)
+                    if is_dir:
+                        dest.mkdir(parents=True, exist_ok=True)
+                        continue
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    h = hashlib.sha256()
+                    with z.open(info) as src, open(dest, 'xb') as out:
+                        for chunk in iter(lambda: src.read(1 << 16), b''):
+                            out.write(chunk)
+                            h.update(chunk)
+                    files[rel] = h.hexdigest()
+        except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+            raise PackageError('zip', '%s: %s' % (type(e).__name__, str(e)[:120])) from None
+        except OSError as e:
+            raise PackageError('unpack', '%s: %s' % (type(e).__name__, str(e)[:120])) from None
+        _write_atomic(self._list(sha), json.dumps(
+            {'zip_sha256': sha, 'files': files, 'dirs': sorted(dirs)}, indent=1, sort_keys=True).encode('ascii'))
+        _remove(folder)
+        os.replace(partial, folder)
+
+    def verify(self, sha):
+        """PackageError('hash') unless the unpacked folder holds exactly the files and folders of its list, each file
+        with its sha256 (an edited file, a stray `json.py`, a link: refused); PackageError('missing') without it."""
+        folder = self._folder(sha)
+        doc = None
+        try:
+            doc = json.loads(self._list(sha).read_text(encoding='ascii'))
+        except (OSError, ValueError):
+            pass
+        if not (isinstance(doc, dict) and doc.get('zip_sha256') == sha and isinstance(doc.get('files'), dict)
+                and isinstance(doc.get('dirs'), list)) or not folder.is_dir() or _is_link(folder):
+            raise PackageError('missing', 'no unpacked folder with its list')
+        seen_files, seen_dirs = set(), set()
+        for root, dnames, fnames in os.walk(folder):
+            rel_root = Path(root).relative_to(folder).as_posix()
+            prefix = '' if rel_root == '.' else rel_root + '/'
+            for d in dnames:
+                if _is_link(os.path.join(root, d)):
+                    raise PackageError('hash', 'a link in the package: %s' % (prefix + d))
+                seen_dirs.add(prefix + d)
+            for f in fnames:
+                if _is_link(os.path.join(root, f)):
+                    raise PackageError('hash', 'a link in the package: %s' % (prefix + f))
+                seen_files.add(prefix + f)
+        want_files, want_dirs = set(doc['files']), set(doc['dirs'])
+        if seen_files != want_files or seen_dirs != want_dirs:
+            odd = sorted((seen_files ^ want_files) | (seen_dirs ^ want_dirs))
+            raise PackageError('hash', 'files added or missing: %s' % ', '.join(odd[:5]))
+        for rel, want in sorted(doc['files'].items()):
+            if _sha256_file(folder.joinpath(*rel.split('/'))) != want:
+                raise PackageError('hash', 'changed: %s' % rel)
+
+    def _ready(self, sha, size, entry_path, version):
+        try:
+            self.verify(sha)
+        except PackageError as e:
+            self.log.append('package %s: %s; unpacking it again from the kept zip' % (sha[:12], e))
+            self._unpack(sha, size, entry_path)
+            self.verify(sha)
+        folder = self._folder(sha)
+        return Package(sha, version, folder, folder.joinpath(*entry_path.split('/')))
+
+    def prepare(self, offer, view=None, progress=None):
+        """The checked package of a channel offer (ChannelView.for_goggles), ready to run, before every run: the
+        offer must be runnable (Startable) and, with `view`, neither withdrawn nor from a list that allows no
+        download; the kept zip's size and sha256 again (else downloaded again); the unpacked folder against its list
+        (a mismatch: unpacked again from the kept zip)."""
+        self._check_offer(offer, view)
+        sha, size = offer['zip_sha256'], offer['zip_size']
+        if not self._zip_ok(sha, size):
+            _remove(self._zip(sha))
+            self.download(offer, progress)
+        return self._ready(sha, size, offer['entry']['path'], offer.get('version'))
+
+    # keep-installed
+    def installed(self):
+        """{sha256: record} of the packages that ran install on this PC."""
+        try:
+            doc = json.loads(self._installed_path.read_text(encoding='ascii'))
+        except (OSError, ValueError):
+            return {}
+        recs = doc.get('packages') if isinstance(doc, dict) else None
+        return {k: v for k, v in (recs or {}).items() if _SHA256.match(k) and isinstance(v, dict)}
+
+    def mark_installed(self, offer, when=None):
+        """Records the offer's package as one that ran install, before the install starts: it is never deleted and
+        stays the way out (status, end, remove, boot-off, usb-off) when the channel has no recommended version."""
+        sha = offer['zip_sha256']
+        recs = self.installed()
+        recs[sha] = {'version': offer.get('version'), 'zip_size': offer['zip_size'],
+                     'entry': dict(offer['entry']), 'writes': list(offer.get('writes') or []),
+                     'adb_version': offer.get('adb_version'), 'key': offer.get('key'),
+                     'at': float(time.time() if when is None else when)}
+        self.dir.mkdir(parents=True, exist_ok=True)
+        _write_atomic(self._installed_path, json.dumps({'packages': recs}, indent=1, sort_keys=True).encode('ascii'))
+
+    def prepare_installed(self, sha):
+        """The package that made the install, offline: its kept zip must still have its sha256 (nothing is
+        downloaded); the folder is checked against its list and unpacked again if it differs."""
+        rec = self.installed().get(sha)
+        if rec is None or not isinstance(rec.get('entry'), dict) or member_problem(rec['entry'].get('path')):
+            raise PackageError('missing', 'no install was made with this package on this PC')
+        if not self._zip_ok(sha, rec.get('zip_size')):
+            raise PackageError('sha256', 'the kept zip of the installing package is missing or changed')
+        return self._ready(sha, rec['zip_size'], rec['entry']['path'], rec.get('version'))
+
+    def cleanup(self, keep=()):
+        """Deletes the packages whose sha256 is not in `keep` (what the channel still lists) and never one that ran
+        install; leftovers of a cut download or unpack go too. Returns the names removed."""
+        protect = set(keep) | set(self.installed())
+        removed = []
+        for base in (self.dir, self.dir / 'zips'):
+            if not base.is_dir():
+                continue
+            for p in sorted(base.iterdir()):
+                name, sha = p.name, p.name[:64]
+                if not _SHA256.match(sha) or name[64:] not in ('', '.partial', '.files.json', '.zip', '.zip.part'):
+                    continue
+                if name.endswith('.part') or name.endswith('.partial') or sha not in protect:
+                    _remove(p)
+                    removed.append(name)
+        return removed

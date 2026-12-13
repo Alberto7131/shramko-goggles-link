@@ -190,7 +190,28 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
     the permanent allowlist and the writes lists there. Install gate: `ChannelView.install_allowed` (24 h).
   - `gui/analog_channel_builtin.json` (the built-in copy) is not shipped yet: the lead adds it at release time with
     a packaging `datas` line; absent means no floor and no offline texts.
-- [ ] 3. Package handling and Startable rule
+- [x] 3. Package handling and Startable rule (gui/analog_channel.py package part; tests/test_analog_package.py 57
+  pass, test_analog_channel.py 32 and test_ed25519_verifier.py 5 still pass; NEG OK vs ef6774c (stage-2 module):
+  57 failed; NEG OK vs b5b3a90: module absent, collection error). Notes for the lead and stage 4/5:
+  - Startable = `start_problems()` empty (python + menu-cli/1, entry path ends in `analog_cli.py`, `adb_version`
+    == the bundled adb's, `writes` non-empty and inside the built-in lists) and the download allowed; offers carry
+    `runnable`, `why_not`, `key`; `permanent` only for `PERMANENT_KEYS` = {e3t_zv902/38460}. The two named files
+    are `/cache/upgrade_test/upgrade_info` and `/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD` (analog_menu.py
+    v0.5.1 TRIGGER_FILES). `maintenance_entry` now needs `runnable`.
+  - The bundled adb's version is a parameter (`ChannelStore(adb_version=...)`, `parse_adb_version(text)` of
+    `adb version` output); stage 5 must read it once from the bundled adb (not done here: no adb in a worker).
+  - For the lead / analog lead (A8 q1): the contract has no `adb_version` and no `writes`; without both in the real
+    channel nothing is startable. analog_menu.py also purges `/data/vendor/tinkerglass` (LEGACY_DATA_ROOT, `tgd
+    uninstall --purge`), which is outside the spec's write list: widen the list (release + review) or the analog
+    side leaves it out of `writes`.
+  - `PackageStore(base)`: `prepare(offer, view)` before every run (kept zip sha256 again, the hash list, re-unpack
+    on mismatch), `mark_installed(offer)` BEFORE `install` spawns, `prepare_installed(sha)` = the offline way out,
+    `cleanup(keep)` never deletes an installing package. `wrote_as_declared(writes, wrote)` for "not as declared".
+  - Stage 4: the real CLI writes its run folder into the package (`HERE/runs`) unless `--out` is given, and Python
+    writes `__pycache__` next to imported modules: the runner must pass `--out <run dir>` outside the package and run
+    with bytecode writing off, or the next hash-list check refuses and re-unpacks. The contract CLI has no
+    `--transport-id` (argparse exits 64 on it); the fake package (tests/fixtures/analog/fake_pkg/analog_cli.py)
+    mirrors that and accepts `--no-service-mode`; its `try` can `hold` and poll `stop.request` for the stop tests.
 - [ ] 4. Runner, journal, stop, restored rule, no-kill grep test
 - [ ] 5. Read path, slot and lock, state machine
 - [ ] 6. Panel, i18n, jsapi, community doors removed, spec hiddenimports
@@ -207,4 +228,7 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - 13.12 stage 2: most turns went into reconciling spec r3's channel layout with the analog repo's own contract doc
   (found only on its unmerged branch); the lane file naming that doc and its field list would have saved the search.
   The 32 tests take ~30 s because of pure-Python Ed25519 signing and checking.
+- 13.12 stage 3: most turns went into finding the real write paths and CLI options (analog_cli.py and analog_menu.py
+  v0.5.1 read via gh); the lane file naming the two /cache/upgrade_test files and the CLI's --out/runs behaviour would
+  have saved three calls. Building zips in memory and ChannelView over `validate()` (no Ed25519) keeps the 57 tests ~2 s.
 - 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.

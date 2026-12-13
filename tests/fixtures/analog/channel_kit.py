@@ -10,10 +10,17 @@ import functools
 import hashlib
 import io
 import json
+import stat
 import urllib.error
+import zipfile
+from pathlib import Path
 
 from gui import _ed25519 as ed
 
+ADB = '37.0.3-16887417'            # the bundled adb's version the fake channel names (`adb_version`)
+FAKE_CLI = Path(__file__).with_name('fake_pkg') / 'analog_cli.py'
+PKG_ROOT = 'analog-v0.5.1-alpha/v0.5.1/'
+ENTRY = PKG_ROOT + 'analog_cli.py'
 PREFIX = b'shramko-analog-channel/1\n'
 REL = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/'
 RAW = 'https://raw.githubusercontent.com/AndriiShramko/shramko-analog-fpv-link/channel/analog-channel.json'
@@ -68,7 +75,7 @@ def version(ver, status='recommended', modes=('temporary', 'permanent'), kind='p
         'version': ver, 'status': status, 'modes': list(modes), 'colour': True,
         'zip_url': REL + ver + '/Shramko-Analog-FPV-Link-' + ver + '.zip', 'zip_size': 123456,
         'zip_sha256': sha(ver),
-        'entry': {'kind': kind, 'path': ('analog_cli.py' if kind == 'python' else '_oneclick/launcher.ps1'),
+        'entry': {'kind': kind, 'path': (ENTRY if kind == 'python' else '_oneclick/launcher.ps1'),
                   'protocol': protocol},
         'min_ggl_version': '1.7.1', 'headline': 'Colour analog ' + ver, 'status_text': 'Bench tested.',
         'limits': ['Bench only.'], 'notes_url': 'https://github.com/AndriiShramko/shramko-analog-fpv-link/'
@@ -107,6 +114,50 @@ def dump(doc):
 def signed(doc_or_bytes, label='mainpc', prefix=PREFIX):
     data = doc_or_bytes if isinstance(doc_or_bytes, bytes) else dump(doc_or_bytes)
     return data, sign(label, prefix + data)
+
+
+def package_files():
+    """{member name: bytes} of the fake menu-cli/1 package: the fake CLI, a stand-in menu module, a README and the
+    package's own SHA256SUMS.txt, under the real zip's root folder."""
+    files = {'analog_cli.py': FAKE_CLI.read_bytes(), 'README.md': b'Fake analog package for the tests only.\n',
+             'menu/orchestrator/analog_menu.py': b'# fake: the real package has the menu logic here\n'}
+    sums = ''.join('%s *%s\n' % (hashlib.sha256(b).hexdigest(), n) for n, b in sorted(files.items()))
+    files['SHA256SUMS.txt'] = sums.encode('ascii')
+    return {PKG_ROOT + n: b for n, b in files.items()}
+
+
+def member(name, mode=0o100644):
+    """A ZipInfo that keeps `name` exactly as given (ZipInfo would turn a backslash into '/' on Windows)."""
+    zi = zipfile.ZipInfo('x', date_time=(2026, 12, 13, 0, 0, 0))
+    zi.filename = zi.orig_filename = name
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.external_attr = (mode << 16) | (0x10 if stat.S_ISDIR(mode) else 0)
+    zi.create_system = 3
+    return zi
+
+
+def make_zip(files=None, extra=()):
+    """Zip bytes of `files` ({name: bytes}, default package_files()) plus `extra` [(ZipInfo or name, bytes)]."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        for name, data in list((files if files is not None else package_files()).items()) + list(extra):
+            z.writestr(name if isinstance(name, zipfile.ZipInfo) else member(name), data)
+    return buf.getvalue()
+
+
+def zip_url(ver='v0.5.1-alpha'):
+    return REL + ver + '/Shramko-Analog-FPV-Link-' + ver + '.zip'
+
+
+def offer(data, ver='v0.5.1-alpha', entry=ENTRY, **extra):
+    """A runnable offer as ChannelView.for_goggles gives it, for zip bytes `data` (package tests without a channel)."""
+    o = {'version': ver, 'zip_url': zip_url(ver), 'zip_size': len(data),
+         'zip_sha256': hashlib.sha256(data).hexdigest(),
+         'entry': {'kind': 'python', 'path': entry, 'protocol': 'menu-cli/1'}, 'adb_version': ADB,
+         'writes': ['/vendor/tinkerglass', '/data/tinkerglass'], 'key': 'e3t_zv902/38460', 'runnable': True,
+         'startable': True, 'cards': ['temporary', 'permanent'], 'can_download': True}
+    o.update(extra)
+    return o
 
 
 class _Resp(io.BytesIO):

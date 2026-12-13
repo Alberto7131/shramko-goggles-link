@@ -29,7 +29,7 @@ class Clock:
 def _store(tmp_path, net, clock=None, builtin=None):
     from gui import analog_channel as ch
     return ch.ChannelStore(tmp_path / 'channel', keys=kit.keys(), urlopen=net, clock=clock or Clock(),
-                           builtin_path=builtin, ggl_version='1.7.1')
+                           builtin_path=builtin, ggl_version='1.7.1', adb_version=kit.ADB)
 
 
 def _online(tmp_path, doc=None, label='mainpc', clock=None):
