@@ -11,8 +11,14 @@ nothing built or run.
 - [ ] Stage C1: detection, refusals with zero writes, SELinux ownership, watchdog rule, `--uninstall` (design section 7).
 - [ ] Stage C2: handover, post-stop checks, return policy, user texts (design section 7).
 - [ ] G8 coexist checklist (lead, goggles lock; design section 5).
+- [x] Goggles-safety adversary round 2 on rev 3 (at `31362b9`, read-only): HOLD, 2 major (lock L scope and timing;
+  later rounds: lock re-entry, B8 on our own watchdog, terminal refusals, no second `tgd stop`), 6 minor; rev 4 due.
 
 ## Cost notes
+
+- Adversary round 2: most turns went to locating tinkerglass' stop, boot-trigger and /vendor-lock code and the
+  package's lock code; a lane note with those cites (session.c stop path, boot.rc, install.c:126, analog_cli.py:216-260)
+  would have saved ~4 reads.
 
 - Rev 3 (design only): most turns went to checking the C+ question across our code (sgl, dg3, wd, 1.3.2 notes) and
   re-checking tinkerglass cites the answers named; a lane note listing where our code touches adbd, sys.usb.config and
