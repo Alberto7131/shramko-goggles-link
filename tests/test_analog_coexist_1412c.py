@@ -8,8 +8,11 @@ import types
 import pytest
 
 import deploy_goggles3 as dg
+import test_analog_read as trd
 import tg_coexist as tc
 from gui import analog, stream
+from test_analog_facts_1412b import _facts_of, _stock
+from test_analog_keep_per_goggles import A, B, SwitchAdb, nodes_of, plug
 from test_tg_coexist_detect import SL, SV, UI_START, base, flock
 
 # folder gone, nothing of the analog in memory: the stock goggles after a power cycle
@@ -120,3 +123,43 @@ def test_the_panel_records_that_it_saw_the_analog(tmp_path):
     api._saved = {}
     analog.AnalogApi._save(api, try_up=False)
     assert analog.ANALOG_SEEN not in api._saved
+
+
+# -- D15: a Check reads USB again after the status read --------------------------------------------------------------
+def _swap_during_the_read(w, nodes):
+    """The goggles on USB change while the status read runs (the read itself answers for the goggles it reached)."""
+    read = w.api._read_goggles
+
+    def swapped():
+        r = read()
+        w.nodes = nodes
+        return r
+    w.api._read_goggles = swapped
+
+
+def test_d15_a_check_whose_goggles_changed_during_the_read_notes_no_keep(tmp_path):
+    w = trd.World(tmp_path, nodes=nodes_of(A), adb=SwitchAdb())
+    w.fp.state = 'on_at_power_on'                   # installed: would note a Keep for A
+    _swap_during_the_read(w, nodes_of(B))
+    res = w.api.check()
+    assert res['ok'] is False and res['code'] == 'changed'
+    assert w.api._read == {'ok': False, 'why': 'changed', 'guard': False}
+    assert _facts_of(w) == ([], [], False, None, False) and w.api.pc_screen_gate(A) is None
+
+
+def test_d15_a_stock_check_whose_goggles_changed_during_the_read_clears_nothing(tmp_path):
+    w = trd.World(tmp_path, nodes=nodes_of(A), adb=SwitchAdb())
+    ka = analog.bus_key(A)
+    w.api._save(**{analog.KEEP_FACTS: [ka], analog.POWER_CYCLE_FACTS: [ka], 'try_up': True, 'try_on': ka,
+                   analog.CYCLE_UNKNOWN: True})
+    before = (_facts_of(w), True)
+    _stock(w)                                       # A reads stock and nothing in memory ...
+    _swap_during_the_read(w, nodes_of(B))           # ... but B is on USB when the read ends
+    assert w.api.check()['code'] == 'changed'
+    assert (_facts_of(w), w.api._saved.get(analog.CYCLE_UNKNOWN)) == before
+    _swap_during_the_read(w, list(trd.G3_TG))       # B's key before, the unknown key after: also changed
+    assert w.api.check()['code'] == 'changed' and (_facts_of(w), w.api._saved.get(analog.CYCLE_UNKNOWN)) == before
+    w.api._read_goggles = type(w.api)._read_goggles.__get__(w.api)
+    plug(w, A)                                      # the same goggles before and after: the D7/D14 clear
+    assert w.api.check()['ok'] and _facts_of(w) == ([], [], False, None, False)
+    assert not w.api._saved.get(analog.CYCLE_UNKNOWN) and w.api.pc_screen_gate(A) is None

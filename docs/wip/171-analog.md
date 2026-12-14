@@ -983,6 +983,14 @@ Lead decisions after wave 2b (13.12 evening; read first):
     test_analog_facts_1412b + test_analog_coexist_1412c: 27 passed. stage_check --base 4b293b1 --run: "372 passed
     in 94.86s"; FLAGGED only for the 2 removed asserts test_analog_facts_1412b.py:144-145 (the D8 alternative, D14
     reverses them), replaced as written above.
+  - D15: gui/analog.py check(): after a read that reached the goggles, `_look_usb()` again (USB list only, no adb);
+    when bus_key(now) differs from the read's bus_key (taken before the read; also unknown <-> known) the read is
+    dropped (`{'ok': False, 'why': 'changed'}`), no `_note_keep`, no `_note_stock`, and the Check answers code
+    'changed' (analog.code.changed: "The goggles changed since the check. Press Check my goggles again.", all 8
+    locales already). New tests in tests/test_analog_coexist_1412c.py: an installed read of A ending with B on USB
+    notes no Keep; a stock read of A ending with B (and B -> no bus name) clears none of A's facts nor CYCLE_UNKNOWN;
+    the same goggles before and after clear them (D7/D14). NEG OK vs e201631 (gui/analog.py): 2 failed.
+    stage_check --base 4b293b1 --run: "374 passed in 105.72s"; FLAGGED only for the 2 D14 asserts above.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

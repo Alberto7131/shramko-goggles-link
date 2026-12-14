@@ -750,6 +750,14 @@ class AnalogApi:
         try:
             self._refresh_channel()
             self._read = self._read_goggles()
+            if self._read.get('ok'):
+                # D15 (14.12 (3)): USB again after the status read (no adb); other goggles than the key taken before
+                # the read (unplugged, swapped, a layout change): no fact is noted from it, the goggles changed
+                key_before = self._read.get('bus_key')
+                self._look_usb()
+                if bus_key(self._bus) != key_before:
+                    self._read = {'ok': False, 'why': 'changed', 'guard': self._read.get('guard')}
+                    code = self._last_code = 'changed'
             if self._read.get('ok') and self._read.get('status_outcome') == 'done':
                 # a Check sets a Keep fact on an installed read (D2); D7 (14.12 (2)): a Check of goggles with a known
                 # bus key whose read says not installed, stock_now and nothing in memory clears that key's facts
