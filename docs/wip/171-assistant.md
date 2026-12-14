@@ -51,6 +51,10 @@ From the lead decisions 14.12 (wave 2g additions, evening):
 
 A6 (lane 171-assistant): after the person's yes, close_dji_assistant sends WM_CLOSE only to windows of processes whose folder is read and lies in the DJI Assistant 2 folder; a DJIBrowser.exe or DJI Assistant 2.exe from any other folder is only named in the refusal, never closed. _terminate opens the process with PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION and calls TerminateProcess only when QueryFullProcessImageNameW on that same handle ends in DJIService.exe and its folder is the Assistant folder (round-5 minors 1 and 2). An unreadable folder is never closed or ended, and still refuses the start.
 
+From the lead decisions 14.12 (wave 2h, night):
+
+A7 (lane 171-assistant, stage 15): (1) WM_CLOSE: open each target pid with PROCESS_QUERY_LIMITED_INFORMATION, check the image path on that handle with in_assistant_folder, keep the handles open while posting, close them in finally. (2) When the second yes ended nothing (folder unreadable or not the Assistant folder), the window and the console show the not-ended text (ASSISTANT_NOT_ENDED_TEXT, a 'assistant_not_ended' state in the window), never the 'End it?' text again; assistant_gate still raises AssistantOpen for that row (test).
+
 ## Status
 
 - [x] 1. Merge PR #342 head 11067c0 (`git merge --no-ff pr-342`, commit 02c0d75); conflicts: `shramko_goggles_link.py`
@@ -422,6 +426,8 @@ Owner question of step 7 (M2), "may DJIService / DJIServiceCore / DJIBrowser eve
 gone": default set by lead decision A2 (step 14): only `DJIService.exe`, only when it is the only DJI program left,
 only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore never offered.
 
+- [x] 23. Stage 15 (A7): `_post_wm_close` opens each pid with PROCESS_QUERY_LIMITED_INFORMATION, checks the image path on that handle with in_assistant_folder, keeps the handles open while posting, closes them in finally. The window's second yes that ended nothing answers `assistant_not_ended` with ASSISTANT_NOT_ENDED_TEXT (7 languages, `py.texts.assistant_not_ended`), never the End-it dialog again; the console already did and a test pins it, with assistant_gate still raising AssistantOpen.
+
 ## Known for 1.7.2
 
 - Lead decision A3 (14.12): the end-of-run read-only adb reads have no DJI Assistant 2 check. When Assistant appeared
@@ -448,3 +454,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 adversary round 5: few turns on the code (the lane file's step 19 list of callers made the trace short); the most cost is the 15-minute stage_check a docs-only commit still needs (`def run`/`__init__` select 3724 tests); a stage_check mode that skips the pytest run when only the lane file changed since its last green run would save it.
 - 14.12 stage 13: cheap (about 8 replies); reading winpnp.py once and the existing kernel32 fake in test_assistant_safety.py was enough.
 - 14.12 stage 14 fixer: cheap (about 10 replies); the finding named file:line, the fix rule and the tests; the most cost is the stage_check wait and repairing step 21, which had been written into the middle of step 15's line (a lane-file lint "every Status item starts with `- [ ]`/`- [x]` and no `## ` heading inside Status" would catch it).
+- 14.12 stage 15 (A7): cheap (about 12 replies); the most went to finding that the console already showed the not-ended text and only the window path (home.close_assistant) needed the new code; a lane-file row 'window vs console answer per close state' would have saved it.

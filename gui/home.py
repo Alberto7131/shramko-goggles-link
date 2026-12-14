@@ -917,6 +917,8 @@ class HomeApi(js.HomeApi):
                     % (end_background is True, state))
         if state == 'closed':
             return js.ok(closed=True)
+        if state == 'background' and end_background is True:     # lead decision A7: the second yes ended nothing
+            return js.fail('assistant_not_ended', texts.localize(texts.ASSISTANT_NOT_ENDED_TEXT))
         if state == 'background':
             return js.fail('assistant_background', texts.localize(texts.ASSISTANT_BACKGROUND_TEXT))
         if state == 'kept':                     # lead decision A2: no "End it" dialog; its window is gone: no "look"

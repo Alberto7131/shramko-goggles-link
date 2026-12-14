@@ -825,10 +825,34 @@ def _windows_of(pids):
 
 def _post_wm_close(pids):
     """Press the close button of every window of `pids` that shows (WM_CLOSE). A program may refuse or ask first.
+    Lead decision A7: each pid is opened with PROCESS_QUERY_LIMITED_INFORMATION and the image path read on that handle
+    must lie in the DJI Assistant 2 folder (in_assistant_folder); a pid reused since the list was read, or whose folder
+    cannot be read, gets nothing. The handles stay open while the messages are posted and are closed in `finally`.
     Returns the count."""
+    k32 = C.WinDLL('kernel32', use_last_error=True)
+    k32.OpenProcess.restype = C.c_void_p
+    k32.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
+    k32.QueryFullProcessImageNameW.argtypes = [C.c_void_p, W.DWORD, C.c_wchar_p, C.POINTER(W.DWORD)]
+    k32.CloseHandle.argtypes = [C.c_void_p]
     u32 = C.WinDLL('user32', use_last_error=True)
     u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
-    return sum(1 for hwnd in _windows_of(pids) if u32.PostMessageW(hwnd, 0x0010, 0, 0))     # WM_CLOSE
+    handles, ours = [], []
+    try:
+        for pid in pids:
+            h = k32.OpenProcess(0x1000, False, pid)         # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                continue
+            handles.append(h)
+            buf = C.create_unicode_buffer(1024)
+            n = W.DWORD(1024)
+            if k32.QueryFullProcessImageNameW(h, 0, buf, C.byref(n)) and in_assistant_folder(buf.value):
+                ours.append(pid)
+        if not ours:
+            return 0
+        return sum(1 for hwnd in _windows_of(ours) if u32.PostMessageW(hwnd, 0x0010, 0, 0))     # WM_CLOSE
+    finally:
+        for h in handles:
+            k32.CloseHandle(h)
 
 
 ASSISTANT_FOLDER_PREFIX = 'dji assistant 2'

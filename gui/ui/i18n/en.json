@@ -603,6 +603,7 @@
  "py.texts.assistant_open": "DJI Assistant 2 is open, so this program does not touch the goggles.\n  If it is updating firmware, let the update finish first: cutting it off can leave the goggles unusable.\n  Then close DJI Assistant 2 and start again.",
  "py.texts.assistant_stays": "DJI Assistant 2 is still running and was not forced to close, so this program does not touch the goggles.\n  Look at its window (it may be asking something, or updating), close it yourself and start again.",
  "py.texts.assistant_background": "DJI Assistant 2 has no window left, but a program of it is still running.",
+ "py.texts.assistant_not_ended": "DJI Assistant 2 has no window left, and a program of it is still running: Windows did not let this program end it, so this program does not touch the goggles.\n  Restart the PC and start again.",
  "shell.assistant_title": "DJI Assistant 2 is open",
  "shell.assistant_body": "It keeps the goggles to itself. If it is updating firmware right now, do not close it: wait until the update has finished. Cutting an update off can leave the goggles unusable.",
  "shell.assistant_close": "Close DJI Assistant 2",

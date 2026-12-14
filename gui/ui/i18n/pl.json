@@ -603,6 +603,7 @@
  "py.texts.assistant_open": "DJI Assistant 2 jest otwarty, więc program nie rusza gogli.\n  Jeśli aktualizuje oprogramowanie, najpierw poczekaj na koniec aktualizacji: przerwana może unieruchomić gogle.\n  Potem zamknij DJI Assistant 2 i uruchom ponownie.",
  "py.texts.assistant_stays": "DJI Assistant 2 nadal działa i nie został zamknięty na siłę, więc program nie rusza gogli.\n  Zajrzyj do jego okna (może o coś pytać albo aktualizować), zamknij go sam i uruchom ponownie.",
  "py.texts.assistant_background": "DJI Assistant 2 nie ma już okna, ale jeden z jego programów nadal działa.",
+ "py.texts.assistant_not_ended": "DJI Assistant 2 nie ma już okna, ale jeden z jego programów nadal działa: Windows nie pozwolił temu programowi go zakończyć, więc program nie rusza gogli.\n  Uruchom komputer ponownie i zacznij od nowa.",
  "shell.assistant_title": "DJI Assistant 2 jest otwarty",
  "shell.assistant_body": "Trzyma gogle tylko dla siebie. Jeśli właśnie aktualizuje oprogramowanie, nie zamykaj go: poczekaj na koniec aktualizacji. Przerwana aktualizacja może unieruchomić gogle.",
  "shell.assistant_close": "Zamknij DJI Assistant 2",

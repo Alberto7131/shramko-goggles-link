@@ -603,6 +603,7 @@
  "py.texts.assistant_open": "DJI Assistant 2 açık, bu yüzden program gözlüğe dokunmuyor.\n  Yazılım güncelliyorsa önce güncellemenin bitmesini bekleyin: yarıda kesilen güncelleme gözlüğü kullanılamaz hale getirebilir.\n  Sonra DJI Assistant 2'yi kapatın ve yeniden başlatın.",
  "py.texts.assistant_stays": "DJI Assistant 2 hâlâ çalışıyor ve zorla kapatılmadı, bu yüzden program gözlüğe dokunmuyor.\n  Penceresine bakın (bir şey soruyor ya da güncelleme yapıyor olabilir), kendiniz kapatın ve yeniden başlatın.",
  "py.texts.assistant_background": "DJI Assistant 2'nin penceresi kalmadı, ama programlarından biri hâlâ çalışıyor.",
+ "py.texts.assistant_not_ended": "DJI Assistant 2'nin penceresi kalmadı, ama programlarından biri hâlâ çalışıyor: Windows bu programın onu sonlandırmasına izin vermedi, bu yüzden program gözlüğe dokunmuyor.\n  Bilgisayarı yeniden başlatın ve tekrar başlayın.",
  "shell.assistant_title": "DJI Assistant 2 açık",
  "shell.assistant_body": "Gözlüğü yalnızca kendisi kullanır. Şu anda yazılım güncelliyorsa kapatmayın: güncellemenin bitmesini bekleyin. Yarıda kesilen güncelleme gözlüğü kullanılamaz hale getirebilir.",
  "shell.assistant_close": "DJI Assistant 2'yi kapat",

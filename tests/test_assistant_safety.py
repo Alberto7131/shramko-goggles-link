@@ -750,3 +750,77 @@ def test_djiservice_of_an_unreadable_or_other_folder_is_not_ended_and_still_refu
         monkeypatch.setattr(winpnp, '_terminate', lambda pid: asked.append(pid) or True)
         monkeypatch.setattr(winpnp, '_post_wm_close', lambda pids: asked.append(('close', pids)) or 0)
         assert winpnp.close_dji_assistant(end_background=True) == 'background' and asked == []
+
+
+# ---- lead decision A7 (14.12 night, stage 15) -------------------------------------------------------------------------
+
+REAL_POST = _winpnp._post_wm_close
+
+
+def wm_close_k32(monkeypatch, paths):
+    """kernel32 + user32 for the real _post_wm_close: `paths` = {pid: image path read on that pid's handle}."""
+    import ctypes
+    log = []
+
+    def query(h, flags, buf, size):
+        log.append(('query', h))
+        buf.value = paths[h - 1000]
+        return bool(buf.value)
+    k32 = types.SimpleNamespace(
+        OpenProcess=lambda access, inherit, pid: log.append(('open', access, pid)) or (1000 + pid if pid in paths else 0),
+        QueryFullProcessImageNameW=query, CloseHandle=lambda h: log.append(('close', h)) or True)
+    u32 = types.SimpleNamespace(PostMessageW=lambda hwnd, msg, w, lp: log.append(('post', hwnd, msg)) or True)
+    monkeypatch.setattr(ctypes, 'WinDLL', lambda name, use_last_error=False: k32 if name == 'kernel32' else u32,
+                        raising=False)
+    monkeypatch.setattr(_winpnp, '_windows_of', lambda pids: [5000 + p for p in pids])
+    return log
+
+
+def test_wm_close_checks_the_folder_on_an_open_handle_and_keeps_it_open_while_posting(monkeypatch):
+    log = wm_close_k32(monkeypatch, {11: ASSISTANT_DIR + 'DJIBrowser.exe', 12: 'C:\\Temp\\DJIBrowser.exe',
+                                     13: ''})
+    assert REAL_POST([11, 12, 13, 14]) == 1
+    assert [c for c in log if c[0] == 'open'] == [('open', 0x1000, p) for p in (11, 12, 13, 14)]
+    assert [c for c in log if c[0] == 'post'] == [('post', 5011, 0x0010)]
+    kinds = [c[0] for c in log]
+    assert kinds.index('post') < kinds.index('close')                      # handles are open while posting
+    assert sorted(c[1] for c in log if c[0] == 'close') == [1011, 1012, 1013]     # all closed (pid 14: no handle)
+
+
+def test_wm_close_closes_the_handles_when_posting_fails(monkeypatch):
+    log = wm_close_k32(monkeypatch, {11: ASSISTANT_DIR + 'DJIBrowser.exe'})
+    monkeypatch.setattr(_winpnp, '_windows_of', lambda pids: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        REAL_POST([11])
+    assert ('close', 1011) in log
+
+
+def stubborn_service(monkeypatch, path):
+    import winpnp
+    rows = [(15, 'DJIService.exe', path)]
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: rows)
+    monkeypatch.setattr(winpnp, 'dji_named_processes', lambda: [(p, n) for p, n, _x in rows])
+    monkeypatch.setattr(winpnp, '_terminate', lambda pid: False)
+    monkeypatch.setattr(winpnp, '_post_wm_close', lambda pids: 0)
+
+
+@pytest.mark.parametrize('path', ['', 'C:\\Temp\\DJIService.exe'])
+def test_the_windows_second_yes_that_ended_nothing_says_not_ended_and_never_asks_again(monkeypatch, pc, path):
+    from gui import texts
+    stubborn_service(monkeypatch, path)
+    api = window_home()
+    assert code(api.close_assistant(False)) == 'assistant_background'
+    second = api.close_assistant(True)
+    assert code(second) == 'assistant_not_ended'
+    assert second['error']['text'] == texts.localize(texts.ASSISTANT_NOT_ENDED_TEXT)
+    assert 'did not let this program end it' in texts.ASSISTANT_NOT_ENDED_TEXT
+
+
+@pytest.mark.parametrize('path', ['', 'C:\\Temp\\DJIService.exe'])
+def test_the_console_second_yes_that_ended_nothing_says_not_ended_and_assistant_gate_still_refuses(monkeypatch, pc, path):
+    stubborn_service(monkeypatch, path)
+    ask = answers(True, True)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(ask)
+    assert len(ask.asked) == 2 and str(e.value) == app.ASSISTANT_NOT_ENDED_TEXT
+    assert 'End it?' not in str(e.value)

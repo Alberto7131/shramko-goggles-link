@@ -603,6 +603,7 @@
  "py.texts.assistant_open": "A DJI Assistant 2 nyitva van, ezért a program nem nyúl a szemüveghez.\n  Ha éppen firmware-t frissít, előbb várja meg a frissítés végét: a megszakított frissítés használhatatlanná teheti a szemüveget.\n  Utána zárja be a DJI Assistant 2-t, és indítsa újra.",
  "py.texts.assistant_stays": "A DJI Assistant 2 még fut, erőszakkal nem lett bezárva, ezért a program nem nyúl a szemüveghez.\n  Nézze meg az ablakát (lehet, hogy kérdez valamit, vagy frissít), zárja be saját maga, és indítsa újra.",
  "py.texts.assistant_background": "A DJI Assistant 2-nek már nincs ablaka, de egyik programja még fut.",
+ "py.texts.assistant_not_ended": "A DJI Assistant 2-nek nincs több ablaka, de az egyik programja még fut: a Windows nem engedte, hogy ez a program leállítsa, ezért nem nyúl a szemüveghez.\n  Indítsa újra a gépet, és kezdje elölről.",
  "shell.assistant_title": "A DJI Assistant 2 nyitva van",
  "shell.assistant_body": "Lefoglalja magának a szemüveget. Ha éppen firmware-t frissít, ne zárja be: várja meg a frissítés végét. A megszakított frissítés használhatatlanná teheti a szemüveget.",
  "shell.assistant_close": "DJI Assistant 2 bezárása",
