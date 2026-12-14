@@ -40,6 +40,27 @@ def test_d16_natartos_watchdog_state_is_the_one_goggles_link_name_the_analog_pac
         v['writes'] = v['writes'] + ['/data/local/tmp/' + name]
         assert ch.start_problems(v, '37.0.3-16887417') == ['writes'], name
 
+
+def test_d17_the_whole_data_local_tmp_folder_only_for_the_pinned_v051_and_v031_entries():
+    entries = _real_serial2()
+    adb = '37.0.3-16887417'
+    v51, v31 = entries[('38460', 'v0.5.1-alpha')], entries[('32055', 'v0.3.1-alpha')]
+    assert '/data/local/tmp/' in v51['writes'] and '/data/local/tmp/' in v31['writes']
+    assert ch.start_problems(v51, adb) == [] and ch.tmp_folder_ok(v31)     # v0.3.1: 'protocol' only (1400, no Start)
+    assert ch.start_problems(v31, adb) == ['protocol']
+    assert ch.GGL_TMP_WHOLE_OK == {(v51['version'], v51['zip_sha256']), (v31['version'], v31['zip_sha256'])}
+    v52 = entries[('38460', 'v0.5.2-alpha')]
+    for whole in ('/data/local/tmp/', '/data/local/tmp'):
+        for v, why in ((dict(v52, writes=v52['writes'] + [whole]), 'v0.5.2 + the folder'),
+                       (dict(v51, zip_sha256='0' * 64), 'v0.5.1 with other bytes'),
+                       (dict(v51, version='v0.5.3-alpha'), 'other version, same bytes'),
+                       (dict(v31, version='v0.5.1-alpha'), 'v0.3.1 bytes named v0.5.1')):
+            v = dict(v, writes=[w for w in v['writes'] if w.rstrip('/') != '/data/local/tmp'] + [whole])
+            assert ch.tmp_folder_ok(v) is False, (why, whole)
+            assert 'writes' in ch.start_problems(v, adb), (why, whole)
+    narrow = dict(v52, writes=v52['writes'] + ['/data/local/tmp/shramko-analog-menu/'])
+    assert ch.tmp_folder_ok(narrow) and ch.start_problems(narrow, adb) == []     # a folder inside it: not the whole
+
 # folder gone, nothing of the analog in memory: the stock goggles after a power cycle
 GONE = dict(t1='0', t1dir='0', state_rc='1', session='', tgd=[], lock=[], t5a=[], analog_view='',
             ui=[f'600 tg=0 ours=0 start={UI_START}'], p_boot='', p_tg='', p_ui='running')

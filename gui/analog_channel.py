@@ -98,6 +98,14 @@ GGL_TMP = '/data/local/tmp'
 # deploy_goggles3.py"), the 13.12 writes decision accepted those lists, and v0.5.2-alpha is the main version for
 # 01.00.1600. Its folder form, a nested path or a .tmp/.b64 form stays refused; a later answer may narrow this.
 GGL_TMP_ANALOG = frozenset((GGL_TMP + '/natartos_watchdog.state',))
+# lead decision D17 (14.12 (3)): the entries published and signed before D11 that declare the whole /data/local/tmp/
+# folder stay startable as a documented exception, pinned by version and zip_sha256 (v0.5.1-alpha for 01.00.1600,
+# v0.3.1-alpha for 01.00.1400); any other entry declaring the whole folder is refused ('writes'). The lead asks the
+# analog lead to narrow v0.5.1's list in the next channel serial.
+GGL_TMP_WHOLE_OK = frozenset((
+    ('v0.5.1-alpha', '570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741'),
+    ('v0.3.1-alpha', '9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9'),
+))
 GGL_TMP_FILES = frozenset((
     'eyepiece.lock', 'eyepiece.log', 'eyepiece_fb.log', 'fb_shared', 'fb_stop', 'fb_override', 'fb_write.bin',
     'natartos.log', 'natartos_inject.log', 'natartos_restart', 'screencap.bin', 'screencap.log', 'natartos_watchdog.pid',
@@ -363,6 +371,14 @@ def writes_ok(writes):
     return isinstance(writes, list) and bool(writes) and all(write_allowed(w) for w in writes)
 
 
+def tmp_folder_ok(v):
+    """D17 (14.12 (3)): False when version entry `v` declares the whole /data/local/tmp folder (which covers Goggles
+    Link's own files there) and is not one of the entries pinned in GGL_TMP_WHOLE_OK by version and zip_sha256."""
+    writes = v.get('writes') if isinstance(v.get('writes'), list) else []
+    whole = any(isinstance(w, str) and _bare(w)[0] == GGL_TMP for w in writes)
+    return not whole or (v.get('version'), v.get('zip_sha256')) in GGL_TMP_WHOLE_OK
+
+
 def wrote_as_declared(writes, wrote):
     """False when a run's `result.wrote` names a path outside the entry's declared `writes` or the allowlist (spec A3
     "not as declared"). A run that reports no `wrote` (None) gives nothing to compare."""
@@ -391,7 +407,7 @@ def start_problems(v, adb_version):
         why.append('entry')
     if not adb_version or v.get('adb_version') != adb_version:
         why.append('adb_version')
-    if not writes_ok(v.get('writes')):
+    if not writes_ok(v.get('writes')) or not tmp_folder_ok(v):
         why.append('writes')
     if v.get('needs_channel'):
         # contract 1 has no needs_channel and menu-cli/1 no --channel (analog release 13.12): never run such a version

@@ -944,7 +944,11 @@ Lead decisions after wave 2b (13.12 evening; read first):
     Remove/End reads stock_now, for CYCLE_UNKNOWN also nothing in memory), or (b) tie CYCLE_UNKNOWN to a power-cycle
     proof (boot_id/uptime change read with TG_STATE) instead of another goggles' Remove. Restricting the clear to the
     unknown key would lock users out (after the power cycle the goggles come back with a bus name).
-- [ ] 7o. Lead decisions 14.12 (3), D13-D17 (base 4b293b1; section "Lead decisions 14.12 (3)" copied word for word).
+- [x] 7o. Lead decisions 14.12 (3), D13-D17 (base 4b293b1; section "Lead decisions 14.12 (3)" copied word for word).
+  Commits: D13 a643aad, D14 e201631, D15 b00b76a, D16 d554bd2, D17 (this commit); pushed to origin/lane/171-analog.
+  Not verified: live (G8: tgd/analog_view in memory after Remove on real goggles giving the D13 refusal; the
+  TG_STATE markers after /vendor/tinkerglass is deleted are read from tg_coexist and the package source, not
+  measured); the whole suite (lead, at the merge). Requests to the lead: D16 analog answer points (a) and (b) below.
   - D13: orchestrator/deploy_goggles3.py coexist_gate, Start path only (kind 'deploy'; 'uninstall' unchanged): when
     T1 says /vendor/tinkerglass gone (t1=0, t1dir=0), new `analog_in_memory(st, out)` reads the SAME TG_STATE answer
     (one read-only command already sent: pidof, cat /proc, stat, getprop; no new adb command, no write, no kill) and
@@ -1013,6 +1017,15 @@ Lead decisions after wave 2b (13.12 evening; read first):
     _pc_restore writes of WD_STATE (outside this lane's D13 grant; not changed). v0.5.1 also writes
     /data/local/tmp/shramko-analog-menu/ and tinkerglass-tgd.<16 hex> (not expressible as exact paths): the analog
     lead keeps v0.5.1 as 'old' with our zip_sha256-pinned exception, which is D17.
+  - D17: gui/analog_channel.py `GGL_TMP_WHOLE_OK` pins (version, zip_sha256) of v0.5.1-alpha (570d9d16..) and
+    v0.3.1-alpha (9198c795..), the two entries of serial 1 and 2 that declare '/data/local/tmp/'; new `tmp_folder_ok(v)`
+    in start_problems: any other entry that declares the whole folder ('/data/local/tmp/' or '/data/local/tmp') gets
+    'writes'. A folder inside it (v0.4.2's /data/local/tmp/shramko-v04/) is not the whole folder. Real serial 2:
+    v0.5.1 [] and v0.3.1 ['protocol'] unchanged. New test test_d17_... in tests/test_analog_coexist_1412c.py (v0.5.2 +
+    the folder, v0.5.1 with other bytes, another version with v0.5.1's bytes, v0.3.1's bytes named v0.5.1: each
+    refused, both spellings; a folder inside it allowed). NEG OK vs d554bd2 (gui/analog_channel.py): 1 failed.
+    tests/test_analog*.py + test_i18n_all_keys: 372 passed. No assert changed. stage_check --base 4b293b1 --run:
+    "471 passed in 100.29s", outside the lane 0; FLAGGED only for the same 9 removed lines explained under D14, D16.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -1076,3 +1089,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 14.12 stage 7l-2 (D7-D12): most turns went into finding the right fake knobs (the World status defaults to needs_power_cycle true, End needs retry_restore) and a NEG that hit an already-correct ref (NEG BAD) before finding the commit that wrote the D3 phrase; cheaper: a fake-World cheat sheet in the lane file (status/remove/end defaults, how to reach each verb) and stage_check also picking tests/test_gui_i18n.py when en.json values change.
 - 14.12 review 7m: most turns went into tracing which read-back fields each `_finished` branch trusts per key; cheaper: one table in the lane file (verb x key known/unknown x stock_now x needs_power_cycle -> facts set/cleared).
 - 14.12 stage 7n (fix of 7m): most turns went into the source sweep for every /data/local/tmp name (n3_adb's '%s/' form, the [g] grep trick) and into finding which 2 gate tests failed (stage_check's log prints no test names); cheaper: stage_check printing the FAILED node ids, and one orchestrator constant for all our tmp names.
+- 14.12 stage 7o (D13-D17): most turns went into D13's "in memory" marker (tracing analog_cli power_fields through analog_menu.tgd_status to tg_coexist's TG_STATE lines) and five ~2 min stage_check runs; cheaper: a one-line table in the lane file of which TG_STATE field means "analog process in memory", and stage_check accepting a list of explained removed-assert lines so a re-run after a Status-only edit is not needed.
