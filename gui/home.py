@@ -60,7 +60,7 @@ STEP_KEYS = ('step', 'step_id', 'step_n', 'steps_total', 'since', 'device', 'pat
 
 def nogoggles_text():
     """The first-screen line with nothing on USB: models named from PROFILES, in the window's language."""
-    import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+    import shramko_goggles_link  # noqa: F401,F811 - puts orchestrator/ on sys.path
     import device_profiles
     return device_profiles.supported_sentence(i18n.tr('py.home.nogoggles', NOGOGGLES_TEMPLATE),
                                                i18n.tr('py.home.joiner', ' and '))
@@ -71,7 +71,7 @@ def goggles_on_usb(bus_name=None):
     SetupAPI enumeration, read-only; no adb, no USB write). Raises where there is no listing (not Windows).
     A Goggles 2 / Integra (by its USB name, or the Integra's e3t-<serial> with the Goggles 2 / Integra USB layout)
     gives ('ready', BRIDGE_HINT, BRIDGE_DEVICE, 'bridge'). `bus_name`: the device `--goggles <name>` takes (R2)."""
-    import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+    import shramko_goggles_link  # noqa: F401,F811 - puts orchestrator/ on sys.path
     import device_profiles
     import winpnp
     try:
@@ -407,7 +407,7 @@ def pc_encoders(analysis=None, autotune=None):
     """The Goggles 3 encoders this PC has (autotune.candidates: its graphics cards, then x264), None if unknown."""
     try:
         if autotune is None:
-            import shramko_goggles_link  # noqa: F401 - puts eyepiece-pc/ on sys.path
+            import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
             import autotune
         out = []
         for p in autotune.candidates(analysis if analysis is not None else autotune.analyse()):
@@ -541,7 +541,7 @@ def option_value(options, flag):
 def encoder_words(encoder, plan_words):
     """M1 (review 29): the words the sender really passes to `encoder` for the plan's `encoder_preset` entry
     (eyepiece_pc.encoder_words, the helper its `_encoder_args` uses), never the plan's raw words."""
-    import shramko_goggles_link  # noqa: F401 - puts eyepiece-pc/ on sys.path
+    import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
     import eyepiece_pc
     return eyepiece_pc.encoder_words(encoder, plan_words or '')
 
@@ -572,7 +572,7 @@ def sender_ffmpeg():
     """m5 (review 29): the ffmpeg the sender resolves (eyepiece_pc.find_ffmpeg, the bundled one first), so the plan
     shown here reads the same tuning-cache entry the sender reads. None when there is none."""
     try:
-        import shramko_goggles_link  # noqa: F401 - puts eyepiece-pc/ on sys.path
+        import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
         import eyepiece_pc
         return eyepiece_pc.find_ffmpeg(None)
     except (SystemExit, Exception):  # noqa: BLE001 - no ffmpeg: autotune.plan's own lookup, as the sender's
@@ -609,7 +609,7 @@ def receiver_plan(base=(), analysis=None, autotune=None):
     'hybrid' (Intel draws the screen, a second GPU without one: autotune.default_preset), 'one_gpu' (one GPU draws the
     screen and runs games), 'default'."""
     if autotune is None:
-        import shramko_goggles_link  # noqa: F401 - puts eyepiece-pc/ on sys.path
+        import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
         import autotune
     if analysis is None:
         analysis = autotune.analyse()
@@ -720,7 +720,7 @@ class HomeApi(js.HomeApi):
                 return dict(js.fail('bridge', texts.localize(texts.BOX_START_TEXT)), screen=BRIDGE_SCREEN)
             # S1 item 1: an Integra starts here, the same session as the Goggles screen's start_bridge: only the
             # bridge flag and the table's choice (A1: Home's base options never reach the bridge)
-            import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+            import shramko_goggles_link  # noqa: F401,F811 - puts orchestrator/ on sys.path
             import device_profiles
             chosen =str((opts or {}).get('goggles') or '').strip()
             # B1 item 3 + A (review 29, lead): the chip's flags only together with `--goggles <bus name>` of this
@@ -765,7 +765,7 @@ class HomeApi(js.HomeApi):
     def monitors(self):
         # u162-res: the --list-monitors data from autotune.analyse(), no goggles contact
         try:
-            import shramko_goggles_link  # noqa: F401 - puts eyepiece-pc/ on sys.path
+            import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
             import autotune
             return js.ok(monitors=monitor_rows(autotune.analyse()))
         except Exception as e:  # noqa: BLE001 - an answer, never an exception out of the API
