@@ -876,6 +876,12 @@ Lead decisions after wave 2b (13.12 evening; read first):
     2 failed (the new test and the 7j pin). package/7j/release/channel: 135 passed; ruff clean.
     stage_check --base 440fe12 --run: 12 test files, "284 passed in 60.44s"; FLAGGED only for 7 removed asserts: the 6
     of D7 and 7j:59 of D11, each replaced as written above.
+- [ ] 7m. Review + adversary of 440fe12..7309fe2 (D7-D12): HOLD. tests/test_analog_review_7m.py, 2 failing tests: (1) D8
+    "under its own key": a known-key restored Remove with stock_now true + needs_power_cycle true clears Keep and the
+    power-cycle fact (gui/analog.py `_finished`, `_power_cycle(ran_on, not stock)`), PC screen opens while the analog
+    may be in memory; (2) D11: tg_coexist.MARKER (natartos_tg_paused) and /data/local/tmp/eyepiece_bridge accepted.
+    For the lead: any-key clear of CYCLE_UNKNOWN / PC-wide keep (goggles B ends goggles X's wait). No env leak: 10
+    changed files + test_device_profiles 234 passed; reverse order 52 passed.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -937,3 +943,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.
 - 14.12 re-review 7l: most turns went into the whole-suite stage_check (385 files, 38 min, summary only, no FAILED names) and a 4-chunk rerun with -rfEs to name the 5 failures; cheaper: stage_check printing the FAILED/SKIPPED lines, and a base such as f938a7f for a fix round.
 - 14.12 stage 7l-2 (D7-D12): most turns went into finding the right fake knobs (the World status defaults to needs_power_cycle true, End needs retry_restore) and a NEG that hit an already-correct ref (NEG BAD) before finding the commit that wrote the D3 phrase; cheaper: a fake-World cheat sheet in the lane file (status/remove/end defaults, how to reach each verb) and stage_check also picking tests/test_gui_i18n.py when en.json values change.
+- 14.12 review 7m: most turns went into tracing which read-back fields each `_finished` branch trusts per key; cheaper: one table in the lane file (verb x key known/unknown x stock_now x needs_power_cycle -> facts set/cleared).
