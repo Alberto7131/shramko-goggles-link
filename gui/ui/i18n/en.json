@@ -753,7 +753,7 @@
  "analog.report.saw_problems": "Analog FPV: I saw my drone's picture, with problems.",
  "analog.report.saw_no": "Analog FPV: I did not see my drone's picture.",
  "py.stream.analog_busy": "The Analog FPV panel is using the goggles. Start again when it is done.",
- "py.stream.analog_after_try": "Analog FPV may still run on the goggles. Open Analog FPV and press Check my goggles first, then start again.",
+ "py.stream.analog_after_try": "Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in Analog FPV), then press Check my goggles and start again.",
  "py.stream.analog_keep": "Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.",
- "py.stream.analog_power_cycle": "Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and on, open Analog FPV and press Check my goggles, then start again."
+ "py.stream.analog_power_cycle": "Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and on, then press Check my goggles and start again."
 }

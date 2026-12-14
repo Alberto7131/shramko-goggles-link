@@ -753,7 +753,7 @@
  "analog.report.saw_problems": "Analog FPV: dronumun görüntüsünü gördüm, sorunlu.",
  "analog.report.saw_no": "Analog FPV: dronumun görüntüsünü görmedim.",
  "py.stream.analog_busy": "Analog FPV paneli gözlüğü kullanıyor. O bitince Başlat'a yeniden basın.",
- "py.stream.analog_after_try": "Analog FPV gözlükte hâlâ çalışıyor olabilir. Analog FPV panelini açın ve önce “Gözlüğümü kontrol et” düğmesine basın, sonra Başlat'a yeniden basın.",
+ "py.stream.analog_after_try": "Analog FPV gözlükte hâlâ çalışıyor olabilir. Gözlüğü kapatıp açın (ya da Analog FPV panelinde Bitir'e basın), sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
  "py.stream.analog_keep": "Analog FPV (Kalıcı) bu bilgisayarla kullanılan bir gözlükte kurulu. Bilgisayar ekranı henüz onunla çalışmıyor: o gözlüğü bağlayın, Analog FPV panelini açın, Kaldır'a basın, sonra gözlüğü kapatıp açın.",
- "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, Analog FPV panelini açın ve “Gözlüğümü kontrol et” düğmesine basın, sonra Başlat'a yeniden basın."
+ "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın."
 }

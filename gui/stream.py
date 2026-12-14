@@ -71,12 +71,12 @@ ENDED_TEXT = 'The session ended.'
 # FA2-2a (G8 A2, lead 26): the program's exit never ends the process while a session thread still runs.
 CLOSING_TEXT = 'The program is closing: nothing new is started.'
 ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
-ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Open Analog FPV and press Check my goggles first, '
-                         'then start again.')
+ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in '
+                         'Analog FPV), then press Check my goggles and start again.')
 ANALOG_KEEP_TEXT = ('Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it '
                     'yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.')
 ANALOG_POWER_CYCLE_TEXT = ('Analog FPV may still run on the goggles until they are switched off. Switch the goggles '
-                           'off and on, open Analog FPV and press Check my goggles, then start again.')
+                           'off and on, then press Check my goggles and start again.')
 ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEXT,
                      'power_cycle': ANALOG_POWER_CYCLE_TEXT}   # gui/analog.py pc_screen_gate(); else ANALOG_BUSY_TEXT
 

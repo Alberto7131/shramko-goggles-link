@@ -54,7 +54,7 @@ version on the goggles, 01.00.1600 first, new versions without a new Goggles Lin
 - Lead decision D12 (14.12 (2)): also `tests/test_analog_panel.py` and `tests/test_analog_release.py`; D9 also
   `gui/stream.py` and `shramko_goggles_link.py` (the two analog texts only). The lane-made tests these decisions name
   or reverse (D7, D12): `tests/test_analog_keep_per_goggles.py`, `tests/test_analog_adversary_7f.py`,
-  `tests/test_analog_adversary_7b.py` (ruff only), the new `tests/test_analog_facts_1412b.py` (D7, D8).
+  `tests/test_analog_adversary_7b.py` (ruff only), the new `tests/test_analog_facts_1412b.py` (D7, D8) and `tests/test_analog_texts_1412b.py` (D9, D10).
 
 **First-screen texts (spec part B) are a separate small lane, `171-lane-first-screen`**, not lane B and not this lane:
 it owns `orchestrator/device_profiles.py` (`Profile.support`, `supported_sentence()`), `gui/home.py`,
@@ -828,6 +828,21 @@ Lead decisions after wave 2b (13.12 evening; read first):
     try_up, CYCLE_UNKNOWN only with nothing in memory. NEG OK vs c9fee2c (gui/analog.py): 5 failed, 5 passed (the D7
     five). 7 fact test files: 136 passed. ruff: All checks passed.
     stage_check --base 440fe12 --run: 8 test files, "185 passed in 52.81s"; FLAGGED only for the same 6 D7 asserts.
+  - D9: py.stream.analog_after_try = "Analog FPV may still run on the goggles. Switch the goggles off and on (or press
+    End in Analog FPV), then press Check my goggles and start again."; py.stream.analog_power_cycle = "... until they
+    are switched off. Switch the goggles off and on, then press Check my goggles and start again." In en and the 7
+    other maintained locales (each with its own Check button label; End translated), gui/stream.py
+    ANALOG_AFTER_TRY_TEXT/ANALOG_POWER_CYCLE_TEXT (= en.json), the console's ANALOG_GATE_TEXTS ("... in the program
+    window"). The Keep refusal already says "open Analog FPV, press Remove" (all 8 name their Remove label): kept.
+    grep of tests for the old wording ("first, then start again", "open Analog FPV and press Check"): no pin; the
+    keep_per_goggles asserts ('switch', 'Check my goggles', 'Switch the goggles off and on') hold. New
+    tests/test_analog_texts_1412b.py, 3 tests; NEG OK vs bf80bc2 (stream.py, launcher, 8 locales): 3 failed. Request to
+    the lead: the panel has no button named End (the end verb is "Stop analog", analog.btn.stop, after a Try, or
+    "Clean up"); the text follows D9 word for word. Under D8's built alternative a Check after the power cycle does
+    not clear the unknown key's power-cycle fact (the row then offers Remove); the power-cycle text does not say so.
+    stage_check --base 440fe12 --run: 10 test files, "216 passed in 54.21s" (FLAGGED only for the 6 D7 asserts);
+    plus test_i18n_all_keys, test_bridge_texts, test_bridge_launcher, test_start_notice, test_analog_panel,
+    test_analog_keep_per_goggles: 82 passed, 0 skipped.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

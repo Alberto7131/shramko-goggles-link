@@ -753,7 +753,7 @@
  "analog.report.saw_problems": "Analog FPV：我看到了无人机画面，但有问题。",
  "analog.report.saw_no": "Analog FPV：我没有看到无人机画面。",
  "py.stream.analog_busy": "Analog FPV 面板正在使用眼镜。等它完成后再点击“开始”。",
- "py.stream.analog_after_try": "Analog FPV 可能仍在眼镜上运行。请打开 Analog FPV 面板，先点击“检查我的眼镜”，然后再点击“开始”。",
+ "py.stream.analog_after_try": "Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机（或在 Analog FPV 面板中点击“结束”），然后点击“检查我的眼镜”，再重新开始。",
  "py.stream.analog_keep": "在这台电脑上用过的眼镜上已安装 Analog FPV（保留）。电脑画面暂时无法与它一起使用：请连接那副眼镜，打开 Analog FPV 面板，点击“移除”，然后将眼镜关机再开机。",
- "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，打开 Analog FPV 面板并点击“检查我的眼镜”，然后再点击“开始”。"
+ "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，然后点击“检查我的眼镜”，再重新开始。"
 }

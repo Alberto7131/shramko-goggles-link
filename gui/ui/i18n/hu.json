@@ -753,7 +753,7 @@
  "analog.report.saw_problems": "Analog FPV: láttam a drónom képét, hibákkal.",
  "analog.report.saw_no": "Analog FPV: nem láttam a drónom képét.",
  "py.stream.analog_busy": "Az Analog FPV panel használja a szemüveget. Ha végzett, nyomd meg újra az Indítás gombot.",
- "py.stream.analog_after_try": "Lehet, hogy az Analog FPV még fut a szemüvegen. Nyisd meg az Analog FPV panelt, és előbb nyomd meg a Szemüvegem ellenőrzése gombot, aztán újra az Indítás gombot.",
+ "py.stream.analog_after_try": "Lehet, hogy az Analog FPV még fut a szemüvegen. Kapcsold ki és be a szemüveget (vagy nyomd meg a Befejezés gombot az Analog FPV panelen), aztán nyomd meg a Szemüvegem ellenőrzése gombot, és indítsd újra.",
  "py.stream.analog_keep": "Az Analog FPV (Megtartás) telepítve van egy szemüvegen, amelyet ezzel a PC-vel használsz. A PC-képernyő még nem működik vele: csatlakoztasd azt a szemüveget, nyisd meg az Analog FPV panelt, nyomd meg az Eltávolítás gombot, aztán kapcsold ki és be a szemüveget.",
- "py.stream.analog_power_cycle": "Lehet, hogy az Analog FPV a kikapcsolásig még fut a szemüvegen. Kapcsold ki és be a szemüveget, nyisd meg az Analog FPV panelt, és nyomd meg a Szemüvegem ellenőrzése gombot, aztán újra az Indítás gombot."
+ "py.stream.analog_power_cycle": "Lehet, hogy az Analog FPV a kikapcsolásig még fut a szemüvegen. Kapcsold ki és be a szemüveget, aztán nyomd meg a Szemüvegem ellenőrzése gombot, és indítsd újra."
 }
