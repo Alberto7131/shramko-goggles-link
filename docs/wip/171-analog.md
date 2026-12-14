@@ -702,6 +702,7 @@ Lead decisions after wave 2b (13.12 evening; read first):
     gui/stream.py run_session:750 -> `_analog_gate()`:84 (pass the bus key from the session's --goggles /
     GOGGLES_ENV:283); shramko_goggles_link.py analog_gate():2560 (console: key from --goggles, else unknown).
     Tests to update: tests/test_analog_keep_per_goggles.py, tests/test_analog_adversary_7f.py (keys by serial today).
+- [ ] 7j. Review + goggles-safety adversary of 2501b37..48627b7 (lane's own commit 48627b7 only; merge excluded): HOLD. 48627b7 is texts, D4 test, fixture (bytes = serial-2 cdn files, sha fa521d00/88e0a094): D4, D5, D6 met; D1, D2, D3-pin NOT done (gui/analog.py, gui/analog_channel.py, gui/stream.py, shramko_goggles_link.py equal 2501b37). tests/test_analog_adversary_7j.py: 7 strict xfails (AssertionError only), `--runxfail` on 48627b7: 7 failed at the finding line (D1 x2; D2: refused Try clears the remove's power-cycle fact, refused Install on B and restored Remove on B clear A's Keep, a Check of B ends A's Try, no-panel gate ignores try_up); NEG: neg_control says nothing to control (the source equals 2501b37). Fix removes each marker; D2 also flips test_analog_adversary_7f.py:34 (a Check clears).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -756,4 +757,5 @@ Lead decisions after wave 2b (13.12 evening; read first):
   merge the whole lane diff names 384 test files (generic names like start/writes/serial), one run >25 min, so a gate
   per commit does not fit a 30-reply stage; cheaper: a stage base at the merge commit (50bd586) for the next worker,
   and the stage split into D1+D3+D4 (texts, allowlist) and D2 (Keep key) as two workers.
+- 14.12 review+adversary 7j: most turns went into reading the gate code paths (goggles_key, keep_gate, _finished, _act) to confirm D1/D2 were simply not built (7i stopped before them); cheaper: the prompt naming that 48627b7 holds no source change, and stage_check --base 50bd586 (the 385-file origin/train-171 list is a whole-suite run).
 - 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.
