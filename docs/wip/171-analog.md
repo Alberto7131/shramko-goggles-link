@@ -65,6 +65,76 @@ edit `en.json`). This lane only reads `device_profiles.classify_usb`.
 - **#299 (drop):** `analog/pin.py` and the pin rule; its state names were read into spec A3.
 - Closing #301, #344, #299 with a link and thanks is the lead's step after merge (workers never comment).
 
+## Update 13.12 ~16:00 UTC from the analog lead (overrides the spec, the stage prompts and the lines above where they differ)
+
+Analog repo PR #137 (da572d1, 3cf0ef2), contract `docs/goggles-link-contract.md` there; v0.5.1 zip
+`206c6383644e55e072b4e37bbe5d3399a7f608c1e815345c0a780604e94835b4`, 1728615 bytes (PR head 1eba511; f6c8ca79 is void) (not published yet; channel after the
+owner's drone run). Read the contract file with `gh api repos/AndriiShramko/shramko-analog-fpv-link/contents/docs/goggles-link-contract.md?ref=da572d1`
+or `gh pr diff 137 -R AndriiShramko/shramko-analog-fpv-link` (read only) when your stage needs a field name.
+
+- **menu-cli/1 verbs are short, there is no long run and no `stop.request`.** `try` returns when the analog session is
+  up; stopping is the verb `end`. The runner runs one verb at a time and waits for its exit (with a timeout per verb and
+  a "still working" line after 10 min; never kill). Closing the window during a verb waits for it. The stop-by-file
+  design is dropped; the "never kill, never a second process while one runs" rule stays.
+- **New CLI options:** `--expect-device <serial>`, `--expect-incremental <build>`, `--label <A-Za-z0-9._->`
+  (ps1: `-ExpectDevice`, `-ExpectIncremental`, `-Label`). Wrong goggles: exit 3, `code: "wrong_device"`, before any
+  write. The panel always passes `--expect-incremental` (the firmware it read) and `--label` (its run id).
+- **New JSON fields after every verb that reached the goggles** (a read-back): `stock_now` (nothing of ours on the
+  goggles, DJI USB), `needs_power_cycle` (the state changes at the next power-on: the panel asks to switch the goggles
+  off and on and never says "as before" while it is true), `firmware` (e.g. 38460), `pinned_bundle`, `label`;
+  `tinkerglass_usb: {now, at_power_on}` (`now` read from `sys.usb.config`). New state `firmware_changed` (DJI updated
+  the firmware after Keep): the panel offers Remove, then Install.
+- **Signature rule:** a channel that has a non-withdrawn entry with `permanent` in `modes` is accepted only when signed
+  by `mainpc-2026-12`; the laptop key may publish Temporary entries and withdrawals only. Serial floor is per
+  `contract`. (Stage 2 or, if stage 2 is done, stage 3 adds this with tests: a laptop-signed channel with a permanent
+  entry is refused; with only temporary entries it is accepted.)
+- **Maintenance verbs** (status, end, remove, boot-off, usb-off) run through the recommended `menu-cli/1` entry for that
+  firmware; if there is none, through the cached package that installed. `remove_with` is gone.
+- **`analog_cli.py` stdlib imports** (for `hiddenimports`): argparse, collections, contextlib, ctypes, hashlib, io, json,
+  ntpath, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, uuid, zipfile. It imports
+  Goggles Link modules only inside functions and only from the program's own paths.
+- **Never let the CLI start a second Goggles Link.** `analog_cli.py` v0.5.1 `bring_up_adb` (line 160): with no adb
+  device it searches Downloads for a Goggles Link installer and runs it (`--cli --scan-report`). The panel raises service
+  mode itself before any verb and always passes `--no-service-mode` (in v0.5.1 since 3ceaf71: with no adb device the
+  CLI answers `needs_service_mode`, exit 3, and starts nothing). The runner also refuses to call a verb when its own
+  `adb devices` shows no device (test: zero spawns of anything but the CLI).
+- **01.00.1400:** recommended stays v0.4.2 with `oneclick/1`; the panel shows its version and notes with no Start (no
+  1400 goggles for a live run). A `menu-cli/1` package for 1400 comes after a tester run.
+- **Keep gate (power cut), lead decision revised:** the analog lead read tinkerglass f5042f0: each start-up file is
+  temp, fsync, rename, fsync of the folder (`tgc.c:89-103`), `/vendor` rw only during the write, and the start trigger is
+  armed only after a healthy start (`settle ... arm`, `install.c:567`), so a cut during install gives a normal DJI boot;
+  the analog side now `sync`s after the backup copy. Gate (b) becomes: the goggles-safety adversary (stage 7) confirms
+  this by reading the pinned bundle's source in the package zip. Keep shows "Do not switch the goggles off while
+  installing" during install.
+
+## Lead decisions after wave 1 (13.12, overrides the stage list below where they differ)
+
+Answers to the stage 2-5 requests:
+1. **PC screen during an analog step** (stage 5, request 1): `gui/stream.py` `Session.run_session` refuses Start while
+   `analog.pc_screen_gate()` is not None. Stage 6a may edit `gui/stream.py` for this check only.
+2. **kill-server** (stage 4): the launcher's reach path (`adb.kill_server()` near line 1520 of `shramko_goggles_link.py`)
+   does not kill the adb server while the analog journal shows a live run. Stage 6a, this check only.
+3. **DJI Assistant 2** (stage 5, request 2): `reach_service_mode(..., close_assistant=True)`; the panel passes False and
+   refuses with its own text when DJI Assistant 2 runs. Default True keeps today's behaviour for the PC screen. Stage 6a.
+4. **Shutdown block** (stage 4): wired in the host with `closing()`. Stage 6a.
+5. **Allowlist:** add `/data/vendor/tinkerglass` (tinkerglass's own old folder, removed by `remove`) to
+   `WRITES_ALLOWED_DIRS`, with a test; nothing else is widened. Stage 6a.
+6. **Left from stage 5:** Cancel during a download, the Update flow, the band and channel arguments for `needs_channel`:
+   Python side in stage 6a; their user texts are listed in Status for 6b.
+7. **Contract fields `adb_version` and `writes`:** asked of the analog lead 13.12 (with the exact paths). Until the real
+   channel carries them nothing is startable; that is the intended behaviour. Tests keep using the fake.
+8. **Built-in channel copy** `gui/analog_channel_builtin.json` and its packaging `datas` line: the lead, at release.
+9. **Keep gate (b):** the stage 7 adversary reads the tinkerglass source at commit f5042f0, pre-cloned read-only at
+   `C:/dev/ggl-wt/_ref/tinkerglass-f5042f0` (`device/runtime/common/tgc.c`, `device/runtime/tgd/install.c`,
+   `device/runtime/tgd/session.c`). Never build or run it. The package zip has no tinkerglass source.
+
+Stage 6 is split: **6a** wiring and safety (items 1-6, no `en.json`, `shell.html` or i18n edits) and **6b** the panel
+(`shell.html`, `en.json`, the 7 other locales, `Desktop.analog`, doors removed, hiddenimports), after the lead merges
+lane/171-first-screen into train-171 and train-171 into this lane. Stage 7 is two agents: an independent code review
+and the goggles-safety adversary.
+
+The lead does not edit this file while a stage runs (`ff59ce6` swept stage 2's uncommitted lines into a lead commit).
+
 ## Stages (one kind of work each)
 
 1. **Verifier** (copy). `_ed25519.py` from #301 at da742bb. Done: RFC 8032 test vectors 1-3 pass; a flipped bit fails.
@@ -114,8 +184,8 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 - **Power cut at the start-up file write** (A8 q5), lead decision 13.12: no deliberate power cut on the owner's goggles.
   Keep ships when (a) the analog package writes the start-up files by temp file, fsync, rename on the same filesystem,
   with the backup and its manifest fsynced first (read in `analog_cli.py`/`analog_menu` of the exact sha256 in the
-  channel), (b) the analog repo has a fault-injection test that stops the write after each step and shows that the
-  goggles' files are either the old or the new set, never a mix, and (c) the Permanent checks above pass on our goggles.
+  channel), (b) the goggles-safety adversary confirms the atomic write and the arm-after-healthy-start in the pinned bundle's
+  source (see the Update 13.12 section), and (c) the Permanent checks above pass on our goggles.
   Any of (a)-(c) missing: 1.7.1 ships with an empty permanent allowlist (Try only) and Keep says "coming soon".
   Why: the analog project already ships Permanent to people outside our program; the panel adds no new write, it runs
   the same verb, so the lever is the package's write method, proven by its code and test, not a bricked unit.
@@ -129,12 +199,154 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
   `menu-cli/1` package built to this spec (stop by `stop.request`, final JSON line, exit codes 0/1/2/3). Stage 6 waits
   for the first-screen lane to merge into train-171 (both edit `en.json`). Analog lead answers to A8 (q1, q2, q6, q8)
   are needed before G8, not before code; the lead writes them here when they come.
-- [ ] 1. Verifier from #301 with RFC 8032 vectors
-- [ ] 2. Channel module and its tests, NEG against #301
-- [ ] 3. Package handling and Startable rule
-- [ ] 4. Runner, journal, stop, restored rule, no-kill grep test
-- [ ] 5. Read path, slot and lock, state machine
-- [ ] 6. Panel, i18n, jsapi, community doors removed, spec hiddenimports
+- [x] 1. Verifier from #301 with RFC 8032 vectors (gui/_ed25519.py as in da742bb; tests/test_ed25519_verifier.py 5 pass; NEG OK vs b5b3a90)
+- [x] 2. Channel module and its tests, NEG against #301 (gui/analog_channel.py, tests/test_analog_channel.py 32 pass,
+  fixtures tests/fixtures/analog/channel_kit.py with test-only keys; NEG OK vs da742bb on the 404 test, the failure is
+  the "pinned fallback offered" assertion; NEG OK vs b5b3a90, 32 failed). Notes for the lead and stage 3:
+  - Field names follow the analog repo's contract doc (`docs/goggles-link-contract.md` on its branch
+    `feat/goggles-link-channel`, PR #137 there): `firmwares[]` of {name, incremental, versions}, `zip_size`,
+    `zip_sha256`, flat `headline`/`status_text`/`limits`, `.sig` = 64 raw bytes, file cap 256 KiB, the built-in
+    copy's serial as the floor. Spec r3 items the contract lacks are optional fields: firmware `device` (default
+    e3t_zv902, key `device/incremental`), version `adb_version`, `writes`, `remove_with`, `needs_channel`, `use`,
+    `changes`, `reason`. Unknown keys are ignored. Serial at most 10 digits (spec) vs the contract's < 2^53: the
+    analog lead must keep serials to 10 digits (A8 q1).
+  - Update 13.12 ~16:00 applied here: a laptop-signed channel with a non-withdrawn permanent version is refused
+    (temporary-only and withdrawals accepted; test), serial kept per contract, `remove_with` dropped:
+    `ChannelView.maintenance_entry()` = the firmware's recommended menu-cli/1 entry, None = the cached installing
+    package (stage 3).
+  - Stage 2 has only the protocol part of Startable (`ChannelView._offer`, `startable`); stage 3 adds adb_version,
+    the permanent allowlist and the writes lists there. Install gate: `ChannelView.install_allowed` (24 h).
+  - `gui/analog_channel_builtin.json` (the built-in copy) is not shipped yet: the lead adds it at release time with
+    a packaging `datas` line; absent means no floor and no offline texts.
+- [x] 3. Package handling and Startable rule (gui/analog_channel.py package part; tests/test_analog_package.py 57
+  pass, test_analog_channel.py 32 and test_ed25519_verifier.py 5 still pass; NEG OK vs ef6774c (stage-2 module):
+  57 failed; NEG OK vs b5b3a90: module absent, collection error). Notes for the lead and stage 4/5:
+  - Startable = `start_problems()` empty (python + menu-cli/1, entry path ends in `analog_cli.py`, `adb_version`
+    == the bundled adb's, `writes` non-empty and inside the built-in lists) and the download allowed; offers carry
+    `runnable`, `why_not`, `key`; `permanent` only for `PERMANENT_KEYS` = {e3t_zv902/38460}. The two named files
+    are `/cache/upgrade_test/upgrade_info` and `/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD` (analog_menu.py
+    v0.5.1 TRIGGER_FILES). `maintenance_entry` now needs `runnable`.
+  - The bundled adb's version is a parameter (`ChannelStore(adb_version=...)`, `parse_adb_version(text)` of
+    `adb version` output); stage 5 must read it once from the bundled adb (not done here: no adb in a worker).
+  - For the lead / analog lead (A8 q1): the contract has no `adb_version` and no `writes`; without both in the real
+    channel nothing is startable. analog_menu.py also purges `/data/vendor/tinkerglass` (LEGACY_DATA_ROOT, `tgd
+    uninstall --purge`), which is outside the spec's write list: widen the list (release + review) or the analog
+    side leaves it out of `writes`.
+  - `PackageStore(base)`: `prepare(offer, view)` before every run (kept zip sha256 again, the hash list, re-unpack
+    on mismatch), `mark_installed(offer)` BEFORE `install` spawns, `prepare_installed(sha)` = the offline way out,
+    `cleanup(keep)` never deletes an installing package. `wrote_as_declared(writes, wrote)` for "not as declared".
+  - Stage 4: the real CLI writes its run folder into the package (`HERE/runs`) unless `--out` is given, and Python
+    writes `__pycache__` next to imported modules: the runner must pass `--out <run dir>` outside the package and run
+    with bytecode writing off, or the next hash-list check refuses and re-unpacks. The contract CLI has no
+    `--transport-id` (argparse exits 64 on it); the fake package (tests/fixtures/analog/fake_pkg/analog_cli.py)
+    mirrors that and accepts `--no-service-mode`; its `try` can `hold` and poll `stop.request` for the stop tests.
+- [x] 4. Runner, journal, stop, restored rule, no-kill grep test (gui/analog_runner.py; launcher: hidden
+  `--analog-run` dispatch at the top, `_analog_run_live()` gate in `_stop_bundled_adb`; tests/test_analog_runner.py 50
+  pass, fixtures `fake_host.py` + fake CLI `probe`; test_analog_package/channel/ed25519 + 5 launcher/GUI test files 207
+  pass, test_spec_hiddenimports 4 pass; NEG OK vs b5b3a90 (collection error) and vs 2981717 on the launcher only: the
+  kill-server and dispatch tests fail). Notes for the lead and stage 5/6:
+  - API: `Runner(base, adb_devices=<callable: serials of adb devices>, power=PowerBlock(...))`, `start(verb, package,
+    adb=, expect_device=<serial>, expect_incremental=, writes=offer['writes'], accept_risk=, label=)` -> `Run`
+    (`outcome` done/restored/not_restored/not_as_declared/needs_risk/refused/failed, `code`, `final`, `lines`,
+    `status`, `stop_run`), `request_stop()`, `close(timeout, stop_session=False)`, events started/line/still_working/
+    stop_requested/refused/finished; `adb_copy(bundled_adb, version)` gives `--adb`; `journal_live()`.
+  - Stop reconciles the update (v0.5.1 has no stop.request): Stop writes `stop.request` (harmless; a package that
+    polls it ends by itself) and runs `end` after `try` exited, then `status`. Window close: during a `try` one Stop and
+    wait; during a write verb no Stop, wait; an up Try session after `try` exited stays (until power-off) unless
+    `close(stop_session=True)` (stage 5/6 decide per row).
+  - `adb_devices` comes from stage 5 (the runner runs no adb; None or an error = no device = nothing spawned).
+  - ShutdownBlockReasonCreate must run on the window's thread: `PowerBlock(shutdown_create=, shutdown_destroy=)`
+    hooks, stage 6 wires them in the host; SetThreadExecutionState is set and reset by the waiting thread.
+  - `ANALOG_LOCK` = `%TMP%\shramko-analog-goggles.lock`, the CLI's own default (a run by hand shares it). The panel
+    must not create that file (the CLI answers `busy`); stage 5 only reads its owner pid line.
+  - Not journal-gated: the PC screen's `adb.kill_server()` in the launcher's reach path (~line 1520): stage 5's slot
+    must keep the PC screen from starting during a run, or the lead gates them too. host.py needed no change (its exit
+    path calls `sl._stop_bundled_adb`).
+  - Restored: expected states from the contract (end, remove: not_installed; boot-off: installed_not_at_power_on or
+    turned_off); also not restored when end/remove report `stock_now` false with `needs_power_cycle` false. The
+    contract has no `result.wrote` yet, so "not as declared" cannot fire on the real package until A8 q1.
+  - Not verified (no frozen build in a worker): the hidden mode in the windowed exe (std handles fall back to run.log),
+    CREATE_BREAKAWAY_FROM_JOB there (fallback without it on ERROR_ACCESS_DENIED is tested), PYINSTALLER_RESET_ENVIRONMENT
+    (needs PyInstaller >= 6.9 to unpack the child on its own), the real v0.5.1 CLI under the hidden mode.
+- [x] 5. Read path, slot and lock, state machine (gui/analog.py `AnalogApi`, `choose_row`, `UsbSlot`/`SLOT`;
+  tests/test_analog_read.py 70 pass (3 runs), test_analog_runner + test_analog_package 107 pass; fixture
+  tests/fixtures/analog/a2_rows.json (33 A2 cases, stage 6 drives the DOM from it); NEG OK vs b5b3a90 (module absent,
+  collection error) and vs 14564c1 on gui/analog_runner.py (the journal-reader test fails with PermissionError)).
+  Notes for the lead and stage 6:
+  - API: `AnalogApi(runner=, packages=, channel=<() -> ChannelView>, usb_nodes=, guard=, assistant=, adb_path=,
+    adb_factory=, adb_version=, reach=, session_busy=, pid_alive=, cli_adb=, slot=, emit=)`; it sets the runner's
+    `adb_devices` and `on_event`. Calls: `open()` (USB list + channel, no adb), `check()`, `start(version, consent)`,
+    `install(consent)` (install, then usb-off as step 2 of 2), `remove()`, `boot(on, consent)`, `usb_off()`,
+    `clean_up()` (our leftovers only), `retry_restore()`, `stop()`, `closing(timeout)`, `status()`,
+    `pc_screen_gate()`, `report_context()`. Every answer carries `state`, `still_working`, `step`, `last_code`, `row`
+    = `choose_row(facts())` {row, primary, actions, banner, try_only, params}; refusals are `{ok: false, code}`
+    (busy, consent, not_checked, foreign, not_startable, changed, dji_assistant, pc_screen, lock_held, run_live,
+    usb_<kind>, write_verb, status:<code>, package:<why>). Emits event `analog` with the snapshot on every state change.
+  - Persisted in `<runner base>/panel-state.json`: not_restored + restore_verb, unfinished (install/remove), try_up
+    (cleared when a check's `status` shows no Try), last verb (the "removed, not yet off" row).
+  - Wiring for stage 6: `session_busy` = the PC screen Session's `busy`; `reach` default = the launcher's
+    `reach_service_mode(adb)` (lazy import); the production factories (`winpnp.usb_nodes`,
+    `tinkerglass_guard.present`, `winpnp.dji_assistant_processes`, `deploy_goggles3.find_adb/Adb`, `adb version`) are
+    defaults in gui/analog.py and never ran in a test.
+  - Request to the lead (files outside this lane): (1) `gui/stream.py` `Session.run_session` must refuse while
+    `analog.pc_screen_gate()` is not None ("The analog panel is using the goggles" / after a Try: "check first", A8
+    q7), under its own lock; the panel already asks `session_busy` when it takes `SLOT`. (2) The launcher's
+    `reach_service_mode` closes DJI Assistant 2 on a busy DUML claim (~line 1579); the panel checks DJI Assistant 2
+    right before `reach()`, but one started in between would be closed: add a `close_assistant=False` parameter (or
+    the adversary accepts the window).
+  - Stage-4 fix found here: on Windows the panel's status poll reading `journal.json` made the runner's rename fail
+    (WinError 5) and the run ended as failed; `analog_runner._write_atomic` now retries the rename for up to 1 s and
+    the panel reads the journal only while its own runner is idle.
+  - Not done in stage 5 (spec items without a stage-5 test): Cancel during a download (A3), the Update flow (A2 Keep
+    "Update": remove, power cycle, install), the `needs_channel` band/channel picker arguments. The Stop of an up Try
+    session (`end` after `try` exited) goes straight to the runner (no identity re-read; the runner still requires the
+    serial in `adb devices`). An unparseable lock file counts as held.
+- [x] 6a. Wiring and safety, lead items 1-6 (tests/test_analog_wiring.py 42 pass; with test_analog_read/runner/package/
+  channel, ed25519, test_gui_i18n and the 82 test files that touch gui.stream, gui.host or reach_service_mode: 1601
+  pass, 3 failed before the package-list fix, of which 2 (test_gui_spec_lane_modules hiddenimports) fail on 221b11a too
+  (NEG run) = 6b's hiddenimports; NEG OK vs 221b11a: 34 failed, 8 passed (the unchanged-behaviour controls)).
+  - 1: `gui/stream.py` `Session.run_session` asks `stream._analog_gate()` = `analog.pc_screen_gate()` under the session
+    lock (fail code `analog_busy`); module-level `analog.ACTIVE`/`set_active(api)`; without a panel a live journal
+    still refuses; ImportError = no panel = None, any other error = busy. `UsbSlot.take` sets the owner before it asks
+    `busy()` (no window where both start).
+  - 2: both `adb.kill_server()` of the launcher's reach path skip while `_analog_run_live()`.
+  - 3: `reach_service_mode(adb, first=True, close_assistant=True)`; False: a busy claim with DJI Assistant 2 open is a
+    Fatal, never closed. The panel's `_default_reach` passes False and maps it to `NotRead('dji_assistant')`; `check()`
+    then answers `fail('dji_assistant')`, row `dji_assistant`, zero CLI runs.
+  - 4: `gui/host.py` `ShutdownBlock(on_window_thread)` + `winforms_caller(window)` (pywebview WinForms `Form.Invoke`,
+    hwnd from `form.Handle`) + `wire_analog_shutdown()` in `run_window` -> `analog.set_shutdown_hooks()` -> the active
+    panel's `runner.power`. `Program._exit_stop` (window, signal, exception, atexit) ends with `analog_closing()` =
+    `analog.closing()` (Try: one Stop, write verb: no Stop, wait; an Update waiting for the power cycle is ended).
+  - 5: `WRITES_ALLOWED_DIRS` + `/data/vendor/tinkerglass` only (test with the neighbours refused).
+  - 6: `cancel()` (states downloading/verifying: the download stops at its next chunk, PackageError `cancelled`, nothing
+    kept, no fallback to the cached package; state power_cycle: the Update ends, state `removed`); `update(consent)`
+    (remove -> state `power_cycle`, slot kept, waits for the goggles off USB and back, max `UPDATE_WAIT_S` 15 min,
+    `last_code` `update_timeout` -> reach -> install of the newer Keep offer -> usb-off; step dict `{n, m, verb, update,
+    old, new}`); `start(version, consent, band, channel)`: a `needs_channel` offer needs `channel_arg(band, channel)`
+    (bands A B E F R per the analog v0.4 README, 1-8) else `fail('channel')`; the runner passes `--channel R1` to `try`
+    only. `_card` carries `needs_channel`.
+  - For 6b (wiring): `Desktop.analog` must call `analog.set_active(api)` with `session_busy=<Session>.busy`; without it
+    the gate is journal-only and the exit wait and shutdown hooks do nothing. New codes: `cancelled`, `channel`,
+    `nothing_to_cancel`, `usb_guard`; `last_code` `update_timeout`; state `power_cycle` (in BUSY_STATES).
+  - New user texts for 6b (key: English): `py.stream.analog_busy`: "The Analog FPV panel is using the goggles. Start
+    again when it is done." and `py.stream.analog_after_try`: "Analog FPV may still run on the goggles. Open Analog FPV
+    and press Check my goggles first, then start again." (add both to `stream._KNOWN` with en.json, else test (b)
+    fails; until then shown English); `analog.state.power_cycle`: "Switch the goggles off and on and connect them
+    again. This window continues by itself."; `analog.update.step1`: "Step 1 of 2: removing {old}...";
+    `analog.update.step2`: "Step 2 of 2: installing {new}..."; `analog.btn.update`: "Update"; `analog.btn.cancel`:
+    "Cancel"; `analog.state.downloading`: "Downloading {version}: {done} of {total} MB."; `analog.state.verifying`:
+    "Checking the download..."; `analog.code.cancelled`: "Cancelled. Nothing was changed on the goggles. Press Check my
+    goggles to start again."; `analog.code.update_timeout`: "The goggles did not come back within 15 minutes. Analog
+    is removed: press Check my goggles, then Install."; `analog.channel.label`: "Your drone's video channel:";
+    `analog.channel.band`: "Band"; `analog.channel.channel`: "Channel"; `analog.channel.note`: "This version shows
+    only this channel; set the same on your drone."; `analog.code.channel`: "Pick your drone's band and channel
+    first."; `analog.code.dji_assistant`: "Close DJI Assistant 2 first (it may be only an icon next to the clock),
+    then press Check my goggles." The shutdown-screen reason stays the runner's English line (Windows shows it).
+  - Request to the analog lead (via the lead): menu-cli/1 has no `--channel`; the real CLI answers exit 64 (usage,
+    nothing written) until the contract names it. No v0.5.1 entry sets `needs_channel`.
+  - Not verified (no window, no goggles in a worker): `winforms_caller` on a real pywebview window (pythonnet
+    `Form.Invoke`, `Handle.ToInt64()`) and Windows' shutdown screen; the Update flow on goggles (G8 Permanent line).
+- [ ] 6b. Panel, i18n, jsapi `Desktop.analog` + `set_active`, community doors removed, spec hiddenimports
 - [ ] 7. Goggles-safety adversary `REVIEW: PASS`
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
@@ -145,3 +357,19 @@ built exe of the lane head. Evidence under `U:/Temp/goggles-video/train-171/anal
 
 - 13.12 (spec r3 + this plan, one worker): the most turns went into matching 39 review findings against the code and
   the contract; a contract note with the package's exact CLI and stop semantics would have settled half of them at once.
+- 13.12 stage 2: most turns went into reconciling spec r3's channel layout with the analog repo's own contract doc
+  (found only on its unmerged branch); the lane file naming that doc and its field list would have saved the search.
+  The 32 tests take ~30 s because of pure-Python Ed25519 signing and checking.
+- 13.12 stage 3: most turns went into finding the real write paths and CLI options (analog_cli.py and analog_menu.py
+  v0.5.1 read via gh); the lane file naming the two /cache/upgrade_test files and the CLI's --out/runs behaviour would
+  have saved three calls. Building zips in memory and ChannelView over `validate()` (no Ed25519) keeps the 57 tests ~2 s.
+- 13.12 stage 4: most turns went into reconciling the stage line (`stop.request`) with the update (short verbs, `end`)
+  and the contract's state names (read via gh); the lane file listing the contract's `state` values and the lock
+  default would have saved that call. A fake Popen that writes the done marker keeps 46 of the 50 tests at ~0 s.
+- 13.12 stage 5: most turns went into reading the shapes of four existing APIs (winpnp nodes, Adb, ChannelView offers,
+  Runner) and one Windows race (journal reader vs rename) that only showed under pytest's status polling; a short API
+  card per stage module in the lane file (signatures + return shapes) would have saved three reads. 70 tests ~5 s.
+- 13.12 stage 6a: most turns went into reading the stage-5 API and three host/stream/launcher paths before any edit,
+  and the 3-minute run of the 82 files that touch gui.stream/gui.host/reach_service_mode; a list of the exact test files
+  per shared function in agent-map, and the module-level `ACTIVE` decided in the lead items, would have saved ~5 replies.
+- 13.12 stage 1: no 'cryptography' in the venv, so vector 3 is derived with an RFC reference signer in the test; a misremembered hex prefix cost one rerun. Cheaper: pin vectors from the RFC text.

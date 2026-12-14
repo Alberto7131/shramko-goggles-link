@@ -23,6 +23,9 @@ PR #342: `README.md`, `docs/i18n/README.es.md`, `docs/i18n/README.fr.md`, `docs/
 PR #328: `tests/test_bridge_launcher.py`.
 Our fix of the CI cause: `.github/workflows/ci.yml` (see Status). Our test: `tests/test_assistant_e3t.py`.
 Status file: `docs/wip/171-assistant.md`.
+Lead decision 14.12: `orchestrator/bridge_goggles2.py` is granted to this lane for the M1 fix; no other 1.7.1 lane
+touches it. M1 test files: `tests/test_assistant_bridge_reconnect.py`, `tests/test_assistant_adversary.py`.
+Merge of train-171 (24f5e55, step 9): `tests/test_analog_wiring.py` (semantic conflict, see Status step 9).
 
 ## Status
 
@@ -130,6 +133,24 @@ Status file: `docs/wip/171-assistant.md`.
   `test_assistant_e3t.py`: 79 passed; the 43 test files that name the bridge plus safety and e3t: 847 passed,
   19 skipped (17 "goggles-bridge not fetched" in the fresh worktree, 2 review-range guards), 0 failed; log
   `.../1313/m1-poscontrol-r2.log`. CI of 682c776 on `lane/171-assistant`: in progress when checked.
+- [x] 9. Merge origin/train-171 24f5e55 (`--no-ff --signoff`). Conflicts: `gui/stream.py` start gate keeps both
+  #342's Assistant refusal (first) and train-171's `_analog_gate()`; `shramko_goggles_link.py` `reach_service_mode`
+  UsbBusy block: train-171 had added `close_assistant=False -> Fatal` to the old in-round close; #342 removed that
+  close (assistant_gate() at the top of every round), so the block stays removed, the `close_assistant` parameter and
+  the panel's call stay (docstring says no round closes Assistant). Coexist kept: `take_analog_lock()` in main() and
+  the pause handover auto-merged after `assistant_gate`. `gui/ui/shell.html`: `scripts/sync_shell_i18n.py` run, no
+  change. Semantic conflict: `tests/test_analog_wiring.py::test_reach_closes_dji_assistant_only_when_asked[True]`
+  (train-171 5e20027) pinned a close without a question (`closed == [1]`), the behaviour #342 removes; renamed
+  `test_reach_never_closes_dji_assistant`, both cases now assert AssistantOpen, `closed == []` and goggles never
+  opened. Request to the lead: confirm this edit of a train file (not a lane file before this merge).
+  stage_check --run on the merge: "pytest on the touched files (exit 1): 2 failed, 2505 passed, 4 skipped";
+  "files outside the lane: 0"; "removed assert/raises lines ...: 11" (the 7 of step 1 plus the 4 lines of
+  `test_analog_wiring.py:136-142` above). The 2 failures are train-171's own, not this lane's:
+  `test_first_screen_models.py::test_first_screen_keys_never_name_goggles_3_alone[de]` and `[pt-BR]`
+  (`home.plug_the_dji_goggles_3_into` names Goggles 3 without `{supported}`); `gui/ui/i18n/de.json`,
+  `pt-BR.json` and the test are byte-identical to origin/train-171 (`git diff --stat` empty). Request to the lead:
+  fix that key in de/pt-BR on the train (not lane files).
+- [ ] 10. M1 patch (lead decision 14.12), adversary tests into `tests/`, two console text minors.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
