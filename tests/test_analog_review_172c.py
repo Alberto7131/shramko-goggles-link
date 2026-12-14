@@ -1,0 +1,180 @@
+"""1.7.2 review round (worker 172-c): review.md B1 + adversary.md M1 + the minors, as tests of the Analog FPV panel.
+
+B1  The not_restored fact (a restore verb that did not finish) carries the key of the goggles it ran on (RESTORE_ON,
+    the per-goggles facts' key). Try the restore again on other goggles sends nothing and clears nothing (code
+    restore_other, a row that says so and shows Check); a stock Check of other goggles leaves the fact; a fact saved
+    without a key (1.7.1) is unknown goggles: the Check first, a verb only when that fresh read needs it without
+    counting a Keep install. (The reviewer's probes U:/Temp/goggles-video/g8-172/review/tmp/test_review_other_goggles.py
+    are the first two tests.)
+No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
+"""
+import time
+
+import test_analog_read as trd
+import test_analog_runner as tr
+from gui import analog as an
+
+OURS = 'gl-20261214-1'
+BUS_A = 'Goggles3-AAAAAAAAAAAAAAAA'      # the goggles whose restore failed
+BUS_B = 'Goggles3-BBBBBBBBBBBBBBBB'      # other goggles, with their own state the person never asked to change
+KEY_A, KEY_B = an.bus_key(BUS_A), an.bus_key(BUS_B)
+KEY_W = an.bus_key('Goggles3-753XN9N702FSPF')   # the World's default Goggles 3 (trd.G3)
+
+
+def _nodes(bus, tag):
+    parent = 'USB\\VID_2CA3&PID_0020\\' + tag
+    return [trd.node(parent, bus), trd.node('USB\\VID_2CA3&PID_0020&MI_00\\7&' + tag, mi=0, parent=parent)]
+
+
+NODES_A, NODES_B = _nodes(BUS_A, 'G3A'), _nodes(BUS_B, 'G3B')
+
+
+def _status(state, **kw):
+    kw.setdefault('needs_power_cycle', True)
+    return tr.final('status', state, **kw)
+
+
+TEMPORARY = _status('temporary_until_power_off', label=OURS)
+KEEP_ONLY = _status('installed_not_at_power_on')
+STOCK = _status('not_installed', stock_now=True, needs_power_cycle=False)
+
+
+def _settle(w):
+    t0 = time.monotonic()
+    while (w.runner.busy() or w.api.status()['state'] in an.BUSY_STATES) and time.monotonic() - t0 < 10:
+        time.sleep(0.01)
+
+
+def _visible(row):
+    return [row['primary']] + list(row['actions'])
+
+
+# -- B1: the reviewer's probes (a fact saved without a key, as 1.7.1 and b94b2b8 saved it) ---------------------------------
+def test_retry_restore_of_a_keyless_remove_never_removes_keep_from_other_goggles(tmp_path):
+    w0 = trd.World(tmp_path)
+    w0.api._save(not_restored=True, restore_verb='remove', unfinished='remove', **{an.KEEP_FACTS: [KEY_A]})
+    w = trd.World(tmp_path, nodes=NODES_B, script={'status': {'final': KEEP_ONLY}})
+    w.api.open()
+    w.api.retry_restore()
+    _settle(w)
+    assert 'remove' not in w.fp.verbs, w.fp.verbs           # b94b2b8: ['status', 'status', 'remove', 'status']
+    assert w.api.status()['row']['row'] != 'not_restored'   # the rows for what is on these goggles, never Try again
+
+
+def test_a_stock_check_of_other_goggles_never_clears_a_keyless_not_restored(tmp_path):
+    w0 = trd.World(tmp_path)
+    w0.api._save(not_restored=True, restore_verb='end', try_up=True, try_on=KEY_A)
+    w = trd.World(tmp_path, nodes=NODES_B, script={'status': {'final': STOCK}})
+    w.api.open()
+    w.api.check()
+    _settle(w)
+    assert w.api._saved.get('not_restored') is True
+
+
+# -- B1: a fact with the key of the goggles it belongs to -------------------------------------------------------------------
+def test_a_failed_restore_saves_the_key_of_the_goggles_it_ran_on(tmp_path):
+    w = trd.World(tmp_path, script={'end': {'final': tr.final('end', 'temporary_until_power_off')}})
+    w.api.check()
+    assert w.api.start(consent=True)['ok']
+    w.wait_state('running')
+    w.api.stop()
+    w.wait_state('not_restored')
+    assert w.api._saved['not_restored'] is True and w.api._saved[an.RESTORE_ON] == KEY_W
+
+
+def test_try_the_restore_again_on_other_goggles_sends_nothing_clears_nothing_and_says_so(tmp_path):
+    for verb, state in (('remove', KEEP_ONLY), ('end', TEMPORARY), ('boot-off', _status('on_at_power_on'))):
+        base = tmp_path / verb
+        base.mkdir()
+        w0 = trd.World(base)
+        w0.api._save(not_restored=True, restore_verb=verb, **{an.RESTORE_ON: KEY_A, an.KEEP_FACTS: [KEY_A]})
+        before = dict(w0.api._saved)
+        w = trd.World(base, nodes=NODES_B, script={'status': {'final': state}})
+        w.api.open()
+        row = w.api.status()['row']
+        assert row['row'] == 'not_restored_other' and row['primary'] == 'check', row     # not "Try the restore again"
+        r = w.api.retry_restore()
+        _settle(w)
+        assert not r['ok'] and r['code'] == 'restore_other', r
+        assert w.fp.verbs == [], (verb, w.fp.verbs)          # not even a status: the USB list said other goggles
+        assert 'check' in _visible(r['row'])
+        assert {k: w.api._saved.get(k) for k in before} == before        # nothing cleared
+        w.api.check()                                        # Check reads B: B's own row, no loop back to this one
+        assert w.api.status()['row']['row'] not in ('not_restored_other', 'not_restored')
+        r = w.api.retry_restore()                            # a stale page still pressing it: still nothing
+        _settle(w)
+        assert r['code'] == 'restore_other' and w.fp.verbs == ['status'], w.fp.verbs
+        assert w.api._saved['not_restored'] is True and w.api._saved['restore_verb'] == verb
+
+
+def test_goggles_without_a_unit_serial_are_never_taken_for_the_goggles_of_the_fact(tmp_path):
+    # the bus name has no unit serial: these goggles cannot be told apart from A, so they get nothing for A's fact
+    w0 = trd.World(tmp_path)
+    w0.api._save(not_restored=True, restore_verb='remove', **{an.RESTORE_ON: KEY_A})
+    w = trd.World(tmp_path, nodes=trd.G3_TG,                 # tinkerglass' layout: a Goggles 3 with no bus name
+                  script={'status': {'final': KEEP_ONLY}})
+    w.api.open()
+    r = w.api.retry_restore()
+    _settle(w)
+    assert w.fp.verbs == [] and r['code'] == 'restore_other', (w.fp.verbs, r.get('code'))
+    assert w.api._saved['not_restored'] is True
+
+
+def test_the_fact_of_these_goggles_still_runs_its_restore_and_a_stock_check_of_them_clears_it(tmp_path):
+    w0 = trd.World(tmp_path)
+    w0.api._save(not_restored=True, restore_verb='remove', **{an.RESTORE_ON: KEY_A})
+    w = trd.World(tmp_path, nodes=NODES_A, script={'status': {'final': KEEP_ONLY}})
+    w.api.open()
+    assert w.api.status()['row']['row'] == 'not_restored'
+    assert w.api.retry_restore()['ok']
+    _settle(w)
+    assert 'remove' in w.fp.verbs, w.fp.verbs
+    (tmp_path / 'b').mkdir()
+    w2 = trd.World(tmp_path / 'b')
+    w2.api._save(not_restored=True, restore_verb='end', **{an.RESTORE_ON: KEY_A})
+    w2.nodes = list(NODES_B)
+    w2.fp.script['status'] = {'final': STOCK}
+    w2.api.check()
+    assert w2.api._saved['not_restored'] is True            # a stock Check of B: A's fact stays
+    w2.nodes = list(NODES_A)
+    w2.api.check()
+    assert w2.api._saved['not_restored'] is False and w2.api._saved[an.RESTORE_ON] is None
+
+
+def test_a_restored_verb_on_other_goggles_leaves_the_fact(tmp_path):
+    w = trd.World(tmp_path, nodes=NODES_B, script={'status': {'final': _status('leftovers', label=OURS)},
+                                                  'end': {'final': tr.final('end', 'not_installed', stock_now=True,
+                                                                            needs_power_cycle=False), 'polls': 40}})
+    w.api._save(not_restored=True, restore_verb='remove', **{an.RESTORE_ON: KEY_A})
+    w.api.check()
+    assert w.api.clean_up()['ok']                           # B's own Clean up (end), restored
+    w.fp.script['status'] = {'final': STOCK}                # the End's own read-back
+    w.wait_state('restored')
+    assert w.api._saved['not_restored'] is True and w.api._saved[an.RESTORE_ON] == KEY_A
+
+
+# -- B1: a fact of unknown goggles (saved by 1.7.1) -------------------------------------------------------------------------
+def test_a_keyless_fact_checks_first_even_with_a_read_in_memory(tmp_path):
+    w = trd.World(tmp_path, script={'status': {'final': TEMPORARY}})
+    w.api.check()
+    w.api._save(not_restored=True, restore_verb='end')       # as 1.7.1 left it: no key
+    n = len(w.fp.verbs)
+    assert w.api.retry_restore()['ok']
+    _settle(w)
+    assert w.fp.verbs[n] == 'status' and 'end' in w.fp.verbs[n:], w.fp.verbs[n:]    # Check, then the restore
+
+
+def test_a_keyless_fact_never_removes_or_switches_off_a_keep_install_and_ends(tmp_path):
+    for verb, state in (('remove', KEEP_ONLY), ('remove', _status('on_at_power_on')),
+                        ('boot-off', _status('on_at_power_on'))):
+        base = tmp_path / ('%s-%s' % (verb, state['state']))
+        base.mkdir()
+        w0 = trd.World(base)
+        w0.api._save(not_restored=True, restore_verb=verb)
+        w = trd.World(base, script={'status': {'final': state}})
+        w.api.open()
+        assert w.api.retry_restore()['ok']
+        _settle(w)
+        assert w.fp.verbs == ['status'], (verb, w.fp.verbs)
+        assert w.api._saved['not_restored'] is False             # the row for what is on the goggles, no loop
+        assert w.api.status()['row']['row'] != 'not_restored'

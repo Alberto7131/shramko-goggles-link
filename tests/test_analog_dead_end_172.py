@@ -83,7 +83,7 @@ def test_try_the_restore_again_answers_the_checks_own_refusal(tmp_path):
 
 def test_a_stock_check_clears_not_restored_and_a_check_with_analog_in_memory_does_not(tmp_path):
     w = trd.World(tmp_path, script={'status': {'final': STILL_UP}})
-    w.api._save(not_restored=True, restore_verb='end')
+    w.api._save(not_restored=True, restore_verb='end', **{an.RESTORE_ON: an.bus_key('Goggles3-753XN9N702FSPF')})
     w.api.check()
     assert w.api._saved['not_restored'] is True         # Temporary still up: the restore is still needed
     w.fp.script['status'] = {'final': tr.final('status', 'not_installed', stock_now=True, needs_power_cycle=True)}

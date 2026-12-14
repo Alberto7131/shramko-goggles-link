@@ -518,7 +518,10 @@ INSTALLED = frozenset(ar.INSTALLED_STATES)
 # text or analog.code.usb / analog.code.other, as shell.html anaCodeText picks them); tests/test_analog_dead_end_172.py
 # pins both lists against gui/ui/i18n/en.json
 CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', 'removed', 'firmware_changed', 'not_read',
-                        'not_restored', 'goggles3_asks'))
+                        'not_restored', 'goggles3_asks', 'not_restored_other'))
+# 172-c review B1: panel-state.json key of the goggles a restore did not finish on (goggles_key(), the per-goggles facts'
+# key); None or missing (a 1.7.1 fact, goggles without a unit serial in their bus name) = unknown goggles
+RESTORE_ON = 'restore_on'
 NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_screen', 'run_live', 'write_verb',
                             'usb_guard', 'nothing_to_cancel', 'usage', 'refused', 'arguments', 'serial', 'no_browser',
                             'no_panel', 'not_ours'))
@@ -564,6 +567,14 @@ def restore_needed(verb, read):
     if verb == 'boot-off':
         return st == 'on_at_power_on'
     return False
+
+
+def restore_needed_unknown(verb, read):
+    """172-c B1: the restore rule for a not_restored fact of unknown goggles (saved by 1.7.1, or goggles without a unit
+    serial): the fresh read itself must need it, and a Keep install (an installed state, its boot setting) never counts:
+    it may be the person's own setup on other goggles; its row offers the person's own Remove and boot switch."""
+    r = read if isinstance(read, dict) else {}
+    return restore_needed(verb, r) and r.get('state') in ('temporary_until_power_off', 'leftovers')
 
 
 def try_left_up(read):
@@ -622,6 +633,9 @@ def _choose_row(f):
         return row('other_dji')
     r = f.get('read') or {}
     older = bool(r) and r.get('known') and not r.get('main_fw')
+    if f.get('not_restored_other') and not r and f.get('runner') != 'try':
+        # 172-c B1: the restore that did not finish was on other goggles; these get nothing for it, a Check reads them
+        return row('not_restored_other', 'check')
     if f.get('not_restored') and f.get('runner') != 'try':
         # a way out that did not restore: its own row (Try again, report) even when the Temporary still runs
         return row('not_restored', 'retry_restore', ['report'])
@@ -905,13 +919,15 @@ class AnalogApi:
         cur = self._runner.current
         f = dict(self._usb)
         f.update(self._gates)
+        nr = bool(self._saved.get('not_restored'))
+        other = nr and self._restore_elsewhere()
         f.update({'journal_live': not self._runner.busy() and self._runner.journal.live() is not None,
                   'runner': None if cur is None else ('write' if cur.write else ('try' if cur.verb == 'try'
                                                                                   else None)),
                   'channel_present': bool(v is not None and v.channel),
                   'channel_problem': v.problem if v is not None else None,
                   'install_allowed': bool(v is not None and v.install_allowed),
-                  'not_restored': bool(self._saved.get('not_restored')),
+                  'not_restored': nr and not other, 'not_restored_other': other,
                   'unfinished': self._saved.get('unfinished'),
                   'removed': self._saved.get('last') == 'remove',
                   'held': keep_gate(self._saved, self._bus) is not None,
@@ -1305,23 +1321,49 @@ class AnalogApi:
         it may be older than a power cycle), the Check runs first on the chosen row; a Check that cannot read answers
         itself; a stock read that cleared the fact (_note_stock) is the end of it. Item 5 (device safety): the saved
         verb runs only when the read shows that restore is still needed (restore_needed); otherwise the fact ends
-        (Keep and power-cycle facts stay) and the row for what is on the goggles shows."""
-        if not (self._read or {}).get('ok') or self._read_seq <= self._nr_seq:
+        (Keep and power-cycle facts stay) and the row for what is on the goggles shows.
+        172-c B1: the fact carries the key of the goggles the restore did not finish on (RESTORE_ON). Other goggles on USB
+        or in the read: no verb, no fact cleared, `restore_other` (its text: those are other goggles, press Check). A fact
+        of unknown goggles (1.7.1, no unit serial): always the Check first, and the verb only when that fresh read itself
+        needs it without counting a Keep install (restore_needed_unknown); else the fact ends."""
+        with self._lock:
+            if self._state in BUSY_STATES or self._runner.busy():
+                return self._fail('busy')
+        on = self._restore_on()
+        self._look_usb()                # no adb: other goggles on USB get nothing, not even the Check
+        if self._saved.get('not_restored') and self._restore_elsewhere():
+            return self._fail('restore_other')
+        r = self._read or {}
+        if on is None or not r.get('ok') or self._read_seq <= self._nr_seq or r.get('bus_key') != bus_key(self._bus):
             answer = self._check_first()
             if answer is not None:
                 return answer
             if not self._saved.get('not_restored'):
                 return ok(**self.snapshot())
+        if on is not None and (self._read or {}).get('bus_key') != on:
+            return self._fail('restore_other')
         verb = self._saved.get('restore_verb') or 'end'
         verb = verb if verb in ar.RESTORE_VERBS else 'end'
-        if not restore_needed(verb, self._read):
+        rule = restore_needed if on is not None else restore_needed_unknown
+        if not rule(verb, self._read):
             with self._lock:
                 if self._state in BUSY_STATES or self._runner.busy():
                     return self._fail('busy')
-                self._save(not_restored=False, restore_verb=None)
+                self._save(not_restored=False, restore_verb=None, **{RESTORE_ON: None})
                 self._set('idle')
             return ok(**self.snapshot())
         return self._act(verb)
+
+    def _restore_on(self):
+        """The key of the goggles the not_restored fact belongs to, None when unknown (172-c B1)."""
+        on = self._saved.get(RESTORE_ON)
+        return on if isinstance(on, str) and on else None
+
+    def _restore_elsewhere(self):
+        """172-c B1: the not_restored fact belongs to known goggles and the Goggles 3 on USB now are others (another
+        unit serial, or none in the bus name: never taken for the same goggles)."""
+        on = self._restore_on()
+        return on is not None and self._usb.get('usb') == 'goggles3' and bus_key(self._bus) != on
 
     def _offer_for(self, verb, version):
         r = self._read or {}
@@ -1500,13 +1542,14 @@ class AnalogApi:
         D14 (14.12 (3)): such a Check also clears the unknown key's power-cycle fact (CYCLE_UNKNOWN): after the power
         cycle the goggles come back with a bus name, and D13's coexist gate reads the goggles' own state at Start.
         172-keep-screen 1b: the same read also ends the not_restored fact (the goggles read back stock, nothing of the
-        analog left or in memory: there is nothing to restore)."""
+        analog left or in memory: there is nothing to restore). 172-c B1: only the fact of these goggles (RESTORE_ON is
+        this key); a fact of other or unknown goggles stays."""
         key = r.get('bus_key')
         if not (isinstance(key, str) and key) or r.get('state') != 'not_installed' or r.get('stock_now') is not True \
                 or r.get('nothing_in_memory') is not True:
             return
-        if self._saved.get('not_restored') or self._saved.get('restore_verb'):
-            self._save(not_restored=False, restore_verb=None)
+        if (self._saved.get('not_restored') or self._saved.get('restore_verb')) and self._restore_on() == key:
+            self._save(not_restored=False, restore_verb=None, **{RESTORE_ON: None})
         self._keep(key, False)
         self._power_cycle(key, False)
         if self._saved.get(CYCLE_UNKNOWN) is True:      # D14 (14.12 (3)): D8's main sentence, now that D13 is the guard
@@ -1698,7 +1741,9 @@ class AnalogApi:
                     fin = last.final if isinstance(last.final, dict) else {}
                     stock_now = fin.get('stock_now') is True
                     in_memory = fin.get('needs_power_cycle') is not False      # said false, or it may still run
-                    self._save(not_restored=False, restore_verb=None, last=last.verb,
+                    if self._restore_on() in (None, ran_on):    # 172-c B1: never the fact of other goggles
+                        self._save(not_restored=False, restore_verb=None, **{RESTORE_ON: None})
+                    self._save(last=last.verb,
                                unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
                     if stock_now:
                         # D8: the PC-wide keep and a try_up of the unknown key end on a stock read-back under any key;
@@ -1724,7 +1769,8 @@ class AnalogApi:
                     else:
                         self._set('removed' if last.verb == 'remove' else 'restored')
                 else:
-                    self._save(not_restored=True, restore_verb=last.verb)
+                    # 172-c B1: with the key of the goggles it ran on (None: unknown goggles, never acted on by key)
+                    self._save(not_restored=True, restore_verb=last.verb, **{RESTORE_ON: ran_on})
                     self._nr_seq = next(self._seq)      # a read from before this is older than the fact (item 5)
                     self._set('not_restored')
             elif last.verb == 'try':

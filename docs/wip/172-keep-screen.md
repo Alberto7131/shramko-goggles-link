@@ -186,6 +186,24 @@ For the lead (decisions, not done here):
   per-goggles Keep / power-cycle facts of the goggles that failed still hold the PC screen.
 - Console: `--cli --pause-analog` still meets the panel's 'keep' gate before deploy (2d: unchanged).
 
+### 172-c review round (worker 172-c, branch fix/172-c from b94b2b8; reports U:/Temp/goggles-video/g8-172/review)
+- [x] 1 BLOCKER B1 (review.md): the not_restored fact now carries `restore_on` (RESTORE_ON = goggles_key of the bus
+      name the verb ran on, `_run_key`). `retry_restore`: USB list first (no adb): other goggles (another key, or a bus
+      name without a unit serial) -> `restore_other` (nothing sent, not even a status; nothing cleared; text says the
+      restore belongs to other goggles + Check); a read of other goggles after the Check first -> the same. Row
+      `not_restored_other` (primary Check, in CHECK_ROWS) while no read of these goggles; after their Check their own
+      row (no loop). A fact without a key (1.7.1, or no unit serial) = unknown goggles: always the Check first; the verb
+      only when that fresh read needs it AND it is not a Keep install (`restore_needed_unknown`: Temporary or leftovers
+      only; a remove/boot-off on Keep is never sent, the installed row offers the person's own Remove), else the fact
+      ends. `_note_stock` clears not_restored only when restore_on == the read's key; a restored verb in `_finished`
+      clears it only when restore_on is unknown or == ran_on. i18n analog.row.not_restored_other,
+      analog.code.restore_other (en + 7 drafts). Existing keyless tests fixed (restore_needed_172 line 60, dead_end
+      stock-check test: fact saved with the World's key). Tests tests/test_analog_review_172c.py (9 for B1).
+      NEG b94b2b8: 8 failed / 1 passed = NEG OK; on 46b6592: 7 failed / 2 passed (1.7.1 never sent `remove` to B:
+      the keyless probe fails there only at the row check, the not_restored row stays).
+      Known, not done: `unfinished` (Remove row) is PC-wide without a key too; the user's own Remove on the
+      `unfinished` row of other goggles is the person's press, but its text may be about other goggles.
+
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
   live (stream.py, shramko_goggles_link.analog_gate, shell.html assistantOpen) and to four lead items arriving
