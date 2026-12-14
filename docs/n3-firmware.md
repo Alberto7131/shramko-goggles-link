@@ -1,17 +1,14 @@
 # DJI Goggles N3: which firmware, how to update or roll back
 
-**The N3 is not officially supported in Shramko Goggles Link yet.** The N3 work is experimental: the
-community is testing it, and there are no dates. On some firmware a tester has got the live PC picture into
-the goggles (see the table below); on other firmware DJI has closed the way in and the picture cannot get
-through. The program offers the experimental N3 picture only as an **experimental** step you turn on
-yourself, after a consent screen that explains the risks. It can put your goggles back to the DJI screen
-when you stop, but any experimental step can leave them needing a power-cycle.
+**The N3 is not supported in the released version of Shramko Goggles Link yet.** The N3 work is experimental:
+the community is testing it. There are no dates. The window has an experimental N3 picture card on the Goggles
+screen: it starts only after you accept its warning, community testers got a picture on some N3 firmware, and we
+have not checked it on an N3 ourselves.
 
 This page is about the **DJI Goggles N3** (the model reports itself as `zv300`). It is not about the regular
 DJI Goggles 3, which is a different model.
 
-You do not need to change your firmware for this program. This page only tells you which firmware testers
-have tried; it never asks you to change your firmware.
+You do not need to change your firmware for this program. Nothing on this page asks you to run anything.
 
 ## Firmware numbers: N3 or Goggles 3?
 
@@ -26,26 +23,15 @@ DJI uses the same style of number (`01.00.xxxx`) for both models, and they are e
 ## What the community has tested on the N3
 
 These are notes from community testers who ran experimental test builds on their own N3. They are notes, not
-support, and any DJI update can change them. The program carries the **same table as data**
-(`orchestrator/n3_firmware.py`), so what the window says and what this page says never drift apart.
+support, and any DJI update can change them.
 
-- **picture** — a tester got the live PC picture into the goggles on this firmware with an N3 test build.
-- **wall** — the goggles answer, but the step the picture needs is refused or does not start on this firmware:
-  DJI closed the way in, and nothing the program sends gets through. Nothing is sent to goggles on these.
-- **partial** — the goggles answered, but the test did not finish for a reason on the tester's side.
-- **unknown** — no finished test report for this firmware yet.
-
-| N3 firmware | Result | What testers saw | Source |
-|---|---|---|---|
-| `01.00.0400` | picture | One community report: ADB activation and the PC picture work with the N3 test build (around 47-49 fps on the 50 fps path). | [#293](https://github.com/AndriiShramko/shramko-goggles-link/issues/293) |
-| `01.00.0900` | picture | The firmware the experimental N3 work is built and tested on; testers got furthest on it. | [#7](https://github.com/AndriiShramko/shramko-goggles-link/issues/7) |
-| `01.00.0600` | partial | The goggles answered, but the test did not finish because a driver was missing on the tester's PC. | [#112](https://github.com/AndriiShramko/shramko-goggles-link/issues/112) |
-| `01.00.1100` | wall | The goggles usually refuse the first step with a "busy" answer, so the test does not get further. | [#112](https://github.com/AndriiShramko/shramko-goggles-link/issues/112) |
-| `01.00.1300` | wall | DUML works, but ADB activation is refused (`ack=c0 body=d6`): the picture path cannot get through. | [#309](https://github.com/AndriiShramko/shramko-goggles-link/issues/309) |
-| `01.00.0500` and older | wall | The command channel the activation needs does not start on these early builds. | [#7](https://github.com/AndriiShramko/shramko-goggles-link/issues/7) |
-| any other number, for example `01.00.1000` | unknown | Not tested yet. | — |
-
-DJI writes the N3 build number both as `01.00.0400` and `01.00.04.00`; they are the same firmware.
+| N3 firmware | What testers saw |
+|---|---|
+| `01.00.0900` | Tested by the community. This is the firmware the experimental N3 work is built and tested on, and testers got furthest on it. |
+| `01.00.0600` | Partly tested. The goggles answered, but the test did not finish because a driver was missing on the tester's PC. |
+| `01.00.1100`, `01.00.1300` | The goggles usually refuse the first step with a "busy" answer, so the test does not get further. Not reliable. |
+| `01.00.0500` and older | Does not start. These early builds do not answer the first step the test needs. |
+| any other number, for example `01.00.1000` | Not tested yet. |
 
 ## How to see your N3 firmware version
 

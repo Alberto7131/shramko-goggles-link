@@ -24,6 +24,7 @@ Full list: [release notes](releases/1.7.2.md). Live check: pending.
 - **Stop analog** ends a Try another window left running (fresh Check first).
 - **Analog FPV 0.5.4 over an older install (0.5.0 to 0.5.3):** Stop and Remove work; Install and Try ask to remove the older version first.
 - **Goggles 3 powered by the cable (`e3t`):** the model is asked on Check; only Goggles 3 goes on, an Integra is refused with a clear text.
+- **DJI Goggles N3 (experimental, not checked by us on an N3):** Home names the N3 and opens the Goggles screen with an experimental N3 picture card that starts only after its warning.
 - **From people:** Turkish wording of the 1.7.1 texts ([kutsaltotem](https://github.com/kutsaltotem), #361); `--display` refused with a hint to `--monitor` ([Canaill51](https://github.com/Canaill51), #353, closes #22); README in Portuguese (Brazil) ([rafaeldegraf](https://github.com/rafaeldegraf), #355).
 
 **Not verified for 1.7.2:** a Goggles 3 powered by the cable in service mode; analog picture in the goggles together with the radio guard; Integra, N3 and Goggles 2 with analog; a Mac; AMD graphics cards.
