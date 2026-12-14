@@ -274,3 +274,4 @@ For the lead (decisions, not done here):
   between the lead's keyless rule and the reviewer's probe (resolved: a keyless fact never removes a Keep install).
   Cheaper: the brief naming which existing tests pin a behaviour it changes, and the probe tests checked against the
   brief's own rules before the worker starts.
+- docs worker: the 1.7.1 diffs were 54 KB (read by slice); a community test failed until tools/community/build_feed.py regenerated gui/ui/community/snapshot.json after CONTRIBUTORS.md edits; run it right after editing.
