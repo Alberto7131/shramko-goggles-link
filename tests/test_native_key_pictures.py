@@ -133,20 +133,60 @@ def test_key_requests_without_a_running_helper_do_nothing():
     assert 'key_requests' not in stats
 
 
+def _send_until(ask, now, end, step=0.04):
+    """A picture goes out every `step` s up to `end`; the times at which that asked for a key picture."""
+    asked_at = []
+    while now[0] < end - 1e-9:
+        now[0] = round(now[0] + step, 3)
+        if ask.after_send():
+            asked_at.append(now[0])
+    return asked_at
+
+
 def test_silence_from_the_goggles_asks_for_a_key_picture():
     now = [10.0]
     ask, asked, stats = _requests(lambda: now[0])
     assert ask.after_send() is False                         # no shown picture yet: nothing to judge
     stats['frame_t'] = 10.0
-    now[0] = 10.0 + native.KEY_SILENCE_S - 0.01
-    assert ask.after_send() is False                         # under 0.3 s is not silence yet
-    now[0] = 10.0 + native.KEY_SILENCE_S + 0.01
-    assert ask.after_send() is True
-    now[0] += 0.5
-    assert ask.after_send() is False                         # one request a second
-    stats['frame_t'] = now[0]
-    now[0] += 1.0
-    assert ask.after_send() is True and len(asked) == 2
+    assert _send_until(ask, now, 10.28) == []                # under 0.3 s is not silence yet
+    assert _send_until(ask, now, 10.32) == [10.32]
+    assert _send_until(ask, now, 11.24) == []                # one request a second
+    assert len(_send_until(ask, now, 11.40)) == 1 and len(asked) == 2
+    stats['frame_t'] = now[0]                                # the goggles show pictures again
+    assert _send_until(ask, now, now[0] + 0.28) == []
+
+
+def test_silence_counts_only_while_pictures_go_out():
+    """After a break in the sending the goggles' last shown picture is old because nothing was sent. The first
+    picture after the break asked for a key picture: a second one right behind the key picture that ended a pause."""
+    now = [10.0]
+    ask, asked, stats = _requests(lambda: now[0])
+    stats['frame_t'] = 10.0
+    assert _send_until(ask, now, 10.2) == []
+    now[0] = 11.0                                            # nothing went out for 0.8 s: a pause, or a new helper
+    assert ask.after_send() is False and not asked           # its first picture: the goggles could not show one yet
+    assert _send_until(ask, now, 11.28) == []
+    # pictures have gone out for more than 0.3 s since and the goggles still show none: now they are asked for
+    assert _send_until(ask, now, 11.32) == [11.32] and asked == [11.32]
+
+
+def test_after_a_break_the_count_goes_on_from_the_picture_the_goggles_show():
+    now = [10.0]
+    ask, asked, stats = _requests(lambda: now[0])
+    stats['frame_t'] = 10.0
+    now[0] = 12.0
+    assert ask.after_send() is False
+    stats['frame_t'] = 12.03                                 # the key picture that ended the break is shown
+    assert _send_until(ask, now, 12.32) == []                # 0.29 s after it
+    assert _send_until(ask, now, 12.36) == [12.36]           # and none since
+
+
+def test_a_short_gap_between_pictures_is_not_a_break():
+    """The helper repeats a still screen every 100 ms: silence is judged across such gaps as before."""
+    now = [10.0]
+    ask, asked, stats = _requests(lambda: now[0])
+    stats['frame_t'] = 10.02
+    assert _send_until(ask, now, 10.5, step=0.1) == [10.4]
 
 
 # ---------------------------------------------------------------- what the receiver says

@@ -152,6 +152,8 @@ class KeyRequests:
         self.control, self.stats, self.clock = control, stats, clock
         self.last = None
         self.lock = threading.Lock()
+        self.sent_t = None              # when the last picture went out (after_send; the sender thread only)
+        self.run_t = None               # when pictures began to go out again after a break (see after_send)
 
     def __call__(self):
         control = self.control()
@@ -167,10 +169,20 @@ class KeyRequests:
         return True
 
     def after_send(self):
-        """A picture went out: ask for a key picture when the goggles have shown none for KEY_SILENCE_S (the reader
-        notes each EP_FRAME as stats['frame_t'], on this clock). Before their first one: nothing to judge."""
+        """A picture went out: ask for a key picture when the goggles have shown none for KEY_SILENCE_S while
+        pictures went out all that time (the reader notes each EP_FRAME as stats['frame_t'], on this clock). Before
+        their first one: nothing to judge.
+
+        After a break in the sending longer than KEY_SILENCE_S (a pause, a new helper, a wait for a key picture) the
+        time counts from the first picture that goes out again. The goggles had nothing to show in the break, so
+        their last shown picture was old for that reason alone, and the request it caused put a second key picture
+        right behind the one that ended the break."""
+        now = self.clock()
+        if self.sent_t is None or now - self.sent_t > KEY_SILENCE_S:
+            self.run_t = now
+        self.sent_t = now
         shown = self.stats.get('frame_t')
-        if shown is not None and self.clock() - shown > KEY_SILENCE_S:
+        if shown is not None and now - max(shown, self.run_t) > KEY_SILENCE_S:
             return self()
         return False
 

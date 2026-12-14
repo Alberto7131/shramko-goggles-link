@@ -275,15 +275,16 @@ def test_frame_join_latch():
 # ------------------------------------------------------------------ one session against fake goggles
 class Goggles:
     """Fake patched bridge: EP_INFO with features, consumes one AU every `consume_s`, EP_CREDIT after each,
-    EP_NEEDKEY once at `needkey_at` s, EP_POSE every 10 ms; records everything the PC sends."""
+    EP_NEEDKEY once at `needkey_at` s, EP_POSE every 10 ms; records everything the PC sends. `shows`: an EP_FRAME
+    for every picture it gets, as a receiver that shows them all (without it none comes, as before)."""
 
-    def __init__(self, life_s, window=3, consume_s=0.03, needkey_at=None, features=0x000F):
+    def __init__(self, life_s, window=3, consume_s=0.03, needkey_at=None, features=0x000F, shows=False):
         self.srv = socket.socket()
         self.srv.bind(('127.0.0.1', 0))
         self.srv.listen(1)
         self.port = self.srv.getsockname()[1]
         self.life_s, self.window, self.consume_s = life_s, window, consume_s
-        self.needkey_at, self.features = needkey_at, features
+        self.needkey_at, self.features, self.shows = needkey_at, features, shows
         self.msgs = []                   # (t, type, flags, payload)
         self.max_in_flight = []          # (t, received - consumed) at each video
         self.needkey_t = None
@@ -327,6 +328,9 @@ class Goggles:
                 elif mtype == ep.EP_VIDEO:
                     self.received += 1
                     self.max_in_flight.append((now, self.received - self.consumed))
+                    if self.shows:
+                        shown = struct.pack('<QQQIIII', 0, int(now * 1e6), int(now * 1e6) + 5000, 3000, 0, 0, 0)
+                        self._send(conn, ep.header(ep.EP_FRAME, len(shown)) + shown)
             if self.pacing and now - last_consume >= self.consume_s and self.consumed < self.received:
                 self.consumed += 1
                 last_consume = now
@@ -370,7 +374,8 @@ def run_session(monkeypatch, tmp_path, life_s=3.0, **kw):
             cmd += ['--keyint', str(kw['helper_keyint'])]
         return cmd
     monkeypatch.setattr(ep_pc, 'encoder_command', command)
-    g = Goggles(life_s, **{k: v for k, v in kw.items() if k in ('window', 'consume_s', 'needkey_at', 'features')})
+    g = Goggles(life_s, **{k: v for k, v in kw.items()
+                           if k in ('window', 'consume_s', 'needkey_at', 'features', 'shows')})
     lines = []
     args = SimpleNamespace(source='desktop', mbit=40, display=0, keyframe_seconds=1, frames=0,
                            host='127.0.0.1', port=g.port, headtrack=False, opentrack_port=0,
@@ -448,6 +453,21 @@ def test_session_asks_the_helper_for_an_idr_when_a_pause_ends(monkeypatch, tmp_p
     assert after and after[0] - pauser.resumed_t < 0.1, (keys, pauser.resumed_t)
     videos = [t for t, mtype, _, _ in g.msgs if mtype == ep.EP_VIDEO]
     assert not [t for t in videos if pauser.t0 + 0.85 < t < pauser.resumed_t]     # nothing while paused
+
+
+def test_session_asks_for_one_key_picture_when_a_pause_ends_and_the_goggles_show_every_picture(monkeypatch, tmp_path):
+    """The goggles confirm each shown picture (EP_FRAME). When a pause ends, their last one is as old as the pause,
+    because nothing was sent: that is not a receiver that shows nothing (KeyRequests.after_send), and the first
+    picture after the pause must not ask for a second key picture behind the one the session asked for."""
+    monkeypatch.setattr(ep_pc, 'FRESH_PERIODS', 1000)       # judge the requests, not the drop rule (as in #343)
+    # a silence of 1.5 s and a pause of 2 s: only a machine that stands still for 1.5 s could ask for a reason
+    monkeypatch.setattr(native, 'KEY_SILENCE_S', 1.5)
+    pauser = Pauser(0.8, 2.8)
+    r, g, helper, seen, lines = run_session(monkeypatch, tmp_path, life_s=4.4, idle=pauser, shows=True)
+    assert pauser.resumed_t is not None and g.of(ep.EP_VIDEO)
+    assert [ln.split()[1:] for ln in helper].count(['idr']) == 1, helper     # the session's own, at the pause's end
+    keys = [t for t, mtype, flags, _ in g.msgs if mtype == ep.EP_VIDEO and flags & ep.EP_FLAG_KEY]
+    assert len([t for t in keys if t >= pauser.resumed_t]) == 1, (keys, pauser.resumed_t)
 
 
 def test_session_with_credit_pacing_resumes_right_after_a_pause(monkeypatch, tmp_path):

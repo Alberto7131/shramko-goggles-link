@@ -86,7 +86,7 @@ A native session has no key picture every second: on a still screen each one was
 - its own late drop and the end of a pause, and EP_NEEDKEY, as before;
 - a rise of the receiver's `dropped` counter in EP_FRAME;
 - the stock receiver's log line `waiting for next keyframe`;
-- no shown picture (EP_FRAME) for 0.3 s while pictures go out.
+- no shown picture (EP_FRAME) for 0.3 s while pictures go out. After a break in the sending (a pause, a new helper, a wait for a key picture) the 0.3 s count from the first picture that goes out again: the goggles had nothing to show in the break, and asking then put a second key picture right behind the one that ended it.
 
 At most one request a second (`native_sender.KeyRequests`): at the start the receiver says `waiting for next keyframe` several times in a row, and four large key pictures one after another made the pictures behind them late. `--keyframe-seconds` and `--keyframe-interval` do not apply to the native path (the log says so for `--keyframe-interval`).
 
