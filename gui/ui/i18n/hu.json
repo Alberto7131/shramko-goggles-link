@@ -269,6 +269,10 @@
  "shell.assistant_body": "Lefoglalja magának a szemüveget. Ha éppen firmware-t frissít, ne zárja be: várja meg a frissítés végét. A megszakított frissítés használhatatlanná teheti a szemüveget.",
  "shell.assistant_close": "DJI Assistant 2 bezárása",
  "shell.assistant_keep": "Ne zárja be",
+ "shell.pause_analog_title": "Szünetelteted az Analog FPV-t?",
+ "shell.pause_analog_yes": "Folytatás",
+ "shell.pause_analog_no": "Mégse",
+ "shell.pause_analog_left": "Az Analog FPV tovább fut, ezért a PC-képernyő nem indult el.",
  "shell.assistant_end_title": "A háttérprogramja még fut",
  "shell.assistant_end_body": "A DJI Assistant 2 ablaka eltűnt, de egyik programja még fut, és foglalja a szemüveget. Csak akkor állítsa le, ha nem futott firmware-frissítés.",
  "shell.assistant_end": "Leállítás",
@@ -771,5 +775,6 @@
  "py.stream.analog_busy": "Az Analog FPV panel használja a szemüveget. Ha végzett, nyomd meg újra az Indítás gombot.",
  "py.stream.analog_after_try": "Lehet, hogy az Analog FPV még fut a szemüvegen. Kapcsold ki és be a szemüveget (vagy nyomd meg a Befejezés gombot az Analog FPV panelen), aztán nyomd meg a Szemüvegem ellenőrzése gombot, és indítsd újra.",
  "py.stream.analog_keep": "Az Analog FPV (Megtartás) telepítve van egy szemüvegen, amelyet ezzel a PC-vel használsz. A PC-képernyő még nem működik vele: csatlakoztasd azt a szemüveget, nyisd meg az Analog FPV panelt, nyomd meg az Eltávolítás gombot, aztán kapcsold ki és be a szemüveget.",
- "py.stream.analog_power_cycle": "Lehet, hogy az Analog FPV a kikapcsolásig még fut a szemüvegen. Kapcsold ki és be a szemüveget, aztán nyomd meg a Szemüvegem ellenőrzése gombot, és indítsd újra."
+ "py.stream.analog_power_cycle": "Lehet, hogy az Analog FPV a kikapcsolásig még fut a szemüvegen. Kapcsold ki és be a szemüveget, aztán nyomd meg a Szemüvegem ellenőrzése gombot, és indítsd újra.",
+ "py.stream.analog_pause": "Ezen a szemüvegen Analog FPV (Állandó) van. A PC-képernyő szünetelteti: az ANALOG eltűnik a szemüveg menüjéből, amíg ki nem kapcsolod és be nem kapcsolod a szemüveget. Folytatod?"
 }

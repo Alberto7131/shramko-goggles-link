@@ -269,6 +269,10 @@
  "shell.assistant_body": "Trzyma gogle tylko dla siebie. Jeśli właśnie aktualizuje oprogramowanie, nie zamykaj go: poczekaj na koniec aktualizacji. Przerwana aktualizacja może unieruchomić gogle.",
  "shell.assistant_close": "Zamknij DJI Assistant 2",
  "shell.assistant_keep": "Nie zamykaj",
+ "shell.pause_analog_title": "Wstrzymać Analog FPV?",
+ "shell.pause_analog_yes": "Kontynuuj",
+ "shell.pause_analog_no": "Anuluj",
+ "shell.pause_analog_left": "Analog FPV dalej działa, więc ekran PC się nie uruchomił.",
  "shell.assistant_end_title": "Program w tle nadal działa",
  "shell.assistant_end_body": "Okna DJI Assistant 2 już nie ma, ale jeden z jego programów nadal działa i trzyma gogle. Zakończ go tylko wtedy, gdy nie trwała aktualizacja.",
  "shell.assistant_end": "Zakończ",
@@ -771,5 +775,6 @@
  "py.stream.analog_busy": "Panel Analog FPV używa gogli. Naciśnij Start ponownie, gdy skończy.",
  "py.stream.analog_after_try": "Analog FPV może nadal działać w goglach. Wyłącz i włącz gogle (albo naciśnij Zakończ w panelu Analog FPV), potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
  "py.stream.analog_keep": "Analog FPV (na stałe) jest zainstalowany na goglach używanych z tym PC. Ekran PC jeszcze z nim nie działa: podłącz te gogle, otwórz panel Analog FPV, naciśnij Usuń, potem wyłącz i włącz gogle.",
- "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, potem naciśnij Sprawdź moje gogle i uruchom ponownie."
+ "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
+ "py.stream.analog_pause": "Te gogle mają Analog FPV (na stałe). Ekran PC go wstrzymuje: ANALOG znika z menu gogli, dopóki ich nie wyłączysz i nie włączysz. Kontynuować?"
 }

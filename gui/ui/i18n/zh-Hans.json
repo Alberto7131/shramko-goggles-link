@@ -269,6 +269,10 @@
  "shell.assistant_body": "它会独占眼镜。如果它正在更新固件，请不要关闭：等更新完成。中断更新可能导致眼镜无法使用。",
  "shell.assistant_close": "关闭 DJI Assistant 2",
  "shell.assistant_keep": "不关闭",
+ "shell.pause_analog_title": "暂停 Analog FPV？",
+ "shell.pause_analog_yes": "继续",
+ "shell.pause_analog_no": "取消",
+ "shell.pause_analog_left": "Analog FPV 保持运行，因此电脑画面没有启动。",
  "shell.assistant_end_title": "它的后台程序仍在运行",
  "shell.assistant_end_body": "DJI Assistant 2 的窗口已经关闭，但它的某个程序仍在运行并占用眼镜。只有在没有进行固件更新时才结束它。",
  "shell.assistant_end": "结束",
@@ -771,5 +775,6 @@
  "py.stream.analog_busy": "Analog FPV 面板正在使用眼镜。等它完成后再点击“开始”。",
  "py.stream.analog_after_try": "Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机（或在 Analog FPV 面板中点击“结束”），然后点击“检查我的眼镜”，再重新开始。",
  "py.stream.analog_keep": "在这台电脑上用过的眼镜上已安装 Analog FPV（保留）。电脑画面暂时无法与它一起使用：请连接那副眼镜，打开 Analog FPV 面板，点击“移除”，然后将眼镜关机再开机。",
- "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，然后点击“检查我的眼镜”，再重新开始。"
+ "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，然后点击“检查我的眼镜”，再重新开始。",
+ "py.stream.analog_pause": "这副眼镜装有 Analog FPV（永久）。电脑画面会暂停它：在你将眼镜关机再开机之前，ANALOG 会从眼镜菜单中消失。继续吗？"
 }

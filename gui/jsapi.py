@@ -138,6 +138,14 @@ class HomeApi:
         ok(closed=True) | fail('assistant_background' | 'assistant_not_ended' | 'assistant_window' | 'busy', text)."""
         raise NotImplementedError
 
+    def pause_analog(self, consent):
+        """172-keep-screen: the person's answer in the window's P1 question (asked when a start answers 'analog_pause':
+        Analog FPV (Keep) on the goggles; the text is orchestrator/tg_coexist.py TEXTS['P1']). True (Continue): the
+        next start of a PC screen session carries the yes, for that one start (gui/stream.py Session.allow_pause; the
+        launcher's coexist path pauses Analog FPV until the next power-off). Anything else (Cancel): no yes is kept.
+        ok(armed=bool)."""
+        raise NotImplementedError
+
     def environment(self):
         """ok(text=str) — shramko_goggles_link.environment_report() (Diagnostics)."""
         raise NotImplementedError

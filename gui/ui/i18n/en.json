@@ -578,6 +578,10 @@
  "shell.assistant_body": "It keeps the goggles to itself. If it is updating firmware right now, do not close it: wait until the update has finished. Cutting an update off can leave the goggles unusable.",
  "shell.assistant_close": "Close DJI Assistant 2",
  "shell.assistant_keep": "Do not close it",
+ "shell.pause_analog_title": "Pause Analog FPV?",
+ "shell.pause_analog_yes": "Continue",
+ "shell.pause_analog_no": "Cancel",
+ "shell.pause_analog_left": "Analog FPV was left running, so the PC screen did not start.",
  "shell.assistant_end_title": "Its background program is still running",
  "shell.assistant_end_body": "The DJI Assistant 2 window is gone, but a program of it is still running and holds the goggles. End it only if no firmware update was running.",
  "shell.assistant_end": "End it",
@@ -771,5 +775,6 @@
  "py.stream.analog_busy": "The Analog FPV panel is using the goggles. Start again when it is done.",
  "py.stream.analog_after_try": "Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in Analog FPV), then press Check my goggles and start again.",
  "py.stream.analog_keep": "Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.",
- "py.stream.analog_power_cycle": "Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and on, then press Check my goggles and start again."
+ "py.stream.analog_power_cycle": "Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and on, then press Check my goggles and start again.",
+ "py.stream.analog_pause": "These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' menu until you switch the goggles off and on. Continue?"
 }

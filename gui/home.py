@@ -925,6 +925,21 @@ class HomeApi(js.HomeApi):
             return js.fail('assistant_kept', texts.localize(texts.ASSISTANT_OPEN_TEXT))
         return js.fail('assistant_window', texts.localize(texts.ASSISTANT_STAYS_TEXT))
 
+    def pause_analog(self, consent):
+        """Only from the window's P1 question (shell.html analogPause): Continue = True, Cancel = False. Logged; the
+        yes holds for one start (gui/stream.py Session.allow_pause)."""
+        yes = consent is True
+        try:
+            import shramko_goggles_link as sl   # puts orchestrator/ on sys.path
+            sl.log_only('window: P1 (pause Analog FPV until the goggles are switched off and on): %s'
+                        % ('Continue pressed, for the next start only' if yes else 'Cancel'))
+        except Exception:  # noqa: BLE001 - the log is a record, never a reason not to answer
+            pass
+        allow = getattr(self._session, 'allow_pause', None)
+        if not callable(allow):
+            return js.ok(armed=False)
+        return allow(yes)
+
     def open_logs(self):
         try:
             import feedback

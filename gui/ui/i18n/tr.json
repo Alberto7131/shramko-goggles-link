@@ -269,6 +269,10 @@
  "shell.assistant_body": "Gözlüğü yalnızca kendisi kullanır. Şu anda yazılım güncelliyorsa kapatmayın: güncellemenin bitmesini bekleyin. Yarıda kesilen güncelleme gözlüğü kullanılamaz hale getirebilir.",
  "shell.assistant_close": "DJI Assistant 2'yi kapat",
  "shell.assistant_keep": "Kapatma",
+ "shell.pause_analog_title": "Analog FPV duraklatılsın mı?",
+ "shell.pause_analog_yes": "Devam",
+ "shell.pause_analog_no": "İptal",
+ "shell.pause_analog_left": "Analog FPV çalışır durumda bırakıldı, bu yüzden bilgisayar ekranı başlamadı.",
  "shell.assistant_end_title": "Arka plan programı hâlâ çalışıyor",
  "shell.assistant_end_body": "DJI Assistant 2 penceresi kapandı, ama programlarından biri hâlâ çalışıyor ve gözlüğü tutuyor. Yalnızca yazılım güncellemesi yoksa sonlandırın.",
  "shell.assistant_end": "Sonlandır",
@@ -771,5 +775,6 @@
  "py.stream.analog_busy": "Analog FPV paneli gözlüğü kullanıyor. O bitince Başlat'a yeniden basın.",
  "py.stream.analog_after_try": "Analog FPV gözlükte hâlâ çalışıyor olabilir. Gözlüğü kapatıp açın (ya da Analog FPV panelinde Bitir'e basın), sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
  "py.stream.analog_keep": "Analog FPV (Kalıcı) bu bilgisayarla kullanılan bir gözlükte kurulu. Bilgisayar ekranı henüz onunla çalışmıyor: o gözlüğü bağlayın, Analog FPV panelini açın, Kaldır'a basın, sonra gözlüğü kapatıp açın.",
- "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın."
+ "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
+ "py.stream.analog_pause": "Bu gözlükte Analog FPV (Kalıcı) var. Bilgisayar ekranı onu duraklatır: gözlüğü kapatıp açana kadar ANALOG gözlüğün menüsünden kalkar. Devam edilsin mi?"
 }

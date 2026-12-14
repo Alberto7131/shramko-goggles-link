@@ -17,7 +17,9 @@
 - the report context without adb (the run log tail, never an adb call while a run lives);
 - the PC screen's gate (`pc_screen_gate`): refused while the panel holds the goggles, and after a Try until a package
   `status` showed nothing running (A8 q7), and on goggles with a Keep fact (kept per goggles by the sha256 of their USB
-  serial, never the serial; goggles not known yet are refused while any Keep fact is set).
+  serial, never the serial; goggles not known yet are refused while any Keep fact is set). Lane 172-keep-screen: a
+  Keep fact lets through a window start that carries the person's yes to the P1 question (`pause_consent`, one start;
+  the launcher's coexist path then pauses Analog FPV until the next power-off), never a console start.
 - one chosen Goggles 3 (lane 171-multi-panel, GAP 1): the row chosen on the Goggles screen (the page passes it to
   open() and check()), else the only Goggles 3 on USB. Other DJI devices may stay on USB and are never addressed.
   Refused with nothing read or written: two Goggles 3, a chosen row that is not a Goggles 3, a chosen device not on
@@ -102,18 +104,21 @@ def _facts(saved, name):
     return keys
 
 
-def keep_gate(saved, bus=None):
+def keep_gate(saved, bus=None, pause_ok=False):
     """'keep', 'after_try', 'power_cycle' or None from panel-state.json's facts, for the goggles with the Windows bus
     name `bus` (None or a name without a unit serial: the key is unknown, so every stored fact blocks): 'keep' for
     goggles with a Keep fact, for the one PC-wide flag (a Keep read on goggles whose key was unknown) and for facts that
     cannot be read (the PC screen waits rather than start over a Permanent install); 'after_try' while the PC-wide Try
     flag is set (also with no panel: console, restart; D2, review 7h); 'power_cycle' the same way as 'keep' for goggles
-    where analog may still run from this power-on, and for the PC-wide power-cycle flag (CYCLE_UNKNOWN, D8)."""
+    where analog may still run from this power-on, and for the PC-wide power-cycle flag (CYCLE_UNKNOWN, D8).
+    `pause_ok` (172-keep-screen): the person said yes to P1 for this start, so a readable Keep fact does not refuse
+    (the launcher's coexist gate reads the goggles and asks P1 through the window's hooks); facts that cannot be read,
+    a Try and a power-cycle fact still refuse."""
     if not isinstance(saved, dict):
         return 'keep'
     key = bus_key(bus)
     keys = _facts(saved, KEEP_FACTS)
-    if keys is None or saved.get('keep') is True or (keys and (key is None or key in keys)):
+    if keys is None or ((saved.get('keep') is True or (keys and (key is None or key in keys))) and not pause_ok):
         return 'keep'
     if saved.get('try_up'):
         return 'after_try'
@@ -210,18 +215,44 @@ def _apply_shutdown(api):
         power.shutdown_create, power.shutdown_destroy = _SHUTDOWN
 
 
-def pc_screen_gate(bus=None):
+_P1 = threading.local()        # 172-keep-screen: the window session thread of a start the person said yes to P1 for
+
+
+@contextlib.contextmanager
+def pause_consent(on=True):
+    """gui/stream.py, around one window session (its own thread): the person pressed Continue on the P1 question
+    (orchestrator/tg_coexist.py TEXTS['P1']) for this start. Only in this thread, only while it runs: the launcher's own
+    gate in main() (shramko_goggles_link.analog_gate -> pc_screen_gate) lets a Keep fact through. The console never
+    sets it, so `--cli` (with or without --pause-analog) keeps today's gate."""
+    prev = getattr(_P1, 'yes', False)
+    _P1.yes = on is True
+    try:
+        yield
+    finally:
+        _P1.yes = prev
+
+
+def pause_consented():
+    return getattr(_P1, 'yes', False) is True
+
+
+def pc_screen_gate(bus=None, pause_ok=None):
     """For gui/stream.py's Start (lead item 1) and the console: None, or why the PC screen must not start
     ('analog_busy', 'after_try', 'keep', 'power_cycle'). `bus`: the Windows bus name of the goggles when the caller
     chose them by it (--goggles); None: not known, every stored fact blocks (D2). Without a panel in this window: a
-    live journal (a run another window left) still says busy, and the facts are read from panel-state.json."""
+    live journal (a run another window left) still says busy, and the facts are read from panel-state.json.
+    `pause_ok`: the person's yes to P1 for this start (keep_gate); None = this thread's `pause_consent`."""
+    if pause_ok is None:
+        pause_ok = pause_consented()
     api = ACTIVE
     if api is not None:
+        if pause_ok is True:
+            return api.pc_screen_gate(bus, pause_ok=True)
         return api.pc_screen_gate() if bus is None else api.pc_screen_gate(bus)
     base = ar.default_base()
     if ar.journal_live(base) is not None:
         return 'analog_busy'
-    return keep_gate(_state_file(base / PANEL_STATE), bus)
+    return keep_gate(_state_file(base / PANEL_STATE), bus, pause_ok is True)
 
 
 def closing(timeout=None):
@@ -454,9 +485,37 @@ class NotRead(Exception):
 INSTALLED = frozenset(ar.INSTALLED_STATES)
 
 
+# 172-keep-screen 1c: a person is never told to press Check my goggles by a text the row shows no Check for. The rows
+# whose analog.row.* text asks for it, and the analog.code.* codes whose text does NOT (any other code does: its own
+# text or analog.code.usb / analog.code.other, as shell.html anaCodeText picks them); tests/test_analog_dead_end_172.py
+# pins both lists against gui/ui/i18n/en.json
+CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', 'removed', 'firmware_changed', 'not_read',
+                        'not_restored'))
+NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_screen', 'run_live', 'write_verb',
+                            'usb_guard', 'nothing_to_cancel', 'usage', 'refused', 'arguments', 'serial', 'no_browser',
+                            'no_panel'))
+ROW_SAYS_CODES = frozenset(('usb_chosen_not_g3', 'usb_chosen_gone', 'usb_adb_other', 'usb_no_goggles3'))  # = ANA_ROW_SAYS
+
+
+def asks_check(code):
+    """True when the text the page shows for this panel code tells the person to press Check my goggles."""
+    base = str(code or '').split(':')[0]
+    return bool(base) and base not in NO_CHECK_CODES and base not in ROW_SAYS_CODES
+
+
 def choose_row(f):
     """The A2 row for facts `f` (a dict; see tests/fixtures/analog/a2_rows.json): {'row', 'primary', 'actions',
-    'banner', 'try_only', 'params'}. First match wins, in the order of the spec's table."""
+    'banner', 'try_only', 'params'}. First match wins, in the order of the spec's table. 1c: `check` joins the actions
+    of a row whose text, or a code in f['codes'] (the answer's code, the last code) whose text, asks for Check."""
+    r = _choose_row(f)
+    codes = f.get('codes') or ()
+    if r['primary'] != 'check' and 'check' not in r['actions'] \
+            and (r['row'] in CHECK_ROWS or any(asks_check(c) for c in codes)):
+        r['actions'].append('check')
+    return r
+
+
+def _choose_row(f):
     params = {}
     banner = {'check_failed': 'check_failed', 'offline': 'offline'}.get(f.get('channel_problem'))
     try_only = f.get('channel_problem') == 'offline' or not f.get('install_allowed', True)
@@ -680,12 +739,15 @@ class AnalogApi:
             except Exception:  # noqa: BLE001 - a broken window never stops a run
                 pass
 
-    def snapshot(self):
+    def snapshot(self, code=None):
         # 6b-2: `news` (A1 items 1 and 5) and `read` (the check's view: fw_name, cards with their texts and writes,
         # other versions) are data for the page, shown with textContent only
         # `goggles`: the bus name of the goggles the panel acts on (None: no Goggles 3 it may act on)
+        # `code` (172 1c): the code of the answer this snapshot goes with; its text and the last code's choose the row's
+        # Check too (choose_row)
+        f = dict(self.facts(), codes=[c for c in (code, self._last_code) if c])
         return {'state': self._state, 'still_working': self._still_working, 'step': self._step,
-                'last_code': self._last_code, 'last': self._last, 'row': choose_row(self.facts()),
+                'last_code': self._last_code, 'last': self._last, 'row': choose_row(f),
                 'news': self._news(), 'read': self._read,
                 'goggles': (self._bus or None) if self._usb.get('usb') == 'goggles3' else None}
 
@@ -755,6 +817,10 @@ class AnalogApi:
 
     def status(self):
         return ok(**self.snapshot())
+
+    def _fail(self, code):
+        """fail(code) with the snapshot that goes with it (its row shows Check when the code's text asks for it)."""
+        return fail(code, **self.snapshot(code))
 
     # -- gates before any adb --------------------------------------------------------------------------------------------
     def _gate(self):
@@ -889,7 +955,7 @@ class AnalogApi:
         only Goggles 3 on USB)."""
         with self._lock:
             if self._state in BUSY_STATES:
-                return fail('busy', **self.snapshot())
+                return self._fail('busy')
             self._choose(goggles)
             self._look_usb()
             why = self._gate()
@@ -899,7 +965,7 @@ class AnalogApi:
                 self._gates['pc_screen'] = True
                 why = 'pc_screen'
             if why is not None:
-                return fail(why, **self.snapshot())
+                return self._fail(why)
             self._read = None
             self._cancel.clear()
             self._set('checking')
@@ -934,7 +1000,7 @@ class AnalogApi:
             self._set('idle')
         finally:
             self._slot.release(self)
-        return fail(code, **self.snapshot()) if code else ok(**self.snapshot())
+        return self._fail(code) if code else ok(**self.snapshot())
 
     def _read_goggles(self):
         adb = self._adb_obj()
@@ -1073,7 +1139,7 @@ class AnalogApi:
                 self._slot.release(self)
                 self._set('removed')
                 return ok(**self.snapshot())
-            return fail('nothing_to_cancel', **self.snapshot())
+            return self._fail('nothing_to_cancel')
 
     def install(self, consent=False):
         """Keep: install, then usb-off (the contract: PC screen and ANALOG on one pair of goggles)."""
@@ -1092,6 +1158,18 @@ class AnalogApi:
         return self._act('end', cleanup=True)
 
     def retry_restore(self):
+        """Try the restore again (the not_restored row's primary). 172-keep-screen 1a: with no ok read (a new window,
+        another row chosen, a `changed` refusal dropped it) the Check runs first on the chosen row, as the page's
+        check(name); a Check that cannot read answers itself; a stock read that cleared the fact (_note_stock) is the
+        end of it (nothing more to restore); else the restore runs on what the Check read."""
+        if not (self._read or {}).get('ok'):
+            res = self.check(self._chosen)
+            if not res.get('ok') or not (self._read or {}).get('ok'):
+                if res.get('ok'):           # the Check ran but could not read the goggles: its own code, never not_checked
+                    return self._fail('not_read:' + str((self._read or {}).get('why') or 'error'))
+                return res
+            if not self._saved.get('not_restored'):
+                return ok(**self.snapshot())
         verb = self._saved.get('restore_verb') or 'end'
         return self._act(verb if verb in ar.RESTORE_VERBS else 'end')
 
@@ -1113,29 +1191,29 @@ class AnalogApi:
     def _act(self, verb, version=None, consent=False, cleanup=False, update=False):
         with self._lock:
             if self._state in BUSY_STATES or self._runner.busy():
-                return fail('busy', **self.snapshot())
+                return self._fail('busy')
             r = self._read or {}
             if not r.get('ok'):
-                return fail('not_checked', **self.snapshot())
+                return self._fail('not_checked')
             if (verb in CONSENT_VERBS or update) and not consent:
-                return fail('consent', **self.snapshot())
+                return self._fail('consent')
             plan = None
             if update:                  # the newer Keep version of the read firmware, else no Update
                 new = self._offer_for('install', None)
                 if r.get('state') not in INSTALLED or not r.get('newer') or new is None \
                         or new['version'] != r['newer'].get('version'):
-                    return fail('not_startable', **self.snapshot())
+                    return self._fail('not_startable')
                 plan = {'old': r.get('installed_version'), 'new': new['version'], 'offer': new}
             if verb in ('try', 'install') and (r.get('foreign') or r.get('state') == 'leftovers'
                                               and not r.get('ours')):
-                return fail('foreign', **self.snapshot())
+                return self._fail('foreign')
             if cleanup and (r.get('state') != 'leftovers' or not r.get('ours')):
-                return fail('foreign', **self.snapshot())
+                return self._fail('foreign')
             offer = None
             if verb in ('try', 'install'):
                 offer = self._offer_for(verb, version)
                 if offer is None:
-                    return fail('not_startable', **self.snapshot())
+                    return self._fail('not_startable')
             self._pending_stop = False
             self._still_working = False
             self._cancel.clear()
@@ -1155,7 +1233,7 @@ class AnalogApi:
                 self._set('idle' if e.code in ('changed', 'cancelled') else 'error')
                 self._slot.release(self)
                 self._pending_stop = False
-            return fail(e.code, **self.snapshot())
+            return self._fail(e.code)
         return ok(label=run.label, **self.snapshot())
 
     def _spawn_checked(self, verb, offer, accept_risk):
@@ -1264,11 +1342,15 @@ class AnalogApi:
         when the Try ran on that key. The goggles' own read-back after the power cycle is the strongest evidence. A
         Check under the unknown key (no bus name) clears nothing; a Check of other goggles leaves these facts.
         D14 (14.12 (3)): such a Check also clears the unknown key's power-cycle fact (CYCLE_UNKNOWN): after the power
-        cycle the goggles come back with a bus name, and D13's coexist gate reads the goggles' own state at Start."""
+        cycle the goggles come back with a bus name, and D13's coexist gate reads the goggles' own state at Start.
+        172-keep-screen 1b: the same read also ends the not_restored fact (the goggles read back stock, nothing of the
+        analog left or in memory: there is nothing to restore)."""
         key = r.get('bus_key')
         if not (isinstance(key, str) and key) or r.get('state') != 'not_installed' or r.get('stock_now') is not True \
                 or r.get('nothing_in_memory') is not True:
             return
+        if self._saved.get('not_restored') or self._saved.get('restore_verb'):
+            self._save(not_restored=False, restore_verb=None)
         self._keep(key, False)
         self._power_cycle(key, False)
         if self._saved.get(CYCLE_UNKNOWN) is True:      # D14 (14.12 (3)): D8's main sentence, now that D13 is the guard
@@ -1367,18 +1449,18 @@ class AnalogApi:
                 self._pending_stop = True
                 return ok(pending=True, **self.snapshot())
             if self._state == 'writing' or (cur is not None and cur.write):
-                return fail('write_verb', **self.snapshot())
+                return self._fail('write_verb')
             if self._state == 'stopping':
                 return ok(**self.snapshot())
             if not self._slot.take(self):
-                return fail('pc_screen', **self.snapshot())
+                return self._fail('pc_screen')
             self._set('stopping')
         run = self._runner.request_stop()
         if run is None:
             with self._lock:
                 self._slot.release(self)
                 self._set('idle')
-            return fail('nothing_runs', **self.snapshot())
+            return self._fail('nothing_runs')
         return ok(**self.snapshot())
 
     def closing(self, timeout=None):
@@ -1554,19 +1636,21 @@ class AnalogApi:
                 self._slot.release(self)
 
     # -- outside the panel -------------------------------------------------------------------------------------------------
-    def pc_screen_gate(self, bus=None):
+    def pc_screen_gate(self, bus=None, pause_ok=False):
         """None when the PC screen may start; else the reason: the panel holds the goggles ('analog_busy'), or a Try
         ran and no restored End/Remove read stock_now since ('after_try'), or keep_gate's per-goggles facts by the bus
-        name `bus` (None = not known, refused while any fact is set; D2). No adb."""
+        name `bus` (None = not known, refused while any fact is set; D2). No adb. `pause_ok`: the person's yes to P1 for
+        this one window start (keep_gate)."""
         if self._slot.holder() is self or self._runner.busy() or self._runner.journal.live() is not None:
             # (the journal is read only when this window runs nothing: a reader blocks the runner's rename on Windows)
             return 'analog_busy'
         if self._saved.get('try_up'):
             return 'after_try'
         # Keep is on these goggles (install, or a read of an installed state): the 1.7.0 PC screen path would end
-        # tgd's UI and run a second one (coexist design section 1); until coexist rule B or C is built and
-        # tested, it waits for a restored remove (docs/wip/train-plan/171-analog-coexist.md)
-        return keep_gate(self._saved, bus)
+        # tgd's UI and run a second one (coexist design section 1); without the person's yes it waits (the window turns
+        # 'keep' into the P1 question); with it, coexist rule C (orchestrator/tg_coexist.py handover) pauses Analog FPV
+        # until the next power-off, after the launcher's own reads and refusals (172-keep-screen)
+        return keep_gate(self._saved, bus, pause_ok is True)
 
     def report_context(self):
         """What "Send what I saw" attaches: versions, firmware name, mode, the last states and the run log tail.
