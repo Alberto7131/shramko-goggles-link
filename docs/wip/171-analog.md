@@ -807,6 +807,27 @@ Lead decisions after wave 2b (13.12 evening; read first):
     stage_check --base 440fe12 --run: 6 test files, "165 passed in 46.87s", FLAGGED only for the 6 removed asserts
     test_analog_adversary_7f.py:36,37,39 and test_analog_read.py:323-325: the 7k remove-flow asserts D7 orders
     reversed, replaced as above.
+  - D8, the coexist gate on the Start path (read first): gui/stream.py and shramko_goggles_link.py read no TG_STATE
+    (grep 0); the PC screen's deploy (orchestrator/deploy_goggles3.py:1359) calls coexist_gate, which reads TG_STATE
+    (:1257) and returns 'today' at :1280 when `installed` is False, i.e. t1=0 and t1dir=0, /vendor/tinkerglass gone
+    (orchestrator/tg_coexist.py:204-208), before any look at a live tgd (`live_tgd`/`live`, tg_coexist.py:234-236;
+    decide() does the same at :314). So it does NOT refuse the PC screen while the analog process is still in memory.
+    BUILT: the alternative, an unknown-key power_cycle fact is cleared only by a restored Remove or End (whose
+    read-back says stock_now true and needs_power_cycle false, under any key), never by a Check. gui/analog.py: new
+    PC-wide flag `CYCLE_UNKNOWN` ('power_cycle_unknown'; keep_gate -> 'power_cycle' for every bus, panel and no-panel
+    path, so `held` offers Remove); `_power_cycle(None, True)` sets it, never try_up; `_finished` on a restored
+    Remove/End: stock_now true -> PC-wide keep cleared, try_up cleared when `try_on` is None (unknown key, older
+    file) or the run's key, CYCLE_UNKNOWN cleared when also needs_power_cycle false; under the unknown key a read-back
+    that may leave the analog in memory (needs_power_cycle not false, or stock_now not true) sets CYCLE_UNKNOWN; known
+    key as in D2. tests/test_analog_facts_1412b.py +5: the round-2 probe (G3_TG Check installed -> PC-wide keep;
+    restored Remove stock_now + needs_power_cycle true -> keep cleared, CYCLE_UNKNOWN set, try_up not set; power cycle
+    to the bus name, stock Check -> still 'power_cycle', Remove offered; restored Remove with nothing in memory ->
+    gate open); an End (Retry) under the unknown key with nothing in memory clears keep and a keyless try_up and sets
+    nothing; a Remove with stock_now false under the unknown key sets only CYCLE_UNKNOWN; a stock Remove under the
+    unknown key or under B never clears A's Try (try_on A) or A's power-cycle fact; a known-key Remove clears a keyless
+    try_up, CYCLE_UNKNOWN only with nothing in memory. NEG OK vs c9fee2c (gui/analog.py): 5 failed, 5 passed (the D7
+    five). 7 fact test files: 136 passed. ruff: All checks passed.
+    stage_check --base 440fe12 --run: 8 test files, "185 passed in 52.81s"; FLAGGED only for the same 6 D7 asserts.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

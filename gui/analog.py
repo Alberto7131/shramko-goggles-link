@@ -54,6 +54,11 @@ KEEP_FACTS = 'keep_goggles'     # panel-state.json: goggles_key() of every pair 
 # did not say stock_now (the contract's "a Temporary that still runs, a removed version still in memory"): the PC
 # screen waits until a read of the same goggles says stock_now true (review 7f blocker)
 POWER_CYCLE_FACTS = 'power_cycle_goggles'
+# panel-state.json: the power-cycle fact under the unknown key (D8, 14.12 (2)): a restored Remove/End on goggles without
+# a bus name whose read-back leaves the analog possibly in memory. Every goggles wait; only a restored Remove or End
+# whose read-back says stock_now true and nothing in memory clears it (the Start path's coexist gate does not refuse
+# while tgd is still in memory: deploy_goggles3.coexist_gate returns 'today' as soon as /vendor/tinkerglass is gone)
+CYCLE_UNKNOWN = 'power_cycle_unknown'
 
 
 _BUS_UNIT = re.compile(r'\s*(?:goggles3|e3t)-([A-Za-z0-9]{1,64})\s*\Z', re.IGNORECASE)
@@ -87,7 +92,7 @@ def keep_gate(saved, bus=None):
     goggles with a Keep fact, for the one PC-wide flag (a Keep read on goggles whose key was unknown) and for facts that
     cannot be read (the PC screen waits rather than start over a Permanent install); 'after_try' while the PC-wide Try
     flag is set (also with no panel: console, restart; D2, review 7h); 'power_cycle' the same way as 'keep' for goggles
-    where analog may still run from this power-on."""
+    where analog may still run from this power-on, and for the PC-wide power-cycle flag (CYCLE_UNKNOWN, D8)."""
     if not isinstance(saved, dict):
         return 'keep'
     key = bus_key(bus)
@@ -97,7 +102,7 @@ def keep_gate(saved, bus=None):
     if saved.get('try_up'):
         return 'after_try'
     cycle = _facts(saved, POWER_CYCLE_FACTS)
-    if cycle is None or (cycle and (key is None or key in cycle)):
+    if cycle is None or saved.get(CYCLE_UNKNOWN) is True or (cycle and (key is None or key in cycle)):
         return 'power_cycle'
     return None
 
@@ -1089,13 +1094,14 @@ class AnalogApi:
 
     def _power_cycle(self, key, on):
         """Sets or clears the power-cycle fact of the goggles with this bus key (POWER_CYCLE_FACTS). A set with an
-        unknown key (None) sets the PC-wide try_up, so every goggles wait; a clear with an unknown key clears nothing."""
-        cycle = _facts(self._saved, POWER_CYCLE_FACTS)
-        if cycle is None:               # facts that cannot be read already keep every goggles waiting: left as they are
-            return
+        unknown key (None) sets the PC-wide power-cycle flag CYCLE_UNKNOWN (never try_up, D8), so every goggles wait;
+        a clear with an unknown key clears nothing (only a restored Remove/End with nothing in memory, _finished)."""
         if not (isinstance(key, str) and key):
             if on:
-                self._save(try_up=True)
+                self._save(**{CYCLE_UNKNOWN: True})
+            return
+        cycle = _facts(self._saved, POWER_CYCLE_FACTS)
+        if cycle is None:               # facts that cannot be read already keep every goggles waiting: left as they are
             return
         new = sorted(set(cycle) | {key}) if on else sorted(set(cycle) - {key})
         if new != sorted(cycle):
@@ -1103,7 +1109,8 @@ class AnalogApi:
 
     def _keep(self, key, on):
         """Sets or clears the Keep fact of the goggles with this bus key only (D2). A set with an unknown key (None)
-        sets the PC-wide flag, so every goggles wait; nothing keyed ever clears that flag (it belongs to no key)."""
+        sets the PC-wide flag, so every goggles wait; a clear with an unknown key clears nothing: the PC-wide flag ends
+        only on a restored Remove/End whose read-back says stock_now true, under any key (D8, _finished)."""
         raw = self._saved.get(KEEP_FACTS)
         keys = [k for k in raw if isinstance(k, str)] if isinstance(raw, list) else []
         if not (isinstance(key, str) and key):
@@ -1222,13 +1229,25 @@ class AnalogApi:
                     # power-cycle fact of the same goggles and try_up stays, until a read says stock_now true
                     # D2: a fact ends here on a read-back with stock_now under a known bus key (or by a stock Check, D7)
                     fin = last.final if isinstance(last.final, dict) else {}
-                    stock = fin.get('stock_now') is True and ran_on is not None
+                    stock_now = fin.get('stock_now') is True
+                    in_memory = fin.get('needs_power_cycle') is not False      # said false, or it may still run
+                    stock = stock_now and ran_on is not None
                     self._save(not_restored=False, restore_verb=None, last=last.verb,
-                               unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'),
-                               **({'try_up': False, 'try_on': None} if stock else {}))
-                    self._power_cycle(ran_on, not stock)
-                    if last.verb == 'remove' or stock:
-                        self._keep(ran_on, False)
+                               unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
+                    if stock_now:
+                        # D8: the PC-wide keep and a try_up of the unknown key (or of these goggles) end on a stock
+                        # read-back under any key; the PC-wide power-cycle flag only when nothing is in memory either
+                        self._save(keep=False)
+                        if self._saved.get('try_on') in (None, ran_on):
+                            self._save(try_up=False, try_on=None)
+                        if not in_memory:
+                            self._save(**{CYCLE_UNKNOWN: False})
+                    if ran_on is not None:
+                        self._power_cycle(ran_on, not stock)
+                        if last.verb == 'remove' or stock:
+                            self._keep(ran_on, False)
+                    elif in_memory or not stock_now:
+                        self._power_cycle(None, True)       # D8: the unknown key's power-cycle fact, never try_up
                     if last.verb == 'remove' and self._update is not None:     # Update: the slot stays taken
                         self._step = {'n': 1, 'm': 2, 'verb': 'power_cycle', 'update': True,
                                       'old': self._update['old'], 'new': self._update['new']}

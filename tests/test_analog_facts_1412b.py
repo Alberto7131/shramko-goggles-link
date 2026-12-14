@@ -3,7 +3,13 @@
 A Check whose read of the same goggles (same bus key) says not installed, stock_now true and nothing in memory
 (needs_power_cycle false) clears every fact of that key (Keep, power cycle) and try_up when the Try ran on that key.
 A Check under the unknown key (no bus name: layout REV_0540, trd.G3_TG) clears nothing; a Check of goggles B leaves
-every fact of goggles A. No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
+every fact of goggles A.
+D8, facts under the unknown key: keep and try_up stored under it end on a restored Remove/End whose read-back says
+stock_now true, under any key; such a Remove under the unknown key sets the unknown key's power-cycle fact (never
+try_up) while the analog may still be in memory. The Start path's coexist gate does not refuse while tgd is still in
+memory (deploy_goggles3.coexist_gate: 'today' once /vendor/tinkerglass is gone), so that fact is cleared only by a
+restored Remove or End whose read-back says stock_now and nothing in memory, never by a Check.
+No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
 """
 import test_analog_read as trd
 import test_analog_runner as tr
@@ -105,3 +111,85 @@ def test_a_check_of_goggles_b_leaves_every_fact_of_goggles_a(tmp_path):
     assert w.api._read['bus_key'] == ka
     assert _facts_of(w) == ([], [], False, None, False)
     assert w.api.pc_screen_gate(A) is None and w.api.pc_screen_gate(B) is None and w.api.pc_screen_gate() is None
+
+
+# -- D8 ------------------------------------------------------------------------------------------------------------------
+def _cycle_unknown(w):
+    return w.api._saved.get(an.CYCLE_UNKNOWN) is True
+
+
+def _remove(w, **kw):
+    w.fp.script['remove'] = {'final': tr.final('remove', 'not_installed', **kw)}
+    assert w.api.remove()['ok']
+    w.wait_state('removed')
+
+
+def test_the_round_2_probe_a_remove_under_the_unknown_key_then_the_power_cycle(tmp_path):
+    w = trd.World(tmp_path, nodes=list(trd.G3_TG), adb=SwitchAdb())     # layout REV_0540: no bus name
+    w.fp.state = 'on_at_power_on'
+    w.api.check()                                   # installed, on at power-on: Keep under the unknown key, PC-wide
+    assert w.api._read['bus_key'] is None and w.api._saved.get('keep') is True
+    assert w.api.pc_screen_gate() == 'keep' and w.api.pc_screen_gate(A) == 'keep'
+    _remove(w, stock_now=True, needs_power_cycle=True)      # restored; the analog may still be in memory
+    assert w.api._saved.get('keep') is False and _cycle_unknown(w)
+    assert w.api._saved.get('try_up') is not True and _facts_of(w)[:4] == ([], [], False, None)
+    assert w.api.pc_screen_gate() == 'power_cycle' and w.api.pc_screen_gate(A) == 'power_cycle'
+    assert an.keep_gate(w.api._saved, B) == 'power_cycle'   # the no-panel path (console, restart) too
+    w.nodes = nodes_of(A)                           # power cycle: the goggles come back with a bus name
+    _stock(w)
+    w.api.check()                                   # stock and nothing in memory under the bus key
+    assert w.api._read['bus_key'] == an.bus_key(A) and w.api._read['nothing_in_memory'] is True
+    # built: the alternative of D8's last sentence (the coexist gate does not refuse while tgd is in memory), so the
+    # Check leaves the unknown key's power-cycle fact; the row offers Remove as the way out
+    assert _cycle_unknown(w) and w.api.pc_screen_gate(A) == 'power_cycle'
+    assert w.api.facts()['held'] and 'remove' in w.api.snapshot()['row']['actions']
+    _remove(w, stock_now=True, needs_power_cycle=False)     # a restored Remove: stock, nothing in memory
+    assert not _cycle_unknown(w) and _facts_of(w) == ([], [], False, None, False)
+    assert w.api.pc_screen_gate(A) is None and w.api.pc_screen_gate() is None
+
+
+def test_an_end_under_the_unknown_key_with_nothing_in_memory_clears_its_keep_and_sets_nothing(tmp_path):
+    w = trd.World(tmp_path, nodes=list(trd.G3_TG), adb=SwitchAdb())
+    # a panel-state.json of an older build: try_up without a key, and an End that did not restore (Retry sends end)
+    w.api._save(keep=True, try_up=True, not_restored=True, restore_verb='end')
+    w.fp.state = 'temporary_until_power_off'
+    w.api.check()
+    w.fp.script['end'] = {'final': tr.final('end', 'not_installed', stock_now=True, needs_power_cycle=False)}
+    assert w.api.retry_restore()['ok']
+    w.wait_state('restored')
+    assert 'end' in w.fp.verbs
+    assert w.api._saved.get('keep') is False and w.api._saved.get('try_up') is False and not _cycle_unknown(w)
+    assert w.api.pc_screen_gate() is None
+
+
+def test_a_remove_whose_read_back_says_not_stock_under_the_unknown_key_sets_only_the_power_cycle_fact(tmp_path):
+    w = trd.World(tmp_path, nodes=list(trd.G3_TG), adb=SwitchAdb())
+    w.fp.state = 'on_at_power_on'
+    w.api.check()
+    _remove(w, stock_now=False, needs_power_cycle=True)     # "a removed version still in memory": restored
+    assert _cycle_unknown(w) and w.api._saved.get('keep') is True and w.api._saved.get('try_up') is not True
+
+
+def test_a_stock_remove_under_any_key_never_clears_a_try_of_other_goggles(tmp_path):
+    ka = an.bus_key(A)
+    for nodes, key in ((list(trd.G3_TG), None), (nodes_of(B), an.bus_key(B))):
+        w = trd.World(tmp_path / str(key)[:6], nodes=nodes, adb=SwitchAdb())
+        w.api._save(**{'try_up': True, 'try_on': ka, an.POWER_CYCLE_FACTS: [ka], 'keep': True})
+        w.fp.state = 'on_at_power_on'
+        w.api.check()
+        _remove(w, stock_now=True, needs_power_cycle=False)
+        assert w.api._saved.get('try_up') is True and w.api._saved.get('try_on') == ka, key   # A's Try stays
+        assert w.api._saved.get(an.POWER_CYCLE_FACTS) == [ka] and w.api._saved.get('keep') is False, key
+        assert w.api.pc_screen_gate(A) == 'after_try' and not _cycle_unknown(w), key
+
+
+def test_a_restored_remove_under_a_known_key_clears_a_try_up_stored_without_a_key(tmp_path):
+    w = trd.World(tmp_path, nodes=nodes_of(A), adb=SwitchAdb())
+    w.api._save(try_up=True, **{an.CYCLE_UNKNOWN: True})    # older file, and the unknown key's power-cycle fact
+    w.fp.state = 'on_at_power_on'
+    w.api.check()
+    _remove(w, stock_now=True, needs_power_cycle=True)      # stock, but something may still be in memory
+    assert w.api._saved.get('try_up') is False and _cycle_unknown(w)
+    assert w.api.pc_screen_gate(A) == 'power_cycle'
+    _remove(w, stock_now=True, needs_power_cycle=False)
+    assert not _cycle_unknown(w) and w.api.pc_screen_gate(A) is None and w.api.pc_screen_gate() is None
