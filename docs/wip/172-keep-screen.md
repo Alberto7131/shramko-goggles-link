@@ -234,6 +234,15 @@ For the lead (decisions, not done here):
       hint: `_pause_redo` keeps (kind, options), not the GogglesApi call). Window with unreadable facts + the yes now
       refuses up front, but with ANALOG_KEEP_TEXT ("press Remove"), not a facts text (m4's window half, rare: needs
       ACTIVE None or a broken keep list).
+- [x] 4 rule R `tgd status` parser (tg_coexist.status_ram, ef25559) against real answers. No raw adb stdout of `tgd status`
+      is captured in g8-171/g8-172 logs (grep 'tgd status' finds only a lead note). Found instead: the analog CLI
+      v0.5.2 run.log files of live G8 run 1214b (14.12.2026, tgd 0.3.0-dev-f5042f0) print tgd's status answer as their
+      `tgd` object: copied to tests/fixtures/tgd/status_live_ram_false.json (status run) and status_live_ram_true.json
+      (try run), 23 keys each, `ram` at the top level beside nested objects (session, usb, build, battery), no serials.
+      Test tests/test_tg_status_ram_live_172c.py (12: one line, CRLF, pretty, noise before/after, ok:false, ram not a
+      bool, cut answer). NEG on ef25559^ (33f7de2, the old key=value regex): 11 failed / 1 passed = NEG OK (on b94b2b8
+      it passes by design: this checks the merged parser). Not verified: the raw stdout form of `tgd status` over adb
+      (one line or pretty, extra lines) - the lead checks it live in G8.
 
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
