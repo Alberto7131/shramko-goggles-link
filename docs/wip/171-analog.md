@@ -1026,7 +1026,17 @@ Lead decisions after wave 2b (13.12 evening; read first):
     refused, both spellings; a folder inside it allowed). NEG OK vs d554bd2 (gui/analog_channel.py): 1 failed.
     tests/test_analog*.py + test_i18n_all_keys: 372 passed. No assert changed. stage_check --base 4b293b1 --run:
     "471 passed in 100.29s", outside the lane 0; FLAGGED only for the same 9 removed lines explained under D14, D16.
-- [ ] 7p. Review 7o (D13-D17): HOLD, 2 MAJOR as failing tests in tests/test_analog_review_7o.py: (1) D15's second `_look_usb()` in check() drops the read's tinkerglass_guard.present() guard from self._usb, so the row is 'installed' instead of 'guard' (passes on e201631); (2) a Check reading not_installed + needs_power_cycle true does not set `analog_seen`, so D13's failed read gives 'today' on a PC whose panel saw the analog in memory.
+- [x] 7p. Review 7o (D13-D17): HOLD, 2 MAJOR as failing tests in tests/test_analog_review_7o.py: (1) D15's second `_look_usb()` in check() drops the read's tinkerglass_guard.present() guard from self._usb, so the row is 'installed' instead of 'guard' (passes on e201631); (2) a Check reading not_installed + needs_power_cycle true does not set `analog_seen`, so D13's failed read gives 'today' on a PC whose panel saw the analog in memory.
+  Fixed in gui/analog.py check(): (1) when bus_key is unchanged after D15's second look, `self._usb['guard'] =
+  bool(self._usb.get('guard') or self._read.get('guard'))` (a changed key drops the read to 'not_read' anyway, and
+  the action path looks USB and the guard again itself). (2) `_read_goggles` sets `analog_in_memory` from the raw
+  read-back (needs_power_cycle true, stock_now said false, tinkerglass_usb now or at_power_on true; a field left out
+  does not count), and new `_note_seen(r)` records ANALOG_SEEN after a done read whose key did not change, next to
+  _note_keep/_note_stock; test_the_panel_records_that_it_saw_the_analog unchanged and green. New test
+  test_7p_each_in_memory_marker_... (each marker alone records it; stock read, fields left out, and goggles changed
+  during the read record nothing). NEG OK vs 0d1b55c (gui/analog.py): 3 failed (both review tests and the new one).
+  review_7o + coexist_1412c + facts_1412b: 34 passed. No assert changed. stage_check --base 4b293b1 --run: "474
+  passed in 101.41s", outside the lane 0; FLAGGED only for the same 9 removed lines explained under D14, D16.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -1092,3 +1102,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 14.12 stage 7n (fix of 7m): most turns went into the source sweep for every /data/local/tmp name (n3_adb's '%s/' form, the [g] grep trick) and into finding which 2 gate tests failed (stage_check's log prints no test names); cheaper: stage_check printing the FAILED node ids, and one orchestrator constant for all our tmp names.
 - 14.12 stage 7o (D13-D17): most turns went into D13's "in memory" marker (tracing analog_cli power_fields through analog_menu.tgd_status to tg_coexist's TG_STATE lines) and five ~2 min stage_check runs; cheaper: a one-line table in the lane file of which TG_STATE field means "analog process in memory", and stage_check accepting a list of explained removed-assert lines so a re-run after a Status-only edit is not needed.
 - 14.12 review 7o: most turns went into tracing where the guard flag of a Check lives (self._usb vs the read) and how test Worlds are built; cheaper: a lane-file line naming which panel fields a second `_look_usb()` resets.
+- 14.12 fix 7p: few turns; the reviewer's failing tests named the exact lines and fix, so the cost was the ~100 s stage_check; cheaper: nothing beyond stage_check accepting already-explained removed-assert lines.

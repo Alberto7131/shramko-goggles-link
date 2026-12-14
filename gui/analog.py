@@ -758,11 +758,16 @@ class AnalogApi:
                 if bus_key(self._bus) != key_before:
                     self._read = {'ok': False, 'why': 'changed', 'guard': self._read.get('guard')}
                     code = self._last_code = 'changed'
+                else:
+                    # review 7o: the second look rebuilt self._usb from the USB list alone; the guard the read took
+                    # from tinkerglass_guard.present() (the interface GUID, another source) stays in the row
+                    self._usb['guard'] = bool(self._usb.get('guard') or self._read.get('guard'))
             if self._read.get('ok') and self._read.get('status_outcome') == 'done':
                 # a Check sets a Keep fact on an installed read (D2); D7 (14.12 (2)): a Check of goggles with a known
                 # bus key whose read says not installed, stock_now and nothing in memory clears that key's facts
                 self._note_keep(self._read.get('bus_key'), self._read.get('state'))
                 self._note_stock(self._read)
+                self._note_seen(self._read)
             if self._read.get('why') == 'dji_assistant':     # seen by reach(): refused, never closed (item 3)
                 self._gates['dji_assistant'] = True
                 code = 'dji_assistant'
@@ -829,6 +834,10 @@ class AnalogApi:
         r['needs_power_cycle'] = fin.get('needs_power_cycle') is True
         r['stock_now'] = fin.get('stock_now') is True
         r['nothing_in_memory'] = fin.get('needs_power_cycle') is False      # said, not missing (D7)
+        # review 7o (D13): the analog in memory or in tinkerglass' USB mode, whatever the folder reads (each said, so a
+        # read-back that leaves a field out does not count): _note_seen records analog_seen from it
+        r['analog_in_memory'] = (fin.get('needs_power_cycle') is True or fin.get('stock_now') is False
+                                 or usb.get('now') is True or usb.get('at_power_on') is True)
         r['foreign'] ='foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
         label = fin.get('label') or res.get('label') or ''
         r['ours'] = isinstance(label, str) and label.startswith(LABEL_PREFIX)
@@ -1080,6 +1089,13 @@ class AnalogApi:
         if state in INSTALLED or state == 'firmware_changed':
             self._keep(key, True)
         if state not in (None, 'not_installed') and not self._saved.get(ANALOG_SEEN):
+            self._save(**{ANALOG_SEEN: True})
+
+    def _note_seen(self, r):
+        """Review 7o (D13): a Check whose read says the analog is in memory or in tinkerglass' USB mode (needs_power_cycle
+        true, stock_now false, tinkerglass_usb now or at power-on) records analog_seen also when the folder reads
+        not_installed, so D13's coexist gate counts a later failed read of the goggles' processes as "in memory"."""
+        if r.get('analog_in_memory') is True and not self._saved.get(ANALOG_SEEN):
             self._save(**{ANALOG_SEEN: True})
 
     def _note_stock(self, r):
