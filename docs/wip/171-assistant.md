@@ -198,6 +198,19 @@ Merge of train-171 (24f5e55, step 9): `tests/test_analog_wiring.py` (semantic co
   stage_check --run (1277d33 plus this status edit): "pytest on the touched files (exit 1): 2 failed, 2653 passed,
   4 skipped in 203.69s"; the 2 are the train's `test_first_screen_models.py` [de] [pt-BR] of step 9 (that file alone:
   2 failed, 22 passed); "files outside the lane: 0"; "removed assert/raises lines ...: 11" as in step 9.
+- [x] 12. M3 fixed (base a31ed36). `shramko_goggles_link.py` main(): the gate is skipped only when selfcheck is the
+  mode that runs, i.e. `--selfcheck` present and none of `N3_REPORT/CHECK/ADB/SWEEP/STREAM_FLAG` and `--restore-usb`
+  (the six modes dispatched before it); `check_argv` unchanged (the pair stays accepted, the gate now runs for it).
+  Elevated `--selfcheck --restore-usb`: gate with no `ask`, as for `--restore-usb` alone (refuses while Assistant runs).
+  Test: the intake file `.../1314/test_assistant_selfcheck_modes.py` appended to `tests/test_assistant_adversary.py`
+  (a lane file; a new test file would be outside the lane list), fixture renamed `selfcheck_rig`; stronger than the
+  intake: `pytest.raises(sl.AssistantOpen)` in place of a `try/except (AssistantOpen, SystemExit)`. 7 tests: all six
+  flags refused with nothing run or closed, selfcheck alone still runs. NEG OK against 1277d33
+  (`shramko_goggles_link.py`; 6 failed, 1 passed). Assistant files, `test_bridge_launcher.py`, `test_n3_check.py`,
+  `test_n3_report.py`: 137 passed. Not live-verified (fakes only; G8, lead).
+  stage_check --run: "pytest on the touched files (exit 1): 2 failed, 2660 passed, 4 skipped in 234.85s"; the 2 are
+  the train's `test_first_screen_models.py` [de] [pt-BR] of step 9 (that file alone: 2 failed, 22 passed); "files
+  outside the lane: 0"; "removed assert/raises lines ...: 11" as in step 9; trailers: only the PR commits of step 4.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -226,3 +239,4 @@ gone (#342's second yes)? If not, remove `_terminate` and tell the person to end
 - 13.12 adversary round 2: most turns went to checking the M1 patch outside the lane (a git-archive copy gave 17 false errors from tests that `git show` an old commit, so a temporary worktree was needed); a lead tool "apply patch P on ref R in a throwaway worktree and run tests T" would save about 3 turns.
 - 14.12 worker (merge + M1 + minors): most turns went to naming the 2 failures behind stage_check's "2 failed" (it prints only the summary and 60 of 131 files; a scratch wrapper to get the list, and a slip that ran pytest with no file list); a stage_check that prints the FAILED lines (-rf) would have saved about 5 turns and a 3-minute run.
 - 14.12 adversary round 3: most turns went to tracing main()'s dispatch order against the gate's `--selfcheck` exemption and every window/analog/bridge entry by reading code; an agent-map table "mode flag -> dispatch line -> first goggles contact" would have cut about 4 turns.
+- 14.12 fixer M3: few turns; the most went to where the intake test may live (a new test file is outside the lane list, so it went into `tests/test_assistant_adversary.py`) and to the 3-minute stage_check; a lane list that names intake test destinations ahead would save a turn.

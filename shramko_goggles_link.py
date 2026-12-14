@@ -2091,7 +2091,10 @@ def main(argv=None, hooks=None):
     import hand_over
     hand_over.forget()                   # F3: an answer counts for one session (the window runs several in one process)
     sim_cap_leftover()                   # after the guard: a cap of a copy that runs now is not a leftover
-    if '--selfcheck' not in argv:        # every other mode from here talks to the goggles; selfcheck opens no link then
+    # selfcheck opens no link while Assistant runs, so the gate is skipped only when selfcheck is the mode that runs:
+    # the N3 modes and --restore-usb below are dispatched before it and talk to the goggles (adversary r3 M3)
+    goggles_modes_first = (N3_REPORT_FLAG, N3_CHECK_FLAG, N3_ADB_FLAG, N3_SWEEP_FLAG, N3_STREAM_FLAG, '--restore-usb')
+    if '--selfcheck' not in argv or any(f in argv for f in goggles_modes_first):   # every other mode talks to the goggles
         # a question only for a person at a console: the window asks before it starts a session, and the hidden
         # elevated copy of --restore-usb has nobody in front of it
         import winpnp

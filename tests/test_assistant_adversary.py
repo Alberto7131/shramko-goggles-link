@@ -154,3 +154,60 @@ def test_two_yeses_in_the_window_never_end_assistants_own_program(hidden_window)
     api.close_assistant(False)
     api.close_assistant(True)
     assert hidden_window == [], 'DJI Assistant 2.exe was ended with TerminateProcess (close, then kill)'
+
+
+# Round 3 (14.12.2026, M3): main() skipped the DJI Assistant 2 gate whenever '--selfcheck' was in argv, but the N3 modes
+# and --restore-usb are dispatched BEFORE --selfcheck and check_argv accepts the pair, so `--selfcheck
+# --experimental-n3-adb` opened the N3's DUML port and switched its USB gadget while Assistant ran, no question.
+# Copied from intake 1314/test_assistant_selfcheck_modes.py (the adversary's failing test).
+
+class SelfcheckPC:
+    def __init__(self, monkeypatch):
+        self.procs = [(21, 'DJI Assistant 2.exe', 'C:/DJI Assistant 2/DJI Assistant 2.exe')]
+        self.events = []
+        monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: list(self.procs))
+        monkeypatch.setattr(winpnp, 'close_dji_assistant',
+                            lambda *a, **k: self.events.append(('close', a, k)) or 'window')
+        monkeypatch.setattr(winpnp, '_terminate', lambda pid: self.events.append(('terminate', pid)) or True)
+        monkeypatch.setattr(winpnp, 'is_admin', lambda: False)
+
+
+@pytest.fixture
+def selfcheck_rig(monkeypatch):
+    pc = SelfcheckPC(monkeypatch)
+    ran = []
+    for name in ('say', 'log_only', 'start_log', 'show_start_notice', 'feedback_start', 'environment_report',
+                 'update_check_at_start', 'display_check_at_start', 'sim_cap_leftover'):
+        monkeypatch.setattr(sl, name, lambda *a, **k: '')
+    monkeypatch.setattr(sl, 'cli_console', lambda: sl.CONSOLE.update(state='had', stdout=False))
+    monkeypatch.setattr(sl, '_stdin_is_console', lambda: False)      # nobody to ask: a gate that runs refuses
+    monkeypatch.setattr(sl, 'take_instance_guard', lambda argv: object())
+    monkeypatch.setattr(sl, 'take_analog_lock', lambda: ran.append('analog lock'))
+
+    def mode(name):
+        return lambda *a, **k: ran.append(name) or 0
+    for name in ('n3_report_mode', 'n3_check_mode', 'n3_adb_mode', 'n3_sweep_mode', 'n3_stream_mode',
+                 'restore_usb', 'selfcheck'):
+        monkeypatch.setattr(sl, name, mode(name))
+    return pc, ran
+
+
+@pytest.mark.parametrize('flag', [sl.N3_ADB_FLAG, sl.N3_SWEEP_FLAG, sl.N3_STREAM_FLAG, sl.N3_CHECK_FLAG,
+                                  sl.N3_REPORT_FLAG, '--restore-usb'])
+def test_selfcheck_next_to_a_goggles_mode_does_not_skip_the_assistant_gate(selfcheck_rig, flag):
+    pc, ran = selfcheck_rig
+    argv = ['--cli', '--selfcheck', flag]
+    assert sl.check_argv(argv) is None              # the pair is accepted: it reaches main()'s dispatch
+    with pytest.raises(sl.AssistantOpen):           # the gate runs, nobody to ask: refused
+        sl.main(argv)
+    contact = [r for r in ran if r not in ('selfcheck', 'analog lock')]
+    assert contact == [], f'{flag} ran while DJI Assistant 2 runs, no question asked: {contact}'
+    assert pc.events == []                          # and nothing was closed or ended
+
+
+def test_selfcheck_alone_still_runs_while_assistant_runs(selfcheck_rig):
+    """The fix must not block the read-only selfcheck (it opens no link while Assistant runs)."""
+    pc, ran = selfcheck_rig
+    with pytest.raises(SystemExit):
+        sl.main(['--cli', '--selfcheck'])
+    assert ran == ['selfcheck'] and pc.events == []
