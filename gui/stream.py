@@ -74,8 +74,8 @@ CLOSING_TEXT = 'The program is closing: nothing new is started.'
 ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
 ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in '
                          'Analog FPV), then press Check my goggles and start again.')
-ANALOG_KEEP_TEXT = ('Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it '
-                    'yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.')
+ANALOG_KEEP_TEXT = ('Analog FPV (Keep) is installed on goggles used with this PC. To use the PC screen, press Start again'
+                    ' and agree to pause Analog FPV until you switch the goggles off. Or open Analog FPV, press Remove, then switch the goggles off and on.')
 ANALOG_POWER_CYCLE_TEXT = ('Analog FPV may still run on the goggles until they are switched off. Switch the goggles '
                            'off and on, then press Check my goggles and start again.')
 ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEXT,

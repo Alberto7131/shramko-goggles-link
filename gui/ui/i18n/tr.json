@@ -692,7 +692,7 @@
  "analog.row.running": "Çalışıyor: gözlüğü kapatana kadar.",
  "analog.row.running_outside": "Analog bu gözlükte çalışıyor, ancak bu programın dışında başlatıldı (örneğin tinkerglass'ın kendi sayfasından). Bu program onu durdurmaz: gözlüğü kapattığınızda sona erer; sonra «Gözlüğümü kontrol et» düğmesine basın.",
  "analog.row.running_older": "Görüntü açık. Bu pencereyi kapatmak onu durdurur ve gözlüğü eski hâline getirir.",
- "analog.row.installed": "Kurulu: ANALOG {version}. Kurulu olduğu sürece bilgisayar ekranı çalışmaz. Bilgisayar ekranını yeniden kullanmak için ve herhangi bir DJI donanım yazılımı güncellemesinden önce: burada Kaldır'a basın, sonra gözlüğü kapatıp açın.",
+ "analog.row.installed": "Kurulu: ANALOG {version}. Gözlükle birlikte başlar. PC ekranı yine de çalışır: Başlat, gözlüğü kapatana kadar Analog FPV'yi duraklatmak için bir kez sorar. Herhangi bir DJI donanım yazılımı güncellemesinden önce: buradan Kaldır'a basın, sonra gözlüğü kapatıp açın.",
  "analog.row.update": "Kurulu: ANALOG {old}. Daha yeni bir sürüm hazır: {new}. {headline}",
  "analog.row.unfinished": "Son kurulum tamamlanmadı. Kaldır, açılış dosyalarını kayıtlı kopyadan geri koyar.",
  "analog.row.unfinished_remove": "Son kaldırma tamamlanmadı. Kaldır, açılış dosyalarını kayıtlı kopyadan geri koyar.",
@@ -788,7 +788,7 @@
  "analog.report.saw_no": "Analog FPV: dronumun görüntüsünü görmedim.",
  "py.stream.analog_busy": "Analog FPV paneli gözlüğü kullanıyor. O bitince Başlat'a yeniden basın.",
  "py.stream.analog_after_try": "Analog FPV gözlükte hâlâ çalışıyor olabilir. Gözlüğü kapatıp açın (ya da Analog FPV panelinde Bitir'e basın), sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
- "py.stream.analog_keep": "Analog FPV (Kalıcı) bu bilgisayarla kullanılan bir gözlükte kurulu. Bilgisayar ekranı henüz onunla çalışmıyor: o gözlüğü bağlayın, Analog FPV panelini açın, Kaldır'a basın, sonra gözlüğü kapatıp açın.",
+ "py.stream.analog_keep": "Analog FPV (Kalıcı) bu bilgisayarla kullanılan gözlükte kurulu. PC ekranını kullanmak için Başlat'a tekrar basın ve gözlüğü kapatana kadar Analog FPV'nin duraklatılmasını onaylayın. Ya da Analog FPV'yi açın, Kaldır'a basın, sonra gözlüğü kapatıp açın.",
  "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
  "py.stream.analog_pause": "Bu gözlükte Analog FPV (Kalıcı) var. Bilgisayar ekranı onu duraklatır: gözlüğü kapatıp açana kadar ANALOG gözlüğün menüsünden kalkar. Devam edilsin mi?",
  "py.stream.analog_pause_end": "Bu gözlükte Analog FPV (Kalıcı) var. Çalışır durumda bırakıldı, bu yüzden bilgisayar ekranı başlamadı."

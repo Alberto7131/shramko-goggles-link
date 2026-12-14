@@ -678,7 +678,6 @@
  "analog.row.ready": "O analógico não está nestes Goggles agora. Escolha uma opção abaixo.",
  "analog.row.running": "Em execução até você desligar os Goggles.",
  "analog.row.running_older": "Imagem ligada. Fechar esta janela a interrompe e restaura os Goggles.",
- "analog.row.installed": "Instalado: ANALOG {version}. A tela do PC não funciona enquanto ele estiver instalado. Para usar a tela do PC de novo, e antes de qualquer atualização de firmware da DJI: pressione Remover aqui e depois desligue e ligue os Goggles.",
  "analog.row.update": "Instalado: ANALOG {old}. Uma versão mais nova está pronta: {new}. {headline}",
  "analog.row.unfinished": "A última instalação não terminou. Remover coloca de volta os arquivos de inicialização a partir da cópia salva.",
  "analog.row.unfinished_remove": "A última remoção não terminou. Remover coloca de volta os arquivos de inicialização a partir da cópia salva.",
@@ -769,6 +768,5 @@
  "analog.report.saw_no": "Analog FPV: não vi a imagem do meu drone.",
  "py.stream.analog_busy": "O painel Analog FPV está usando os Goggles. Comece de novo quando ele terminar.",
  "py.stream.analog_after_try": "O Analog FPV ainda pode estar rodando nos Goggles. Desligue e ligue os Goggles (ou pressione Encerrar no Analog FPV), pressione Verificar meus Goggles e comece de novo.",
- "py.stream.analog_keep": "O Analog FPV (Manter) está instalado em Goggles usados com este PC. A tela do PC ainda não funciona com ele: conecte esses Goggles, abra o Analog FPV, pressione Remover e depois desligue e ligue os Goggles.",
  "py.stream.analog_power_cycle": "O Analog FPV ainda pode estar rodando nos Goggles até que sejam desligados. Desligue e ligue os Goggles, pressione Verificar meus Goggles e comece de novo."
 }

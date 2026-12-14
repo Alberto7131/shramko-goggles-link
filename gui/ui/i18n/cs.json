@@ -678,7 +678,6 @@
  "analog.row.ready": "Analog v těchto brýlích teď není. Vyberte způsob níže.",
  "analog.row.running": "Běží, dokud brýle nevypnete.",
  "analog.row.running_older": "Obraz je zapnutý. Zavření tohoto okna ho zastaví a vrátí brýle zpět.",
- "analog.row.installed": "Nainstalováno: ANALOG {version}. Obraz z PC nefunguje, dokud je analog nainstalován. Chcete-li obraz z PC používat znovu, a před jakoukoli aktualizací firmwaru DJI: stiskněte zde Odebrat, pak brýle vypněte a zapněte.",
  "analog.row.update": "Nainstalováno: ANALOG {old}. Je připravena novější verze: {new}. {headline}",
  "analog.row.unfinished": "Poslední instalace nebyla dokončena. Odebrat vrátí spouštěcí soubory z uložené kopie.",
  "analog.row.unfinished_remove": "Poslední odebrání nebylo dokončeno. Odebrat vrátí spouštěcí soubory z uložené kopie.",
@@ -769,6 +768,5 @@
  "analog.report.saw_no": "Analogový FPV: obraz svého dronu jsem neviděl.",
  "py.stream.analog_busy": "Panel Analogový FPV používá brýle. Až skončí, začněte znovu.",
  "py.stream.analog_after_try": "Analogový FPV může v brýlích stále běžet. Brýle vypněte a zapněte (nebo v Analogovém FPV stiskněte Ukončit), pak stiskněte Zkontrolovat brýle a začněte znovu.",
- "py.stream.analog_keep": "Analogový FPV (Ponechat) je nainstalován v brýlích používaných s tímto PC. Obraz z PC s ním zatím nefunguje: připojte ty brýle, otevřete Analogový FPV, stiskněte Odebrat a pak brýle vypněte a zapněte.",
  "py.stream.analog_power_cycle": "Analogový FPV může v brýlích stále běžet, dokud je nevypnete. Brýle vypněte a zapněte, pak stiskněte Zkontrolovat brýle a začněte znovu."
 }

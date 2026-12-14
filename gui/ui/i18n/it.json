@@ -678,7 +678,6 @@
  "analog.row.ready": "Analog non è su queste Goggles in questo momento. Scegli un modo qui sotto.",
  "analog.row.running": "In esecuzione finché non spegni le Goggles.",
  "analog.row.running_older": "Immagine attiva. Chiudere questa finestra la ferma e rimette a posto le Goggles.",
- "analog.row.installed": "Installato: ANALOG {version}. Lo schermo del PC non funziona finché è installato. Per usare di nuovo lo schermo del PC, e prima di qualsiasi aggiornamento del firmware DJI: premi Rimuovi qui, poi spegni e riaccendi le Goggles.",
  "analog.row.update": "Installato: ANALOG {old}. È pronta una versione più recente: {new}. {headline}",
  "analog.row.unfinished": "L'ultima installazione non è terminata. Rimuovi rimette i file di avvio dalla copia salvata.",
  "analog.row.unfinished_remove": "L'ultima rimozione non è terminata. Rimuovi rimette i file di avvio dalla copia salvata.",
@@ -769,6 +768,5 @@
  "analog.report.saw_no": "Analog FPV: non ho visto l'immagine del mio drone.",
  "py.stream.analog_busy": "Il pannello Analog FPV sta usando le Goggles. Riavvia quando ha finito.",
  "py.stream.analog_after_try": "Analog FPV potrebbe essere ancora in esecuzione sulle Goggles. Spegni e riaccendi le Goggles (o premi Termina in Analog FPV), poi premi Controlla le mie Goggles e riavvia.",
- "py.stream.analog_keep": "Analog FPV (Mantieni) è installato su Goggles usate con questo PC. Lo schermo del PC non funziona ancora con esso: collega quelle Goggles, apri Analog FPV, premi Rimuovi, poi spegni e riaccendi le Goggles.",
  "py.stream.analog_power_cycle": "Analog FPV potrebbe essere ancora in esecuzione sulle Goggles finché non vengono spente. Spegni e riaccendi le Goggles, poi premi Controlla le mie Goggles e riavvia."
 }
