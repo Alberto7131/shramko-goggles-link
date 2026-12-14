@@ -773,6 +773,16 @@ def dji_assistant_processes():
     return out
 
 
+def dji_named_processes():
+    """[(pid, name)] of every program of this PC with a DJI Assistant 2 program name (DJI_PROCESS_NAMES), from ANY
+    folder. AssistantUnknown when the process list cannot be read.
+    Adversary round 4 (lead decision A2): whether a program that can show the Assistant window still runs, and whether
+    DJIService.exe is the only DJI program left, is decided by name over this list, not over dji_assistant_processes()
+    (that one keeps a DJIBrowser.exe / DJIServiceCore.exe only when its folder says "assistant"). A wrong 'window' or
+    'kept' only keeps a program running; a wrong 'background' would end DJIService next to a window program."""
+    return [(pid, name) for pid, name in _processes(fail_closed=True) if name.lower() in DJI_PROCESS_NAMES]
+
+
 def _windows_of(pids):
     """The top-level windows of `pids` that show on the screen (minimised ones count)."""
     u32 = C.WinDLL('user32', use_last_error=True)
@@ -827,7 +837,9 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
       'background'  DJIService.exe is the only program left; `end_background=True` (a second yes) ends it
 
     DJI Assistant 2.exe and DJIBrowser.exe are never ended: their window may not show (in the tray, or hidden by its
-    own close handler while an update finishes), and _windows_of() sees only windows that show.
+    own close handler while an update finishes), and _windows_of() sees only windows that show. 'window' and 'kept'
+    are decided by program name over every DJI-named program of the PC, any folder (dji_named_processes); only the
+    DJIService.exe of DJI Assistant 2 itself (dji_assistant_processes) is ever ended, and only when it is alone.
     Without `end_background` it only presses the windows' close button and waits up to `wait_s`."""
     procs = dji_assistant_processes()
     if procs and not end_background:
@@ -839,15 +851,17 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
     if not procs:
         return 'closed'
     pids = [pid for pid, _n, _p in procs]
-    names = {name.lower() for _pid, name, _p in procs}
-    if names & set(ASSISTANT_WINDOW_PROGRAMS) or _windows_of(pids):
+    every = dji_named_processes()               # any folder: a DJIBrowser.exe elsewhere can show the window too
+    names = {name.lower() for _pid, name, _p in procs} | {name.lower() for _pid, name in every}
+    if names & set(ASSISTANT_WINDOW_PROGRAMS) or _windows_of(list(dict.fromkeys(pids + [p for p, _n in every]))):
         return 'window'
     if names != {ASSISTANT_SERVICE}:
         return 'kept'
     if not end_background:
         return 'background'
-    for pid in pids:
-        _terminate(pid)
+    for pid, name, _p in procs:                 # DJI Assistant 2's own DJIService.exe only, never one of another folder
+        if name.lower() == ASSISTANT_SERVICE:
+            _terminate(pid)
     time.sleep(1.5)
     return 'closed' if not dji_assistant_processes() else 'background'
 

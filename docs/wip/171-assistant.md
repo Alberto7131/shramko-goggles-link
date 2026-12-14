@@ -288,6 +288,21 @@ A3 The end-of-run read-only adb reads with no Assistant check after an Assistant
   ERROR_NO_MORE_FILES (18); a list cut short may miss DJI Assistant 2 and count as "not running". Fix: on a failure
   other than 18 return None (AssistantUnknown after the retry), or require this program's own pid in the list. No
   test (a fake kernel32 order only; not observed on a real PC).
+- [x] 17. R4-1 fixed (base 4f17e4f). `winpnp.dji_named_processes()`: every DJI-named program of the PC (DJI_PROCESS_NAMES),
+  any folder, from `_processes(fail_closed=True)` (AssistantUnknown as A1). `close_dji_assistant` decides 'window'
+  (a DJI Assistant 2.exe / DJIBrowser.exe anywhere, or a window that shows of any of them) and 'kept' by name over that
+  list joined with `dji_assistant_processes()`; 'background' only when the only DJI name left is DJIService.exe; the
+  second yes ends only the DJIService.exe pids of the filtered list (Assistant's own), never one of another folder.
+  `dji_assistant_processes()` (the start gate, "closed") unchanged: whether a DJIBrowser.exe in any folder should also
+  stop a start stays the lead's choice (a false positive there only refuses the start). `tests/conftest.py`: the
+  autouse fake also replaces `dji_named_processes`, following the test's own listing (real only where a test put the
+  real `dji_assistant_processes` back over its own fake `_processes`, as the round-4 rig does): no test reads this PC.
+  Tests: the 3 round-4 xfail(strict=True) markers removed (asserts unchanged); 2 new (window two clicks, DJIBrowser /
+  DJIServiceCore elsewhere: no "End it" dialog, nothing ended). NEG OK against 1277d33 (`winpnp.py`; 5 failed).
+  Assistant files, `test_bridge_launcher.py`, `test_analog_wiring.py`, `test_adb_not_seen.py`: 170 passed; ruff clean.
+  R4-2 (minor) not changed: lead decides. Not live-verified (fakes only; real folder layout unknown, G8 lead).
+  stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
+  the base: 0", "pytest on the touched files (exit 0): 1671 passed, 3 skipped in 138.89s", "STAGE OK".
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -330,3 +345,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 fixer M3: few turns; the most went to where the intake test may live (a new test file is outside the lane list, so it went into `tests/test_assistant_adversary.py`) and to the 3-minute stage_check; a lane list that names intake test destinations ahead would save a turn.
 - 14.12 worker A1-A3: most turns went to finding a test seam for A1 (Session has no run(), LauncherCore does; an AST pin of close_dji_assistant's callers forbade moving the gate body) and to two 2-minute stage_check waits; an agent-map row "window session runner: LauncherCore.run(options, events)" and a note in the lane file of pins on caller names would have saved about 4 turns.
 - 14.12 adversary round 4: most turns went to re-tracing every goggles entry (main, rounds, bridge, window, analog) to confirm A1 and to placing the failing test (a new test file is outside the lane list); a lane-file list "A1/A2 entry points with file:line" kept by the fixer and a named intake test file for adversaries would save about 4 turns.
+- 14.12 fixer R4-1: few turns; the most went to keeping tests off this PC's real process list once close_dji_assistant reads every process (which fakes the conftest and the rigs set) and to the 2-minute stage_check; a conftest note "fake every new process-list reader here" in the lane file would save a turn.

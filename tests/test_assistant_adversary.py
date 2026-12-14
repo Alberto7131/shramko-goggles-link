@@ -218,7 +218,8 @@ def test_selfcheck_alone_still_runs_while_assistant_runs(selfcheck_rig):
 # program left. close_dji_assistant decides that from dji_assistant_processes(), which keeps a DJIBrowser.exe or
 # DJIServiceCore.exe only when its folder says "assistant" (or cannot be read): one that runs from another DJI folder
 # is not seen, DJIService.exe looks alone and is ended after two yeses while a program that can show the Assistant
-# window still runs. The xfail(strict=True) tests show it; the fix removes the marker (strict: a pass fails the run).
+# window still runs. Fixed in step 17 (names over every process of the PC, any folder): the xfail(strict=True)
+# markers are removed.
 # The twins without the marker hold what already works. Fakes only: no process of this PC is listed or ended.
 
 R4_REAL_ASSISTANT_PROCESSES = winpnp.dji_assistant_processes   # the real check, before conftest's fake replaces it
@@ -268,7 +269,6 @@ def r4_pc(monkeypatch):
     return R4PC(monkeypatch)
 
 
-@pytest.mark.xfail(strict=True, reason=R4_A2_PATH)
 @pytest.mark.parametrize('other', [R4_BROWSER_ELSEWHERE, R4_CORE_ELSEWHERE], ids=['browser', 'service_core'])
 def test_djiservice_is_not_ended_while_another_dji_program_runs_outside_an_assistant_folder(r4_pc, other):
     r4_pc.procs.update({11: other, 12: R4_SERVICE})
@@ -277,7 +277,6 @@ def test_djiservice_is_not_ended_while_another_dji_program_runs_outside_an_assis
     assert r4_pc.ended == [] and set(r4_pc.procs) == {11, 12}
 
 
-@pytest.mark.xfail(strict=True, reason=R4_A2_PATH)
 def test_two_yeses_at_the_console_never_end_djiservice_next_to_a_djibrowser_elsewhere(r4_pc):
     r4_pc.procs.update({11: R4_BROWSER_ELSEWHERE, 12: R4_SERVICE})
     ask = r4_answers(True, True)
@@ -299,3 +298,14 @@ def test_djiservice_alone_is_ended_only_after_the_second_yes(r4_pc):
     ask = r4_answers(True, True)
     sl.assistant_gate(ask)
     assert len(ask.asked) == 2 and r4_pc.ended == ['DJIService.exe'] and r4_pc.procs == {}
+
+
+@pytest.mark.parametrize('other', [R4_BROWSER_ELSEWHERE, R4_CORE_ELSEWHERE], ids=['browser', 'service_core'])
+def test_two_clicks_in_the_window_never_end_djiservice_next_to_another_dji_program_elsewhere(r4_pc, other):
+    from gui import home
+    r4_pc.procs.update({11: other, 12: R4_SERVICE})
+    api = home.HomeApi(types.SimpleNamespace(busy=lambda: False), types.SimpleNamespace(last={}, emit=lambda *a: None))
+    first, second = api.close_assistant(False), api.close_assistant(True)
+    for r in (first, second):                                     # the window's "End it" dialog is never offered
+        assert not r['ok'] and r['error']['code'] in ('assistant_window', 'assistant_kept')
+    assert r4_pc.ended == [] and set(r4_pc.procs) == {11, 12}
