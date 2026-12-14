@@ -22,6 +22,8 @@ packaging/icon/sizes-preview.png
 work/
 .venv/
 mac/__pycache__/
+# Swift helper compiled at first run by mac/goggles_link_bridge_mac.py (mac-capture-<sha12>, .partial)
+mac/mac-capture-*
 *.pyc
 .venv-gui/
 .DS_Store
