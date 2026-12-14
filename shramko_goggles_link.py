@@ -2673,9 +2673,10 @@ def _analog_run_live():
 ANALOG_GATE_TEXTS = {   # review 7f: the console PC screen asks the Analog FPV panel's gate too (gui/analog.py)
     'after_try': 'Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in Analog FPV '
                  'in the program window), then press Check my goggles and start again.',
-    'keep': 'Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it yet: '
-            'connect those goggles, open Analog FPV in the program window, press Remove, then switch the goggles off '
-            'and on.',
+    # 172 item 2 follow-up (lead 38): name the way forward for a Keep owner, never "press Remove"
+    'keep': 'Analog FPV stays installed on these goggles (Keep). To use them as a PC screen now, run the same command '
+            'again with %s: Analog FPV pauses until you switch the goggles off, then comes back by itself.'
+            % PAUSE_ANALOG_FLAG,
     'power_cycle': 'Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and '
                    'on, then press Check my goggles in Analog FPV in the program window and start again.',
 }

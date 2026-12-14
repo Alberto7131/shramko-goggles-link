@@ -61,3 +61,11 @@ def test_facts_that_cannot_be_read_still_refuse_with_the_flag(monkeypatch):
 def test_main_asks_the_gate_through_start_gate():
     src = inspect.getsource(app.main)
     assert 'gate = start_gate(argv)' in src and 'analog_gate(argv' not in src
+
+
+def test_the_keep_refusal_names_the_way_forward_not_remove():
+    keep = app.ANALOG_GATE_TEXTS['keep']
+    assert FLAG in keep and 'PC screen' in keep and 'comes back by itself' in keep
+    assert 'Remove' not in keep and 'does not work' not in keep
+    for gate in ('after_try', 'power_cycle'):                  # their own texts: switch off and on, then Check
+        assert 'off and on' in app.ANALOG_GATE_TEXTS[gate] and FLAG not in app.ANALOG_GATE_TEXTS[gate], gate
