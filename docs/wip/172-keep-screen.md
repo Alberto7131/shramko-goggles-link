@@ -247,6 +247,12 @@ For the lead (decisions, not done here):
       own Try (the read's `ours` came from the Check before the Try, no label): `_absorb` of a done `try` now sets
       ours True / foreign False (test extended); (2) test_stream_gate_order's `_analog_gate` fake took no `pause_ok`
       (fake now answers the yes like keep_gate: Keep passes, other gates stay).
+- [x] Done on 944b92e: `pytest -q -p no:cacheprovider tests/test_analog_*.py tests/test_gui_*.py tests/test_stream*.py
+      tests/test_console_pause_gate_172b.py tests/test_i18n_all_keys.py tests/test_tg_status_ram_live_172c.py`:
+      1586 passed, 2 skipped (3:46). NEG b94b2b8 tests/test_analog_review_172c.py (23): 21 failed / 2 passed = NEG OK.
+      Probes on 944b92e: adversary adv_tests 3 passed, reviewer tmp/test_review_other_goggles.py 2 passed.
+      Not run (lead): gates G1-G6, the full suite, push. Not verified live: the new rows' look in the page
+      (generic analog.row.<row> text, shell.html only synced), the 7 translations (drafts).
 
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
