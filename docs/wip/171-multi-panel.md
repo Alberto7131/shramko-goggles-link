@@ -17,6 +17,12 @@ Base: train-171 b4197d3. Brief: U:/Temp/goggles-video/g8-171/multi/lane-171-mult
   (test_analog_*, u166, i18n, contract, adversary) + 95 (i18n_all_keys, stream_gate_order, 168, 169, mac contract,
   ui_rules); ruff clean.
 - [x] Report `U:/Temp/goggles-video/g8-171/multi/171-multi-panel-report.md`.
+- [ ] ADV-1 (adversary review 14.12, check file U:/Temp/goggles-video/g8-171/multi/171-multi-panel-check.md):
+  `_await_power_cycle` (Update step 2) runs `_reach_chosen` on the goggles now on USB before `_spawn_checked`
+  compares the bus key; with no row chosen another Goggles 3 plugged in during the power cycle gets the service-mode
+  switch. Failing test `tests/test_171_multi_panel_adv.py` (2 cases, fail on 96e4677). Fix: before `_reach_chosen`
+  require `bus_key(self._bus)` not None and == `self._read['bus_key']`, else `_Refused('changed')` (with that patch:
+  adv + wiring + multi_goggles 48 passed).
 
 Not verified: no live run (lane rule; the lead's G8): the real `deploy_goggles3.Adb.devices()` rows and
 `reach_service_mode` under the pin on the Goggles 3 + Integra bench; the window with a real Goggles-screen choice.
@@ -55,3 +61,5 @@ Not verified: no live run (lane rule; the lead's G8): the real `deploy_goggles3.
   (host.py, goggles.py, jsapi.py) and to old-behaviour asserts in four other test files found one suite at a time;
   cheaper: an agent-map line for the analog panel (entry points, its tests, the page's `analogCalls` checks) and
   running every test file that greps `analog` once at the start.
+- 14.12 adversary: most turns went to tracing which reach/adb call sites compare the bus key (check, Update wait,
+  spawn, runner gate); cheaper: one table in this file "call site -> USB check -> key check -> adb/DUML" kept by the lane.
