@@ -495,8 +495,33 @@ CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', '
                         'not_restored'))
 NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_screen', 'run_live', 'write_verb',
                             'usb_guard', 'nothing_to_cancel', 'usage', 'refused', 'arguments', 'serial', 'no_browser',
-                            'no_panel'))
+                            'no_panel', 'not_ours'))
 ROW_SAYS_CODES = frozenset(('usb_chosen_not_g3', 'usb_chosen_gone', 'usb_adb_other', 'usb_no_goggles3'))  # = ANA_ROW_SAYS
+
+# 172 lead item 8 (analog v0.5.4 moved its install folder): its status says `ours` (installed by this package) and
+# `ours_reason`; over an install of v0.5.0-v0.5.3 it says ours=false, ours_reason 'older_ours'. Only install, try and
+# resume refuse that (code not_ours); end, remove and boot-off never ask, so every package of ours restores it.
+OLDER_OURS, OTHER_TINKERGLASS = 'older_ours', 'other_tinkerglass'
+NOT_OURS_VERBS = frozenset(('try', 'install'))      # the panel's verbs a package refuses over an older version's install
+_REASON = re.compile(r'[a-z][a-z0-9_]{0,39}\Z')
+
+
+def cli_ours(fin):
+    """(ours_pkg, ours_reason) as a CLI answer said them, at the top level or in `result` (v0.5.4); None for a field
+    left out (v0.5.0-v0.5.3) or not of the contract's form."""
+    fin = fin if isinstance(fin, dict) else {}
+    res = fin.get('result') if isinstance(fin.get('result'), dict) else {}
+    pkg = next((d['ours'] for d in (fin, res) if isinstance(d.get('ours'), bool)), None)
+    reason = next((d['ours_reason'] for d in (fin, res)
+                   if isinstance(d.get('ours_reason'), str) and _REASON.match(d['ours_reason'])), None)
+    return pkg, reason
+
+
+def older_version_on(read):
+    """Item 8 (d): an earlier analog version of ours is on the goggles (the package's own ours false, 'older_ours'):
+    Try and Install are never sent (the package would refuse not_ours); Stop, Remove and Clean up still work."""
+    r = read if isinstance(read, dict) else {}
+    return r.get('ours_pkg') is False and r.get('ours_reason') == OLDER_OURS
 
 
 def restore_needed(verb, read):
@@ -621,6 +646,10 @@ def _choose_row(f):
         return row('installed', None, ['boot_switch', 'remove'], version=r.get('installed_version'))
     if f.get('removed') and r.get('needs_power_cycle'):
         return row('removed')
+    if older_version_on(r):
+        # item 8 (d): an earlier version of ours is on the goggles; this version neither starts nor installs over it.
+        # A Temporary shows 'running' (Stop) above, Keep the installed rows (Remove, Update); here: Remove first
+        return row('older_ours', 'remove')
     # D2: a Check never clears a fact; goggles that read back with one still stored (Keep, Try, power cycle) get Remove
     # as the way out: a restored Remove whose read-back says stock_now clears them
     held = ['remove'] if f.get('held') else []
@@ -1086,9 +1115,13 @@ class AnalogApi:
         # read-back that leaves a field out does not count): _note_seen records analog_seen from it
         r['analog_in_memory'] = (fin.get('needs_power_cycle') is True or fin.get('stock_now') is False
                                  or usb.get('now') is True or usb.get('at_power_on') is True)
-        r['foreign'] ='foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
+        # item 8: the CLI's own ours/ours_reason are kept apart (ours_pkg); `ours` (Stop of a Try left up, the
+        # restore rule, the rows) = our label or an earlier version of ours, which every package of ours restores
+        r['ours_pkg'], r['ours_reason'] = cli_ours(fin)
+        r['foreign'] = 'foreign' in (fin.get('tinkerglass'), res.get('tinkerglass')) \
+            or r['ours_reason'] == OTHER_TINKERGLASS
         label = fin.get('label') or res.get('label') or ''
-        r['ours'] = isinstance(label, str) and label.startswith(LABEL_PREFIX)
+        r['ours'] = (isinstance(label, str) and label.startswith(LABEL_PREFIX)) or r['ours_reason'] == OLDER_OURS
         installed = self._packages.installed()
         mine = [(rec.get('at', 0), sha, rec) for sha, rec in installed.items() if rec.get('key') == r['key']]
         if r['state'] in INSTALLED and mine:
@@ -1259,6 +1292,8 @@ class AnalogApi:
                 return self._fail('foreign')
             if cleanup and (r.get('state') != 'leftovers' or not r.get('ours')):
                 return self._fail('foreign')
+            if verb in NOT_OURS_VERBS and older_version_on(r):     # item 8 (d): never sent, the package refuses it
+                return self._fail('not_ours')
             offer = None
             if verb in ('try', 'install'):
                 offer = self._offer_for(verb, version)
@@ -1336,8 +1371,12 @@ class AnalogApi:
             self._last = run_facts(st)
             code = panel_code(st)
             raise _Refused(code if code in CLI_REFUSALS else 'status:%s' % (st.code or st.outcome))
-        if 'foreign' in (fin.get('tinkerglass'), (fin.get('result') or {}).get('tinkerglass')):
+        pkg_ours, reason = cli_ours(fin)
+        if 'foreign' in (fin.get('tinkerglass'), (fin.get('result') or {}).get('tinkerglass')) \
+                or reason == OTHER_TINKERGLASS:
             raise _Refused('foreign')
+        if verb in NOT_OURS_VERBS and older_version_on({'ours_pkg': pkg_ours, 'ours_reason': reason}):
+            raise _Refused('not_ours')      # item 8 (d): the status right before it says an earlier version is on
         if verb == 'try' and fin.get('state') not in TRY_OK_STATES:
             raise _Refused('state:%s' % fin.get('state'))
         if verb == 'install' and fin.get('state') not in INSTALL_OK_STATES:
@@ -1476,6 +1515,11 @@ class AnalogApi:
             for k in ('installed_version', 'installed_sha', 'newer', 'withdrawn'):
                 r.pop(k, None)
         r['stock_now'] = fin.get('stock_now') is True
+        pkg_ours, reason = cli_ours(fin)    # item 8: the verb's own word on whose install it is, when it says one
+        if pkg_ours is not None or reason is not None:
+            r['ours_pkg'], r['ours_reason'] = pkg_ours, reason
+        elif run.verb in ar.RESTORE_VERBS and run.outcome == 'restored':
+            r['ours_pkg'] = r['ours_reason'] = None     # the earlier version's install was what this restored
         self._read = r
         self._mark_read()
         self._note_keep(getattr(self, '_run_key', None), st)
@@ -1566,8 +1610,15 @@ class AnalogApi:
             self._absorb(last)
             if not (last.verb == 'remove' and out == 'restored' or last.verb == 'install' and out == 'done'):
                 self._update = None     # an Update goes on only after its remove and its install
+            # item 8 (e): `not_ours` is a refusal before any write, whatever exit code carried it
+            refused = out in ('refused', 'needs_risk') or self._last_code == 'not_ours'
             if out == 'not_as_declared':
                 self._set('not_as_declared')
+            elif last.verb in ar.RESTORE_VERBS and out != 'restored' and self._last_code == 'not_ours':
+                # never the not_restored row (Try the restore again would ask the same package again in a loop)
+                if last.verb == 'remove':
+                    self._save(unfinished=None)
+                self._set('error')
             elif last.verb in ar.RESTORE_VERBS:
                 if out == 'restored':
                     # review 7f: judge() calls a remove/end 'restored' also when its read-back says stock_now false
@@ -1617,7 +1668,7 @@ class AnalogApi:
                     # a failed try may have left the Temporary up (CLI change 5 reads the goggles back): the PC screen
                     # waits (try_up, the power-cycle fact) until a restored End/Remove; a refused or needs_risk Try
                     # wrote nothing and puts back the facts as they were before its spawn (D2, review 7h)
-                    if out in ('refused', 'needs_risk'):
+                    if refused:
                         self._restore_facts(ran_on, getattr(self, '_pre', None))
                     self._set('error')
             elif last.verb == 'install':
@@ -1625,7 +1676,7 @@ class AnalogApi:
                     self._step = {'n': 2, 'm': 2, 'verb': 'usb-off', 'flow': 'install'}
                     follow = 'usb-off'
                 else:
-                    if out in ('refused', 'needs_risk'):    # exit 2/3/64: the CLI refused before any write
+                    if refused:     # exit 2/3/64 or not_ours: the CLI refused before any write
                         self._save(unfinished=None)
                         self._restore_facts(ran_on, getattr(self, '_pre', None))   # never clears what it did not set
                     self._set('error')

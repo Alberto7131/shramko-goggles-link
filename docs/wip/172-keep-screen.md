@@ -96,19 +96,19 @@ gui/ui/** (pages, i18n), tests/**, this file. Anything else: write a request in 
       tests: 586 passed. Gates NOT re-run after items 5 and 7.
 
 Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 again (G4 takes ~41 min: commit first):
-- [ ] Item 8 (analog v0.5.4, `older_ours`): the lead's message, verbatim points (a)-(e): keep the CLI's `ours` and
-      `ours_reason` from the status result (fin or fin['result']) in the read (today `_read_goggles` computes `ours`
-      from the label prefix, gui/analog.py ~line 1063 `r['ours'] = ...LABEL_PREFIX`); `older_ours` -> the way-out verbs
-      (end, remove, boot-off, and `_stop_left_try`) use the package that owns the install: `_packages.installed()`
-      records of this device first (same key first, newest first, like the fallback in `_installed_writes`/`_maintenance`),
-      then a read-only `status` with each other channel version for this firmware (newest first, each downloaded once,
-      stop at the first ours=true); one swappable probe function; remember the owning offer for the session; the row
-      names the version on the goggles (new i18n key, en + fr hu pl ru tr uk zh-Hans as draft); none owns it:
-      Temporary -> text "switching the goggles off and on ends it", Permanent -> "Remove needs the version that installed
-      it" + Report, no verb sent; `other_tinkerglass` -> the existing 'foreign' row; a `not_ours` code never asks for
-      Check in a loop (add to NO_CHECK_CODES with its own text, row from the cases above); install/try keep the chosen
-      offer, their not_ours text says to remove the older version first. Note: `try_left_up` and `restore_needed` use
-      `ours`, so (a) changes what they see. Tests with fake status results per case + NEG on ef25559.
+- [x] Item 8 as CHANGED by the lead (analog lead: in v0.5.4 only install/try/resume refuse not_ours; end, remove,
+      boot-off never check ours; no owning-package field -> NO probe, NO owner search). gui/analog.py: `cli_ours(fin)`
+      -> read fields `ours_pkg`, `ours_reason` (top level or result; None when left out); read['ours'] = gl- label OR
+      'older_ours' (so item 7 Stop and item 5 restore still act on an earlier version's Try/leftovers/install);
+      'other_tinkerglass' -> read['foreign'] (foreign row) and the write gate's status refuses every verb `foreign`;
+      `older_version_on(read)` (ours_pkg False + older_ours): `_act` refuses try/install with `not_ours` before
+      anything is sent, the write gate's fresh status does too; new row `older_ours` (primary Remove, no Start/Install;
+      the Temporary keeps 'running'/Stop, Keep keeps the installed/update rows, Update = remove then install stays);
+      `not_ours` in NO_CHECK_CODES; a CLI `not_ours` answer: try/install = refused (facts put back whatever the exit
+      code), a restore verb = never the not_restored row (state error, a refused remove clears `unfinished`);
+      `_absorb` takes ours words from a verb's read-back, a restored end/remove without them drops 'older_ours'.
+      i18n `analog.row.older_ours`, `analog.code.not_ours` in en + fr hu pl ru tr uk zh-Hans (my drafts).
+      The panel has no `resume` verb (VERBS): nothing to gate there. Test tests/test_analog_older_ours_172.py (27).
 - [ ] Item 1 (P1_win in the window = main case: Keep put on by another laptop). Design worked out, not coded: in
       gui/stream.py `WindowHooks.ask_pause` without consent also sets `self.events.end_code = ANALOG_PAUSE_CODE`; in
       `Session._ended`, when `events.end_code == ANALOG_PAUSE_CODE`: end text = ANALOG_PAUSE_TEXT (never the P1_win
@@ -138,6 +138,11 @@ Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 aga
       Goggles 3 only), nothing else sent; before Check the row text says the model is read on Check (new i18n key, en
       + 7). Nothing sent before Check. Tests: e3t census -> candidate; identity zv902 -> read goes on; zv900 -> refused,
       no adb/DUML after the identity; two DJI devices with one e3t -> not a candidate. NEG on ef25559.
+
+Requests to the lead (worker 2, items 8 and 6):
+- After merging: run `python scripts/sync_shell_i18n.py` (en.json got new analog.* keys; shell.html carries an inline
+  copy, not my file). Until then tests/test_gui_i18n.py::test_inline_english_table_equals_en_json fails in this
+  worktree (the only failure of the analog + i18n run).
 
 For the lead (decisions, not done here):
 - Contract change: new JS method `home.pause_analog(consent)` (gui/jsapi.py HomeApi, tests/test_gui_contract.py).
