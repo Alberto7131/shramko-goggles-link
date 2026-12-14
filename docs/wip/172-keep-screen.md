@@ -259,6 +259,19 @@ For the lead (decisions, not done here):
       that is not ours (keyless fact). Known, not fixed (round2 minors 2-4): text of not_restored_other in the no-bus-name layout,
       keyless fact ends on any goggles' restore verb vs stock Check, M1 comment wording. test_analog_facts_1412b's keyless End
       test now models our own labelled Temporary. Not verified: whether the real status carries `label`.
+- [x] N3 window lane merged (wip/172-n3-window, reviewed SHIP ea180ab). gui/home.py: ONE N3 path, the lane's
+      `code == N3_CODE` -> ('ready', py.home.n3, 'DJI Goggles N3', 'n3', {'risk': True}) placed where 1.7.1's
+      'nogoggles'/'found' N3 return was (removed with N3_TEXT; zv300 is the only support='no' profile and dispatch still
+      refuses it before any packet); e3t/bridge/Integra paths unchanged. host.py START_METHODS keeps 'home.close_assistant'
+      and 'goggles.n3_stream'. en.json: HEAD's keys + lane's py.home.n3 and 6 goggles.n3 keys; py.home.n3 and the 6 keys
+      drafted in fr hu pl ru tr uk zh-Hans (no placeholders, as the code passes none), py.home.n3 deleted from cs de id it
+      nl pt-BR; shell.html table regenerated. First screen (nogoggles {experimental}) left as is: zv300 stays support='no',
+      the lane's design and tests do not ask to list the N3 there. Merge fixes: tests/test_gui_integra_home.py and
+      tests/test_first_screen_models.py take the lane's N3 assertion; orchestrator/n3_firmware.py `_issue` is an f-string
+      (its '%s/issues' tripped test_analog_package's device tmp-name sweep). Left for the lead (lane defect: the lane tip pins the
+      same sentence against the same doc; not run there, not fixed here): tests/test_gui_168_building.py::test_the_n3_button_has_its_page_and_the_page_promises_nothing
+      pins the 1.6.8 page; the lane's rewritten docs/n3-firmware.md lacks "not supported in the released version",
+      the two firmware table rows, and has "officially supported", "works", "ADB". Translations are drafts.
 
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
@@ -282,3 +295,7 @@ For the lead (decisions, not done here):
   brief's own rules before the worker starts.
 - docs worker: the 1.7.1 diffs were 54 KB (read by slice); a community test failed until tools/community/build_feed.py regenerated gui/ui/community/snapshot.json after CONTRIBUTORS.md edits; run it right after editing.
 - 172 round-2 fix: the one old test (keyless End, label None) broke because the harness status has no label; the fake status is a fixed dict, so a status that changes after `end` needed a polling hack. Cheaper: a callable/sequence option for script statuses.
+- n3-window merge: most turns went to tests outside the named conflicts (test_first_screen_models pinned 1.7.1's N3 line,
+  test_analog_package's tmp sweep caught the lane's '%s/issues', test_gui_168_building fails on the lane itself) and
+  to 7x7 draft strings for the maintained locales (test_i18n_all_keys, newer than the lane). Cheaper: run the lane's
+  branch against train's test set before the merge brief, and list the maintained-locale keys a lane adds.

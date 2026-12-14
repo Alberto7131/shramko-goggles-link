@@ -331,7 +331,6 @@
  "py.home.lang_unknown": "Diese Sprache ist in dieser Version nicht enthalten.",
  "py.home.log_folder_failed": "Der Log-Ordner konnte nicht geöffnet werden: {error}",
  "py.home.nogoggles": "Verbinde deine DJI Goggles mit einem USB-Kabel mit diesem PC und schalte sie ein. Funktioniert mit {supported}; {experimental} ist experimentell.",
- "py.home.n3": "{name} gefunden. Dieses Programm kann darauf noch kein Bild anzeigen. Es wurde nichts dorthin gesendet.",
  "py.home.e3t": "DJI-Goggles verbunden ({name}): eine Goggles 3 oder eine Goggles Integra, ihr USB-Name verrät nicht, welche. Start fragt sie zuerst nach ihrem Modell.",
  "py.home.e3t_nodriver": "DJI-Goggles gefunden ({name}): eine Goggles 3 oder eine Goggles Integra, ihr USB-Name verrät nicht, welche. Windows hat keinen funktionierenden USB-Treiber für sie, daher kann ihr Modell nicht gelesen werden; es wurde nichts an sie gesendet. DJI Goggles 3, die durch das Laden eingeschaltet wurden, können so erscheinen: Schalte sie mit der Power-Taste ein und verbinde sie erneut. Eine Goggles Integra braucht den USB-Treiber von DJI Assistant 2.",
  "py.home.joiner": " und ",

@@ -62,9 +62,8 @@ def test_home_lines(monkeypatch):
     assert (state, dev) == ('nogoggles', None) and 'Integra' in text and 'Goggles 2 is experimental' in text
     n3 = [{'mi': None, 'bus_name': 'GogglesN3-FAKE01'}]
     monkeypatch.setattr(winpnp, 'list_goggles', lambda: n3)
-    res = home.goggles_on_usb()
-    assert res == ('nogoggles', 'DJI Goggles N3 found. This program cannot show a picture on it yet. '
-                                'Nothing was sent to it.', None, 'found')           # not 'ready': no Start
+    res = home.goggles_on_usb()                     # 172-n3: its own 'n3' path, never the Goggles-3 Start
+    assert res == ('ready', home.N3_HOME_TEXT, home.N3_DEVICE, 'n3', {'risk': True})
     integra = [{'mi': None, 'bus_name': 'e3t-5VPDKCA00399NQ'},
                {'mi': 0, 'service': 'usb_rndis', 'cls': 'Net', 'name': 'x'},
                {'mi': 2, 'service': 'USBSTOR', 'cls': 'USB', 'name': 'y'}]

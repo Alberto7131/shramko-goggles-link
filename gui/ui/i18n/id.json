@@ -331,7 +331,6 @@
  "py.home.lang_unknown": "Bahasa ini tidak ada di versi ini.",
  "py.home.log_folder_failed": "Folder log tidak dapat dibuka: {error}",
  "py.home.nogoggles": "Hubungkan DJI Goggles ke PC ini dengan kabel USB dan nyalakan. Berfungsi dengan {supported}; {experimental} masih eksperimental.",
- "py.home.n3": "{name} ditemukan. Program ini belum bisa menampilkan gambar di sana. Tidak ada yang dikirim ke perangkat itu.",
  "py.home.e3t": "Kacamata DJI terhubung ({name}): Goggles 3 atau Goggles Integra, nama USB-nya tidak menyebutkan yang mana. Mulai akan menanyakan modelnya terlebih dahulu.",
  "py.home.e3t_nodriver": "Kacamata DJI ditemukan ({name}): Goggles 3 atau Goggles Integra, nama USB-nya tidak menyebutkan yang mana. Windows tidak punya driver USB yang berfungsi untuknya, sehingga modelnya tidak bisa dibaca; tidak ada yang dikirim ke kacamata. DJI Goggles 3 yang dinyalakan lewat pengisian daya bisa tampak seperti ini: nyalakan dengan tombol daya lalu sambungkan lagi. Goggles Integra membutuhkan driver USB dari DJI Assistant 2.",
  "py.home.joiner": " dan ",

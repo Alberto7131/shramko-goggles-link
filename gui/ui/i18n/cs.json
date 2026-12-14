@@ -331,7 +331,6 @@
  "py.home.lang_unknown": "Tento jazyk není v této verzi.",
  "py.home.log_folder_failed": "Složku s logy se nepodařilo otevřít: {error}",
  "py.home.nogoggles": "Připojte DJI Goggles k tomuto počítači USB kabelem a zapněte je. Funguje s {supported}; {experimental} je experimentální.",
- "py.home.n3": "Nalezeno: {name}. Tento program na nich zatím neumí zobrazit obraz. Nic jim nebylo odesláno.",
  "py.home.e3t": "Brýle DJI jsou připojeny ({name}): Goggles 3 nebo Goggles Integra, podle názvu na USB to nelze poznat. Start se jich nejprve zeptá na model.",
  "py.home.e3t_nodriver": "Nalezeny brýle DJI ({name}): Goggles 3 nebo Goggles Integra, podle názvu na USB to nelze poznat. Windows pro ně nemá funkční USB ovladač, takže model nelze přečíst; nic jim nebylo odesláno. DJI Goggles 3 zapnuté nabíjením se mohou zobrazit takto: zapněte je tlačítkem napájení a připojte znovu. Goggles Integra potřebují USB ovladač z DJI Assistant 2.",
  "py.home.joiner": " a ",

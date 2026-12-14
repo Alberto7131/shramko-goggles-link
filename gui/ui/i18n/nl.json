@@ -331,7 +331,6 @@
  "py.home.lang_unknown": "Deze taal zit niet in deze versie.",
  "py.home.log_folder_failed": "De logmap kon niet worden geopend: {error}",
  "py.home.nogoggles": "Sluit de DJI Goggles met een USB-kabel aan op deze pc en zet ze aan. Werkt met {supported}; {experimental} is experimenteel.",
- "py.home.n3": "{name} gevonden. Dit programma kan er nog geen beeld op tonen. Er is niets naartoe gestuurd.",
  "py.home.e3t": "DJI Goggles aangesloten ({name}): een Goggles 3 of een Goggles Integra, hun USB-naam zegt niet welke. Start vraagt eerst naar hun model.",
  "py.home.e3t_nodriver": "DJI Goggles gevonden ({name}): een Goggles 3 of een Goggles Integra, hun USB-naam zegt niet welke. Windows heeft geen werkend USB-stuurprogramma voor ze, dus hun model kan niet worden gelezen; er is niets naartoe gestuurd. DJI Goggles 3 die door opladen zijn ingeschakeld, kunnen zo verschijnen: zet ze aan met de aan/uit-knop en sluit ze opnieuw aan. Een Goggles Integra heeft het USB-stuurprogramma van DJI Assistant 2 nodig.",
  "py.home.joiner": " en ",

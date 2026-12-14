@@ -64,7 +64,7 @@ EVENTS = {
                    "its start passed ('' = Auto); chain = the picture stays on the screen's GPU or is copied",
 }
 
-SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report')
+SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report', 'n3_stream')
 STOP_REASONS = ('button', 'window', 'exception', 'signal', 'exit', 'ended')
 WEB360_TARGETS = ('deovr', 'youtube')          # or an http(s) address, as `--web360=<address>`
 REPORT_TRIGGERS = ('user', 'error', 'trouble', 'unclean')   # = orchestrator/feedback.TRIGGERS
@@ -241,6 +241,12 @@ class GogglesApi:
     def n3_report(self, risk_ack):
         """N3 readiness report (read-only). fail('risk_not_accepted') unless risk_ack; else
         Session.run_session('n3_report', ['--experimental-n3-report'])."""
+        raise NotImplementedError
+
+    def n3_stream(self, risk_ack):
+        """Experimental N3 picture. fail('risk_not_accepted') unless risk_ack is True; else
+        Session.run_session('n3_stream', ['--experimental-n3-stream']). The launcher refuses unless the one DJI
+        device on USB is an N3 by name; Stop brings the DJI screen back (n3_video's finally, n3_restore_stock)."""
         raise NotImplementedError
 
 

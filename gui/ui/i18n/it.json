@@ -331,7 +331,6 @@
  "py.home.lang_unknown": "Questa lingua non è in questa versione.",
  "py.home.log_folder_failed": "La cartella dei log non ha potuto essere aperta: {error}",
  "py.home.nogoggles": "Collega DJI Goggles a questo PC con un cavo USB e accendile. Funziona con {supported}; {experimental} è sperimentale.",
- "py.home.n3": "{name} trovato. Questo programma non può ancora mostrare un'immagine su di esso. Non gli è stato inviato nulla.",
  "py.home.e3t": "Goggles DJI collegate ({name}): Goggles 3 o Goggles Integra, il loro nome USB non dice quali. Avvia chiede prima il loro modello.",
  "py.home.e3t_nodriver": "Goggles DJI trovate ({name}): Goggles 3 o Goggles Integra, il loro nome USB non dice quali. Windows non ha un driver USB funzionante per loro, quindi il modello non può essere letto; non è stato inviato nulla. Le DJI Goggles 3 accese tramite la ricarica possono apparire così: accendile con il tasto di accensione e collegale di nuovo. Le Goggles Integra richiedono il driver USB di DJI Assistant 2.",
  "py.home.joiner": " e ",
