@@ -15,6 +15,10 @@
 #   each gate 900 s (scripts/gates.py --timeout names the hung test), the job 35 min.
 # - t3-ci (train 3): run 47283475379 ended the windows G4 at 900 s with 98 % of the tests done (the 360 site
 #   tests drive a headless browser on a software GPU there). Each gate 1800 s, the gates step 40 min, the job 50.
+# - 13.12.2026 (PR #342): the windows G4 of main took 1590-1792 s on three runs (Linux 950-1040 s), so the
+#   runner's spread alone crosses 1800 s: run 49116362292 ended G4 at 1800 s with 95 % done, the push run of
+#   the same commit passed in 1773 s. Each gate 2700 s, the gates step 55 min, the job 65. A hung test still
+#   ends there and is named (pytest's faulthandler_timeout=300 dumps its stack after 5 min).
 name: ci
 
 on:
@@ -31,7 +35,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 65
     defaults:
       run:
         shell: bash
@@ -95,11 +99,11 @@ jobs:
             echo "GATE_BASE=HEAD~1" >> "$GITHUB_ENV"
           fi
       - name: Gates G1-G4, G6, links (G2 Linux only, G3 Windows only)
-        timeout-minutes: 40
+        timeout-minutes: 55
         run: |
           skip=G5,G3
           if [ "$RUNNER_OS" != "Linux" ]; then skip=G5,G2; fi
-          python -X utf8 scripts/gates.py --skip "$skip" --base "$GATE_BASE" --timeout 1800
+          python -X utf8 scripts/gates.py --skip "$skip" --base "$GATE_BASE" --timeout 2700
       - name: G5 ruff (non-blocking until a ruff config lands)
         continue-on-error: true
         run: python -X utf8 scripts/gates.py --only G5
