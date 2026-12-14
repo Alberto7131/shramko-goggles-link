@@ -619,6 +619,16 @@ def install_signals(program):
             pass
 
 
+def analog_panel(bus):
+    """Lane 171-analog: the Analog FPV panel (jsapi namespace `analog`) with its production parts; Desktop makes it the
+    window's active panel. None when it cannot load: the PC screen's gate then reads only the analog journal."""
+    try:
+        from gui import analog
+        return analog.window_api(emit=bus.emit)
+    except Exception:  # noqa: BLE001 - a broken panel never stops the window
+        return None
+
+
 def build(argv, guard=None, core=None):
     """The objects of one window process (no window yet)."""
     from gui import home as home_mod
@@ -639,7 +649,7 @@ def build(argv, guard=None, core=None):
     community = lane_handler('community', 'CommunityApi', session, bus)    # lane D: Community tab
     update = lane_handler('update', 'UpdateApi', session, bus)              # lane gui-andrey: update notice
     desktop = js.Desktop(home, goggles, report, session, version=version, sim=sim, community=community,
-                         update=update)
+                         update=update, analog=analog_panel(bus))
     program = Program(session, desktop, bus)
     program.devices = home_mod.DeviceWatch(session, bus)   # U3/U4: nogoggles / ready; main() starts it
     home._devices = lambda: program.devices   # U5: Home's Start reads this watch's listing (None: no listing)

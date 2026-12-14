@@ -80,10 +80,48 @@ BUILTIN_COPY = Path(__file__).with_name('analog_channel_builtin.json')
 # The built-in allowlists of the Startable rule (spec A0, A6.1). Widening one is a Goggles Link release and the
 # goggles-safety review; the channel can only narrow what runs.
 PERMANENT_KEYS = frozenset({'e3t_zv902/38460'})      # Keep only on these device/incremental keys (01.00.1600)
-# /data/vendor/tinkerglass: tinkerglass' own old folder, which `remove` purges (lead decision 6a item 5); nothing else
-WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass', '/data/local/tmp')
-# the two trigger files tinkerglass writes its start line into (analog_menu.py TRIGGER_FILES, v0.5.1)
-WRITES_ALLOWED_FILES = ('/cache/upgrade_test/upgrade_info', '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
+# /data/vendor/tinkerglass: tinkerglass' own old folder, which `remove` purges (lead decision 6a item 5).
+# /cache/upgrade_test: the folder of the two start-up files (tinkerglass writes `.tmp.<pid>` temps there, renames them
+# and makes the folder 0700), lead decision 13.12 in place of the two file names.
+# /mnt/media_rw/sdcard0/DCIM: videos recorded in analog mode get their timing fixed in place (lead decision 13.12).
+# /data/shramko-analog: analog v0.5.2-alpha keeps its backup there (root, 0700; lead decision D1 14.12, in place of
+# /data/local/shramko-analog, which is refused).
+WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass', '/data/local/tmp',
+                       '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM', '/data/shramko-analog')
+# v0.3.1's shared picture rows (tmpfs, gone at power-off)
+WRITES_ALLOWED_FILES = ('/tmp/odji_rows.shm',)
+# lead decision D11 (14.12 (2)): inside /data/local/tmp a declared write never names a file of Goggles Link's own (the
+# copy of orchestrator/deploy_goggles3.py OUR_TMP_FILES; tests/test_analog_package.py pins it equal).
+GGL_TMP = '/data/local/tmp'
+# lead decision D16 (14.12 (3)), the only exception to D11, by exact name: /data/local/tmp/natartos_watchdog.state as a
+# file. The analog lead declared it on 13.12 in v0.5.1's writes list ("natartos_watchdog.state from your
+# deploy_goggles3.py"), the 13.12 writes decision accepted those lists, and v0.5.2-alpha is the main version for
+# 01.00.1600. Its folder form, a nested path or a .tmp/.b64 form stays refused; a later answer may narrow this.
+GGL_TMP_ANALOG = frozenset((GGL_TMP + '/natartos_watchdog.state',))
+# lead decision D17 (14.12 (3)): the entries published and signed before D11 that declare the whole /data/local/tmp/
+# folder stay startable as a documented exception, pinned by version and zip_sha256 (v0.5.1-alpha for 01.00.1600,
+# v0.3.1-alpha for 01.00.1400); any other entry declaring the whole folder is refused ('writes'). The lead asks the
+# analog lead to narrow v0.5.1's list in the next channel serial.
+GGL_TMP_WHOLE_OK = frozenset((
+    ('v0.5.1-alpha', '570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741'),
+    ('v0.3.1-alpha', '9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9'),
+))
+GGL_TMP_FILES = frozenset((
+    'eyepiece.lock', 'eyepiece.log', 'eyepiece_fb.log', 'fb_shared', 'fb_stop', 'fb_override', 'fb_write.bin',
+    'natartos.log', 'natartos_inject.log', 'natartos_restart', 'screencap.bin', 'screencap.log', 'natartos_watchdog.pid',
+    'natartos_watchdog.log', 'natartos_watchdog.state', 'natartos_watchdog.restore', 'natartos_watchdog.stop',
+    'natartos_watchdog.alive', 'natartos_watchdog.sh'))
+# review 7m: our files in /data/local/tmp that OUR_TMP_FILES does not list (tests/test_analog_package.py sweeps the
+# sources for every /data/local/tmp name and pins each one here): the coexist marker decide() reads
+# (orchestrator/tg_coexist.py MARKER), the N3 bridge the launcher pushes and runs as root (shramko_goggles_link.py
+# adb.push(bridge, '/data/local/tmp/eyepiece_bridge')), inject.sh's pid file (deploy_goggles3.INJECT_PID), the N3
+# scripts orchestrator/n3_adb.py push_script writes (each through <name>.b64)
+GGL_TMP_MORE = frozenset(('natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', 'usb_adb.sh', 'stock_usb.sh',
+                          'stop_root.sh', 'stop_revert.sh'))
+# the in-between names our writers use first: a checked push's <name>.tmp (device-safety rule 6), n3_adb's <name>.b64
+GGL_TMP_SUFFIXES = ('.tmp', '.b64')
+# deploy_goggles3.TMP_PROBE's write probe: .ggl_probe_<pid>, renamed to .ggl_probe_<pid>.m
+GGL_TMP_PREFIXES = ('.ggl_probe_',)
 WRITES_DENIED_DIRS = ('/system', '/dev/block')
 WRITES_DENIED_WORDS = ('bootloader', 'radio', 'reboot')
 _GOGGLES_PATH = re.compile(r'(/[A-Za-z0-9._-]+)+\Z')
@@ -297,8 +335,24 @@ def _under(path, root):
     return path == root or path.startswith(root + '/')
 
 
+def _bare(path):
+    """(path without its one trailing '/', True when it had one): the channel names a folder with a trailing '/'."""
+    if isinstance(path, str) and len(path) > 1 and path.endswith('/'):
+        return path[:-1], True
+    return path, False
+
+
+def _ggl_tmp_name(name):
+    """True when `name` is a file name Goggles Link writes in /data/local/tmp (D11, review 7m): one of ours, one of ours
+    with the in-between suffix our writers use first (GGL_TMP_SUFFIXES), or the write probe's prefix."""
+    names = {name} | {name[:-len(s)] for s in GGL_TMP_SUFFIXES if name.endswith(s)}
+    return any(n in GGL_TMP_FILES or n in GGL_TMP_MORE for n in names) or name.startswith(GGL_TMP_PREFIXES)
+
+
 def write_allowed(path):
-    """True when goggles path `path` is inside the built-in allowlist and outside the deny list."""
+    """True when goggles path `path` is inside the built-in allowlist and outside the deny list. A path ending in '/'
+    is a folder: allowed only at or inside an allowed folder, never as a named file."""
+    path, folder = _bare(path)
     if not isinstance(path, str) or not _GOGGLES_PATH.match(path):
         return False
     if any(p in ('.', '..') for p in path.split('/')[1:]):
@@ -306,12 +360,23 @@ def write_allowed(path):
     low = path.lower()
     if any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS):
         return False
-    return path in WRITES_ALLOWED_FILES or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
+    if _under(path, GGL_TMP) and _ggl_tmp_name(path.rsplit('/', 1)[-1]) \
+            and (folder or path not in GGL_TMP_ANALOG):       # one of our own files (D11), except D16's one file
+        return False
+    return (not folder and path in WRITES_ALLOWED_FILES) or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
 
 
 def writes_ok(writes):
     """An entry's `writes`: declared (not empty) and every path allowed."""
     return isinstance(writes, list) and bool(writes) and all(write_allowed(w) for w in writes)
+
+
+def tmp_folder_ok(v):
+    """D17 (14.12 (3)): False when version entry `v` declares the whole /data/local/tmp folder (which covers Goggles
+    Link's own files there) and is not one of the entries pinned in GGL_TMP_WHOLE_OK by version and zip_sha256."""
+    writes = v.get('writes') if isinstance(v.get('writes'), list) else []
+    whole = any(isinstance(w, str) and _bare(w)[0] == GGL_TMP for w in writes)
+    return not whole or (v.get('version'), v.get('zip_sha256')) in GGL_TMP_WHOLE_OK
 
 
 def wrote_as_declared(writes, wrote):
@@ -321,7 +386,8 @@ def wrote_as_declared(writes, wrote):
         return True
     if not isinstance(wrote, list) or not isinstance(writes, list):
         return False
-    return all(write_allowed(p) and any(_under(p, w) for w in writes if isinstance(w, str)) for p in wrote)
+    declared = [_bare(w)[0] for w in writes if isinstance(w, str)]
+    return all(write_allowed(p) and any(_under(_bare(p)[0], w) for w in declared) for p in wrote)
 
 
 def parse_adb_version(text):
@@ -341,8 +407,11 @@ def start_problems(v, adb_version):
         why.append('entry')
     if not adb_version or v.get('adb_version') != adb_version:
         why.append('adb_version')
-    if not writes_ok(v.get('writes')):
+    if not writes_ok(v.get('writes')) or not tmp_folder_ok(v):
         why.append('writes')
+    if v.get('needs_channel'):
+        # contract 1 has no needs_channel and menu-cli/1 no --channel (analog release 13.12): never run such a version
+        why.append('needs_channel')
     return why
 
 

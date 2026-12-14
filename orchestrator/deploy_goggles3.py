@@ -1237,6 +1237,48 @@ def loader_evidence(adb, log, out=None):
 # earlier in this power-on) goes on now that the watchdog carries rule E and the `foreign` skip.
 COEXIST_GO = ('today', 'today_e', 'owner_tg')
 TG_NO_ANSWER = 'the goggles did not answer the read-only check for Analog FPV (tinkerglass)'
+# 171-analog D13 (14.12 (3)): /vendor/tinkerglass is gone but the analog may still run from this power-on. The same
+# text as gui/stream.py ANALOG_POWER_CYCLE_TEXT (en.json py.stream.analog_power_cycle), so the window shows it in the
+# user's language; pinned equal by tests/test_analog_coexist_1412c.py.
+ANALOG_IN_MEMORY_TEXT = ('Analog FPV may still run on the goggles until they are switched off. Switch the goggles '
+                         'off and on, then press Check my goggles and start again.')
+ANALOG_PANEL_STATE = ('ShramkoGogglesLink', 'analog', 'panel-state.json')     # gui/analog_runner.default_base()
+_PANEL_FACTS = ('analog_seen', 'keep', 'try_up', 'power_cycle_unknown', 'keep_goggles', 'power_cycle_goggles')
+
+
+def analog_in_memory(st, out):
+    """D13: True when the read-only TG_STATE answer shows an analog process still in memory, False when it shows
+    none, None when that part of the read failed. The markers are the ones the analog package's own `status` and
+    tg_coexist use for "still runs" (analog_cli.py power_fields: a running tgd session or tinkerglass USB now;
+    tg_coexist.parse_tg_state: live tgd, session.lock or service.lock held, analog_view, a UI that maps
+    /vendor/tinkerglass): any `pidof tgd` pid (also a tgd whose files are gone), a live session, a dji_glasses
+    mapping /vendor/tinkerglass (a deleted file stays in /proc/<pid>/maps), analog_view or its service lock, and init
+    still running a tinkerglass service. Failed: the answer was cut (no tg_check=done) or /proc/locks unreadable."""
+    if not st.get('complete') or re.search(r'^locks_rc=(?!0\s*$)', out or '', re.M):
+        return None
+    props = st.get('props') or {}
+    return bool(re.search(r'^tgd=\d', out or '', re.M) or st.get('live') or st.get('t5c')
+                or any(u.get('tg') for u in st.get('uis') or ())
+                or props.get('p_boot') in ('running', 'stopping', 'restarting')
+                or props.get('p_tg') in ('running', 'stopping', 'restarting'))
+
+
+def analog_seen():
+    """D13: True when the Analog FPV panel of this PC ever saw the analog on goggles: its panel-state.json
+    (%LOCALAPPDATA%, gui/analog_runner.default_base) holds `analog_seen` or any fact, or exists and cannot be read.
+    PC-wide: the adb serial cannot tell goggles apart (D2), so the deploy has no goggles key. No file: never seen."""
+    import json
+    root = os.environ.get('LOCALAPPDATA') or str(Path.home())
+    try:
+        d = json.loads(Path(root, *ANALOG_PANEL_STATE).read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return not isinstance(d, dict) or any(d.get(k) for k in _PANEL_FACTS)
+
+
+ANALOG_SEEN = analog_seen       # tests replace it
 
 
 # C1e: --uninstall touches no session, so every state whose SELinux owner is tinkerglass (decide's rule 3 owner_tg, and
@@ -1278,6 +1320,16 @@ def coexist_gate(adb, log=print, wd_sha=None, kind='deploy', ask=None):
             e = tg_coexist.TgRefused('B11', tg_coexist.TEXTS['B11_u'] if not paused else e.text)
         raise e
     if st['installed'] is False:
+        # D13 (14.12 (3)): the goggles' own state at Start is the main guard. /vendor/tinkerglass gone but an analog
+        # process still in memory: the power-cycle text, nothing written. A failed read counts as in memory only on
+        # a PC whose panel ever saw the analog (fail closed there), else today's path. Start path only.
+        mem = analog_in_memory(st, out if isinstance(out, str) else '') if kind == 'deploy' else False
+        if mem or (mem is None and ANALOG_SEEN()):
+            log('      Analog FPV (tinkerglass) is removed but %s: nothing is written' % (
+                'still runs from this power-on' if mem else 'the check of its processes could not be read'))
+            if not paused:
+                SESSION['tg_refused'] = True
+            raise tg_coexist.TgRefused('analog_in_memory', ANALOG_IN_MEMORY_TEXT)
         return 'today'
     if not tg_coexist.LOCK.held:            # a caller without main()'s lock L (mac backend; Windows until C1f)
         log('      tinkerglass found; this run holds no analog lock: B6n')

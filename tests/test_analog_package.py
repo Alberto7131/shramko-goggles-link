@@ -10,7 +10,6 @@ import os
 import struct
 import subprocess
 import sys
-import urllib.error
 import zipfile
 from pathlib import Path
 
@@ -71,7 +70,7 @@ def test_entry_outside_the_builtin_lists_gets_no_start_and_no_keep(case, why):
     elif case == 'writes_reboot':
         v['writes'] = ['/data/local/tmp/reboot.sh']
     elif case == 'writes_other_cache_file':
-        v['writes'] = ['/vendor/tinkerglass', '/cache/upgrade_test/other']
+        v['writes'] = ['/vendor/tinkerglass', '/cache/recovery/command']    # /cache/upgrade_test/ is a folder now
     elif case == 'adb_36':
         v['adb_version'] = '36.0.0'
     elif case == 'adb_unknown':
@@ -105,15 +104,89 @@ def test_32055_oneclick_is_listed_without_any_card():
 
 def test_builtin_lists_are_the_spec_lists():
     assert ch.WRITES_ALLOWED_DIRS == ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass',
-                                      '/data/local/tmp')     # lead decision 6a item 5: tinkerglass' old folder only
-    assert ch.WRITES_ALLOWED_FILES == ('/cache/upgrade_test/upgrade_info',
-                                       '/cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_CMD')
+                                      '/data/local/tmp', '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM',
+                                      '/data/shramko-analog')
+    assert ch.WRITES_ALLOWED_FILES == ('/tmp/odji_rows.shm',)       # lead decisions 6a item 5 and 13.12 (6b-1)
     for bad in ('/system', '/system/bin/sh', '/dev/block/by-name/boot', '/vendor/tinkerglassX', '/vendor',
-                '/cache/upgrade_test', 'vendor/tinkerglass', '/vendor/tinkerglass/', '/data//tinkerglass',
-                '/data/tinkerglass/bootloader.img', '/data/local/tmp/radio', '\\vendor\\tinkerglass'):
+                '/cache', '/cache/upgrade_testX', 'vendor/tinkerglass', '/data//tinkerglass', '/vendor/tinkerglass//',
+                '/data/tinkerglass/bootloader.img', '/data/local/tmp/radio', '\\vendor\\tinkerglass', '/',
+                '/mnt/media_rw/sdcard0', '/mnt/media_rw/sdcard0/DCIMX', '/tmp', '/tmp/other', '/tmp/odji_rows.shm/'):
         assert ch.write_allowed(bad) is False, bad
     for good in ('/vendor/tinkerglass', '/vendor/tinkerglass/current/bin/tgd', '/data/local/tmp/shramko-analog-menu',
-                 '/cache/upgrade_test/upgrade_info'):
+                 '/cache/upgrade_test/upgrade_info', '/cache/upgrade_test', '/cache/upgrade_test/', '/vendor/tinkerglass/',
+                 '/mnt/media_rw/sdcard0/DCIM/100MEDIA/a.mp4', '/tmp/odji_rows.shm'):
+        assert ch.write_allowed(good) is True, good
+
+
+def test_analog_backup_folder_is_allowed_and_only_that_folder():
+    # analog v0.5.2-alpha keeps its backup in /data/shramko-analog (root, 0700; lead decision D1 14.12, in place of
+    # /data/local/shramko-analog): that folder and what is under it, never a sibling that only starts with the same
+    # name, never /data itself, never the old /data/local/shramko-analog
+    for good in ('/data/shramko-analog', '/data/shramko-analog/', '/data/shramko-analog/backup.tar'):
+        assert ch.write_allowed(good) is True, good
+    for bad in ('/data/shramko-analog-x', '/data/shramko-analogx', '/data/shramko-analog-x/a', '/data', '/data/',
+                '/data/shramko', '/data/shramko-analog/../tmp2', '/data/shramko-analog/radio',
+                '/data/local/shramko-analog', '/data/local/shramko-analog/', '/data/local/shramko-analog/backup.tar',
+                '/data/local', '/data/local/'):
+        assert ch.write_allowed(bad) is False, bad
+    assert ch.writes_ok(['/vendor/tinkerglass/', '/data/shramko-analog/']) is True
+    assert ch.writes_ok(['/data/shramko-analog-x/']) is False
+    assert ch.writes_ok(['/data/local/shramko-analog/']) is False
+
+
+def test_d11_no_declared_write_names_a_goggles_link_file_in_data_local_tmp():
+    # lead decision D11 (14.12 (2)): inside /data/local/tmp, a declared write never names one of our own files
+    import deploy_goggles3 as dg
+    assert ch.GGL_TMP_FILES == frozenset(dg.OUR_TMP_FILES) and dg.TMP == ch.GGL_TMP     # the copy is the deploy list
+    for name in dg.OUR_TMP_FILES:
+        for p in ('/data/local/tmp/' + name, '/data/local/tmp/' + name + '/', '/data/local/tmp/sub/' + name):
+            assert ch.write_allowed(p) is (p in ch.GGL_TMP_ANALOG), p                  # D16: the one exception
+            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is (p in ch.GGL_TMP_ANALOG), p
+    # natartos_watchdog.state: D16 (14.12 (3)) allows the analog package that one file by exact name, nothing else
+    assert ch.GGL_TMP_ANALOG == {'/data/local/tmp/natartos_watchdog.state'}
+    for p in ('/data/local/tmp/natartos_watchdog.state/', '/data/local/tmp/sub/natartos_watchdog.state',
+              '/data/local/tmp/natartos_watchdog.state.tmp', '/data/local/tmp/natartos_watchdog.state.b64'):
+        assert ch.write_allowed(p) is False, p
+    for good in ('/data/local/tmp/', '/data/local/tmp/shramko-v04/', '/data/local/tmp/analog.log',
+                 '/data/local/tmp/natartos_watchdog.state.x', '/data/local/tmp/eyepiece.logs', '/data/tinkerglass/natartos.log'):
+        assert ch.write_allowed(good) is True, good
+
+
+def test_review_7m_every_name_goggles_link_writes_in_data_local_tmp_is_refused():
+    # review 7m: D11 holds for every file of ours in /data/local/tmp, not only OUR_TMP_FILES. The sources that write
+    # there (launcher, orchestrator, the goggles-side scripts and binaries we push) are swept for each name
+    import re
+    import deploy_goggles3 as dg
+    import n3_adb
+    from orchestrator import tg_coexist
+    root = Path(__file__).resolve().parents[1]
+    files = [root / 'shramko_goggles_link.py', *sorted((root / 'orchestrator').glob('*.py'))]
+    files += sorted(p for d in ('goggles-mods/dist', 'goggles-mods/dist-n3') for p in (root / d).iterdir() if p.is_file())
+    name = r'([A-Za-z0-9._-]+)(?![A-Za-z0-9._\[-])'
+    pat = re.compile(r"(?:/data/local/tmp/|\{TMP\}/|TMP \+ '/|'%s/|push_script\(')" + name)
+    found = set()
+    for f in files:
+        found |= set(pat.findall(f.read_bytes().decode('latin-1')))
+    found -= {'%s.b64'}
+    seen = {'natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', '.ggl_probe_', 'stock_usb.sh',
+            'stop_root.sh', 'stop_revert.sh', 'usb_adb.sh', 'natartos_watchdog.state'}
+    assert seen <= found, seen - found                  # the sweep sees the names the review named, and the N3 scripts
+    for n in sorted(found | set(dg.OUR_TMP_FILES)):
+        for p in ('/data/local/tmp/' + n, '/data/local/tmp/' + n + '/', '/data/local/tmp/' + n + '.tmp',
+                  '/data/local/tmp/' + n + '.b64', '/data/local/tmp/sub/' + n):
+            assert ch.write_allowed(p) is (p in ch.GGL_TMP_ANALOG), p      # D16: natartos_watchdog.state, the file
+            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is (p in ch.GGL_TMP_ANALOG), p
+    # each name pinned against its source constant
+    assert tg_coexist.MARKER == ch.GGL_TMP + '/natartos_tg_paused' and dg.INJECT_PID == ch.GGL_TMP + '/natartos_inject.pid'
+    launcher = (root / 'shramko_goggles_link.py').read_text(encoding='utf-8')
+    assert "adb.push(bridge, '/data/local/tmp/eyepiece_bridge')" in launcher
+    assert f'{dg.TMP}/.ggl_probe_$$' in dg.TMP_PROBE and n3_adb.TMP == ch.GGL_TMP
+    assert {n for n, _ in n3_adb.SCRIPTS} | {'stock_usb.sh', 'stop_root.sh', 'stop_revert.sh'} <= ch.GGL_TMP_MORE
+    for bad in ('/data/local/tmp/.ggl_probe_123', '/data/local/tmp/.ggl_probe_123.m',
+                '/data/local/tmp/natartos_watchdog.sh.tmp', '/data/local/tmp/stop_root.sh.b64'):
+        assert ch.write_allowed(bad) is False, bad
+    for good in ('/data/local/tmp/', '/data/local/tmp/tg.tmp', '/data/local/tmp/eyepiece_bridge2',
+                 '/data/local/tmp/x.ggl_probe_', '/data/local/tmp/natartos_tg_paused.x', '/data/local/tmp/analog.b64'):
         assert ch.write_allowed(good) is True, good
 
 

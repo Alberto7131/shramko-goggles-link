@@ -319,7 +319,12 @@ def test_try_then_replug_pc_screen_start_refused(tmp_path):
     w.api.open()
     assert w.api.pc_screen_gate() == 'after_try'
     w.fp.state = 'not_installed'                    # switched off and on: the package says nothing runs
+    w.fp.script['status'] = {'final': tr.final('status', 'not_installed', needs_power_cycle=False)}
     w.api.check()
+    # lead decision D7 (14.12 (2)): a Check of the goggles that ran the Try (same bus key) reading stock and nothing
+    # in memory opens the gate
+    assert w.api._read['stock_now'] is True and w.api._read['nothing_in_memory'] is True
+    assert w.api._saved.get('try_up') is False and not w.api.facts()['held']
     assert w.api.pc_screen_gate() is None
 
 
@@ -329,7 +334,7 @@ def test_slot_blocks_pc_screen_during_a_run(tmp_path):
     w.api.install(consent=True)
     assert w.api.pc_screen_gate() == 'analog_busy'
     w.wait_state('installed')
-    assert w.api.pc_screen_gate() is None
+    assert w.api.pc_screen_gate() == 'keep'          # 7b blocker: Keep is on the goggles, the PC screen waits
 
 
 # -- double click, Stop while starting ----------------------------------------------------------------------------------

@@ -2052,6 +2052,12 @@ def main(argv=None, hooks=None):
         log_only('bridge probe: not on the bridge path, nothing done')
         raise Fatal('--bridge-probe runs only on the DJI Goggles 2 / Goggles Integra path (Windows, without '
                     '--scan-report or --uninstall).\n  Nothing was sent to the goggles.')
+    if '--scan-report' not in argv and '--uninstall' not in argv:
+        # review 7f: the PC screen never starts beside analog (console and window); D2: keyed by --goggles, else unknown
+        gate = analog_gate(argv[argv.index('--goggles') + 1] if '--goggles' in argv[:-1] else None)
+        if gate is not None:
+            log_only('analog gate: %s; the PC screen was not started' % gate)
+            raise Fatal(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_CLI_TEXT) + '\n  Nothing was sent to the goggles.')
 
     import deploy_goggles3 as deploy
     import eyepiece_pc
@@ -2538,6 +2544,33 @@ def _analog_run_live():
         return analog_runner.journal_live() is not None
     except Exception:  # noqa: BLE001
         return True
+
+
+ANALOG_GATE_TEXTS = {   # review 7f: the console PC screen asks the Analog FPV panel's gate too (gui/analog.py)
+    'after_try': 'Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in Analog FPV '
+                 'in the program window), then press Check my goggles and start again.',
+    'keep': 'Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it yet: '
+            'connect those goggles, open Analog FPV in the program window, press Remove, then switch the goggles off '
+            'and on.',
+    'power_cycle': 'Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and '
+                   'on, then press Check my goggles in Analog FPV in the program window and start again.',
+}
+ANALOG_BUSY_CLI_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
+
+
+def analog_gate(bus=None):
+    """gui/analog.py pc_screen_gate(bus) for the PC screen of this process: None, or why it must not start
+    ('analog_busy', 'after_try', 'keep', 'power_cycle'). `bus`: the --goggles bus name (D2 key; None: unknown, every
+    stored fact blocks). It reads the panel's facts also with no window. A build without the panel has nothing to
+    wait for; a gate that cannot be asked keeps the goggles to the panel."""
+    try:
+        from gui import analog
+    except ImportError:
+        return None
+    try:
+        return analog.pc_screen_gate(bus)
+    except Exception:  # noqa: BLE001
+        return 'analog_busy'
 
 
 def _stop_bundled_adb():

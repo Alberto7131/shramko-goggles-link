@@ -16,10 +16,12 @@
 - the A2 row choice (`choose_row`, one fixture table in tests/fixtures/analog/a2_rows.json);
 - the report context without adb (the run log tail, never an adb call while a run lives);
 - the PC screen's gate (`pc_screen_gate`): refused while the panel holds the goggles, and after a Try until a package
-  `status` showed nothing running (A8 q7).
+  `status` showed nothing running (A8 q7), and on goggles with a Keep fact (kept per goggles by the sha256 of their USB
+  serial, never the serial; goggles not known yet are refused while any Keep fact is set).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -45,7 +47,80 @@ INSTALL_OK_STATES = frozenset(('not_installed',))
 _DEVICE = re.compile(r'[a-z0-9_]{1,40}\Z')
 _DIGITS = re.compile(r'[0-9]{1,12}\Z')
 _LOCK_PID = re.compile(r'\s*(?:pid[=: ]\s*)?([0-9]{1,10})\s*(?:\r?\n|\Z)')
+_LOCK_OWNER_PID = re.compile(r'\bpid (\d{1,10})\b')
 PANEL_STATE = 'panel-state.json'
+KEEP_FACTS = 'keep_goggles'     # panel-state.json: goggles_key() of every pair of goggles with a Keep fact
+# panel-state.json: goggles_key() of goggles where a Try started, or a remove/end came back restored while its read-back
+# did not say stock_now (the contract's "a Temporary that still runs, a removed version still in memory"): the PC
+# screen waits until a read of the same goggles says stock_now true (review 7f blocker)
+POWER_CYCLE_FACTS = 'power_cycle_goggles'
+# panel-state.json: the power-cycle fact under the unknown key (D8, 14.12 (2)): a restored Remove/End on goggles without
+# a bus name whose read-back leaves the analog possibly in memory. Every goggles wait; a restored Remove or End whose
+# read-back says stock_now true and nothing in memory clears it, and (D14, 14.12 (3)) a Check under a known bus key
+# that reads stock and nothing in memory: since D13 the Start path's coexist gate (deploy_goggles3.coexist_gate)
+# refuses while an analog process is still in memory, so a wrongly cleared fact cannot give the PC screen to it
+CYCLE_UNKNOWN = 'power_cycle_unknown'
+# panel-state.json: True once this PC's panel saw the analog on any goggles (a read other than not installed, or any
+# fact set); never cleared. D13 (14.12 (3)): the PC screen's coexist gate (orchestrator/deploy_goggles3.py
+# analog_seen) counts a failed read of the goggles' processes as "in memory" only on such a PC.
+ANALOG_SEEN = 'analog_seen'
+
+
+_BUS_UNIT = re.compile(r'\s*(?:goggles3|e3t)-([A-Za-z0-9]{1,64})\s*\Z', re.IGNORECASE)
+
+
+def goggles_key(unit):
+    """The facts' key for one pair of goggles (lead decision D2, 14.12): the sha256 of the UNIT serial inside the
+    Windows bus name (Goggles3-<SN>, e3t-<SN>; the serial itself is never stored). Never the adb serial: DJI goggles
+    share one (987654321ABCDEF, orchestrator/deploy_goggles3.py D9), so it cannot tell goggles apart."""
+    return hashlib.sha256(str(unit).upper().encode('utf-8')).hexdigest()
+
+
+def bus_key(bus_name):
+    """goggles_key() of the unit serial in a Windows bus name, or None when the name holds none (not Windows, no
+    --goggles, a layout without a name, any doubt): an unknown key, under which every stored fact blocks."""
+    m = _BUS_UNIT.match(bus_name) if isinstance(bus_name, str) else None
+    return goggles_key(m.group(1)) if m else None
+
+
+def _facts(saved, name):
+    """The keys listed under `name`, or None when they cannot be read."""
+    keys = saved.get(name, [])
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        return None
+    return keys
+
+
+def keep_gate(saved, bus=None):
+    """'keep', 'after_try', 'power_cycle' or None from panel-state.json's facts, for the goggles with the Windows bus
+    name `bus` (None or a name without a unit serial: the key is unknown, so every stored fact blocks): 'keep' for
+    goggles with a Keep fact, for the one PC-wide flag (a Keep read on goggles whose key was unknown) and for facts that
+    cannot be read (the PC screen waits rather than start over a Permanent install); 'after_try' while the PC-wide Try
+    flag is set (also with no panel: console, restart; D2, review 7h); 'power_cycle' the same way as 'keep' for goggles
+    where analog may still run from this power-on, and for the PC-wide power-cycle flag (CYCLE_UNKNOWN, D8)."""
+    if not isinstance(saved, dict):
+        return 'keep'
+    key = bus_key(bus)
+    keys = _facts(saved, KEEP_FACTS)
+    if keys is None or saved.get('keep') is True or (keys and (key is None or key in keys)):
+        return 'keep'
+    if saved.get('try_up'):
+        return 'after_try'
+    cycle = _facts(saved, POWER_CYCLE_FACTS)
+    if cycle is None or saved.get(CYCLE_UNKNOWN) is True or (cycle and (key is None or key in cycle)):
+        return 'power_cycle'
+    return None
+
+
+def _state_file(path):
+    """panel-state.json as a dict: {} when it does not exist, None when it exists but cannot be read."""
+    try:
+        d = json.loads(Path(path).read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
 
 
 def ok(**values):
@@ -89,17 +164,26 @@ class UsbSlot:
 SLOT = UsbSlot()
 ACTIVE = None                   # the window's AnalogApi (set_active; Desktop.analog, stage 6b)
 _SHUTDOWN = [None, None]        # the window's ShutdownBlockReasonCreate/Destroy hooks (gui/host.py)
-BANDS = ('A', 'B', 'E', 'F', 'R')   # needs_channel: the analog project's bands (its v0.4 README), 8 channels each
 POLL_S = 1.0                    # Update: how often the USB list is read while the goggles are switched off and on
 UPDATE_WAIT_S = 15 * 60.0       # Update: how long the window waits for that power cycle
 
 
-def set_active(api):
-    """The window's panel: the PC screen's gate, the exit wait and the shutdown hooks go to it."""
+def set_active(api, session_busy=None):
+    """The window's panel: the PC screen's gate, the exit wait and the shutdown hooks go to it. `session_busy` is the
+    window's PC screen `Session.busy` (gui/jsapi.py Desktop): the panel's slot asks it before it takes the goggles."""
     global ACTIVE
     ACTIVE = api
     if api is not None:
+        if session_busy is not None:
+            api._session_busy = session_busy
         _apply_shutdown(api)
+
+
+def window_api(emit=None):
+    """gui/host.py build(): the window's panel with its production parts. Nothing here reads USB, adb or the network;
+    the page's open() and check() do. gui/jsapi.py Desktop makes it active with the PC screen's Session.busy."""
+    store = ch.ChannelStore()
+    return AnalogApi(runner=ar.Runner(), packages=ch.PackageStore(), channel=store.refresh, emit=emit)
 
 
 def set_shutdown_hooks(create, destroy):
@@ -115,13 +199,18 @@ def _apply_shutdown(api):
         power.shutdown_create, power.shutdown_destroy = _SHUTDOWN
 
 
-def pc_screen_gate():
-    """For gui/stream.py's Start (lead item 1): None, or why the PC screen must not start ('analog_busy',
-    'after_try'). Without a panel in this window: a live journal (a run another window left) still says busy."""
+def pc_screen_gate(bus=None):
+    """For gui/stream.py's Start (lead item 1) and the console: None, or why the PC screen must not start
+    ('analog_busy', 'after_try', 'keep', 'power_cycle'). `bus`: the Windows bus name of the goggles when the caller
+    chose them by it (--goggles); None: not known, every stored fact blocks (D2). Without a panel in this window: a
+    live journal (a run another window left) still says busy, and the facts are read from panel-state.json."""
     api = ACTIVE
     if api is not None:
-        return api.pc_screen_gate()
-    return 'analog_busy' if ar.journal_live() is not None else None
+        return api.pc_screen_gate() if bus is None else api.pc_screen_gate(bus)
+    base = ar.default_base()
+    if ar.journal_live(base) is not None:
+        return 'analog_busy'
+    return keep_gate(_state_file(base / PANEL_STATE), bus)
 
 
 def closing(timeout=None):
@@ -130,21 +219,69 @@ def closing(timeout=None):
     return True if api is None else api.closing(timeout)
 
 
-def channel_arg(band, channel):
-    """'R1' for band 'R' and channel 1 (or '1'); None for anything else."""
-    b = band.strip().upper() if isinstance(band, str) else ''
-    if isinstance(channel, bool) or not (isinstance(channel, int) or (isinstance(channel, str)
-                                                                      and channel.strip().isdigit())):
+# menu-cli/1 refusals (analog release 13.12) -> the panel's code; each has its own text (6b-2): exit 64 `usage`,
+# `tampered` (a file in the unpacked package that is not in its SHA256SUMS), `busy` (the CLI's lock is held by a live
+# process: another window or a run by hand; `cli_busy`, not the panel's own `busy`), `refused` (DJI Assistant 2 open:
+# `dji_assistant`; any other refusal keeps the CLI's own sentence as `last.text`).
+CLI_REFUSALS = ('usage', 'tampered', 'cli_busy', 'dji_assistant', 'refused')
+TEXT_CAP = 600
+
+
+def _plain(text, cap=TEXT_CAP):
+    """A CLI sentence as data for the page (shown with textContent): str, no control characters, at most `cap`."""
+    if not isinstance(text, str):
         return None
-    n = int(channel)
-    return '%s%d' % (b, n) if b in BANDS and 1 <= n <= 8 else None
+    return ''.join(c if c.isprintable() else ' ' for c in text)[:cap]
+
+
+def panel_code(run):
+    """The panel's code for a finished run: the CLI's refusals mapped (CLI_REFUSALS), anything else as the run said."""
+    code = run.code
+    fin = run.final if isinstance(run.final, dict) else {}
+    text = fin.get('text') if isinstance(fin.get('text'), str) else ''
+    if code == 'busy':
+        return 'cli_busy'
+    if code == 'refused' and 'DJI Assistant' in text:     # CLI change 2: its refusal has no code of its own
+        return 'dji_assistant'
+    return code
+
+
+def run_facts(run):
+    """What the panel shows after a verb (`last` of the snapshot): the code, the CLI's own sentence (passed through,
+    e.g. install's "... so it no longer starts at power-on: run usb-off, then boot-on"), and where the goggles are now
+    as the CLI read them back, also after `failed` (CLI change 5): state, tinkerglass_usb, stock_now,
+    needs_power_cycle, left (top level, else in `result`; v0.5.1 fills it only inside a status result)."""
+    fin = run.final if isinstance(run.final, dict) else {}
+    res = fin.get('result') if isinstance(fin.get('result'), dict) else {}
+    usb = fin.get('tinkerglass_usb')
+    left = fin['left'] if 'left' in fin else res.get('left')
+
+    def flag(v):
+        return v if isinstance(v, bool) else None
+    return {'verb': run.verb, 'outcome': run.outcome, 'code': panel_code(run), 'rc': run.rc,
+            'text': _plain(fin.get('text')),
+            'state': fin.get('state') if fin.get('state') in ar.STATES else None,
+            'tinkerglass_usb': ({'now': flag(usb.get('now')), 'at_power_on': flag(usb.get('at_power_on'))}
+                                if isinstance(usb, dict) else None),
+            'stock_now': flag(fin.get('stock_now')), 'needs_power_cycle': flag(fin.get('needs_power_cycle')),
+            'left': [_plain(p, 200) for p in left[:20] if isinstance(p, str)] if isinstance(left, list) else None}
 
 
 def lock_owner(path):
-    """The pid in the package's lock file (its first line), None when there is no lock file, -1 when it cannot be
-    read (counted as held)."""
+    """The pid that holds the CLI's lock, None when there is no lock, -1 when it cannot be read (counted as held).
+    menu-cli/1 v0.5.1 (analog_cli.py take_lock) makes the lock a FOLDER with an `owner` line ('analog <v> <verb>,
+    pid N, <time>'); the CLI takes over the folder of a dead owner, so only a live pid holds it. A plain file (an
+    older package or a run by hand) has the pid as its first line. Read only: the panel never creates or removes it."""
+    p = Path(path)
     try:
-        text = Path(path).read_text(encoding='ascii', errors='replace')[:200]
+        if p.is_dir():
+            try:
+                text = (p / 'owner').read_text(encoding='ascii', errors='replace')[:300]
+            except FileNotFoundError:
+                return -1               # the CLI is writing its owner line right now: held
+            m = _LOCK_OWNER_PID.search(text)
+            return int(m.group(1)) if m else -1
+        text = p.read_text(encoding='ascii', errors='replace')[:200]
     except FileNotFoundError:
         return None
     except OSError:
@@ -264,10 +401,11 @@ def choose_row(f):
         return row('other_dji')
     r = f.get('read') or {}
     older = bool(r) and r.get('known') and not r.get('main_fw')
+    if f.get('not_restored') and f.get('runner') != 'try':
+        # a way out that did not restore: its own row (Try again, report) even when the Temporary still runs
+        return row('not_restored', 'retry_restore', ['report'])
     if f.get('runner') == 'try' or r.get('state') == 'temporary_until_power_off':
         return row('running_older' if older else 'running', 'stop')
-    if f.get('not_restored'):
-        return row('not_restored', 'retry_restore', ['report'])
     if f.get('pc_screen'):
         return row('pc_screen', 'stop_pc_screen')
     if f.get('dji_assistant'):
@@ -307,14 +445,17 @@ def choose_row(f):
         return row('installed', None, ['boot_switch', 'remove'], version=r.get('installed_version'))
     if f.get('removed') and r.get('needs_power_cycle'):
         return row('removed')
+    # D2: a Check never clears a fact; goggles that read back with one still stored (Keep, Try, power cycle) get Remove
+    # as the way out: a restored Remove whose read-back says stock_now clears them
+    held = ['remove'] if f.get('held') else []
     cards = list((r.get('main') or {}).get('cards') or [])
     if not cards:
         if older:
-            return row('older_not_startable', fw_name=r.get('fw_name'))
-        return row('nothing_startable', 'tell_firmware', fw_name=r.get('fw_name'))
+            return row('older_not_startable', None, held, fw_name=r.get('fw_name'))
+        return row('nothing_startable', 'tell_firmware', held, fw_name=r.get('fw_name'))
     if older:
-        return row('ready_older', 'start', ['start'], fw_name=r.get('fw_name'))
-    acts = ['start'] + (['install'] if 'permanent' in cards else [])
+        return row('ready_older', 'start', ['start'] + held, fw_name=r.get('fw_name'))
+    acts = ['start'] + (['install'] if 'permanent' in cards else []) + held
     return row('ready', 'start', acts, fw_name=r.get('fw_name'), version=(r.get('main') or {}).get('version'))
 
 
@@ -373,8 +514,9 @@ class AnalogApi:
 
     def __init__(self, *, runner, packages, channel, usb_nodes=None, guard=None, assistant=None, adb_path=None,
                  adb_factory=None, adb_version=None, reach=None, session_busy=None, pid_alive=None, cli_adb=None,
-                 slot=None, emit=None):
+                 slot=None, emit=None, opener=None):
         self._runner = runner
+        self._open = opener or _default_open
         self._packages = packages
         self._channel = channel
         self._usb_nodes = usb_nodes or _default_usb_nodes
@@ -394,6 +536,8 @@ class AnalogApi:
         self._still_working = False
         self._view = None
         self._usb = {'usb': 'none'}
+        self._usb_guard = False                         # the USB list's own guard at the last look (7r)
+        self._bus = self._run_key = self._pre = None     # D2: bus name of the chosen goggles, its key at a spawn
         self._read = None
         self._gates = {}
         self._adb = None
@@ -405,6 +549,8 @@ class AnalogApi:
         self._step = None
         self._history = []
         self._last_code = None
+        self._last = None               # run_facts() of the last verb the panel ran (or of its refusing status)
+        self._pkg = self._run_version = None
         self._state_path = Path(runner.base) / PANEL_STATE
         self._saved = self._load()
         runner.adb_devices = self._adb_devices
@@ -419,6 +565,9 @@ class AnalogApi:
             return {}
 
     def _save(self, **kw):
+        if not self._saved.get(ANALOG_SEEN) and any(kw.get(k) for k in (KEEP_FACTS, POWER_CYCLE_FACTS, 'try_up',
+                                                                         CYCLE_UNKNOWN, 'keep')):
+            kw[ANALOG_SEEN] = True
         self._saved.update(kw)
         try:
             ar._write_atomic(self._state_path, json.dumps(self._saved, sort_keys=True))
@@ -437,8 +586,48 @@ class AnalogApi:
                 pass
 
     def snapshot(self):
+        # 6b-2: `news` (A1 items 1 and 5) and `read` (the check's view: fw_name, cards with their texts and writes,
+        # other versions) are data for the page, shown with textContent only
         return {'state': self._state, 'still_working': self._still_working, 'step': self._step,
-                'last_code': self._last_code, 'row': choose_row(self.facts())}
+                'last_code': self._last_code, 'last': self._last, 'row': choose_row(self.facts()),
+                'news': self._news(), 'read': self._read}
+
+    def _news(self):
+        """What's new: the recommended version for the firmware the check read; before a check the newest Goggles 3
+        firmware's recommended one. Texts only (headline, status_text, the channel's limits lines, notes_url)."""
+        v = self._view
+        if v is None or not v.channel:
+            return None
+        r = self._read or {}
+        main, fw_name = (r.get('main'), r.get('fw_name')) if r.get('known') else (None, None)
+        if main is None and r.get('known'):
+            return None                 # a known firmware without a main entry: never another firmware's version
+        if main is None:
+            fws = [fw for fw in v.channel['firmwares'].values() if fw['device'] == GOGGLES3_DEVICE]
+            if not fws:
+                return None
+            top = max(fws, key=lambda fw: int(fw['incremental']))
+            g = v.for_goggles(GOGGLES3_DEVICE, top['incremental'])
+            main, fw_name = (_card(g.get('main')), g.get('fw_name')) if g.get('known') else (None, None)
+        if not main:
+            return None
+        return {'version': main['version'], 'headline': main.get('headline'), 'status_text': main.get('status_text'),
+                'limits': list(main.get('limits') or [])[:6], 'notes_url': main.get('notes_url'),
+                'colour': main.get('colour'), 'fw_name': fw_name, 'source': v.source,
+                'date': str(v.channel.get('published') or '')[:10]}
+
+    def more(self):
+        """"More on GitHub" (A1 item 13), the panel's only link out: the shown version's notes_url (the channel allows
+        it only under the analog repository), else the repository. The page never passes an address."""
+        n = self._news() or {}
+        url = n.get('notes_url')
+        if not (isinstance(url, str) and ch.notes_url_ok(url)):
+            url = ch.ANALOG_REPO_URL
+        try:
+            opened = self._open(url)
+        except Exception:  # noqa: BLE001 - no browser: the page says so
+            opened = False
+        return ok(url=url) if opened is not False else fail('no_browser', url=url)
 
     def facts(self):
         v = self._view
@@ -454,6 +643,7 @@ class AnalogApi:
                   'not_restored': bool(self._saved.get('not_restored')),
                   'unfinished': self._saved.get('unfinished'),
                   'removed': self._saved.get('last') == 'remove',
+                  'held': keep_gate(self._saved, self._bus) is not None,
                   'size_mb': self._size_mb(), 'read': self._read})
         return f
 
@@ -493,10 +683,23 @@ class AnalogApi:
         return None
 
     def _look_usb(self):
+        """The USB list (no adb); `_bus`: the Windows bus name of the one DJI device on it, the goggles the panel chose
+        (D2: its unit serial keys the facts; '' or None = unknown key)."""
         try:
-            self._usb = usb_facts(usb_census(self._usb_nodes()))
+            census = usb_census(self._usb_nodes())
+            self._usb = usb_facts(census)
+            self._bus = census[0]['bus_name'] if len(census) == 1 else None
         except Exception:  # noqa: BLE001
-            self._usb = {'usb': 'none'}
+            self._usb, self._bus = {'usb': 'none'}, None
+        # 7r: what the USB list says now, kept apart; a read decides its guard from this and tinkerglass_guard.present()
+        # only, never from an earlier read (the D19 copy below is for the row and the actions)
+        self._usb_guard = bool(self._usb.get('guard'))
+        # D19: the guard the read took (tinkerglass_guard.present(), another source than the USB list) is kept here,
+        # in the one place every look passes through, while the bus key is the one the read answered for
+        r = self._read
+        if r and r.get('ok') and r.get('guard') and 'bus_key' in r and self._usb.get('usb') == 'goggles3' \
+                and bus_key(self._bus) == r['bus_key']:
+            self._usb['guard'] = True
         return self._usb
 
     def _refresh_channel(self):
@@ -557,8 +760,20 @@ class AnalogApi:
         try:
             self._refresh_channel()
             self._read = self._read_goggles()
-            if self._read.get('ok') and self._read.get('state') not in ('temporary_until_power_off', None):
-                self._save(try_up=False)
+            if self._read.get('ok'):
+                # D15 (14.12 (3)): USB again after the status read (no adb); other goggles than the key taken before
+                # the read (unplugged, swapped, a layout change): no fact is noted from it, the goggles changed
+                key_before = self._read.get('bus_key')
+                self._look_usb()
+                if bus_key(self._bus) != key_before:
+                    self._read = {'ok': False, 'why': 'changed', 'guard': self._read.get('guard')}
+                    code = self._last_code = 'changed'
+            if self._read.get('ok') and self._read.get('status_outcome') == 'done':
+                # a Check sets a Keep fact on an installed read (D2); D7 (14.12 (2)): a Check of goggles with a known
+                # bus key whose read says not installed, stock_now and nothing in memory clears that key's facts
+                self._note_keep(self._read.get('bus_key'), self._read.get('state'))
+                self._note_stock(self._read)
+                self._note_seen(self._read)
             if self._read.get('why') == 'dji_assistant':     # seen by reach(): refused, never closed (item 3)
                 self._gates['dji_assistant'] = True
                 code = 'dji_assistant'
@@ -576,7 +791,7 @@ class AnalogApi:
 
     def _read_goggles(self):
         adb = self._adb_obj()
-        guard = bool(self._usb.get('guard'))
+        guard = self._usb_guard          # 7r: the USB list now, never the guard a previous read left in self._usb
         if not guard:
             try:
                 guard = bool(self._guard())
@@ -591,8 +806,10 @@ class AnalogApi:
             serial, transport, device, incremental = identity(adb)
         except NotRead as e:
             return {'ok': False, 'why': e.why, 'detail': e.detail, 'guard': guard}
+        if not ar.serial_ok(serial):    # the CLI would answer exit 64 / not_goggles3 (CLI changes 1, 7): never pass it
+            return {'ok': False, 'why': 'serial', 'detail': '', 'guard': guard}
         r = {'ok': True, 'serial': serial, 'transport': transport, 'device': device, 'incremental': incremental,
-             'guard': guard, 'state': None, 'known': False}
+             'guard': guard, 'state': None, 'known': False, 'bus_key': bus_key(self._bus)}
         self._usb['guard'] = guard
         self._bundled_version()
         v = self._view
@@ -613,14 +830,21 @@ class AnalogApi:
         fin = run.final if isinstance(run.final, dict) else {}
         r['status_outcome'] = run.outcome
         if run.outcome != 'done':
-            r['status_why'] = run.code or 'status_failed'
+            r['status_why'] = panel_code(run) or 'status_failed'
+            self._last = run_facts(run)
             return r
         r['state'] = fin.get('state')
         res = fin.get('result') if isinstance(fin.get('result'), dict) else {}
         usb = fin.get('tinkerglass_usb') if isinstance(fin.get('tinkerglass_usb'), dict) else {}
         r['usb_at_power_on'] = usb.get('at_power_on') is True
         r['needs_power_cycle'] = fin.get('needs_power_cycle') is True
-        r['foreign'] = 'foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
+        r['stock_now'] = fin.get('stock_now') is True
+        r['nothing_in_memory'] = fin.get('needs_power_cycle') is False      # said, not missing (D7)
+        # review 7o (D13): the analog in memory or in tinkerglass' USB mode, whatever the folder reads (each said, so a
+        # read-back that leaves a field out does not count): _note_seen records analog_seen from it
+        r['analog_in_memory'] = (fin.get('needs_power_cycle') is True or fin.get('stock_now') is False
+                                 or usb.get('now') is True or usb.get('at_power_on') is True)
+        r['foreign'] ='foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
         label = fin.get('label') or res.get('label') or ''
         r['ours'] = isinstance(label, str) and label.startswith(LABEL_PREFIX)
         installed = self._packages.installed()
@@ -652,9 +876,14 @@ class AnalogApi:
                 pass
             finally:
                 self._state = 'checking'
+        # status and the way-out verbs only (try and install always come with their own offer): the installing
+        # package of this firmware first, then the newest one of the same device whatever its firmware, since after a
+        # DJI update of Keep goggles the new build may be unlisted and only that package can read and remove its install
         key = '%s/%s' % (device, incremental)
-        mine = sorted(((rec.get('at', 0), sha) for sha, rec in self._packages.installed().items()
-                       if rec.get('key') == key), reverse=True)
+        same = [(rec.get('at', 0), sha) for sha, rec in self._packages.installed().items() if rec.get('key') == key]
+        other = [(rec.get('at', 0), sha) for sha, rec in self._packages.installed().items()
+                 if rec.get('key') != key and str(rec.get('key') or '').split('/')[0] == device]
+        mine = sorted(same, reverse=True) + sorted(other, reverse=True)
         for _at, sha in mine:
             try:
                 return None, self._packages.prepare_installed(sha)
@@ -671,10 +900,11 @@ class AnalogApi:
                 pass
 
     # -- verbs that change the goggles -----------------------------------------------------------------------------------
-    def start(self, version=None, consent=False, band=None, channel=None):
-        """Start analog (Try) with the main or an Other version of the read firmware. A `needs_channel` version needs
-        `band` (A B E F R) and `channel` (1-8); they go to `try` as `--channel R1`, never to another version."""
-        return self._act('try', version=version, consent=consent, tune=(band, channel))
+    def start(self, version=None, consent=False):
+        """Start analog (Try) with the main or an Other version of the read firmware. Contract 1 has no
+        `needs_channel` and menu-cli/1 no `--channel` (the goggles scan the channels): a version that says
+        `needs_channel` is never startable (analog_channel.start_problems), and nothing passes a band or channel."""
+        return self._act('try', version=version, consent=consent)
 
     def update(self, consent=False):
         """Keep's Update (A2): step 1 of 2 `remove` of the installed version, then the person switches the goggles off
@@ -732,7 +962,7 @@ class AnalogApi:
                 return o
         return None
 
-    def _act(self, verb, version=None, consent=False, cleanup=False, tune=(None, None), update=False):
+    def _act(self, verb, version=None, consent=False, cleanup=False, update=False):
         with self._lock:
             if self._state in BUSY_STATES or self._runner.busy():
                 return fail('busy', **self.snapshot())
@@ -758,11 +988,6 @@ class AnalogApi:
                 offer = self._offer_for(verb, version)
                 if offer is None:
                     return fail('not_startable', **self.snapshot())
-            chan = None
-            if verb == 'try' and offer.get('needs_channel'):
-                chan = channel_arg(*tune)
-                if chan is None:
-                    return fail('channel', **self.snapshot())
             self._pending_stop = False
             self._still_working = False
             self._cancel.clear()
@@ -770,11 +995,11 @@ class AnalogApi:
             if plan is not None:
                 self._step = {'n': 1, 'm': 2, 'verb': 'remove', 'update': True, 'old': plan['old'], 'new': plan['new']}
             else:
-                self._step = {'n': 1, 'm': 2, 'verb': verb} if verb == 'install' else {'n': 1, 'm': 1, 'verb': verb}
+                self._step = ({'n': 1, 'm': 2, 'verb': verb, 'flow': 'install'} if verb == 'install'
+                              else {'n': 1, 'm': 1, 'verb': verb, 'flow': verb})
             self._set('starting' if verb == 'try' else 'writing')
         try:
-            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS,
-                                      channel=chan)
+            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS)
         except _Refused as e:
             with self._lock:
                 self._last_code = e.code
@@ -785,7 +1010,7 @@ class AnalogApi:
             return fail(e.code, **self.snapshot())
         return ok(label=run.label, **self.snapshot())
 
-    def _spawn_checked(self, verb, offer, accept_risk, channel=None):
+    def _spawn_checked(self, verb, offer, accept_risk):
         """Gates, slot, identity re-read, status, then the verb; raises _Refused before any write."""
         why = self._gate()
         if why is not None:
@@ -799,10 +1024,14 @@ class AnalogApi:
             serial, _t, _d, incremental = identity(adb)
         except NotRead as e:
             raise _Refused('changed' if e.why == 'wrong_model' else 'not_read:' + e.why) from None
-        if serial != r['serial'] or incremental != r['incremental']:
+        self._look_usb()                # D2: the adb serial is shared, so the bus name tells the goggles apart
+        key = bus_key(self._bus)
+        if serial != r['serial'] or incremental != r['incremental'] or key != r.get('bus_key') \
+                or (key is None and verb in ('try', 'install')):    # a fact set here could never be cleared again
             self._read = None
             raise _Refused('changed')
         if offer is not None:
+            offer = self._fresh_offer(verb, offer)
             back, step = self._state, self._step
             self._state = 'downloading'     # Cancel works here: nothing has run on the goggles yet
             try:
@@ -818,27 +1047,161 @@ class AnalogApi:
             if pkg is None:
                 raise _Refused('no_package')
         cli_adb = self._cli_adb(self._adb_path, self._bundled_version())
-        st = self._runner.start('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental)
+        st = self._start_run('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental)
         st.wait()
         fin = st.final if isinstance(st.final, dict) else {}
         if st.outcome != 'done':
-            raise _Refused('status:%s' % (st.code or st.outcome))
+            self._last = run_facts(st)
+            code = panel_code(st)
+            raise _Refused(code if code in CLI_REFUSALS else 'status:%s' % (st.code or st.outcome))
         if 'foreign' in (fin.get('tinkerglass'), (fin.get('result') or {}).get('tinkerglass')):
             raise _Refused('foreign')
         if verb == 'try' and fin.get('state') not in TRY_OK_STATES:
             raise _Refused('state:%s' % fin.get('state'))
         if verb == 'install' and fin.get('state') not in INSTALL_OK_STATES:
             raise _Refused('state:%s' % fin.get('state'))
+        # D2 (review 7h): the facts of these goggles as they were before the spawn; a refused or needs_risk verb wrote
+        # nothing on the goggles and puts exactly these back (it never clears a fact it did not set)
+        self._run_key = key
+        self._pre = self._fact_snapshot(key)
         if verb == 'install':
             self._packages.mark_installed(offer)    # before the spawn: never deleted, the way out (stage 3)
+            self._keep(key, True)                   # the PC screen waits from here (pc_screen_gate 'keep')
         if verb in ('install', 'remove'):
             self._save(unfinished=verb)
         if verb == 'try':
-            self._save(try_up=True)
+            self._save(try_up=True, try_on=key)     # try_on: the Check of these goggles may clear try_up (D7)
+            self._power_cycle(key, True)            # these goggles wait for a stock read-back of them
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
+        self._run_version = (offer or {}).get('version')
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
-        return self._runner.start(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
-                                  writes=self._writes, accept_risk=accept_risk, channel=channel)
+        return self._start_run(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
+                               writes=self._writes, accept_risk=accept_risk)
+
+    def _fresh_offer(self, verb, offer):
+        """The channel again right before a download and a run: a withdrawal published after the check, a changed zip
+        or the 24 h Install limit reached since then refuse the press (nothing has run on the goggles yet)."""
+        self._refresh_channel()
+        v = self._view
+        new = self._offer_for(verb, offer['version'])
+        if new is None or new.get('zip_sha256') != offer.get('zip_sha256') or new.get('runnable') is False \
+                or (verb == 'install' and not (v is not None and v.install_allowed)):
+            raise _Refused('offer_changed')
+        return new
+
+    def _note_keep(self, key, state):
+        """A read of the goggles with this bus key (a Check's status or a verb's read-back) sets their Keep fact on an
+        installed or firmware-changed state. Clearing: _note_stock (a Check) and a restored Remove/End (_finished)."""
+        if state in INSTALLED or state == 'firmware_changed':
+            self._keep(key, True)
+        if state not in (None, 'not_installed') and not self._saved.get(ANALOG_SEEN):
+            self._save(**{ANALOG_SEEN: True})
+
+    def _note_seen(self, r):
+        """Review 7o (D13): a Check whose read says the analog is in memory or in tinkerglass' USB mode (needs_power_cycle
+        true, stock_now false, tinkerglass_usb now or at power-on) records analog_seen also when the folder reads
+        not_installed, so D13's coexist gate counts a later failed read of the goggles' processes as "in memory"."""
+        if r.get('analog_in_memory') is True and not self._saved.get(ANALOG_SEEN):
+            self._save(**{ANALOG_SEEN: True})
+
+    def _note_stock(self, r):
+        """D7 (14.12 (2)): a Check whose read of the goggles with a known bus key says not installed, stock_now true
+        and nothing in memory (needs_power_cycle false) clears every fact of that key (Keep, power cycle) and try_up
+        when the Try ran on that key. The goggles' own read-back after the power cycle is the strongest evidence. A
+        Check under the unknown key (no bus name) clears nothing; a Check of other goggles leaves these facts.
+        D14 (14.12 (3)): such a Check also clears the unknown key's power-cycle fact (CYCLE_UNKNOWN): after the power
+        cycle the goggles come back with a bus name, and D13's coexist gate reads the goggles' own state at Start."""
+        key = r.get('bus_key')
+        if not (isinstance(key, str) and key) or r.get('state') != 'not_installed' or r.get('stock_now') is not True \
+                or r.get('nothing_in_memory') is not True:
+            return
+        self._keep(key, False)
+        self._power_cycle(key, False)
+        if self._saved.get(CYCLE_UNKNOWN) is True:      # D14 (14.12 (3)): D8's main sentence, now that D13 is the guard
+            self._save(**{CYCLE_UNKNOWN: False})
+        if self._saved.get('try_up') and self._saved.get('try_on') == key:
+            self._save(try_up=False, try_on=None)
+
+    def _fact_snapshot(self, key):
+        """The facts a verb on the goggles with this key may change: restored by _restore_facts after a refusal."""
+        return {'try_up': self._saved.get('try_up'), 'try_on': self._saved.get('try_on'),
+                'keep': key is not None and key in (_facts(self._saved, KEEP_FACTS) or ()),
+                'cycle': key is not None and key in (_facts(self._saved, POWER_CYCLE_FACTS) or ())}
+
+    def _restore_facts(self, key, pre):
+        if not isinstance(pre, dict):
+            return
+        self._save(try_up=pre['try_up'], try_on=pre.get('try_on'))
+        if key is not None:
+            self._keep(key, pre['keep'])
+            self._power_cycle(key, pre['cycle'])
+
+    def _power_cycle(self, key, on):
+        """Sets or clears the power-cycle fact of the goggles with this bus key (POWER_CYCLE_FACTS). A set with an
+        unknown key (None) sets the PC-wide power-cycle flag CYCLE_UNKNOWN (never try_up, D8), so every goggles wait;
+        a clear with an unknown key clears nothing (a restored Remove/End with nothing in memory, _finished, or a
+        stock Check under a known bus key, _note_stock, D14)."""
+        if not (isinstance(key, str) and key):
+            if on:
+                self._save(**{CYCLE_UNKNOWN: True})
+            return
+        cycle = _facts(self._saved, POWER_CYCLE_FACTS)
+        if cycle is None:               # facts that cannot be read already keep every goggles waiting: left as they are
+            return
+        new = sorted(set(cycle) | {key}) if on else sorted(set(cycle) - {key})
+        if new != sorted(cycle):
+            self._save(**{POWER_CYCLE_FACTS: new})
+
+    def _keep(self, key, on):
+        """Sets or clears the Keep fact of the goggles with this bus key only (D2). A set with an unknown key (None)
+        sets the PC-wide flag, so every goggles wait; a clear with an unknown key clears nothing: the PC-wide flag ends
+        only on a restored Remove/End whose read-back says stock_now true, under any key (D8, _finished)."""
+        raw = self._saved.get(KEEP_FACTS)
+        keys = [k for k in raw if isinstance(k, str)] if isinstance(raw, list) else []
+        if not (isinstance(key, str) and key):
+            if on:
+                self._save(keep=True)
+            return
+        new = sorted(set(keys) | {key}) if on else sorted(set(keys) - {key})
+        if new != sorted(keys):
+            self._save(**{KEEP_FACTS: new})
+
+    def _absorb(self, run):
+        """A verb's own read-back (its final JSON: state, USB mode, power cycle) becomes the panel's read of the
+        goggles, so the row follows what the verb did, never the check made before it. Refusals wrote nothing; a way
+        out that did not restore keeps its own row (not_restored, Try again) whatever it read back."""
+        fin = run.final if isinstance(run.final, dict) else {}
+        st = fin.get('state')
+        r = self._read
+        if not (isinstance(r, dict) and r.get('ok')) or run.outcome in ('refused', 'needs_risk', 'not_restored') \
+                or not (isinstance(st, str) and _DEVICE.match(st)):
+            return
+        r = dict(r, state=st, needs_power_cycle=fin.get('needs_power_cycle') is True)
+        usb = fin.get('tinkerglass_usb')
+        if isinstance(usb, dict):
+            r['usb_at_power_on'] = usb.get('at_power_on') is True
+        if st in INSTALLED:
+            if run.verb == 'install':
+                r['installed_version'] = self._run_version or r.get('installed_version')
+                r['installed_sha'] = getattr(self._pkg, 'sha256', None)
+                r.pop('newer', None)
+                r['withdrawn'] = None
+        else:
+            for k in ('installed_version', 'installed_sha', 'newer', 'withdrawn'):
+                r.pop(k, None)
+        r['stock_now'] = fin.get('stock_now') is True
+        self._read = r
+        self._note_keep(getattr(self, '_run_key', None), st)
+
+    def _start_run(self, verb, pkg, **kw):
+        """The runner's start; its own refusals (nothing started) become the panel's: `arguments` (a value the CLI
+        would refuse with exit 64), `run_live` (a run of another window started in between)."""
+        try:
+            return self._runner.start(verb, pkg, **kw)
+        except ar.Busy:
+            raise _Refused('run_live') from None
+        except ar.RunError:
+            raise _Refused('arguments') from None
 
     # -- Stop analog -----------------------------------------------------------------------------------------------------
     def stop(self):
@@ -894,16 +1257,46 @@ class AnalogApi:
         follow = wait = None
         with self._lock:
             last = run.stop_run or run
-            self._last_code = last.code
+            self._last_code = panel_code(last)
+            self._last = run_facts(last)
             out = last.outcome
+            # the goggles this verb ran on, by the bus key taken at its spawn (D2; never the shared adb serial)
+            ran_on = getattr(self, '_run_key', None)
+            self._absorb(last)
             if not (last.verb == 'remove' and out == 'restored' or last.verb == 'install' and out == 'done'):
                 self._update = None     # an Update goes on only after its remove and its install
             if out == 'not_as_declared':
                 self._set('not_as_declared')
             elif last.verb in ar.RESTORE_VERBS:
                 if out == 'restored':
-                    self._save(not_restored=False, restore_verb=None, try_up=False, last=last.verb,
+                    # review 7f: judge() calls a remove/end 'restored' also when its read-back says stock_now false
+                    # (a removed version still in memory, a Temporary that still runs): then the Keep fact becomes a
+                    # power-cycle fact of the same goggles and try_up stays, until a read says stock_now true
+                    # D2: a fact ends here on a read-back with stock_now and nothing in memory under a known bus key (or
+                    # by a stock Check, D7); review 7m: stock_now alone (files gone, needs_power_cycle true or no
+                    # answer) leaves the analog possibly in memory, so the goggles wait for the power cycle (D8, the
+                    # same in_memory rule under a known key as under the unknown key)
+                    fin = last.final if isinstance(last.final, dict) else {}
+                    stock_now = fin.get('stock_now') is True
+                    in_memory = fin.get('needs_power_cycle') is not False      # said false, or it may still run
+                    self._save(not_restored=False, restore_verb=None, last=last.verb,
                                unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
+                    if stock_now:
+                        # D8: the PC-wide keep and a try_up of the unknown key end on a stock read-back under any key;
+                        # a try_up of these goggles and the PC-wide power-cycle flag only when nothing is in memory
+                        self._save(keep=False)
+                        try_on = self._saved.get('try_on')
+                        if try_on is None or (try_on == ran_on and not in_memory):
+                            self._save(try_up=False, try_on=None)
+                        if not in_memory:
+                            self._save(**{CYCLE_UNKNOWN: False})
+                    if ran_on is not None:
+                        # the Keep fact becomes the power-cycle fact of these goggles while the analog may be in memory
+                        self._power_cycle(ran_on, in_memory or not stock_now)
+                        if last.verb == 'remove' or stock_now:
+                            self._keep(ran_on, False)
+                    elif in_memory or not stock_now:
+                        self._power_cycle(None, True)       # D8: the unknown key's power-cycle fact, never try_up
                     if last.verb == 'remove' and self._update is not None:     # Update: the slot stays taken
                         self._step = {'n': 1, 'm': 2, 'verb': 'power_cycle', 'update': True,
                                       'old': self._update['old'], 'new': self._update['new']}
@@ -919,13 +1312,20 @@ class AnalogApi:
                     self._save(last='try')
                     self._set('running')
                 else:
-                    self._save(try_up=False)
+                    # a failed try may have left the Temporary up (CLI change 5 reads the goggles back): the PC screen
+                    # waits (try_up, the power-cycle fact) until a restored End/Remove; a refused or needs_risk Try
+                    # wrote nothing and puts back the facts as they were before its spawn (D2, review 7h)
+                    if out in ('refused', 'needs_risk'):
+                        self._restore_facts(ran_on, getattr(self, '_pre', None))
                     self._set('error')
             elif last.verb == 'install':
                 if out == 'done':
-                    self._step = {'n': 2, 'm': 2, 'verb': 'usb-off'}
+                    self._step = {'n': 2, 'm': 2, 'verb': 'usb-off', 'flow': 'install'}
                     follow = 'usb-off'
                 else:
+                    if out in ('refused', 'needs_risk'):    # exit 2/3/64: the CLI refused before any write
+                        self._save(unfinished=None)
+                        self._restore_facts(ran_on, getattr(self, '_pre', None))   # never clears what it did not set
                     self._set('error')
             else:                       # boot-on, usb-off, usb-on
                 if out == 'done':
@@ -994,15 +1394,19 @@ class AnalogApi:
                 self._slot.release(self)
 
     # -- outside the panel -------------------------------------------------------------------------------------------------
-    def pc_screen_gate(self):
+    def pc_screen_gate(self, bus=None):
         """None when the PC screen may start; else the reason: the panel holds the goggles ('analog_busy'), or a Try
-        ran and no package `status` showed nothing running since ('after_try'). No adb."""
+        ran and no restored End/Remove read stock_now since ('after_try'), or keep_gate's per-goggles facts by the bus
+        name `bus` (None = not known, refused while any fact is set; D2). No adb."""
         if self._slot.holder() is self or self._runner.busy() or self._runner.journal.live() is not None:
             # (the journal is read only when this window runs nothing: a reader blocks the runner's rename on Windows)
             return 'analog_busy'
         if self._saved.get('try_up'):
             return 'after_try'
-        return None
+        # Keep is on these goggles (install, or a read of an installed state): the 1.7.0 PC screen path would end
+        # tgd's UI and run a second one (coexist design section 1); until coexist rule B or C is built and
+        # tested, it waits for a restored remove (docs/wip/train-plan/171-analog-coexist.md)
+        return keep_gate(self._saved, bus)
 
     def report_context(self):
         """What "Send what I saw" attaches: versions, firmware name, mode, the last states and the run log tail.
@@ -1012,6 +1416,65 @@ class AnalogApi:
         return {'analog_version': (r.get('main') or {}).get('version') or r.get('installed_version'),
                 'firmware': r.get('fw_name') or r.get('incremental'), 'mode': (self._step or {}).get('verb'),
                 'states': list(self._history[-10:]), 'run_log': list(cur.lines)[-40:] if cur is not None else []}
+
+
+def _page_base():
+    from gui import jsapi
+    return jsapi.AnalogApi
+
+
+class AnalogPage(_page_base()):
+    """jsapi namespace `analog` as pywebview exposes it: only the page's methods (gui/jsapi.py AnalogApi). The panel
+    (AnalogApi above) is private here, so the page can never call closing() (ends a Try and waits), pc_screen_gate(),
+    facts() or status() (gui/report.py rule, adversary M3)."""
+
+    def __init__(self, api):
+        self._api = api
+
+    def open(self):
+        return self._api.open()
+
+    def check(self):
+        return self._api.check()
+
+    def start(self, version=None, consent=False):
+        return self._api.start(version, consent)
+
+    def install(self, consent=False):
+        return self._api.install(consent)
+
+    def update(self, consent=False):
+        return self._api.update(consent)
+
+    def cancel(self):
+        return self._api.cancel()
+
+    def stop(self):
+        return self._api.stop()
+
+    def remove(self):
+        return self._api.remove()
+
+    def boot(self, on, consent=False):
+        return self._api.boot(on, consent)
+
+    def usb_off(self):
+        return self._api.usb_off()
+
+    def clean_up(self):
+        return self._api.clean_up()
+
+    def retry_restore(self):
+        return self._api.retry_restore()
+
+    def more(self):
+        return self._api.more()
+
+    def report_context(self):
+        return self._api.report_context()
+
+    def snapshot(self):
+        return self._api.snapshot()
 
 
 class _Refused(Exception):
@@ -1029,7 +1492,15 @@ def _card(o):
         return None
     return {'version': o['version'], 'status': o['status'], 'cards': list(o['cards']), 'runnable': o['runnable'],
             'why_not': list(o['why_not']), 'headline': o.get('headline'), 'zip_size': o['zip_size'],
-            'writes': list(o.get('writes') or []), 'needs_channel': bool(o.get('needs_channel'))}
+            'writes': list(o.get('writes') or []), 'needs_channel': bool(o.get('needs_channel')),
+            'status_text': o.get('status_text'), 'limits': list(o.get('limits') or [])[:6],
+            'notes_url': o.get('notes_url'), 'colour': o.get('colour'),
+            'use': [s for s in o.get('use') or [] if isinstance(s, str)][:8] if isinstance(o.get('use'), list) else []}
+
+
+def _default_open(url):
+    import webbrowser
+    return webbrowser.open(url)
 
 
 def _installed_writes(packages, pkg):

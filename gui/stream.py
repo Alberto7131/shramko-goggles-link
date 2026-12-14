@@ -71,19 +71,26 @@ ENDED_TEXT = 'The session ended.'
 # FA2-2a (G8 A2, lead 26): the program's exit never ends the process while a session thread still runs.
 CLOSING_TEXT = 'The program is closing: nothing new is started.'
 ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
-ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Open Analog FPV and press Check my goggles first, '
-                         'then start again.')
+ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in '
+                         'Analog FPV), then press Check my goggles and start again.')
+ANALOG_KEEP_TEXT = ('Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it '
+                    'yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.')
+ANALOG_POWER_CYCLE_TEXT = ('Analog FPV may still run on the goggles until they are switched off. Switch the goggles '
+                           'off and on, then press Check my goggles and start again.')
+ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEXT,
+                     'power_cycle': ANALOG_POWER_CYCLE_TEXT}   # gui/analog.py pc_screen_gate(); else ANALOG_BUSY_TEXT
 
 
-def _analog_gate():
-    """gui/analog.py pc_screen_gate(): None, or why the PC screen must not start now. A build without the panel has
-    no analog run to wait for; a gate that fails otherwise keeps the goggles to the panel."""
+def _analog_gate(bus=None):
+    """gui/analog.py pc_screen_gate(bus): None, or why the PC screen must not start now. `bus`: this session's
+    --goggles bus name (D2 key), None when not chosen. A build without the panel has no analog run to wait for; a gate
+    that fails otherwise keeps the goggles to the panel."""
     try:
         from gui import analog
     except ImportError:
         return None
     try:
-        return analog.pc_screen_gate()
+        return analog.pc_screen_gate(bus)
     except Exception:  # noqa: BLE001
         return 'analog_busy'
 EXIT_WAIT_TEXT = ('Stopping: the goggles finish their current step safely, then the program closes. '
@@ -182,7 +189,9 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           FIRST_START_HINT: 'first_start', STOP_HINT: 'stop_hint', STEP_HINT['looking']: 'looking_hint',
           BRIDGE_WAIT_HINT: 'bridge_wait', BRIDGE_SENDING_TEXT: 'sending', BRIDGE_CHECK_HINT: 'check',
           PROBLEM_TEXT: 'problem',
-          NOT_STARTED_TEXT: 'nothing_started'}
+          NOT_STARTED_TEXT: 'nothing_started',
+          ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
+          ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_POWER_CYCLE_TEXT: 'analog_power_cycle'}   # lane 171-analog 6a item 1
 for _pre, _tbl in (('step.g3.', STEPS), ('step.br.', BRIDGE_STEPS)):
     for _sid, _row in _tbl.items():
         _KNOWN.setdefault(_row[3], _pre + _sid)
@@ -750,9 +759,10 @@ class Session(js.Session):
                 return js.fail('closing', shown(CLOSING_TEXT))
             if self._thread is not None:
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
-            gate = _analog_gate()          # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles
+            # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles (D2: keyed by --goggles)
+            gate = _analog_gate(opts[opts.index('--goggles') + 1] if '--goggles' in opts[:-1] else None)
             if gate is not None:
-                return js.fail('analog_busy', shown(ANALOG_AFTER_TRY_TEXT if gate == 'after_try' else ANALOG_BUSY_TEXT))
+                return js.fail('analog_busy', shown(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_TEXT)))
             events = Events(self, kind)
             if kind == 'bridge':
                 events.bridge_chip(opts)   # m4 (review 29): the bridge's 'settings' event names the chip it started

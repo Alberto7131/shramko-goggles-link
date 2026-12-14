@@ -81,9 +81,11 @@ LOG_TAIL_LINES = 200
 LOCK_NAME = 'shramko-analog-goggles.lock'   # the CLI's own default name (contract), so a run by hand shares it
 
 _LABEL = re.compile(r'[A-Za-z0-9._-]{1,40}\Z')
-_SERIAL = re.compile(r'[A-Za-z0-9._:-]{1,64}\Z')
+# the CLI's own patterns (menu-cli/1 at zip 570d9d16, analog_cli.py SERIAL_RE / INCREMENTAL_RE and --label): a value
+# outside them is exit 64 there, so nothing outside them is ever passed (analog release 13.12, CLI changes 1 and 7)
+_SERIAL = re.compile(r'[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}\Z')
 _INCREMENTAL = re.compile(r'[0-9]{1,12}\Z')
-_CHANNEL = re.compile(r'[ABEFR][1-8]\Z')     # needs_channel: band + channel, e.g. R1 (the analog v0.4 bands A B E F R)
+USAGE_RC = 64                       # menu-cli/1: the arguments were refused before anything ran
 _ADB_VERSION = re.compile(r'[0-9][0-9A-Za-z.+-]{0,39}\Z')
 
 CREATE_NO_WINDOW = 0x08000000
@@ -340,6 +342,11 @@ def _no_constant(name):
     raise ValueError('%s is not JSON' % name)
 
 
+def serial_ok(serial):
+    """True when `serial` is an adb serial the CLI takes for --expect-device / --serial."""
+    return isinstance(serial, str) and bool(_SERIAL.match(serial))
+
+
 def parse_final(line):
     """The CLI's last stdout line as a dict, or None (not one strict JSON object)."""
     if not isinstance(line, str) or not line.strip() or len(line) > MAX_FINAL_LINE:
@@ -369,6 +376,9 @@ def judge(verb, rc, final, *, writes=None, log_text=''):
     'refused', 'failed'."""
     speaks = _speaks(final, verb)
     code = final.get('code') if speaks and isinstance(final.get('code'), str) else None
+    if rc == USAGE_RC:
+        # exit 64 (usage): the CLI took none of it and ran nothing; a refusal, never "failed on the goggles"
+        return ('not_restored' if verb in RESTORE_VERBS else 'refused'), 'usage'
     if speaks and writes is not None:
         result = final.get('result')
         wrote = result.get('wrote') if isinstance(result, dict) else None
@@ -477,18 +487,17 @@ class Runner:
         return dict(self._session) if self._session else None
 
     def start(self, verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False,
-              label=None, channel=None):
+              label=None):
         """Starts `verb` of `package` (analog_channel.Package, checked just before by PackageStore.prepare) and returns
         its Run once the process is up (or refused). Raises RunError (bad arguments) or Busy; nothing is started then.
-        `channel` (a `needs_channel` version's band and channel, e.g. R1) goes to `try` only, as `--channel`."""
+        menu-cli/1 has no `--channel` or `--band` (contract 1): nothing here can pass one."""
         params = self.params(verb, package, adb=adb, expect_device=expect_device,
                              expect_incremental=expect_incremental, writes=writes, accept_risk=accept_risk,
-                             label=label, channel=channel)
+                             label=label)
         return self._launch(verb, params)
 
     @staticmethod
-    def params(verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False, label=None,
-               channel=None):
+    def params(verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False, label=None):
         if verb not in VERBS:
             raise RunError('unknown verb %r' % (verb,))
         entry = Path(getattr(package, 'entry', package))
@@ -506,11 +515,9 @@ class Runner:
             raise RunError('--label must be 1-40 of A-Z a-z 0-9 . _ -')
         if writes is not None and not (isinstance(writes, (list, tuple)) and all(isinstance(w, str) for w in writes)):
             raise RunError('writes must be a list of goggles paths')
-        if channel is not None and (verb != 'try' or not isinstance(channel, str) or not _CHANNEL.match(channel)):
-            raise RunError('--channel is a band and channel (A B E F R, 1-8) for try only')
         return {'entry': str(entry), 'adb': str(adb), 'expect_device': expect_device,
                 'expect_incremental': expect_incremental, 'writes': list(writes) if writes is not None else None,
-                'accept_risk': bool(accept_risk) and verb != 'status', 'label': label, 'channel': channel}
+                'accept_risk': bool(accept_risk) and verb != 'status', 'label': label}
 
     def cli_args(self, verb, params, run_dir):
         args = [verb, '--json', '--adb', params['adb'], '--out', str(run_dir), '--expect-device',
@@ -518,8 +525,6 @@ class Runner:
                 params['label'], '--no-service-mode']
         if params['accept_risk'] and verb != 'status':
             args.append('--accept-risk')
-        if params.get('channel') and verb == 'try':
-            args += ['--channel', params['channel']]
         return args
 
     def request_stop(self):
