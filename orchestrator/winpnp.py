@@ -685,6 +685,10 @@ def run_elevated(args, wait_s=120):
 
 DJI_PROCESS_NAMES = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
 ASSISTANT_MAIN = 'dji assistant 2.exe'     # its own program: never ended, with or without a window that shows
+# lead decision A2 (14.12.2026): every program that can show the DJI Assistant 2 window is never ended by this program,
+# visible or hidden (a firmware update is started from and shown in that window); "End it?" only for DJIService alone
+ASSISTANT_WINDOW_PROGRAMS = (ASSISTANT_MAIN, 'djibrowser.exe')
+ASSISTANT_SERVICE = 'djiservice.exe'
 
 
 class AssistantUnknown(Exception):
@@ -816,12 +820,14 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
     """Only after the person said yes (launcher.assistant_gate, the window's question). Returns:
 
       'closed'      no program of DJI Assistant 2 is left
-      'window'      it still has a window, or its own program (DJI Assistant 2.exe) still runs: it may be asking
-                    something or updating; nothing is ever ended then
-      'background'  only programs without a window are left; `end_background=True` (a second yes) ends them
+      'window'      it still has a window, or a program that can show its window (DJI Assistant 2.exe, DJIBrowser.exe)
+                    still runs: it may be asking something or updating; nothing is ever ended then
+      'kept'        no such program and no window, but not DJIService.exe alone (DJIServiceCore.exe ...): nothing is
+                    ended and "End it?" is never offered (lead decision A2)
+      'background'  DJIService.exe is the only program left; `end_background=True` (a second yes) ends it
 
-    DJI Assistant 2.exe itself is never ended: its window may not show (in the tray, or hidden by its own close
-    handler while an update finishes), and _windows_of() sees only windows that show.
+    DJI Assistant 2.exe and DJIBrowser.exe are never ended: their window may not show (in the tray, or hidden by its
+    own close handler while an update finishes), and _windows_of() sees only windows that show.
     Without `end_background` it only presses the windows' close button and waits up to `wait_s`."""
     procs = dji_assistant_processes()
     if procs and not end_background:
@@ -833,8 +839,11 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
     if not procs:
         return 'closed'
     pids = [pid for pid, _n, _p in procs]
-    if any(name.lower() == ASSISTANT_MAIN for _pid, name, _p in procs) or _windows_of(pids):
+    names = {name.lower() for _pid, name, _p in procs}
+    if names & set(ASSISTANT_WINDOW_PROGRAMS) or _windows_of(pids):
         return 'window'
+    if names != {ASSISTANT_SERVICE}:
+        return 'kept'
     if not end_background:
         return 'background'
     for pid in pids:

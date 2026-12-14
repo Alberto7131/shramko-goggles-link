@@ -245,6 +245,22 @@ A3 The end-of-run read-only adb reads with no Assistant check after an Assistant
   `test_bridge_launcher.py`, `test_bridge_one_device.py`: 96 passed. Not live-verified (fakes only).
   stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
   the base: 0", "pytest on the touched files (exit 0): 1587 passed, 3 skipped in 130.96s", "STAGE OK".
+- [x] 14. Lead decision A2 (base d7658b4). `winpnp.close_dji_assistant`: `ASSISTANT_WINDOW_PROGRAMS` =
+  `DJI Assistant 2.exe`, `DJIBrowser.exe`: either running, visible or hidden, or any window that shows -> 'window'
+  (nothing ended, even after a second yes). New state 'kept': no such program and no window, but the programs left
+  are not `DJIService.exe` alone (e.g. `DJIServiceCore.exe`): nothing ended, "End it?" never offered. 'background'
+  (and the second yes that ends it) only when `DJIService.exe` is the only DJI program left, as #342 shipped. This
+  closes round 3's minor (hidden DJIBrowser of the 13.12 rig) and is the default for the owner's question "may
+  DJIService ever be ended": only alone, after two yeses. Console: 'kept' ends on `ASSISTANT_LEFT_TEXT` ("Nothing was
+  ended. Start again when it has stopped, or after a restart of the PC."). Window: `HomeApi.close_assistant` 'kept' ->
+  `js.fail('assistant_kept', ASSISTANT_OPEN_TEXT)` (no "End it" dialog, no "look at its window"; no new i18n key).
+  Tests in `tests/test_assistant_safety.py` (7 new: winpnp, console two yeses, window two clicks, each for a hidden
+  DJIBrowser and for DJIServiceCore + DJIService; DJIService alone still ends after two yeses). NEG OK against
+  d7658b4 (`winpnp.py`, `shramko_goggles_link.py`, `gui/home.py`): 6 failed (the guard test passes on both).
+  Assistant files and `test_bridge_launcher.py`: 86 passed. Not live-verified (fakes only; the real process tree of
+  DJI Assistant 2 is not known here, G8 lead).
+  stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
+  the base: 0", "pytest on the touched files (exit 0): 1664 passed, 3 skipped in 131.39s", "STAGE OK".
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -262,8 +278,9 @@ Request to the lead: #342 changes `tests/conftest.py` (autouse fake: no DJI Assi
 
 Step 7 request (M1) closed by the lead decision of 14.12 and step 10. A running stream still does not watch for
 Assistant between reopens (minor, known; lead decides).
-Owner decides (step 7, M2): may DJIService / DJIServiceCore / DJIBrowser ever be ended after the main program is
-gone (#342's second yes)? If not, remove `_terminate` and tell the person to end them in Task Manager.
+Owner question of step 7 (M2), "may DJIService / DJIServiceCore / DJIBrowser ever be ended after the main program is
+gone": default set by lead decision A2 (step 14): only `DJIService.exe`, only when it is the only DJI program left,
+only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore never offered.
 
 ## Cost notes
 - 13.12 worker: most turns went to finding why #342 was red (two runs of one commit, then G4 timings of main and train-171 by run id) and to locating the 4 skip reasons (stage_check prints only 60 of 115 files); a stage_check --rs option that prints SKIPPED reasons, and a CI step that prints the G4 duration per run, would save about 6 turns.

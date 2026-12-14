@@ -554,3 +554,61 @@ def test_the_windows_session_shows_the_known_words_when_the_check_fails(monkeypa
     assert text == texts.ASSISTANT_OPEN_TEXT and rc == 1          # the words the window has in every language
     assert '\nProblem: ' + texts.ASSISTANT_OPEN_TEXT in lines
     assert app.ASSISTANT_UNKNOWN_TEXT == UNKNOWN and issubclass(app.AssistantUnchecked, app.AssistantOpen)
+
+
+# ---- lead decision A2 (14.12): DJIBrowser.exe shows the Assistant window too: never ended, visible or hidden; "End
+# it?" only when DJIService.exe is the only DJI program left --------------------------------------------------------
+
+def hidden_browser(pc):
+    """The 13.12 rig with the window hidden (tray, or its own close handler while an update finishes)."""
+    pc.add(11, 'DJIBrowser.exe', window=False)
+    pc.add(12, 'DJIService.exe')
+
+
+def service_core(pc):
+    pc.add(13, 'DJIServiceCore.exe')
+    pc.add(12, 'DJIService.exe')
+
+
+@pytest.mark.parametrize('rig', [hidden_browser, service_core])
+def test_only_djiservice_alone_may_be_ended(pc, rig):
+    import winpnp
+    rig(pc)
+    before = set(pc.procs)
+    assert winpnp.close_dji_assistant() in ('window', 'kept')
+    assert winpnp.close_dji_assistant(end_background=True) in ('window', 'kept')
+    assert pc.ended() == [] and set(pc.procs) == before
+
+
+@pytest.mark.parametrize('rig', [hidden_browser, service_core])
+def test_two_yeses_at_the_console_end_nothing_but_djiservice_alone(pc, rig):
+    rig(pc)
+    before = set(pc.procs)
+    ask = answers(True, True)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(ask)
+    assert len(ask.asked) == 1                                   # "End it?" is never asked
+    assert pc.ended() == [] and set(pc.procs) == before
+    text = str(e.value)
+    assert ('Nothing was ended' in text) if rig is service_core else ('was not forced to close' in text)
+
+
+@pytest.mark.parametrize('rig', [hidden_browser, service_core])
+def test_two_clicks_in_the_window_end_nothing_but_djiservice_alone(pc, rig):
+    rig(pc)
+    before = set(pc.procs)
+    api = window_home()
+    first = api.close_assistant(False)
+    assert code(first) != 'assistant_background'                 # the window's "End it" dialog is never offered
+    assert code(api.close_assistant(True)) == code(first)
+    assert pc.ended() == [] and set(pc.procs) == before
+    if rig is service_core:                                      # its window is gone: the text sends nobody to it
+        from gui import texts
+        assert code(first) == 'assistant_kept' and first['error']['text'] == texts.localize(texts.ASSISTANT_OPEN_TEXT)
+
+
+def test_djiservice_alone_still_needs_two_yeses(pc):
+    pc.add(12, 'DJIService.exe')
+    ask = answers(True, True)
+    app.assistant_gate(ask)
+    assert len(ask.asked) == 2 and 'firmware' in ask.asked[1] and pc.ended() == [('terminate', 12)]

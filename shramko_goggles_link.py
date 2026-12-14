@@ -1120,6 +1120,8 @@ def assistant_gate(ask=None):
                     stays = ASSISTANT_NOT_ENDED_TEXT
             else:
                 stays = ASSISTANT_LEFT_TEXT      # No to "End it?": nothing was ended, no window to look at
+        elif state == 'kept':                    # lead decision A2: not DJIService alone: never offered, never ended
+            stays = ASSISTANT_LEFT_TEXT
     except winpnp.AssistantUnknown:
         log_only('DJI Assistant 2: the process list could not be read; nothing reaches the goggles, nothing is ended')
         raise AssistantUnchecked(ASSISTANT_UNKNOWN_TEXT) from None

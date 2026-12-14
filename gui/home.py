@@ -919,6 +919,8 @@ class HomeApi(js.HomeApi):
             return js.ok(closed=True)
         if state == 'background':
             return js.fail('assistant_background', texts.localize(texts.ASSISTANT_BACKGROUND_TEXT))
+        if state == 'kept':                     # lead decision A2: no "End it" dialog; its window is gone: no "look"
+            return js.fail('assistant_kept', texts.localize(texts.ASSISTANT_OPEN_TEXT))
         return js.fail('assistant_window', texts.localize(texts.ASSISTANT_STAYS_TEXT))
 
     def open_logs(self):
