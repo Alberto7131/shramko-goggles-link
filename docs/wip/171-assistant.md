@@ -264,6 +264,30 @@ A3 The end-of-run read-only adb reads with no Assistant check after an Assistant
 - [x] 15. Lead decision A3: written under "## Known for 1.7.2" below (no code change). stage_check --run (base
   1277d33): "files outside the lane: 0", "removed assert/raises lines ...: 0", "pytest on the touched files (exit 0):
   1664 passed, 3 skipped in 136.57s", "STAGE OK". Lane branch pushed after this commit.
+- [x] 16. Adversary round 4 (base 2c1f37e, diff 1277d33..HEAD): HOLD, one major, one minor.
+  M3 closed: `goggles_modes_first` is exactly the 6 modes dispatched before `--selfcheck` (N3 report/check/adb/sweep/
+  stream, `--restore-usb`); `REPORT_FLAGS` exit before the gate and reach no goggles; selfcheck opens no link when the
+  check fails. A1 closed on every goggles path read: main gate, every `reach_service_mode` round, `bridge_path` gate,
+  bridge factory (any exception), window Session start, `LauncherCore.run`, `HomeApi.close_assistant`, selfcheck,
+  `environment_report`; the Analog panel's `_gate` already refuses on any exception. No answer is never a yes (EOF,
+  no console, hidden elevated copy, Escape, a click outside the dialog: all No).
+  R4-1 (major, A2): `close_dji_assistant` decides 'window' / 'kept' / 'background' from `dji_assistant_processes()`,
+  which keeps a `DJIBrowser.exe` / `DJIServiceCore.exe` only when its folder says "assistant" (or cannot be read). A
+  DJIBrowser.exe or DJIServiceCore.exe that runs from another DJI folder is not seen: `DJIService.exe` looks alone, the
+  first yes returns 'background', "End it?" is offered and the second yes ends DJIService while a program that can
+  show the Assistant window still runs (A2: "only when neither runs and DJIService.exe is the only DJI process left").
+  Fix: decide 'window' / 'kept' by name over every process of the PC (`_processes(fail_closed=True)`, any folder);
+  end only the DJIService.exe pids of the filtered list, and only when no other DJI-named process runs. Whether a
+  DJIBrowser.exe in any folder should also stop a start (the gate; false positives with other DJI apps are fail-closed)
+  is the lead's choice. Tests in `tests/test_assistant_adversary.py` (round 4 section): 3 xfail(strict=True) (winpnp
+  for a DJIBrowser and a DJIServiceCore elsewhere; console two yeses) and 2 twins that pass (DJIBrowser inside the
+  Assistant folder: 'window'; DJIService alone: ended after the second yes). `--runxfail` on HEAD: 3 failed
+  ('background' in ('window', 'kept')). NEG OK against 1277d33 (`winpnp.py`, `shramko_goggles_link.py`): 3 failed.
+  Normal run of the file: 12 passed, 3 xfailed. The real folder layout of DJI Assistant 2 is not known here (G8 lead).
+  R4-2 (minor, A1): `winpnp._snapshot` ends the list on any `Process32NextW` failure without checking for
+  ERROR_NO_MORE_FILES (18); a list cut short may miss DJI Assistant 2 and count as "not running". Fix: on a failure
+  other than 18 return None (AssistantUnknown after the retry), or require this program's own pid in the list. No
+  test (a fake kernel32 order only; not observed on a real PC).
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -305,3 +329,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 adversary round 3: most turns went to tracing main()'s dispatch order against the gate's `--selfcheck` exemption and every window/analog/bridge entry by reading code; an agent-map table "mode flag -> dispatch line -> first goggles contact" would have cut about 4 turns.
 - 14.12 fixer M3: few turns; the most went to where the intake test may live (a new test file is outside the lane list, so it went into `tests/test_assistant_adversary.py`) and to the 3-minute stage_check; a lane list that names intake test destinations ahead would save a turn.
 - 14.12 worker A1-A3: most turns went to finding a test seam for A1 (Session has no run(), LauncherCore does; an AST pin of close_dji_assistant's callers forbade moving the gate body) and to two 2-minute stage_check waits; an agent-map row "window session runner: LauncherCore.run(options, events)" and a note in the lane file of pins on caller names would have saved about 4 turns.
+- 14.12 adversary round 4: most turns went to re-tracing every goggles entry (main, rounds, bridge, window, analog) to confirm A1 and to placing the failing test (a new test file is outside the lane list); a lane-file list "A1/A2 entry points with file:line" kept by the fixer and a named intake test file for adversaries would save about 4 turns.

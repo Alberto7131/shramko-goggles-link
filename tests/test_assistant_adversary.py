@@ -211,3 +211,91 @@ def test_selfcheck_alone_still_runs_while_assistant_runs(selfcheck_rig):
     with pytest.raises(SystemExit):
         sl.main(['--cli', '--selfcheck'])
     assert ran == ['selfcheck'] and pc.events == []
+
+
+# ---- adversary round 4 (14.12.2026), lead decision A2 ---------------------------------------------------------------
+# "End it?" is offered only when neither DJI Assistant 2.exe nor DJIBrowser.exe runs and DJIService.exe is the only DJI
+# program left. close_dji_assistant decides that from dji_assistant_processes(), which keeps a DJIBrowser.exe or
+# DJIServiceCore.exe only when its folder says "assistant" (or cannot be read): one that runs from another DJI folder
+# is not seen, DJIService.exe looks alone and is ended after two yeses while a program that can show the Assistant
+# window still runs. The xfail(strict=True) tests show it; the fix removes the marker (strict: a pass fails the run).
+# The twins without the marker hold what already works. Fakes only: no process of this PC is listed or ended.
+
+R4_REAL_ASSISTANT_PROCESSES = winpnp.dji_assistant_processes   # the real check, before conftest's fake replaces it
+R4_DJI = 'C:\\Program Files (x86)\\DJI Product\\'
+R4_SERVICE = ('DJIService.exe', R4_DJI + 'DJI Assistant 2 For FPV\\DJIService\\DJIService.exe')
+R4_BROWSER_INSIDE = ('DJIBrowser.exe', R4_DJI + 'DJI Assistant 2 For FPV\\DJIBrowser\\DJIBrowser.exe')
+R4_BROWSER_ELSEWHERE = ('DJIBrowser.exe', R4_DJI + 'DJIBrowser\\DJIBrowser.exe')
+R4_CORE_ELSEWHERE = ('DJIServiceCore.exe', R4_DJI + 'Common\\DJIServiceCore.exe')
+R4_A2_PATH = ('adversary r4: close_dji_assistant decides "DJIService alone" on the path-filtered list; a DJIBrowser.exe '
+              'or DJIServiceCore.exe outside an "assistant" folder is not seen (lead decision A2)')
+
+
+class R4PC:
+    """The programs of one PC under the real dji_assistant_processes and close_dji_assistant. No window shows (the
+    Assistant window hidden in the tray, or by its own close handler while an update finishes)."""
+
+    def __init__(self, monkeypatch):
+        self.procs, self.ended = {}, []
+        monkeypatch.setattr(winpnp, 'dji_assistant_processes', R4_REAL_ASSISTANT_PROCESSES)
+        monkeypatch.setattr(winpnp, '_processes',
+                            lambda fail_closed=False: [(pid, name) for pid, (name, _path) in self.procs.items()])
+        monkeypatch.setattr(winpnp, '_process_path', lambda pid: self.procs[pid][1] if pid in self.procs else '')
+        monkeypatch.setattr(winpnp, '_windows_of', lambda pids: [], raising=False)
+        monkeypatch.setattr(winpnp, '_post_wm_close', lambda pids: 0)
+        monkeypatch.setattr(winpnp, '_terminate', self.terminate)
+        monkeypatch.setattr(winpnp, 'time', Clock())
+        monkeypatch.setattr(sl, 'log_only', lambda text: None)
+
+    def terminate(self, pid):
+        self.ended.append(self.procs[pid][0])
+        del self.procs[pid]
+        return True
+
+
+def r4_answers(*replies):
+    asked, left = [], list(replies)
+
+    def ask(question):
+        asked.append(question)
+        return left.pop(0)
+    ask.asked = asked
+    return ask
+
+
+@pytest.fixture
+def r4_pc(monkeypatch):
+    return R4PC(monkeypatch)
+
+
+@pytest.mark.xfail(strict=True, reason=R4_A2_PATH)
+@pytest.mark.parametrize('other', [R4_BROWSER_ELSEWHERE, R4_CORE_ELSEWHERE], ids=['browser', 'service_core'])
+def test_djiservice_is_not_ended_while_another_dji_program_runs_outside_an_assistant_folder(r4_pc, other):
+    r4_pc.procs.update({11: other, 12: R4_SERVICE})
+    assert winpnp.close_dji_assistant() in ('window', 'kept')
+    assert winpnp.close_dji_assistant(end_background=True) in ('window', 'kept')
+    assert r4_pc.ended == [] and set(r4_pc.procs) == {11, 12}
+
+
+@pytest.mark.xfail(strict=True, reason=R4_A2_PATH)
+def test_two_yeses_at_the_console_never_end_djiservice_next_to_a_djibrowser_elsewhere(r4_pc):
+    r4_pc.procs.update({11: R4_BROWSER_ELSEWHERE, 12: R4_SERVICE})
+    ask = r4_answers(True, True)
+    with pytest.raises(sl.AssistantOpen):
+        sl.assistant_gate(ask)
+    assert len(ask.asked) == 1                                    # "End it?" is never asked
+    assert r4_pc.ended == [] and set(r4_pc.procs) == {11, 12}
+
+
+def test_djiservice_is_not_ended_next_to_a_djibrowser_inside_the_assistant_folder(r4_pc):
+    r4_pc.procs.update({11: R4_BROWSER_INSIDE, 12: R4_SERVICE})
+    assert winpnp.close_dji_assistant() == 'window'
+    assert winpnp.close_dji_assistant(end_background=True) == 'window'
+    assert r4_pc.ended == [] and set(r4_pc.procs) == {11, 12}
+
+
+def test_djiservice_alone_is_ended_only_after_the_second_yes(r4_pc):
+    r4_pc.procs.update({12: R4_SERVICE})
+    ask = r4_answers(True, True)
+    sl.assistant_gate(ask)
+    assert len(ask.asked) == 2 and r4_pc.ended == ['DJIService.exe'] and r4_pc.procs == {}
