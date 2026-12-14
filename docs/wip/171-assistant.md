@@ -47,6 +47,10 @@ A4 Round-4 minor R4-2: in orchestrator/winpnp.py _snapshot, a Process32NextW fai
 
 A5 The start gate (dji_assistant_processes and every caller that decides "Assistant is open") also refuses when DJI Assistant 2.exe or DJIBrowser.exe runs from any folder, by name over every process (the safe side: it only refuses a start). The refusal text names the program file name, never its folder.
 
+From the lead decisions 14.12 (wave 2g additions, evening):
+
+A6 (lane 171-assistant): after the person's yes, close_dji_assistant sends WM_CLOSE only to windows of processes whose folder is read and lies in the DJI Assistant 2 folder; a DJIBrowser.exe or DJI Assistant 2.exe from any other folder is only named in the refusal, never closed. _terminate opens the process with PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION and calls TerminateProcess only when QueryFullProcessImageNameW on that same handle ends in DJIService.exe and its folder is the Assistant folder (round-5 minors 1 and 2). An unreadable folder is never closed or ended, and still refuses the start.
+
 ## Status
 
 - [x] 1. Merge PR #342 head 11067c0 (`git merge --no-ff pr-342`, commit 02c0d75); conflicts: `shramko_goggles_link.py`
@@ -270,7 +274,10 @@ A5 The start gate (dji_assistant_processes and every caller that decides "Assist
   DJI Assistant 2 is not known here, G8 lead).
   stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
   the base: 0", "pytest on the touched files (exit 0): 1664 passed, 3 skipped in 131.39s", "STAGE OK".
-- [x] 15. Lead decision A3: written under "## Known for 1.7.2" below (no code change). stage_check --run (base
+- [x] 15. Lead decision A3: written under "
+- [x] 21. A6 (round-5 minors 1, 2). `winpnp.in_assistant_folder`: folder read and Assistant folder (file name does not count). `close_dji_assistant` sends WM_CLOSE only to those and ends DJIService only when its folder is read there; `_terminate` opens with PROCESS_TERMINATE|PROCESS_QUERY_LIMITED_INFORMATION and ends only when QueryFullProcessImageNameW on that handle is DJIService.exe in the Assistant folder. Unreadable folder: never closed or ended, still refuses the start. Tests in tests/test_assistant_safety.py (fake kernel32), NEG OK.
+
+## Known for 1.7.2" below (no code change). stage_check --run (base
   1277d33): "files outside the lane: 0", "removed assert/raises lines ...: 0", "pytest on the touched files (exit 0):
   1664 passed, 3 skipped in 136.57s", "STAGE OK". Lane branch pushed after this commit.
 - [x] 16. Adversary round 4 (base 2c1f37e, diff 1277d33..HEAD): HOLD, one major, one minor.
@@ -419,3 +426,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 fixer R4-1: few turns; the most went to keeping tests off this PC's real process list once close_dji_assistant reads every process (which fakes the conftest and the rigs set) and to the 2-minute stage_check; a conftest note "fake every new process-list reader here" in the lane file would save a turn.
 - 14.12 worker A4-A5: most turns went to finding which refusal texts are pinned by `str(e) ==` (so the program names went into an exception attribute, not the message) and to reading run()'s tail to test it; a lane-file list "refusal texts and the tests that pin them exactly" would save about 3 turns.
 - 14.12 adversary round 5: few turns on the code (the lane file's step 19 list of callers made the trace short); the most cost is the 15-minute stage_check a docs-only commit still needs (`def run`/`__init__` select 3724 tests); a stage_check mode that skips the pytest run when only the lane file changed since its last green run would save it.
+- 14.12 stage 13: cheap (about 8 replies); reading winpnp.py once and the existing kernel32 fake in test_assistant_safety.py was enough.

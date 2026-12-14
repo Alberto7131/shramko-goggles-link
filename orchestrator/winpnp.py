@@ -831,18 +831,37 @@ def _post_wm_close(pids):
     return sum(1 for hwnd in _windows_of(pids) if u32.PostMessageW(hwnd, 0x0010, 0, 0))     # WM_CLOSE
 
 
+def in_assistant_folder(path):
+    """Lead decision A6 (14.12.2026): True only when the folder of `path` was read and is the DJI Assistant 2 folder. The
+    file name does not count ('DJI Assistant 2.exe' in a temp folder is not the Assistant's); an unreadable one ('') is
+    never in it."""
+    return bool(path) and 'assistant' in ntpath.dirname(str(path).replace('/', '\\')).lower()
+
+
 def _terminate(pid):
+    """Ends DJIService.exe of the Assistant folder only (lead decision A6, round-5 minors 1 and 2): the process is opened
+    once, and the name and folder are read from that same handle, so a pid that was reused since the list was read is
+    never ended. Anything else, or an unreadable folder: False, nothing ended."""
     k32 = C.WinDLL('kernel32', use_last_error=True)
     k32.OpenProcess.restype = C.c_void_p
     k32.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
+    k32.QueryFullProcessImageNameW.argtypes = [C.c_void_p, W.DWORD, C.c_wchar_p, C.POINTER(W.DWORD)]
     k32.TerminateProcess.argtypes = [C.c_void_p, W.UINT]
     k32.CloseHandle.argtypes = [C.c_void_p]
-    h = k32.OpenProcess(0x0001, False, pid)    # PROCESS_TERMINATE
+    h = k32.OpenProcess(0x0001 | 0x1000, False, pid)    # PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION
     if not h:
         return False
-    ok = bool(k32.TerminateProcess(h, 0))
-    k32.CloseHandle(h)
-    return ok
+    try:
+        buf = C.create_unicode_buffer(1024)
+        n = W.DWORD(1024)
+        if not k32.QueryFullProcessImageNameW(h, 0, buf, C.byref(n)):
+            return False
+        path = buf.value
+        if ntpath.basename(path).lower() != ASSISTANT_SERVICE or not in_assistant_folder(path):
+            return False
+        return bool(k32.TerminateProcess(h, 0))
+    finally:
+        k32.CloseHandle(h)
 
 
 def close_dji_assistant(end_background=False, wait_s=10.0):
@@ -862,9 +881,13 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
     Without `end_background` it only presses the windows' close button and waits up to `wait_s`."""
     procs = dji_assistant_processes()
     if procs and not end_background:
-        _post_wm_close([pid for pid, _n, _p in procs])
+        # lead decision A6: the close button only for programs whose folder is read and is the Assistant folder; any
+        # other DJIBrowser.exe / DJI Assistant 2.exe is only named in the refusal
+        ours = [pid for pid, _n, path in procs if in_assistant_folder(path)]
+        if ours:
+            _post_wm_close(ours)
         end = time.monotonic() + wait_s
-        while procs and time.monotonic() < end:
+        while ours and procs and time.monotonic() < end:
             time.sleep(0.5)
             procs = dji_assistant_processes()
     if not procs:
@@ -878,8 +901,8 @@ def close_dji_assistant(end_background=False, wait_s=10.0):
         return 'kept'
     if not end_background:
         return 'background'
-    for pid, name, _p in procs:                 # DJI Assistant 2's own DJIService.exe only, never one of another folder
-        if name.lower() == ASSISTANT_SERVICE:
+    for pid, name, path in procs:               # DJI Assistant 2's own DJIService.exe only, never one of another folder
+        if name.lower() == ASSISTANT_SERVICE and in_assistant_folder(path):
             _terminate(pid)
     time.sleep(1.5)
     return 'closed' if not dji_assistant_processes() else 'background'

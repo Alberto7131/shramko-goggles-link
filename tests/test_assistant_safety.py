@@ -636,3 +636,79 @@ def test_djiservice_alone_still_needs_two_yeses(pc):
     ask = answers(True, True)
     app.assistant_gate(ask)
     assert len(ask.asked) == 2 and 'firmware' in ask.asked[1] and pc.ended() == [('terminate', 12)]
+
+
+# ---- lead decision A6 (14.12): only the Assistant folder's programs are closed or ended -----------------------------
+
+REAL_TERMINATE = _winpnp._terminate
+ASSISTANT_DIR = 'C:\\Program Files\\DJI Assistant 2\\'
+
+
+def terminate_k32(monkeypatch, path, opens=True, query_ok=True):
+    """kernel32 for _terminate: OpenProcess gives a handle, QueryFullProcessImageNameW on that handle gives `path`."""
+    import ctypes
+    calls = []
+
+    def query(h, flags, buf, size):
+        calls.append(('query', h))
+        buf.value = path
+        return query_ok
+    k32 = types.SimpleNamespace(
+        OpenProcess=lambda access, inherit, pid: calls.append(('open', access, pid)) or (77 if opens else 0),
+        QueryFullProcessImageNameW=query,
+        TerminateProcess=lambda h, code: calls.append(('terminate', h)) or True,
+        CloseHandle=lambda h: calls.append(('close', h)) or True)
+    monkeypatch.setattr(ctypes, 'WinDLL', lambda name, use_last_error=False: k32, raising=False)
+    return calls
+
+
+def test_terminate_opens_with_query_right_and_ends_only_the_assistants_djiservice(monkeypatch):
+    calls = terminate_k32(monkeypatch, ASSISTANT_DIR + 'DJIService.exe')
+    assert REAL_TERMINATE(12) is True
+    assert calls[0] == ('open', 0x0001 | 0x1000, 12) and ('query', 77) in calls and ('terminate', 77) in calls
+    assert calls[-1] == ('close', 77)
+
+
+@pytest.mark.parametrize('path, query_ok', [
+    ('C:\\Temp\\DJIService.exe', True),                       # another folder
+    (ASSISTANT_DIR + 'DJI Assistant 2.exe', True),            # the Assistant's own window program: never ended
+    (ASSISTANT_DIR + 'DJIBrowser.exe', True),
+    ('C:\\Temp\\DJI Assistant 2\\notepad.exe', True),         # a pid reused by another program
+    ('', False)])                                             # folder not readable
+def test_terminate_ends_nothing_else(monkeypatch, path, query_ok):
+    calls = terminate_k32(monkeypatch, path, query_ok=query_ok)
+    assert REAL_TERMINATE(12) is False
+    assert not [c for c in calls if c[0] == 'terminate'] and calls[-1] == ('close', 77)
+
+
+def test_terminate_with_no_handle_ends_nothing(monkeypatch):
+    calls = terminate_k32(monkeypatch, ASSISTANT_DIR + 'DJIService.exe', opens=False)
+    assert REAL_TERMINATE(12) is False and [c[0] for c in calls] == ['open']
+
+
+def test_the_close_button_goes_only_to_programs_of_the_assistant_folder(pc, monkeypatch):
+    import winpnp
+    rows = [(11, 'DJIBrowser.exe', ASSISTANT_DIR + 'DJIBrowser.exe'),
+            (12, 'DJIBrowser.exe', 'C:\\Temp\\DJIBrowser.exe'),
+            (13, 'DJI Assistant 2.exe', 'C:\\Temp\\DJI Assistant 2.exe'),     # name says assistant, folder does not
+            (14, 'DJI Assistant 2.exe', ''),                                  # folder not readable
+            (15, 'DJIService.exe', ASSISTANT_DIR + 'DJIService.exe')]
+    sent = []
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: rows)
+    monkeypatch.setattr(winpnp, 'dji_named_processes', lambda: [(p, n) for p, n, _x in rows])
+    monkeypatch.setattr(winpnp, '_post_wm_close', lambda pids: sent.append(sorted(pids)) or 0)
+    assert winpnp.close_dji_assistant() == 'window'
+    assert sent == [[11, 15]]
+    assert winpnp.program_names(rows) == ('DJI Assistant 2.exe', 'DJIBrowser.exe', 'DJIService.exe')
+
+
+def test_djiservice_of_an_unreadable_or_other_folder_is_not_ended_and_still_refuses(pc, monkeypatch):
+    import winpnp
+    for path in ('', 'C:\\Temp\\DJIService.exe'):
+        rows = [(15, 'DJIService.exe', path)]
+        asked = []
+        monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda rows=rows: rows)
+        monkeypatch.setattr(winpnp, 'dji_named_processes', lambda rows=rows: [(p, n) for p, n, _x in rows])
+        monkeypatch.setattr(winpnp, '_terminate', lambda pid: asked.append(pid) or True)
+        monkeypatch.setattr(winpnp, '_post_wm_close', lambda pids: asked.append(('close', pids)) or 0)
+        assert winpnp.close_dji_assistant(end_background=True) == 'background' and asked == []
