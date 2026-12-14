@@ -315,8 +315,12 @@ def decide(st, wd_sha, ram=None):
         return 'today'
     if st['wd'] and (not st['wd_sha'] or not wd_sha or st['wd_sha'] != wd_sha):
         return 'B8'                         # 1. another version's watchdog would start init's UI, write enforcing
-    if st['props']['p_boot'] == 'running' or (st['uptime'] is not None and st['uptime'] < EARLY_S):
-        return 'B2b'                        # 2. early in a boot
+    # 2. early in a boot. `tgd boot` never detaches (tinkerglass tgd.c:513 cmd_session(1, 0); session.c:713 is its
+    # supervisor loop), so init.svc.tinkerglass_boot reads `running` for the whole Permanent session (live 14.12.2026:
+    # uptime 8609 s). It means "still starting" only while no live session is established.
+    if (st['uptime'] is not None and st['uptime'] < EARLY_S) or (st['props']['p_boot'] == 'running'
+                                                                 and not st['session_ok']):
+        return 'B2b'
     if st['doubt']:
         return 'B3'
     enforcing = st['sel'] == 'enforcing'

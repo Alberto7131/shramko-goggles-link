@@ -133,6 +133,12 @@ analog lock; B for every other state with tinkerglass present; no C+.** Stage C1
      180 s, any SELinux reading: early in a boot `tgd boot` may still be in its gates (Enforcing) or between `unlink`
      and `write_session` (`session.c:593,664,709`, Permissive with no `run/session` yet); trigger ~11 s after the stock
      UI (`tg:docs/safety.md:109`). Rule R never runs here.
+     **Corrected 14.12.2026 (fix/171-b2b):** `tgd boot` never daemonizes: `tg:device/runtime/tgd/tgd.c:513` calls
+     `cmd_session(1, 0)` (detach 0, `session.c:508` skips `daemonize`), and `session.c:713` is its supervisor loop
+     until a stop (`:727-743`). So `tinkerglass_boot` (oneshot, `boot.rc:22-26`) reads `running` for the whole
+     Permanent session. Live in G8 of 1.7.1 (d6a33f1): B2b three times at uptime ~8600 s beside a live boot session
+     under Permissive; the pause path was never reached. Rule 2 now: uptime < 180 s, or `tinkerglass_boot` running
+     **without** an established session (`session_ok`: live tgd, its UI maps `/vendor/tinkerglass`, mode boot|start).
   3. **Our marker for this `boot_id`** (we stopped the session earlier this power-on): T3 live `mode=boot` -> **B4**,
      terminal, never a second `tgd stop`; T3 live `mode=start` -> B7 (`ram`=true) or B7b; Enforcing -> B3; else owner
      `tinkerglass`, no handover (a later round or a second run in the same power-on).
@@ -342,7 +348,8 @@ source files> -- <pytest of the stage's new test file>` must print NEG OK.
 - Tests `tests/test_tg_coexist_detect.py`: (1) parse every T row; a missing item is doubt -> B3. (2) each B state with
   zero writes: B1 (fresh viewing + lock), B1_on (lock, searching), B1_o4 (`mode=1 locked=0`, UI 5 s old; and `mode=1
   locked=1 freq=5800`, UI 40 s old), B2 (`healthy=0`; due = `mode=1 locked=1 freq=...`, lock free, UI 5 s old), B2b
-  (Enforcing + `tinkerglass_boot` running; Permissive, no `run/session`, uptime 60 s; any state at uptime 179 s),
+  (Enforcing + `tinkerglass_boot` running with no established session; Permissive, no `run/session`, uptime 60 s;
+  any state at uptime 179 s; not `tinkerglass_boot` running beside a live boot session at uptime 8609 s, 14.12),
   B3 (live session unreadable; Permissive, no live T3, no marker, uptime 400 s), B7 (`ram` true), B7b (`ram` false,
   `mode=start`), B8 (watchdog with another hash; hash unreadable). Stale-file fixtures (dead `tgd=` pid, `session.lock`
   not held, uptime 400 s): Enforcing -> `today_e`, never B3; Permissive -> B3. Watchdog with our hash -> no B8.
@@ -401,7 +408,8 @@ Every cite below was re-read for rev 4; all 8 findings hold, none refuted.
 3. (minor) /vendor flock. Holds: `tgd_lock_vendor` flocks the `/vendor` directory (`tg:.../tgd/install.c:126-134`),
    LOCK_SH at admission and switch (`session.c:509,751`). Applied: T10, rule V (B10, zero writes), C1 test (13).
 4. (minor) Early-boot B3. Holds: `run/session` is unlinked at `session.c:593` and written at `:709`, the switch at
-   `:664`; `tgd boot` daemonizes (`:456-470`); a stale file outlives a power loss. Applied: decision rule 2 (B2b on
+   `:664`; `tgd boot` daemonizes (`:456-470`; wrong, see rule 2's 14.12 correction: it runs in the foreground for the
+   whole session); a stale file outlives a power loss. Applied: decision rule 2 (B2b on
    `tinkerglass_boot` running or uptime < 180 s), T3 liveness by process or held `session.lock`, stale files ignored,
    B3 text adds the power cycle; fixtures named in C1 test (2).
 5. (minor) Analog due. Holds: `was_analog` = `mode && locked && freq` (`entry.c:478-483`), resume only at UI start
