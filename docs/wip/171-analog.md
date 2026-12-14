@@ -46,6 +46,11 @@ version on the goggles, 01.00.1600 first, new versions without a new Goggles Lin
   `tests/fixtures/analog/` (a test Ed25519 key pair made for the tests only, channel files, zips, a fake `analog_cli.py`);
   updated `test_gui_u166_analog.py`, `test_gui_168_building.py`, `test_gui_contract.py` (new namespace).
 - `docs/agent-map.md` row "Analog FPV panel".
+- Lead decision D5 (14.12): also `tests/u166_analog_fake_api.js`, `tests/u168_building_fake_api.js`,
+  `tests/test_analog_package.py`, `tests/test_analog_read.py`, `tests/test_analog_wiring.py`, `gui/ui/i18n/*.json`
+  (`gui/ui/i18n/en.json`, `gui/ui/i18n/fr.json`, `gui/ui/i18n/hu.json`, `gui/ui/i18n/pl.json`, `gui/ui/i18n/ru.json`,
+  `gui/ui/i18n/tr.json`, `gui/ui/i18n/uk.json`, `gui/ui/i18n/zh-Hans.json`, `gui/ui/i18n/de.json`,
+  `gui/ui/i18n/pt-BR.json`), `tests/test_i18n_all_keys.py`, `gui/stream.py` (D2 only).
 
 **First-screen texts (spec part B) are a separate small lane, `171-lane-first-screen`**, not lane B and not this lane:
 it owns `orchestrator/device_profiles.py` (`Profile.support`, `supported_sentence()`), `gui/home.py`,
@@ -134,6 +139,17 @@ lane/171-first-screen into train-171 and train-171 into this lane. Stage 7 is tw
 and the goggles-safety adversary.
 
 The lead does not edit this file while a stage runs (`ff59ce6` swept stage 2's uncommitted lines into a lead commit).
+
+## Lead decisions 14.12
+
+D1 Allowlist: v0.5.2-alpha of the analog package writes /data/shramko-analog/ (root, 0700), not /data/local/shramko-analog. In gui/analog_channel.py WRITES_ALLOWED_DIRS, /data/shramko-analog replaces /data/local/shramko-analog. Boundary tests: /data/shramko-analog-x, /data/shramko-analogx, /data and /data/local/shramko-analog are refused. With the real signed channel serial 2 (copy the bytes of U:/Temp/claude/s/371095445015/scratchpad/chan-s2/cdn.json and cdn.sig unchanged into a test fixture), start_problems for the 01.00.1600 v0.5.2-alpha entry is [] and v0.5.1 stays [], the 1400 entries still give 'protocol'. If the lane keeps a built-in offline channel (gui/analog_channel_builtin.json/.sig), replace it by these serial-2 bytes when check_bytes accepts them; else say why. Panel text analog.writes.backup in all 8 maintained locales names the new folder.
+D2 Keep key: the adb serial is shared by DJI goggles (987654321ABCDEF, orchestrator/deploy_goggles3.py D9), so it never keys a Keep or power-cycle fact. Key = sha256 of the unit serial inside the Windows bus name (Goggles3-<SN>, e3t-<SN>), taken where the window or the panel already chose the goggles by bus name. No bus name known (not Windows, console path without --goggles, any doubt): the key is unknown and every stored fact blocks the PC screen (PC-wide). A fact is cleared only by a restored Remove or End whose read-back shows stock_now true on goggles with the same bus key; a Check never clears; a refused or needs_risk Try restores try_up and the key's facts to their values before the spawn (7h MAJOR, test as probed in 7h). keep_gate's no-panel path (console, restart) reads try_up too (7h minor). gui/stream.py Start passes the bus key it already knows (one argument; the assistant lane also edits stream.py, keep your change small). Fix the goggles_key docstring.
+D3 analog.row.installed (8 maintained locales): say that after Remove the goggles must be switched off and on.
+D4 tests/test_i18n_all_keys.py: the 8 maintained files (en fr hu pl ru tr uk zh-Hans) have every en key; community files (de it pt-BR nl cs es id, whichever are present) may lack keys (English fallback) but have no unknown key and the same {placeholders}; drop any rule that the folder holds exactly 8 files.
+D5 Files this lane owns now also: tests/u166_analog_fake_api.js, tests/u168_building_fake_api.js, tests/test_analog_package.py, tests/test_analog_read.py, tests/test_analog_wiring.py, gui/ui/i18n/*.json, tests/test_i18n_all_keys.py, gui/stream.py (D2 only). Write that into the lane file.
+D6 The v0.5.2 verbs pause/resume and the fields ours/session are for 1.7.2, not now (lane file note only).
+
+Note (D6): 1.7.1 does not call the v0.5.2 verbs `pause`/`resume` and does not read the fields `ours`/`session`; they are 1.7.2 work.
 
 ## Stages (one kind of work each)
 
@@ -642,6 +658,50 @@ Lead decisions after wave 2b (13.12 evening; read first):
   as 7g says; the behaviour is proven by the probe above. stage_check --run: 954 passed, 11 skipped, exit 0, STAGE
   FLAGGED (11 outside-lane files, 32 old-door asserts, as explained in 6c-1/7g); the same 53 files with
   SHRAMKO_GOGGLES_BRIDGE at the pin f153064: 964 passed, 1 skipped (os.kill on Windows). Not live-verified (no goggles).
+- [ ] 7i. Lead decisions 14.12 (D1-D6, section above). Done: step 0, merge of origin/train-171 (24f5e55) with
+  --no-ff --signoff: conflicts fr.json (both sides' new keys kept), test_gui_169_phone_item.py (the lane's key
+  `shell.analog_aria` with train's `<=` rule), test_gui_u166_analog.py (train's `>= 8` rule with the lane's `keep`
+  list); de.json and pt-BR.json lost the 30 `shell.analog_*` keys en.json no longer has; sync_shell_i18n run.
+  Decisions written above; D5 written under "Files this lane owns"; D6 note written. D4: tests/test_i18n_all_keys.py
+  (maintained 8 need every key; community files: no unknown key, no empty value, same placeholders; no "exactly 8").
+  Merge commit 50bd586; D4 + decisions + fixture in the next commit. Checks: test_i18n_all_keys + test_gui_i18n +
+  test_gui_169_phone_item + test_gui_u166_analog 71 passed (SHRAMKO_GOGGLES_BRIDGE set, -rs, 0 skipped); NEG OK vs
+  origin/train-171 (de.json, pt-BR.json swapped: 2 community tests failed by assertion, 2 passed). The removed assert
+  "folder holds exactly the 8 files" is replaced by "the 8 maintained are present and every other file is a known
+  community file" (lead decision D4 drops the exact count). stage_check --base origin/train-171: "changed names
+  386 ... test files that name them: 384" (the whole lane diff, mac-app included); the --run of the merge state was
+  still running after 33 min (web360 Chrome tests) and was stopped by this worker: NO full gate result for 50bd586
+  or this commit. List-only run: STAGE FLAGGED for 5 files outside the lane (gui/analog_channel_builtin.json(.sig):
+  6b-1 item 3; tests/test_gui_169_phone_item.py: merge conflict, the lane's key kept with train's rule;
+  tests/test_gui_adversary.py, tests/test_gui_u167_recv_tab.py: earlier stages) and 48 removed assert lines (32
+  old-door asserts in 168/u166 as in 6c-1, 13 test_analog_wiring.py + 1 test_analog_package.py + 1
+  test_analog_read.py from earlier stages; none removed in 7i except the u166/169 merge lines named above); 1
+  Co-Authored-By kind. Next worker: gate with --base 50bd586 (this stage's own diff), the lead runs the full suite.
+  Fixture copied for D1: `tests/fixtures/analog/channel_serial2.json` + `.sig` = the bytes of the serial-2 cdn files
+  (sha256 of the json starts fa521d00). LEFT for the next worker (exact entry points):
+  - D1: gui/analog_channel.py:87-89 (comment + WRITES_ALLOWED_DIRS), gui/ui/shell.html:917 (regex
+    `/^\/data\/local\/shramko-analog(\/|$)/` -> `/data/shramko-analog`), tests/test_analog_package.py:107-132 (spec
+    list, boundary lists: add /data/shramko-analog-x, /data/shramko-analogx, /data, /data/local/shramko-analog as
+    refused), tests/test_analog_panel.py:100-111 (the panel regex), analog.writes.backup in 8 locales (name
+    /data/shramko-analog). New test on the fixture: check_bytes accepts (signer mainpc-2026-12, serial 2),
+    start_problems([], adb '37.0.3-16887417') for 1600 v0.5.2-alpha and v0.5.1-alpha, 'protocol' for both 1400 entries.
+    The v0.5.2 entry writes also `/data/local/tmp/natartos_watchdog.state` (inside /data/local/tmp, allowed). Built-in
+    copy: the lane keeps gui/analog_channel_builtin.json(.sig) = serial 1; tests/test_analog_release.py:165-236 pin it
+    (sha 9e60b8e2, serial 1, v0.5.1 main, stored_serial()==1). Plan: move the serial-1 bytes to a fixture and point
+    those tests at it unchanged, then copy the serial-2 bytes over the built-in and assert serial 2 / v0.5.2 there
+    (test_analog_release.py is a lane-made test; not in D5's list: Request to the lead if stage_check flags it).
+  - D3: since 7g analog.row.installed already ends "press Remove here, then switch the goggles off and on" in all 8
+    (fr "puis éteignez et rallumez les lunettes", hu "aztán kapcsold ki és be a szemüveget", pl "potem wyłącz i włącz
+    gogle", ru "потом выключи и включи очки", tr "sonra gözlüğü kapatıp açın", uk "потім вимкни й увімкни окуляри",
+    zh "然后将眼镜关机再开机"). Left: a pin test per locale (phrase after the locale's analog.btn.remove value), NEG vs
+    12bbaeb with the 8 locale files; reword to "must" only if the lead wants more than this.
+  - D2 (largest): gui/analog.py goggles_key:59 (docstring), keep_gate:74 (no-panel path must read try_up),
+    pc_screen_gate:177 and method :1278, identity():321 (adb serial, shared), usb_census:269 (bus_name per DJI device,
+    the place the panel chooses the goggles), _note_keep:1026, _power_cycle:1035, _keep:1050, _finished:1154 (refused
+    / needs_risk Try: restore try_up and the key's facts to the pre-spawn values; spawn sets them at :1003-1008);
+    gui/stream.py run_session:750 -> `_analog_gate()`:84 (pass the bus key from the session's --goggles /
+    GOGGLES_ENV:283); shramko_goggles_link.py analog_gate():2560 (console: key from --goggles, else unknown).
+    Tests to update: tests/test_analog_keep_per_goggles.py, tests/test_analog_adversary_7f.py (keys by serial today).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -692,4 +752,8 @@ Lead decisions after wave 2b (13.12 evening; read first):
   code (the fake stream loops forever); cheaper: a lane note on which launcher fixture stops at reach_service_mode, and
   stage_check printing skip reasons (a second 140 s run only to read them).
 - 13.12 adversary 7f: most turns went into reading the runner's restored rule, the fake runner and World harness before a test could script a read-back; cheaper: a lane fixture helper `world_with_final(verb, **fields)` and the contract's read-back field definitions copied into the lane file.
+- 14.12 stage 7i (partial): most turns went into waiting for stage_check with `--base origin/train-171`: after the
+  merge the whole lane diff names 384 test files (generic names like start/writes/serial), one run >25 min, so a gate
+  per commit does not fit a 30-reply stage; cheaper: a stage base at the merge commit (50bd586) for the next worker,
+  and the stage split into D1+D3+D4 (texts, allowlist) and D2 (Keep key) as two workers.
 - 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.
