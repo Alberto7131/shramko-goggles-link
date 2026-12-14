@@ -108,7 +108,7 @@ def test_a_new_choice_drops_the_read_so_no_action_runs_on_the_old_goggles(tmp_pa
     w = world(tmp_path, G3 + E3T)
     assert w.api.check()['ok']
     r = w.api.open('e3t-5ED1A7C0')
-    assert r['row']['row'] == 'chosen_not_g3' and w.api._read is None
+    assert r['row']['row'] == 'chosen_not_g3' and w.api._read is None and w.api._pin is None
     for res in (w.api.start(consent=True), w.api.install(consent=True), w.api.remove()):
         assert not res['ok'] and res['code'] == 'not_checked'
     assert w.fp.verbs == ['status']
@@ -135,6 +135,12 @@ def test_try_and_stop_beside_an_integra_run_only_on_the_verified_transport(tmp_p
     assert all(c[1] == '7' for c in w.adb.shells)
     # before each run the product was read again on that transport (check: identity + status; Try: identity + 2 runs)
     assert [c[2] for c in w.adb.shells].count('getprop ro.product.device') == 5
+    assert w.api.stop()['ok']                       # Stop: the Try's end (and its status) on the same goggles
+    assert w.wait_state('restored', 'not_restored', 'error') == 'restored'
+    assert w.fp.verbs == ['status', 'status', 'try', 'end', 'status']
+    for argv, _kw in w.fp.calls:
+        assert argv[argv.index('--expect-device') + 1] == SERIAL
+    assert all(c[1] == '7' for c in w.adb.shells)
 
 
 def test_stop_after_the_chosen_goggles_left_usb_starts_no_end(tmp_path):
@@ -144,7 +150,8 @@ def test_stop_after_the_chosen_goggles_left_usb_starts_no_end(tmp_path):
     w.wait_state('running')
     w.nodes = list(E3T)                             # the Goggles 3 left, the Integra stays: never its turn
     w.api.stop()
-    w.wait_state('not_restored', 'restored', 'error', 'idle')
+    # the refused `end` is reported as not restored, never shown as restored or idle
+    assert w.wait_state('not_restored', 'restored', 'error', 'idle') == 'not_restored'
     assert 'end' not in w.fp.verbs
 
 

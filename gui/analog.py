@@ -788,6 +788,7 @@ class AnalogApi:
             return
         self._chosen = name
         self._read = None
+        self._pin = None                # the verified transport belonged to the old choice
 
     def _look_usb(self):
         """The USB list (no adb); `_bus`: the Windows bus name of the Goggles 3 the panel acts on (the chosen row, else
@@ -1525,6 +1526,12 @@ class AnalogApi:
         try:
             if self._usb.get('guard'):
                 raise _Refused('usb_guard')
+            # device safety (ADV-1): service mode only to the goggles the Update's read was made on; other goggles on
+            # USB after the power cycle (no row chosen: "the only Goggles 3") get nothing, not even the switch
+            key = bus_key(self._bus)
+            if key is None or key != (self._read or {}).get('bus_key'):
+                self._read = None
+                raise _Refused('changed')
             try:
                 self._reach_chosen(self._adb_obj())
             except NotRead as e:
