@@ -123,7 +123,11 @@ class _Stop(Exception):
 
 
 @pytest.mark.parametrize('close', [True, False])
-def test_reach_closes_dji_assistant_only_when_asked(monkeypatch, close):
+def test_reach_never_closes_dji_assistant(monkeypatch, close):
+    # Merge of train-171 into lane 171-assistant (PR #342, owner: "never end DJI Assistant 2 by force; ask before
+    # closing it"): no round of reach_service_mode closes Assistant, whatever close_assistant says. assistant_gate()
+    # at the top of every round raises AssistantOpen (a Fatal) before the goggles are opened. The old [True] case
+    # pinned a close without a question (`closed == [1]`), the behaviour #342 removes.
     adb = _launcher_fakes(monkeypatch, [ans.PARENT])
     monkeypatch.setattr(winpnp, 'mode', lambda nodes: 'stock')
     monkeypatch.setattr(goggles_usb.Goggles, 'open', staticmethod(lambda *a, **k: _BusyGoggles()))
@@ -134,14 +138,15 @@ def test_reach_closes_dji_assistant_only_when_asked(monkeypatch, close):
         closed.append(1)
         raise _Stop()
     monkeypatch.setattr(winpnp, 'close_dji_assistant', close_it)
-    if close:
-        with pytest.raises(_Stop):
+    opened = []
+    monkeypatch.setattr(goggles_usb.Goggles, 'open', staticmethod(lambda *a, **k: opened.append(1) or _BusyGoggles()))
+    with pytest.raises(sl.Fatal) as e:
+        if close:
             sl.reach_service_mode(adb)
-        assert closed == [1]
-    else:
-        with pytest.raises(sl.Fatal) as e:
+        else:
             sl.reach_service_mode(adb, close_assistant=False)
-        assert closed == [] and 'DJI Assistant 2' in str(e.value)
+    assert isinstance(e.value, sl.AssistantOpen), type(e.value)
+    assert closed == [] and opened == [] and 'DJI Assistant 2' in str(e.value)
 
 
 def test_the_panels_reach_passes_close_assistant_false(monkeypatch):

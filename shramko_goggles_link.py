@@ -6,7 +6,8 @@ Run it and it does the rest, whatever the PC looks like:
   2. reaches the goggles through whichever USB driver the PC already has - DJI Assistant 2
      old or new - and on a PC with no DJI software at all it binds Windows' own WinUSB
      driver by itself (one Windows confirmation, first run only);
-  3. closes DJI Assistant 2 if it is open, because it keeps the goggles to itself;
+  3. does nothing on the goggles while DJI Assistant 2 is open (it also updates their firmware): it asks
+     whether to close it, and never ends its window by force;
   4. turns on the goggles' service mode (temporary, gone after a power cycle), installs the
      receiver and starts streaming the desktop;
   5. picks an encoder that works on this PC (NVIDIA, AMD, Intel or the processor) and only
@@ -829,12 +830,21 @@ def selfcheck(bridge=False):
             print('PASS  goggles on USB, mode: %s' % m)
             print(winpnp.describe(nodes))
             try:
-                g = goggles_usb.Goggles.open()
-                print('PASS  USB link: %s' % g.driver)
-            except goggles_usb.NoDriver as e:
-                print('INFO  USB link: %s - the program sets it up on the first run' % e)
-            except BaseException as e:  # noqa: BLE001
-                print('INFO  USB link: %s' % e)
+                assistant = winpnp.dji_assistant_processes()
+            except winpnp.AssistantUnknown:          # lead decision A1: unknown is handled as running
+                assistant = None
+            if assistant is None:
+                print('INFO  USB link: not opened, could not check whether DJI Assistant 2 is running')
+            elif assistant:                          # it may be updating their firmware: no link is opened
+                print('INFO  USB link: not opened, DJI Assistant 2 is running')
+            else:
+                try:
+                    g = goggles_usb.Goggles.open()
+                    print('PASS  USB link: %s' % g.driver)
+                except goggles_usb.NoDriver as e:
+                    print('INFO  USB link: %s - the program sets it up on the first run' % e)
+                except BaseException as e:  # noqa: BLE001
+                    print('INFO  USB link: %s' % e)
         print('INFO  DJI USB libraries on this PC: %s' % (', '.join(goggles_usb.libusb0_dlls()) or 'none (not needed)'))
     if unsupported:                              # lead decision 5 (t3-00-common): never PASS then
         print('selfcheck: UNSUPPORTED MODEL')
@@ -1021,6 +1031,118 @@ def restore_nothing_text(goggles):
 
 class Fatal(Exception):
     """A problem the person has to act on; the message says what to do."""
+
+
+class AssistantOpen(Fatal):
+    """DJI Assistant 2 runs: this program does not touch the goggles. The message says what to do. `programs`: the
+    file names (never folders) of the programs seen, shown under the message (lead decision A5)."""
+
+    def __init__(self, text, programs=()):
+        super().__init__(text)
+        self.programs = tuple(programs)
+
+
+class AssistantUnchecked(AssistantOpen):
+    """Lead decision A1: the process list could not be read (winpnp.AssistantUnknown), so it is handled as if DJI
+    Assistant 2 ran: nothing is sent, nothing is ended. The window shows ASSISTANT_OPEN_TEXT (no i18n key here)."""
+
+
+ASSISTANT_UNKNOWN_TEXT = 'Could not check whether DJI Assistant 2 is running. Close it if it is open, then start again.'
+ASSISTANT_OPEN_RC = 4       # DJI Assistant 2 is open (nothing wrong with this program or the goggles)
+# the window shows the same words (gui/texts.py; tests/test_assistant_safety.py compares them)
+ASSISTANT_OPEN_TEXT = ('DJI Assistant 2 is open, so this program does not touch the goggles.\n'
+                       '  If it is updating firmware, let the update finish first: cutting it off can leave the '
+                       'goggles unusable.\n'
+                       '  Then close DJI Assistant 2 and start again.')
+ASSISTANT_PROGRAMS_LINE = '  Running now: %s'     # lead decision A5: file names only, never a folder
+
+
+def assistant_refusal(e):
+    """An AssistantOpen as the console shows it: its message, then the file names of the programs seen."""
+    names = getattr(e, 'programs', ())
+    return '%s\n%s' % (e, ASSISTANT_PROGRAMS_LINE % ', '.join(names)) if names else str(e)
+
+
+ASSISTANT_CLOSE_QUESTION = ('\nDJI Assistant 2 is open. It keeps the goggles to itself.\n'
+                            '  If it is updating firmware right now, answer N and wait until it has finished:\n'
+                            '  cutting an update off can leave the goggles unusable.\n'
+                            'Close DJI Assistant 2 now? [y/N] ')
+ASSISTANT_END_QUESTION = ('\nDJI Assistant 2 has no window left, but a program of it is still running.\n'
+                          'End it? Answer y only if no firmware update was running. [y/N] ')
+ASSISTANT_STAYS_TEXT = ('DJI Assistant 2 is still running and was not forced to close, so this program does not touch '
+                        'the goggles.\n'
+                        '  Look at its window (it may be asking something, or updating), close it yourself and start '
+                        'again.')
+# console only (the window has its own "End it" dialog): no window is left, so ASSISTANT_STAYS_TEXT would be untrue
+ASSISTANT_LEFT_TEXT = ('DJI Assistant 2 has no window left, but a program of it is still running, so this program '
+                       'does not touch the goggles.\n'
+                       '  Nothing was ended. Start again when it has stopped, or after a restart of the PC.')
+ASSISTANT_NOT_ENDED_TEXT = ('DJI Assistant 2 has no window left, and a program of it is still running: Windows did not '
+                            'let this program end it, so this program does not touch the goggles.\n'
+                            '  Restart the PC and start again.')
+
+
+def console_person():
+    """The yes/no question for a person at this console, or None when nobody can answer it: stdin is not a console,
+    or what this program prints goes into a file (the analog launchers run `... > goggles_link.txt`)."""
+    if not (_stdin_is_console() and _stdout_is_shown()):
+        return None
+
+    def ask(question):
+        try:
+            answer = input(question)
+        except EOFError:
+            return False
+        log_only('answer: %r' % answer)
+        return answer.strip().lower() in ('y', 'yes')
+    return ask
+
+
+def _stdout_is_shown():
+    if CONSOLE['state'] == 'allocated':
+        return CONSOLE['stdout']
+    if os.name != 'nt':
+        return False
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        mode = ctypes.c_uint32()
+        return bool(k.GetConsoleMode(k.GetStdHandle(-11), ctypes.byref(mode)))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def assistant_gate(ask=None):
+    """DJI Assistant 2 and this program never work with the goggles at the same time: Assistant may be updating their
+    firmware. Returns when no program of Assistant runs. `ask(question) -> bool` (console_person) lets the person
+    close it; without their yes nothing is closed, and a window of Assistant is never forced. Else AssistantOpen.
+    A process list that cannot be read (winpnp.AssistantUnknown) is AssistantUnchecked: handled as if it ran."""
+    import winpnp
+    try:
+        procs = winpnp.dji_assistant_processes()
+        if not procs:
+            return
+        log_only('DJI Assistant 2 is running: %s' % ', '.join(p[1] for p in procs))
+        if ask is None or not ask(ASSISTANT_CLOSE_QUESTION):
+            raise AssistantOpen(ASSISTANT_OPEN_TEXT, winpnp.program_names(procs))
+        state = winpnp.close_dji_assistant()
+        stays = ASSISTANT_STAYS_TEXT             # a window, or Assistant's own program, is left: nothing was forced
+        if state == 'background':
+            if ask(ASSISTANT_END_QUESTION):
+                state = winpnp.close_dji_assistant(end_background=True)
+                if state == 'background':        # the second yes, but it is still there (an elevated DJIService)
+                    stays = ASSISTANT_NOT_ENDED_TEXT
+            else:
+                stays = ASSISTANT_LEFT_TEXT      # No to "End it?": nothing was ended, no window to look at
+        elif state == 'kept':                    # lead decision A2: not DJIService alone: never offered, never ended
+            stays = ASSISTANT_LEFT_TEXT
+    except winpnp.AssistantUnknown:
+        log_only('DJI Assistant 2: the process list could not be read; nothing reaches the goggles, nothing is ended')
+        raise AssistantUnchecked(ASSISTANT_UNKNOWN_TEXT) from None
+    log_only('DJI Assistant 2 after the person asked to close it: %s' % state)
+    if state != 'closed':
+        raise AssistantOpen(stays)
+    say('DJI Assistant 2 is closed.')
 
 
 HINT_AFTER_S = 12          # no goggles for this long: say what the PC sees and what to do
@@ -1420,7 +1542,8 @@ def bridge_path(argv):
     name says no model and that answered "E3T ZV902" (1.6.7 F3): hand_over keeps it, and that path asks it again
     before anything else. Without the flag this is never
     called. The bridge path never binds a driver and sends only heartbeat, identity, simulator mode, video.
-    It never closes or ends DJI Assistant 2 (D6): a running one gets one line; a busy claim stops the run (D17)."""
+    A running DJI Assistant 2 stops the run before anything more is sent (assistant_gate); a busy claim stops it too
+    (D17)."""
     bridge_import_stop()                 # module missing or broken: the "not available" text at once
     import bridge_goggles2 as bridge
     import device_profiles
@@ -1445,15 +1568,7 @@ def bridge_path(argv):
         if dev['code']:
             remember_device(device_profiles.lookup(dev['code']).name)       # contract 6, hook 2
         raise Fatal(not_goggles3_text(dev['bus_name'], dev['code'], bridge_run_of(argv)))
-    try:
-        procs = winpnp.dji_assistant_processes()       # read only: never closed or ended on this path (D6)
-    except Exception as e:  # noqa: BLE001
-        procs = []
-        log_only('DJI Assistant 2 check failed: %r' % e)
-    if procs:
-        say('DJI Assistant 2 is open. This program does not close it. If the run stops with "Close DJI Assistant 2", '
-            'close it yourself and start again.')
-        log_only('DJI Assistant 2 running: %d process(es), left open' % len(procs))
+    assistant_gate()           # opened while this waited for the goggles: nothing more is sent to them
     ffmpeg = None
     try:
         import eyepiece_pc
@@ -1473,6 +1588,10 @@ def bridge_path(argv):
                  % (dev['bus_name'], dev['instance_id'], dev['port']))
         say(HAND_OVER_TEXT)
         return False
+    except bridge.AssistantUnknownRefused:      # lead decision A1: the process list could not be read before a (re)open
+        raise AssistantUnchecked(ASSISTANT_UNKNOWN_TEXT) from None
+    except bridge.AssistantRefused:      # opened during the run, seen before a (re)open: nothing more was sent
+        raise AssistantOpen(ASSISTANT_OPEN_TEXT) from None
     except bridge.BridgeError as e:
         raise Fatal(str(e)) from None
     log_only('bridge path summary: %s' % summary)
@@ -1499,7 +1618,8 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
     """Bring the goggles into service (ADB) mode whatever state the PC and goggles are in.
     `bridge_run`: bridge_run_of() of the argv main() received; only the refusal texts read it.
 
-    `close_assistant=False` (the Analog FPV panel): DJI Assistant 2 on a busy claim is never closed; Fatal instead.
+    `close_assistant=False` (the Analog FPV panel): DJI Assistant 2 is never closed; Fatal instead. Since PR #342 no
+    round closes it whatever this flag says: assistant_gate() at the top of every round raises AssistantOpen (a Fatal).
     The adb server is never restarted while an analog step runs (its journal, 1.7.1 A0).
 
     The tinkerglass guard: goggles in tinkerglass' USB mode end this with one Fatal text before any adb query or
@@ -1526,6 +1646,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         # review 21 m1: once dead-man fired (only a --web360 session sets it) no adb query and no service-mode
         # switch; the thread waits for dead-man's exit. Without --web360 STOPPING is never set: a no-op.
         park_if_deadman_stopping()
+        assistant_gate()       # no question in a round: it may have been opened after the start, to update the goggles
         if tinkerglass_guard.present(log=log_only):  # read-only; before every adb query and DUML packet of this round
             log_only('tinkerglass guard: the goggles are in its USB mode; nothing was sent and nothing installed')
             raise Fatal(tinkerglass_guard.GUARD_TEXT)
@@ -1643,15 +1764,6 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         except goggles_usb.UsbBusy as e:
             busy_rounds += 1
             log_only('USB link busy: %s' % e)
-            procs = winpnp.dji_assistant_processes()
-            if procs and not close_assistant:
-                raise Fatal('DJI Assistant 2 is open and keeps the goggles to itself. Close it and check again.')
-            if procs and busy_rounds <= 3:
-                say('DJI Assistant 2 is open and keeps the goggles to itself. Closing it...')
-                closed, left = winpnp.close_dji_assistant()
-                log_only('closed %d DJI Assistant process(es), %d left' % (closed, left))
-                time.sleep(2.0)
-                continue
             if busy_rounds == 1 or busy_rounds % 10 == 0:
                 say('Another program is using the goggles over USB. Close DJI Assistant 2 and any other DJI '
                     'program - this window continues by itself.')
@@ -1733,8 +1845,11 @@ def environment_report():
             import winpnp
             lines.append('Graphics: %s' % '; '.join(winpnp.display_adapters()))
             lines.append('DJI USB libraries: %s' % (', '.join(goggles_usb.libusb0_dlls()) or 'none'))
-            lines.append('DJI Assistant running: %s'
-                         % (', '.join(n for _p, n, _x in winpnp.dji_assistant_processes()) or 'no'))
+            try:
+                running = ', '.join(n for _p, n, _x in winpnp.dji_assistant_processes()) or 'no'
+            except winpnp.AssistantUnknown:
+                running = 'unknown (the process list could not be read)'
+            lines.append('DJI Assistant running: %s' % running)
             everything = winpnp.usb_nodes()
             nodes = winpnp.list_goggles(everything)
             lines.append('Goggles on USB: %s %s\n%s' % (winpnp.mode(nodes), winpnp.goggles_name(nodes),
@@ -2014,6 +2129,15 @@ def main(argv=None, hooks=None):
     import hand_over
     hand_over.forget()                   # F3: an answer counts for one session (the window runs several in one process)
     sim_cap_leftover()                   # after the guard: a cap of a copy that runs now is not a leftover
+    # selfcheck opens no link while Assistant runs, so the gate is skipped only when selfcheck is the mode that runs:
+    # the N3 modes and --restore-usb below are dispatched before it and talk to the goggles (adversary r3 M3)
+    goggles_modes_first = (N3_REPORT_FLAG, N3_CHECK_FLAG, N3_ADB_FLAG, N3_SWEEP_FLAG, N3_STREAM_FLAG, '--restore-usb')
+    if '--selfcheck' not in argv or any(f in argv for f in goggles_modes_first):   # every other mode talks to the goggles
+        # a question only for a person at a console: the window asks before it starts a session, and the hidden
+        # elevated copy of --restore-usb has nobody in front of it
+        import winpnp
+        elevated_restore = '--restore-usb' in argv and os.name == 'nt' and winpnp.is_admin()
+        assistant_gate(None if hooks is not None or elevated_restore else console_person())
     if N3_REPORT_FLAG in argv:          # lane n3-a: no service mode, no DUML, no USB write; reads over adb only
         if hooks is None:
             raise SystemExit(n3_report_mode())
@@ -3151,6 +3275,9 @@ def run():
         else:
             code = 1
             say('\nProblem: %s' % e.code)
+    except AssistantOpen as e:
+        code = ASSISTANT_OPEN_RC
+        say('\n%s' % assistant_refusal(e))
     except Fatal as e:
         code = 1
         say('\nProblem: %s' % e)
@@ -3183,7 +3310,7 @@ def _run_end(code):
         feedback_end(code, trouble)
     offer = (LOG['path'] and FB['state'] is not None and sys.argv[1:2] != ['--bind-winusb']
              and _stdin_is_console())
-    if offer and (code or trouble) and code != SECOND_COPY_RC:
+    if offer and (code or trouble) and code not in (SECOND_COPY_RC, ASSISTANT_OPEN_RC):
         goggles_end_state()          # d2: main thread, after main() returned, BEFORE _stop_bundled_adb (ADV-19 B3)
     _stop_bundled_adb()
     closed = False
@@ -3195,6 +3322,10 @@ def _run_end(code):
                 time.sleep(10)
             except KeyboardInterrupt:
                 pass
+    elif code == ASSISTANT_OPEN_RC:
+        closed = True              # nothing to report; a person at the console reads the lines first
+        if _console_read():
+            _press_enter()
     elif code and sys.argv[1:2] != ['--bind-winusb']:
         if LOG['path']:
             say('\nA report of this run was saved here:\n  %s' % LOG['path'])

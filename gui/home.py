@@ -901,6 +901,30 @@ class HomeApi(js.HomeApi):
     def restore_usb(self):
         return self._session.run_session('restore_usb', ['--restore-usb'])
 
+    def close_assistant(self, end_background):
+        """Only after the person's yes in the window's DJI Assistant 2 question. `end_background` True only after the
+        second yes (its window is gone, a program of it still runs). A window of Assistant is never forced."""
+        if self._session.busy():
+            return js.fail('busy', i18n.tr('py.home.settings_busy', 'Settings cannot change while a session runs. Press Stop first.'))
+        import shramko_goggles_link as sl       # puts orchestrator/ on sys.path
+        import winpnp
+        try:
+            state = winpnp.close_dji_assistant(end_background=end_background is True)
+        except winpnp.AssistantUnknown:          # lead decision A1: the process list could not be read: nothing ended
+            sl.log_only('window: DJI Assistant 2: the process list could not be read, nothing was ended')
+            return js.fail('assistant_unknown', texts.localize(texts.ASSISTANT_OPEN_TEXT))
+        sl.log_only('window: DJI Assistant 2 after the person asked to close it (end_background=%s): %s'
+                    % (end_background is True, state))
+        if state == 'closed':
+            return js.ok(closed=True)
+        if state == 'background' and end_background is True:     # lead decision A7: the second yes ended nothing
+            return js.fail('assistant_not_ended', texts.localize(texts.ASSISTANT_NOT_ENDED_TEXT))
+        if state == 'background':
+            return js.fail('assistant_background', texts.localize(texts.ASSISTANT_BACKGROUND_TEXT))
+        if state == 'kept':                     # lead decision A2: no "End it" dialog; its window is gone: no "look"
+            return js.fail('assistant_kept', texts.localize(texts.ASSISTANT_OPEN_TEXT))
+        return js.fail('assistant_window', texts.localize(texts.ASSISTANT_STAYS_TEXT))
+
     def open_logs(self):
         try:
             import feedback

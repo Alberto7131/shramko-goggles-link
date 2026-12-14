@@ -132,6 +132,12 @@ class HomeApi:
         """ok(stats={...}) — the last 'stats' event payload ({} before the first)."""
         raise NotImplementedError
 
+    def close_assistant(self, end_background):
+        """The person's yes in the window's DJI Assistant 2 question (asked when a start answers 'assistant_open').
+        False: only press its close button; True (a second yes): also end a program of it that has no window.
+        ok(closed=True) | fail('assistant_background' | 'assistant_not_ended' | 'assistant_window' | 'busy', text)."""
+        raise NotImplementedError
+
     def environment(self):
         """ok(text=str) — shramko_goggles_link.environment_report() (Diagnostics)."""
         raise NotImplementedError
