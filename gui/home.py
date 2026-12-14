@@ -39,6 +39,15 @@ BRIDGE_SCREEN = 'goggles'
 # "before Start" line, not a refusal (only the bridge's own "no answer to the simulator-mode request" says it is
 # closed). A Goggles 2 keeps the Goggles screen with its risk box (gui/goggles.RISK_CODES).
 INTEGRA_DEVICE = 'DJI Goggles Integra'
+# 172-n3 (Andrey 14.12: "В программе я вижу только Google 3 и Integra… Почему там нету упоминаний, что N3 тоже
+# работает?"). An N3 (code zv300) is its own Home state: never the Goggles-3 "ready + Start" path (the launcher
+# refuses zv300 for the receiver anyway, but Home must not look like it would stream to it). It gets a truthful
+# line and the way to the Goggles screen, where the experimental N3 picture (gui/goggles.n3_stream) lives.
+N3_DEVICE = 'DJI Goggles N3'
+N3_CODE = 'zv300'
+N3_HOME_TEXT = ('DJI Goggles N3 found. N3 support is experimental and community-tested on some firmware. Open '
+                'the Goggles screen to try the experimental N3 picture.')
+N3_SCREEN = 'goggles'
 # u161-ux S2 item 4: only the steps that really matter, per detected model (gui/texts.py, diag-a.md section 9)
 from gui.texts import BEFORE_START_BRIDGE as BEFORE_START_VF  # noqa: E402
 from gui.texts import BEFORE_START_G3  # noqa: E402
@@ -70,6 +79,8 @@ def goggles_on_usb(bus_name=None):
             return 'ready', i18n.tr('py.home.bridge_hint', BRIDGE_HINT), BRIDGE_DEVICE, 'bridge', {'risk': True, 'bus_name': full}
         return 'ready', i18n.tr('py.home.ready', READY_TEXT.replace('%s', '{name}'), name=INTEGRA_DEVICE), INTEGRA_DEVICE, 'bridge', {'risk': False, 'bus_name': full,
                                                                                'before': texts.localize(BEFORE_START_VF)}
+    if code == N3_CODE:                      # 172-n3: an N3 is never the Goggles-3 Start path
+        return 'ready', i18n.tr('py.home.n3', N3_HOME_TEXT), N3_DEVICE, 'n3', {'risk': True}
     name =device_profiles.lookup(code).name if code else (bus or 'DJI goggles')   # the model name ('DJI Goggles 3')
     return 'ready', i18n.tr('py.home.ready', READY_TEXT.replace('%s', '{name}'), name=name), name
 

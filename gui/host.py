@@ -153,7 +153,7 @@ class GoneWindowFilter(logging.Filter):
 # an id twice and runs a start only with the current token (then rotates it): a replayed or re-sent POST, or a
 # POST that did not come from the page's own call, starts nothing.
 START_METHODS = ('home.start', 'home.uninstall', 'home.restore_usb', 'goggles.watch_web360', 'goggles.play360',
-                 'goggles.start_bridge', 'goggles.n3_report')
+                 'goggles.start_bridge', 'goggles.n3_report', 'goggles.n3_stream')
 STALE_START_TEXT = ('This start was not a new click in the window (it came twice or from elsewhere): nothing was '
                     'started. Click the button again.')
 CALLS_KEPT = 512                       # ids remembered (a replay comes within seconds)

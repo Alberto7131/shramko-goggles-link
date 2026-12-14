@@ -724,3 +724,13 @@ class GogglesApi(js.GogglesApi):
         if risk_ack is not True:
             return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
         return self._session.run_session('n3_report', [_launcher().N3_REPORT_FLAG])
+
+    def n3_stream(self, risk_ack):
+        """172-n3: the experimental N3 picture, from the window. Same session mechanism as n3_report and the
+        same flag the console uses (--experimental-n3-stream): no new device command, no new path. The launcher
+        (n3_adb.refuse_usb) refuses unless the one DJI device on USB is an N3 by its bus name, so a Goggles 3 /
+        Integra next to it is never touched. Stop is the normal Session stop: the launcher's n3_video `finally`
+        (n3_restore_stock) brings the DJI screen back."""
+        if risk_ack is not True:
+            return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
+        return self._session.run_session('n3_stream', [_launcher().N3_STREAM_FLAG])
