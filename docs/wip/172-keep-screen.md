@@ -254,6 +254,12 @@ For the lead (decisions, not done here):
       Not run (lead): gates G1-G6, the full suite, push. Not verified live: the new rows' look in the page
       (generic analog.row.<row> text, shell.html only synced), the 7 translations (drafts).
 
+- [x] Round-2 fix (on fix/172-c after 19dce3d): M-A running_outside row now has Check as primary (CHECK_ROWS, en text ends
+      "then press Check my goggles.", 7 translations drafted, sync_shell_i18n run); restore_needed_unknown never ends a Temporary
+      that is not ours (keyless fact). Known, not fixed (round2 minors 2-4): text of not_restored_other in the no-bus-name layout,
+      keyless fact ends on any goggles' restore verb vs stock Check, M1 comment wording. test_analog_facts_1412b's keyless End
+      test now models our own labelled Temporary. Not verified: whether the real status carries `label`.
+
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
   live (stream.py, shramko_goggles_link.analog_gate, shell.html assistantOpen) and to four lead items arriving
@@ -274,3 +280,4 @@ For the lead (decisions, not done here):
   between the lead's keyless rule and the reviewer's probe (resolved: a keyless fact never removes a Keep install).
   Cheaper: the brief naming which existing tests pin a behaviour it changes, and the probe tests checked against the
   brief's own rules before the worker starts.
+- 172 round-2 fix: the one old test (keyless End, label None) broke because the harness status has no label; the fake status is a fixed dict, so a status that changes after `end` needed a polling hack. Cheaper: a callable/sequence option for script statuses.

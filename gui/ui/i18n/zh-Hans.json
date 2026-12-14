@@ -684,7 +684,7 @@
  "analog.row.guard": "模拟图传会在这副眼镜开机时以自己的 USB 模式启动。点击“关闭模拟图传的 USB 模式”：ANALOG 仍留在菜单中；然后将眼镜关机再开机。",
  "analog.row.ready": "这副眼镜上目前没有模拟图传。请在下面选择一种方式。",
  "analog.row.running": "运行中，直到你关闭眼镜。",
- "analog.row.running_outside": "模拟图传正在这副眼镜上运行，但它不是由本程序启动的（例如从 tinkerglass 自己的页面启动）。本程序不会停止它：关闭眼镜时它就会结束。",
+ "analog.row.running_outside": "模拟图传正在这副眼镜上运行，但它不是由本程序启动的（例如从 tinkerglass 自己的页面启动）。本程序不会停止它：关闭眼镜时它就会结束；然后点“检查我的眼镜”。",
  "analog.row.running_older": "画面已开启。关闭本窗口会停止它，并将眼镜恢复原样。",
  "analog.row.installed": "已安装：ANALOG {version}。安装期间电脑画面无法使用。要再次使用电脑画面，或在任何 DJI 固件升级之前：请在这里点击“移除”，然后将眼镜关机再开机。",
  "analog.row.update": "已安装：ANALOG {old}。有更新的版本：{new}。{headline}",

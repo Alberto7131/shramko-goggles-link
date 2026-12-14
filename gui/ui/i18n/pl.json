@@ -684,7 +684,7 @@
  "analog.row.guard": "Analog uruchamia się na tych goglach przy włączeniu, we własnym trybie USB. Naciśnij Wyłącz tryb USB analogu: ANALOG zostaje w menu; potem wyłącz i włącz gogle.",
  "analog.row.ready": "Analogu nie ma teraz na tych goglach. Wybierz sposób poniżej.",
  "analog.row.running": "Działa, dopóki nie wyłączysz gogli.",
- "analog.row.running_outside": "Analog działa na tych goglach, ale został uruchomiony poza tym programem (na przykład ze strony tinkerglass). Ten program go nie zatrzymuje: kończy się, gdy wyłączysz gogle.",
+ "analog.row.running_outside": "Analog działa na tych goglach, ale został uruchomiony poza tym programem (na przykład ze strony tinkerglass). Ten program go nie zatrzymuje: kończy się, gdy wyłączysz gogle; potem naciśnij „Sprawdź moje gogle”.",
  "analog.row.running_older": "Obraz włączony. Zamknięcie tego okna go zatrzymuje i przywraca gogle.",
  "analog.row.installed": "Zainstalowano: ANALOG {version}. Ekran PC nie działa, dopóki to jest zainstalowane. Żeby znów używać ekranu PC, i przed każdą aktualizacją firmware DJI: naciśnij tutaj Usuń, potem wyłącz i włącz gogle.",
  "analog.row.update": "Zainstalowano: ANALOG {old}. Nowsza wersja jest gotowa: {new}. {headline}",

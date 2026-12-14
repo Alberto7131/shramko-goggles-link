@@ -296,11 +296,11 @@ def test_the_read_is_dropped_when_the_goggles_leave_usb(tmp_path):
 def test_a_temporary_started_outside_has_its_own_row_and_stop_sends_nothing_without_a_loop(tmp_path, final):
     w = trd.World(tmp_path, script={'status': {'final': final}})
     row = w.api.check()['row']
-    assert row['row'] == 'running_outside' and 'stop' not in _visible(row) and 'check' not in _visible(row), row
+    assert row['row'] == 'running_outside' and 'stop' not in _visible(row) and row['primary'] == 'check', row
     r = w.api.stop()                                    # a stale page still showing Stop
     _settle(w)
     assert not r['ok'] and r['code'] == 'started_outside', r
-    assert w.fp.verbs == ['status'] and 'check' not in _visible(r['row']), (w.fp.verbs, r['row'])
+    assert w.fp.verbs == ['status'] and 'check' in _visible(r['row']), (w.fp.verbs, r['row'])
 
 
 def test_our_own_temporary_keeps_the_running_row_with_stop(tmp_path):
@@ -387,3 +387,25 @@ def test_the_p1_end_text_is_a_statement_in_every_maintained_language():
     for lang in ('en', 'fr', 'hu', 'pl', 'ru', 'tr', 'uk', 'zh-Hans'):
         t = json.loads((i18n / ('%s.json' % lang)).read_text(encoding='utf-8'))['py.stream.analog_pause_end']
         assert '?' not in t and '？' not in t, lang
+
+
+# -- round 2 M-A: the outside row asks for a power cycle, so it carries Check to read again ------------------------------
+def test_outside_row_after_the_power_cycle_it_asks_for_reads_again_with_check(tmp_path):
+    w = trd.World(tmp_path, script={'status': {'final': _status('temporary_until_power_off', label='tg-web-1')}})
+    row = w.api.check()['row']
+    assert row['row'] == 'running_outside' and row['primary'] == 'check', row
+    w.fp.script['status'] = {'final': STOCK}                    # the person switched the goggles off and on
+    w.api.check()
+    _settle(w)
+    assert w.api.status()['row']['row'] != 'running_outside', w.api.status()['row']
+
+
+# -- round 2 minor 1: a keyless (1.7.1) fact never sends `end` to a Temporary that is not ours -----------------------------
+def test_keyless_fact_never_ends_a_temporary_started_outside(tmp_path):
+    w0 = trd.World(tmp_path)
+    w0.api._save(not_restored=True, restore_verb='end')            # 1.7.1: no key
+    w = trd.World(tmp_path, nodes=NODES_B, script={'status': {'final': _status('temporary_until_power_off', label='tg-web-1')}})
+    w.api.open()
+    w.api.retry_restore()
+    _settle(w)
+    assert 'end' not in w.fp.verbs, w.fp.verbs

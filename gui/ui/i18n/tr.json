@@ -684,7 +684,7 @@
  "analog.row.guard": "Analog bu gözlükte açılışta kendi USB modunda başlıyor. “Analogun USB modunu kapat” düğmesine basın: ANALOG menüde kalır; sonra gözlüğü kapatıp açın.",
  "analog.row.ready": "Analog şu an bu gözlükte yok. Aşağıdan bir yol seçin.",
  "analog.row.running": "Çalışıyor: gözlüğü kapatana kadar.",
- "analog.row.running_outside": "Analog bu gözlükte çalışıyor, ancak bu programın dışında başlatıldı (örneğin tinkerglass'ın kendi sayfasından). Bu program onu durdurmaz: gözlüğü kapattığınızda sona erer.",
+ "analog.row.running_outside": "Analog bu gözlükte çalışıyor, ancak bu programın dışında başlatıldı (örneğin tinkerglass'ın kendi sayfasından). Bu program onu durdurmaz: gözlüğü kapattığınızda sona erer; sonra «Gözlüğümü kontrol et» düğmesine basın.",
  "analog.row.running_older": "Görüntü açık. Bu pencereyi kapatmak onu durdurur ve gözlüğü eski hâline getirir.",
  "analog.row.installed": "Kurulu: ANALOG {version}. Kurulu olduğu sürece bilgisayar ekranı çalışmaz. Bilgisayar ekranını yeniden kullanmak için ve herhangi bir DJI donanım yazılımı güncellemesinden önce: burada Kaldır'a basın, sonra gözlüğü kapatıp açın.",
  "analog.row.update": "Kurulu: ANALOG {old}. Daha yeni bir sürüm hazır: {new}. {headline}",
