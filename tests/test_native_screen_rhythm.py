@@ -77,6 +77,84 @@ def test_late_on_a_60_hz_screen_is_two_of_its_periods():
     assert q.pick(0.075) is None                            # 35 ms: late here too
 
 
+# ---------------------------------------------------------------- the rate the helper itself names
+START = ('sgl-capture-win: capture output 0 of NVIDIA GeForce, 3840x2160 -> 1920x1080, nvenc, 100 fps cap, '
+         '30.0 Mbit/s, keyint 0, a key picture at least every 60 s, ref every 1, screen %s, colour shift 2.25,0.5')
+NOW = 'sgl-capture-win: screen now 144 Hz (was 60 Hz)'
+
+
+def test_the_helper_names_the_screens_rate_and_the_session_takes_it_once():
+    h = native.HelperLines()
+    assert h.take_screen() is None
+    assert h.line((START % '60 Hz').encode() + b'\n') is False       # the line stays in the stderr tail, as before
+    assert h.take_screen() == (60, None) and h.take_screen() is None
+    assert h.take_start() == START % '60 Hz'                         # and is the start line of the log, as before
+    assert h.line(NOW.encode() + b'\r\n') is False
+    assert h.take_screen() == (144, NOW) and h.take_screen() is None
+    h.line((START % '0 Hz').encode())                                # a new helper that does not know the rate
+    assert h.take_screen() == (0, None)
+
+
+def test_a_helper_built_before_the_screen_rule_names_no_rate():
+    h = native.HelperLines()
+    h.line(b'sgl-capture-win: capture output 0 of NVIDIA GeForce, 3840x2160 -> 1920x1080, nvenc, 100 fps cap, '
+           b'30.0 Mbit/s, keyint 100, ref every 1\n')
+    assert h.take_start() and h.take_screen() is None
+    for other in (b'STAT t=1000000 out=60 screen=60 repeats=0 skipped=0 busy=50000', b'RESULT out 60 pictures',
+                  b'sgl-capture-win: desktop duplication lost (mode change, UAC, full-screen switch): duplicating again'):
+        h.line(other)
+    assert h.take_screen() is None
+
+
+def test_the_late_limit_follows_a_new_rate():
+    q = e.FreshQueue(100, 1, clock=lambda: 0.0)
+    assert (round(q.limit * 1000, 1), q.gop) == (20.0, 100)
+    q.set_fps(60)
+    assert (round(q.limit * 1000, 1), q.gop) == (33.3, 60)
+    q.put('P1', False, t=0.0)
+    assert q.pick(0.030) == ('P1', False)                   # 30 ms: late in 10 ms periods, not in 16.7 ms ones
+    q.set_fps(100)
+    q.put('P2', False, t=0.040)
+    assert q.pick(0.070) is None                            # and late again with the stream's own rate
+
+
+def _rates_set(monkeypatch):
+    rates = []
+    real = e.FreshQueue.set_fps
+
+    def set_fps(self, fps):
+        rates.append(fps)
+        return real(self, fps)
+    monkeypatch.setattr(e.FreshQueue, 'set_fps', set_fps)
+    return rates
+
+
+def test_a_native_session_takes_the_screens_rate_from_the_helper(monkeypatch, tmp_path):
+    """The session reads the mode once, before the helper starts, and only for a monitor whose name it knows. The
+    helper names the rate it works with: in its start line, and again when the mode changes during the stream. Its
+    line about the change is in the session log."""
+    rates = _rates_set(monkeypatch)
+    monkeypatch.setattr(e, 'display_mode', lambda display: None)        # a display without a monitor name
+    # the helper names the new mode 0.5 s after its start and the goggles stay for 2.5 s: room for a slow start
+    r, g, helper, seen, lines = run_session(
+        monkeypatch, tmp_path, life_s=2.5, helper_args=['--screen', '60', '--screen-now', '144', '--screen-now-at', '0.5'])
+    assert rates == [100, 60, 100], rates                   # the queue's own start, the start line, the new mode
+    assert [ln for ln in lines if 'screen now' in ln] == [NOW], lines
+    assert len([ln for ln in lines if 'capture output 0 of' in ln and ln.endswith('screen 60 Hz')]) == 1, lines
+
+
+def test_a_native_pan_session_keeps_the_streams_rate_whatever_the_helper_names(monkeypatch, tmp_path):
+    rates = _rates_set(monkeypatch)
+    monkeypatch.setattr(e, 'display_mode', lambda display: (1920, 1080, 60))
+    run_session(monkeypatch, tmp_path, life_s=1.5, pan=True, margin=(2304, 1296),
+                helper_args=['--screen', '60', '--screen-now', '50', '--screen-now-at', '0.5'])
+    assert rates == [100], rates                            # the helper's screen rule is off in pan mode
+
+
+def test_the_readme_says_where_the_rate_comes_from():
+    assert '`screen now N Hz (was M Hz)`' in README and 'HelperLines.take_screen' in README
+
+
 # ---------------------------------------------------------------- the helper
 def test_the_fps_cap_is_a_fixed_grid():
     assert 'uint64_t next = (due_at ? due_at : last_emit + interval) - std::min<uint64_t>(interval / 20, 500);' in MAIN

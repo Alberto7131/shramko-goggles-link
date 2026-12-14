@@ -71,6 +71,7 @@ Two rules set when a picture goes:
 
 The session log has the helper's own lines:
 - **Its start line,** once for each helper start (an autotune step starts a new helper): `sgl-capture-win: capture output 0 of <adapter>, 3840x2160 -> 1920x1080, nvenc, 100 fps cap, 30.0 Mbit/s, keyint 100, ref every 1, screen 60 Hz`. `screen 0 Hz`: the rate is not known (or `--no-screen-rate`), so the screen rule is off.
+- **`screen now N Hz (was M Hz)`,** when the screen's mode changed during the stream: the helper duplicates the desktop again, reads the rate again, and the screen rule and the rate control follow it. The sender counts "late" with the rate the helper names, in its start line and in this line (`HelperLines.take_screen`, `FreshQueue.set_fps`); it reads the mode itself only for the queue's first limit, and only for a monitor whose name it knows. Not in pan mode, where the screen rule is off.
 - **Its RESULT line** when it stops (below). The sender tells the helper to quit and waits up to 1 s for the line before it kills the process. `screen` near 0 with `repeats` near 10 means that the desktop it captured did not change.
 - **Its last counters,** if it stopped without a RESULT line: `sgl-capture-win: no RESULT line; last counters, ...`.
 
