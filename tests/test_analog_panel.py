@@ -200,7 +200,7 @@ def test_in_the_window_each_a2_row_shows_its_text_and_at_most_its_one_primary_bu
     assert m, 'no harness output: ' + r.stdout[-400:] + r.stderr[-400:]
     out = json.loads(m.group(1).replace('&quot;', '"').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>'))
     assert 'error' not in out and out['open'], out
-    assert len(out['cases']) == len(A2) == 33
+    assert len(out['cases']) == len(A2) == 37        # 171-multi-panel: + 4 rows of the goggles choice
     for c, got in zip(A2, out['cases']):
         want = c['primary']
         assert got['primary'] == ([want] if want else []), (c['name'], got)
@@ -211,6 +211,7 @@ def test_in_the_window_each_a2_row_shows_its_text_and_at_most_its_one_primary_bu
             assert got['row'] == EN['analog.row.' + c['row']], (c['name'], got)
         assert got['cards'] == (c['row'] in ('ready', 'ready_older')), (c['name'], got)
         assert got['chip'] == 'v0.5.1-alpha · alpha · bench only', got
-        not_g3 = c['row'] in ('none', 'two', 'other_goggles', 'other_dji')
+        not_g3 = c['row'] in ('none', 'two', 'other_goggles', 'other_dji', 'chosen_not_g3', 'chosen_gone', 'adb_other',
+                              'no_goggles3')
         assert got['limits'] == (0 if not_g3 else 6), (c['name'], got)  # the six limits lines of the channel
     assert out['opened'] == ['more']                                     # the page passes no address

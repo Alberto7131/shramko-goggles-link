@@ -3,6 +3,10 @@
  "cases": [
   {"name": "nothing on USB", "facts": {"usb": "none", "channel_present": true}, "row": "none", "primary": null},
   {"name": "two DJI devices", "facts": {"usb": "two", "channel_present": true}, "row": "two", "primary": null},
+  {"name": "chosen row not a Goggles 3", "facts": {"usb": "chosen_not_g3", "chosen": "e3t-5ED1A7C0", "channel_present": true}, "row": "chosen_not_g3", "primary": null},
+  {"name": "chosen goggles left USB", "facts": {"usb": "chosen_gone", "chosen": "Goggles3-NOTHERE01", "channel_present": true}, "row": "chosen_gone", "primary": null},
+  {"name": "another device in ADB mode", "facts": {"usb": "adb_other", "channel_present": true}, "row": "adb_other", "primary": "check"},
+  {"name": "no Goggles 3 among DJI devices", "facts": {"usb": "no_goggles3", "channel_present": true}, "row": "no_goggles3", "primary": null},
   {"name": "Goggles 3, not read", "facts": {"usb": "goggles3", "channel_present": true, "size_mb": 1.7}, "row": "goggles3", "primary": "check"},
   {"name": "PC screen running", "facts": {"usb": "goggles3", "channel_present": true, "pc_screen": true}, "row": "pc_screen", "primary": "stop_pc_screen"},
   {"name": "DJI Assistant 2 runs", "facts": {"usb": "goggles3", "channel_present": true, "dji_assistant": true}, "row": "dji_assistant", "primary": "check"},

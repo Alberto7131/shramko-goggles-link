@@ -18,11 +18,19 @@
 - the PC screen's gate (`pc_screen_gate`): refused while the panel holds the goggles, and after a Try until a package
   `status` showed nothing running (A8 q7), and on goggles with a Keep fact (kept per goggles by the sha256 of their USB
   serial, never the serial; goggles not known yet are refused while any Keep fact is set).
+- one chosen Goggles 3 (lane 171-multi-panel, GAP 1): the row chosen on the Goggles screen (the page passes it to
+  open() and check()), else the only Goggles 3 on USB. Other DJI devices may stay on USB and are never addressed.
+  Refused with nothing read or written: two Goggles 3, a chosen row that is not a Goggles 3, a chosen device not on
+  USB, another DJI device in ADB mode, more than one adb device, an adb device that is not e3t_zv902. Service mode is
+  raised with the chosen bus name pinned (SHRAMKO_GOGGLES); every adb command goes with `-t` of the one verified
+  transport; before every CLI run (status, each verb, the Stop's end) `_adb_devices` checks it all again.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import re
 import subprocess
 import threading
@@ -48,6 +56,9 @@ _DEVICE = re.compile(r'[a-z0-9_]{1,40}\Z')
 _DIGITS = re.compile(r'[0-9]{1,12}\Z')
 _LOCK_PID = re.compile(r'\s*(?:pid[=: ]\s*)?([0-9]{1,10})\s*(?:\r?\n|\Z)')
 _LOCK_OWNER_PID = re.compile(r'\bpid (\d{1,10})\b')
+_TRANSPORT = re.compile(r'\btransport_id:(\d{1,9})\b')
+GOGGLES_ENV = 'SHRAMKO_GOGGLES'     # the launcher's --goggles: winpnp.pick_device, Goggles.open, Adb.find_goggles
+NAME_CAP = 80                       # a bus name the page passes: longer is not a name
 PANEL_STATE = 'panel-state.json'
 KEEP_FACTS = 'keep_goggles'     # panel-state.json: goggles_key() of every pair of goggles with a Keep fact
 # panel-state.json: goggles_key() of goggles where a Try started, or a remove/end came back restored while its read-back
@@ -292,36 +303,84 @@ def lock_owner(path):
 
 # -- the USB list (no adb, no DUML) --------------------------------------------------------------------------------------
 def usb_census(nodes):
-    """One entry per DJI USB device; every node with vendor 2CA3 counts, unknown ones and tinkerglass' layout too."""
+    """One entry per DJI USB device; every node with vendor 2CA3 counts, unknown ones and tinkerglass' layout too.
+    `g3`: a Goggles 3 by the bus name or tinkerglass' layout; `adb`: the device is in ADB (service) mode by its PnP
+    interfaces (winpnp.mode; nothing is opened)."""
     import device_profiles
+    import winpnp
     devs = {}
     for n in nodes or ():
         if n.get('vid') != DJI_VID:
             continue
         key = (n['id'] if n.get('mi') is None else (n.get('parent') or n['id'])).upper()
-        d = devs.setdefault(key, {'bus_name': '', 'hwids': []})
+        d = devs.setdefault(key, {'bus_name': '', 'hwids': [], 'nodes': []})
         if n.get('mi') is None and n.get('bus_name'):
             d['bus_name'] = n['bus_name']
         d['hwids'].extend(str(h).upper() for h in (n.get('hwids') or ()))
+        d['nodes'].append({'mi': n.get('mi'), 'service': n.get('service') or '', 'name': n.get('name') or ''})
     out = []
     for key, d in devs.items():
         code, verdict = device_profiles.classify_usb(d['bus_name'], {})
-        out.append({'key': key, 'bus_name': d['bus_name'], 'code': code, 'verdict': verdict,
-                    'tinkerglass': any(TINKERGLASS_REV in h for h in d['hwids'])})
+        tg = any(TINKERGLASS_REV in h for h in d['hwids'])
+        out.append({'key': key, 'bus_name': d['bus_name'], 'code': code, 'verdict': verdict, 'tinkerglass': tg,
+                    'g3': tg or verdict == 'zv902', 'adb': winpnp.mode(d['nodes']) == 'adb'})
     return out
 
 
-def usb_facts(census):
-    if not census:
+def chosen_name(value):
+    """The bus name the page passed (the row chosen on the Goggles screen), or None for no choice."""
+    if not isinstance(value, str) or not value.strip() or len(value) > NAME_CAP:
+        return None
+    return value.strip()
+
+
+def usb_facts(census, chosen=None):
+    """The panel's USB facts (no adb): which goggles it acts on. `chosen`: the bus name of the row chosen on the Goggles
+    screen (None: the only Goggles 3 on USB). Other DJI devices may stay on USB; they are never addressed. Refused
+    (`usb` other than 'goggles3'): two Goggles 3 ('two', adb cannot tell them apart), a chosen row that is not a
+    Goggles 3 ('chosen_not_g3') or is not on USB ('chosen_gone'), another DJI device in ADB mode ('adb_other')."""
+    g3 = [d for d in census if d['g3']]
+    if chosen:
+        named = [d for d in census if d['bus_name'] and d['bus_name'].lower() == chosen.lower()]
+        if not named:
+            return {'usb': 'chosen_gone', 'chosen': chosen}
+        if len(named) > 1:
+            return {'usb': 'two'}
+        if not named[0]['g3']:
+            return {'usb': 'chosen_not_g3', 'chosen': chosen}
+        target = named[0]
+    elif not census:
         return {'usb': 'none'}
-    if len(census) > 1:
+    elif not g3:
+        if len(census) > 1:
+            return {'usb': 'no_goggles3'}
+        d = census[0]
+        if d['code'] in MODEL_NAMES:
+            return {'usb': 'other_goggles', 'code': d['code'], 'model': MODEL_NAMES[d['code']]}
+        return {'usb': 'other_dji'}
+    else:
+        target = g3[0]
+    if len(g3) > 1:
         return {'usb': 'two'}
-    d = census[0]
-    if d['tinkerglass'] or d['verdict'] == 'zv902':
-        return {'usb': 'goggles3', 'guard': bool(d['tinkerglass'])}
-    if d['code'] in MODEL_NAMES:
-        return {'usb': 'other_goggles', 'code': d['code'], 'model': MODEL_NAMES[d['code']]}
-    return {'usb': 'other_dji'}
+    if any(d['adb'] for d in census if d is not target):
+        return {'usb': 'adb_other'}
+    return {'usb': 'goggles3', 'guard': bool(target['tinkerglass']), 'bus': target['bus_name'],
+            'adb': bool(target['adb'])}
+
+
+@contextlib.contextmanager
+def pinned(bus):
+    """SHRAMKO_GOGGLES = `bus` while service mode is raised (the launcher's own --goggles path: winpnp.pick_device and
+    Goggles.open take only that device, Adb.find_goggles ties adb to it), then back as it was."""
+    before = os.environ.get(GOGGLES_ENV)
+    os.environ[GOGGLES_ENV] = bus
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(GOGGLES_ENV, None)
+        else:
+            os.environ[GOGGLES_ENV] = before
 
 
 # -- reading over adb ----------------------------------------------------------------------------------------------------
@@ -342,16 +401,38 @@ def strict_incremental(text):
     return text if _DIGITS.match(text or '') else None
 
 
-def identity(adb):
-    """(serial, transport, device, incremental) of the one Goggles 3 adb sees, tied by transport id; raises
-    NotRead. The model gate comes before the firmware read; nothing else is asked."""
+def one_adb_rows(adb):
+    """Every row of `adb devices -l` [(serial, state, description)]: a question to the adb server only, no device is
+    asked anything. Raises NotRead('adb') when adb cannot answer."""
     try:
-        serial = adb.find_goggles()
-    except Exception as e:  # noqa: BLE001 - two Goggles 3 (device_profiles.TwoGoggles) or a broken adb
-        raise NotRead('two' if type(e).__name__ == 'TwoGoggles' else 'adb', str(e)) from None
-    transport = getattr(adb, 'transport', None)
-    if not serial or not transport:
+        return list(adb.devices())
+    except Exception as e:  # noqa: BLE001 - a broken adb answers nothing
+        raise NotRead('adb', str(e)) from None
+
+
+def one_adb(adb):
+    """(serial, transport id) of the one device adb lists (one_adb_rows). Raises NotRead: 'adb_other' for more than one
+    device in any state, 'no_adb' for none or one that is not ready or has no transport id."""
+    rows = one_adb_rows(adb)
+    if len(rows) > 1:
+        raise NotRead('adb_other', '%d adb devices' % len(rows))
+    if not rows:
         raise NotRead('no_adb')
+    serial, state, desc = rows[0]
+    m = _TRANSPORT.search(str(desc or ''))
+    if state != 'device' or not serial or not m:
+        raise NotRead('no_adb')
+    if not ar.serial_ok(str(serial)):   # C3: a row without a usable serial is never asked; the CLI would refuse it
+        raise NotRead('serial')
+    return str(serial), m.group(1)
+
+
+def identity(adb):
+    """(serial, transport, device, incremental) of the one adb device, pinned by its transport id (every later adb
+    command of `adb` goes with `-t`); raises NotRead. More than one adb device: refused before any device is asked.
+    The model gate comes before the firmware read; nothing else is asked."""
+    serial, transport = one_adb(adb)
+    adb.serial, adb.transport = serial, transport
     device = strict_device(getprop(adb, 'ro.product.device'))
     if device is None:
         raise NotRead('model_unread')
@@ -395,6 +476,12 @@ def choose_row(f):
         return row('none')
     if usb == 'two':
         return row('two')
+    if usb in ('chosen_not_g3', 'chosen_gone'):      # the person picks another row on the Goggles screen
+        return row(usb, chosen=f.get('chosen'))
+    if usb == 'adb_other':
+        return row('adb_other', 'check')
+    if usb == 'no_goggles3':
+        return row('no_goggles3')
     if usb == 'other_goggles':
         return row('other_goggles', 'ask_analog', model=f.get('model'), code=f.get('code'))
     if usb != 'goggles3':
@@ -417,6 +504,8 @@ def choose_row(f):
             return row('internet_once', 'retry', size_mb=f.get('size_mb'))
         return row('goggles3', 'check', size_mb=f.get('size_mb'))
     if not r.get('ok'):
+        if r.get('why') in ('adb_other', 'wrong_model'):    # adb lists more than one device, or not a Goggles 3
+            return row('adb_other', 'check')
         return row('not_read', 'check', why=r.get('why'))
     state = r.get('state')
     if r.get('foreign') or (state == 'leftovers' and not r.get('ours')):
@@ -542,6 +631,8 @@ class AnalogApi:
         self._usb = {'usb': 'none'}
         self._usb_guard = False                         # the USB list's own guard at the last look (7r)
         self._bus = self._run_key = self._pre = None     # D2: bus name of the chosen goggles, its key at a spawn
+        self._chosen = None             # the row chosen on the Goggles screen (bus name) at the last open/check
+        self._pin = None                # (serial, transport, bus key, choice) of the Goggles 3 identity last verified
         self._read = None
         self._gates = {}
         self._adb = None
@@ -592,9 +683,11 @@ class AnalogApi:
     def snapshot(self):
         # 6b-2: `news` (A1 items 1 and 5) and `read` (the check's view: fw_name, cards with their texts and writes,
         # other versions) are data for the page, shown with textContent only
+        # `goggles`: the bus name of the goggles the panel acts on (None: no Goggles 3 it may act on)
         return {'state': self._state, 'still_working': self._still_working, 'step': self._step,
                 'last_code': self._last_code, 'last': self._last, 'row': choose_row(self.facts()),
-                'news': self._news(), 'read': self._read}
+                'news': self._news(), 'read': self._read,
+                'goggles': (self._bus or None) if self._usb.get('usb') == 'goggles3' else None}
 
     def _news(self):
         """What's new: the recommended version for the firmware the check read; before a check the newest Goggles 3
@@ -686,13 +779,25 @@ class AnalogApi:
             return 'lock_held'
         return None
 
+    def _choose(self, goggles):
+        """The row chosen on the Goggles screen, as the page passed it (None: no row). Another choice than the one the
+        last read was made for drops that read: the next action needs a Check of the goggles now chosen. While a run
+        lives or a Try session is up the choice stays: Stop ends the Temporary on the goggles it runs on."""
+        name = chosen_name(goggles)
+        if name == self._chosen or self._runner.busy() or self._runner.session:
+            return
+        self._chosen = name
+        self._read = None
+        self._pin = None                # the verified transport belonged to the old choice
+
     def _look_usb(self):
-        """The USB list (no adb); `_bus`: the Windows bus name of the one DJI device on it, the goggles the panel chose
-        (D2: its unit serial keys the facts; '' or None = unknown key)."""
+        """The USB list (no adb); `_bus`: the Windows bus name of the Goggles 3 the panel acts on (the chosen row, else
+        the only Goggles 3; usb_facts), None when it may act on none (D2: its unit serial keys the facts; '' or None =
+        unknown key)."""
         try:
             census = usb_census(self._usb_nodes())
-            self._usb = usb_facts(census)
-            self._bus = census[0]['bus_name'] if len(census) == 1 else None
+            self._usb = usb_facts(census, self._chosen)
+            self._bus = self._usb.get('bus') if self._usb.get('usb') == 'goggles3' else None
         except Exception:  # noqa: BLE001
             self._usb, self._bus = {'usb': 'none'}, None
         # 7r: what the USB list says now, kept apart; a read decides its guard from this and tinkerglass_guard.present()
@@ -715,11 +820,13 @@ class AnalogApi:
             self._view.adb_version = self._adb_ver
         return self._view
 
-    def open(self):
-        """The panel opens: the USB list and the channel only, no adb."""
+    def open(self, goggles=None):
+        """The panel opens: the USB list and the channel only, no adb. `goggles`: the bus name of the row chosen on the
+        Goggles screen (None: no row chosen)."""
         with self._lock:
             if self._state in BUSY_STATES:
                 return ok(**self.snapshot())
+            self._choose(goggles)
         self._look_usb()
         self._refresh_channel()
         return ok(**self.snapshot())
@@ -733,8 +840,41 @@ class AnalogApi:
         return self._adb
 
     def _adb_devices(self):
-        """For the runner: the serials adb lists as `device` now (never asks the goggles anything)."""
-        return [s for s, st, _d in self._adb_obj().devices() if st == 'device']
+        """For the runner, before every CLI run (status, each verb, the status after a restore, the Stop's end): [the
+        serial] of the Goggles 3 the last identity verified, only when all of it holds again now, else [] (nothing is
+        started): the goggles it was chosen as are still the one Goggles 3 on the USB list under the same bus key, no
+        other DJI device is in ADB mode, adb lists exactly one device, on that transport id, and its ro.product.device
+        read again over that transport is e3t_zv902."""
+        pin = self._pin
+        if not pin:
+            return []
+        serial, transport, key, chosen = pin
+        try:
+            f = usb_facts(usb_census(self._usb_nodes()), chosen)
+            if f.get('usb') != 'goggles3' or bus_key(f.get('bus')) != key:
+                return []
+            adb = self._adb_obj()
+            if one_adb(adb) != (serial, transport):
+                return []
+            adb.serial, adb.transport = serial, transport
+            if strict_device(getprop(adb, 'ro.product.device')) != GOGGLES3_DEVICE:
+                return []
+        except Exception:  # noqa: BLE001 - NotRead or a broken list: no device, nothing starts
+            return []
+        return [serial]
+
+    def _reach_chosen(self, adb):
+        """Service mode on the chosen Goggles 3 only. Before it, adb's device list (the adb server only): a device in
+        it that is not the chosen goggles in ADB mode by the USB list (more than one, or one while the goggles are in
+        stock mode) refuses, so the reach's own adb reads never ask another device. The reach runs with the chosen bus
+        name pinned (`pinned`): the USB open and the DUML go to that device only."""
+        rows = one_adb_rows(adb)
+        if len(rows) > 1 or (rows and not self._usb.get('adb')):
+            raise NotRead('adb_other', '%d adb devices' % len(rows))
+        if not self._bus:               # no bus name to pin the reach to: never a device the reach would guess
+            raise NotRead('no_name')
+        with pinned(self._bus):
+            self._reach(adb)
 
     def _bundled_version(self):
         if self._adb_ver is None:
@@ -744,10 +884,13 @@ class AnalogApi:
         return self._adb_ver
 
     # -- Check my goggles ----------------------------------------------------------------------------------------------
-    def check(self):
+    def check(self, goggles=None):
+        """Check my goggles on the row chosen on the Goggles screen (`goggles`, its bus name; None: no row chosen, the
+        only Goggles 3 on USB)."""
         with self._lock:
             if self._state in BUSY_STATES:
                 return fail('busy', **self.snapshot())
+            self._choose(goggles)
             self._look_usb()
             why = self._gate()
             if why is None and self._usb['usb'] != 'goggles3':
@@ -803,13 +946,14 @@ class AnalogApi:
                 guard = False
         try:
             if guard:                   # tinkerglass' USB mode: never reach(), never DUML; adb only if already there
-                if not adb.online():
+                if not one_adb_rows(adb):
                     raise NotRead('guard_no_adb')
             else:
-                self._reach(adb)
+                self._reach_chosen(adb)
             serial, transport, device, incremental = identity(adb)
         except NotRead as e:
             return {'ok': False, 'why': e.why, 'detail': e.detail, 'guard': guard}
+        self._pin = (serial, transport, bus_key(self._bus), self._chosen)
         if not ar.serial_ok(serial):    # the CLI would answer exit 64 / not_goggles3 (CLI changes 1, 7): never pass it
             return {'ok': False, 'why': 'serial', 'detail': '', 'guard': guard}
         r = {'ok': True, 'serial': serial, 'transport': transport, 'device': device, 'incremental': incremental,
@@ -1023,17 +1167,23 @@ class AnalogApi:
             self._gates['pc_screen'] = True
             raise _Refused('pc_screen')
         r = self._read
-        adb = self._adb_obj()
-        try:
-            serial, _t, _d, incremental = identity(adb)
-        except NotRead as e:
-            raise _Refused('changed' if e.why == 'wrong_model' else 'not_read:' + e.why) from None
-        self._look_usb()                # D2: the adb serial is shared, so the bus name tells the goggles apart
+        # D2: the adb serial is shared, so the bus name tells the goggles apart; GAP 1: the USB list first (no adb), the
+        # chosen goggles still the one Goggles 3 the read was made on, else refused with nothing asked of any device
+        self._look_usb()
         key = bus_key(self._bus)
-        if serial != r['serial'] or incremental != r['incremental'] or key != r.get('bus_key') \
+        if self._usb.get('usb') != 'goggles3' or key != r.get('bus_key') \
                 or (key is None and verb in ('try', 'install')):    # a fact set here could never be cleared again
             self._read = None
             raise _Refused('changed')
+        adb = self._adb_obj()
+        try:
+            serial, transport, _d, incremental = identity(adb)
+        except NotRead as e:
+            raise _Refused('changed' if e.why == 'wrong_model' else 'not_read:' + e.why) from None
+        if serial != r['serial'] or incremental != r['incremental']:
+            self._read = None
+            raise _Refused('changed')
+        self._pin = (serial, transport, key, self._chosen)   # the transport may be new after a power cycle (Update)
         if offer is not None:
             offer = self._fresh_offer(verb, offer)
             back, step = self._state, self._step
@@ -1376,8 +1526,14 @@ class AnalogApi:
         try:
             if self._usb.get('guard'):
                 raise _Refused('usb_guard')
+            # device safety (ADV-1): service mode only to the goggles the Update's read was made on; other goggles on
+            # USB after the power cycle (no row chosen: "the only Goggles 3") get nothing, not even the switch
+            key = bus_key(self._bus)
+            if key is None or key != (self._read or {}).get('bus_key'):
+                self._read = None
+                raise _Refused('changed')
             try:
-                self._reach(self._adb_obj())
+                self._reach_chosen(self._adb_obj())
             except NotRead as e:
                 raise _Refused('dji_assistant' if e.why == 'dji_assistant' else 'not_read:' + e.why) from None
             self._spawn_checked('install', plan['offer'], accept_risk=True)
@@ -1435,11 +1591,12 @@ class AnalogPage(_page_base()):
     def __init__(self, api):
         self._api = api
 
-    def open(self):
-        return self._api.open()
+    def open(self, goggles=None):
+        """`goggles`: the bus name of the row chosen on the Goggles screen (api.goggles.devices() `selected`)."""
+        return self._api.open(goggles)
 
-    def check(self):
-        return self._api.check()
+    def check(self, goggles=None):
+        return self._api.check(goggles)
 
     def start(self, version=None, consent=False):
         return self._api.start(version, consent)

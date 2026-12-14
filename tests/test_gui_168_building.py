@@ -255,6 +255,7 @@ def test_in_the_window_every_button_opens_its_link_and_the_analog_item_opens_the
     assert out['buildMsg'] == '', out
     assert out['buildClosed'] and out['analogOpen'], out
     # 1.7.1: the drawer is the panel (it answered open()); no video, page or door button in it
-    assert out['analogCalls'] == [['open']] and out['mediaCount'] == 0 and out['doorCount'] == 0, out
+    # 171-multi-panel: open() gets the row chosen on the Goggles screen (none in this page: null)
+    assert out['analogCalls'] == [['open', None]] and out['mediaCount'] == 0 and out['doorCount'] == 0, out
     assert out['openedAfterBuild'] == [], out
     assert out['analogMsg'] == '' and out['windowStayed'] is True, out
