@@ -25,6 +25,9 @@ holding `C:/dev/.goggles-lock`; a worker runs no adb and no goggles, ever.
 **Goal (the owner, 13.12):** read it in the program and with one button install and activate the newest colour analog
 version on the goggles, 01.00.1600 first, new versions without a new Goggles Link release, nothing from a site.
 
+- Lead decision D21 (14.12, review 2j minor): while the tinkerglass guard is true, the rows checked before it keep their ways back: not_restored (retry_restore), running and temporary_until_power_off (stop), unfinished (Remove), foreign (no actions). They only undo or stop; every other action stays hidden under the guard (D20).
+- Lead fix (14.12): the helper texts and prompt name the real GitHub label 'level: light' (no coding needed) in all 14 locales; no 'no coding' label exists in the analog repo. nl before4 uses the window's own words (Actief, Klaar); it before3 names the analog, not DJI Assistant 2.
+
 ## Files this lane owns
 
 - New `gui/analog_channel.py`: fetch (raw, then jsDelivr), Ed25519 check, strict JSON, `type`/`contract`/fields/caps,
