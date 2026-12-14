@@ -34,4 +34,5 @@ Report: `U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-report.md`.
   stock-mode MI_04 answering string requests in time (no live run in this lane; the lead's G8).
 
 ## Cost notes
+- 14.12 reviewer/adversary: HOLD on A1 (by_bus_name goes on with one name hit beside an unread control interface; tests/test_171_multi_bridge_adv.py, 4 fail; fix `if unread:`), see U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-check.md. Most turns: tracing upstream ControlUsb, goggles_usb._node_bus_name and the hand_over chain; a diff-local note "hit + unread = ?" in the report would have pointed at it at once.
 - 14.12 worker 1: most turns went to reading the D5 code, upstream ControlUsb and the old grep test that banned string reads; the brief naming upstream usb_transport.py ~130-155 and tests/test_bridge_one_device.py grep pin up front would have saved ~3 turns.
