@@ -678,7 +678,6 @@
  "analog.row.ready": "Analoog staat nu niet op deze Goggles. Kies hieronder een manier.",
  "analog.row.running": "Actief tot je de Goggles uitzet.",
  "analog.row.running_older": "Beeld aan. Dit venster sluiten stopt het en zet de Goggles terug.",
- "analog.row.installed": "Geïnstalleerd: ANALOG {version}. Het pc-scherm werkt niet zolang het geïnstalleerd is. Om het pc-scherm weer te gebruiken, en voor elke DJI-firmware-update: druk hier op Verwijderen en zet de Goggles daarna uit en weer aan.",
  "analog.row.update": "Geïnstalleerd: ANALOG {old}. Een nieuwere versie staat klaar: {new}. {headline}",
  "analog.row.unfinished": "De laatste installatie is niet afgerond. Verwijderen zet de opstartbestanden terug vanaf de bewaarde kopie.",
  "analog.row.unfinished_remove": "De laatste verwijdering is niet afgerond. Verwijderen zet de opstartbestanden terug vanaf de bewaarde kopie.",
@@ -769,6 +768,5 @@
  "analog.report.saw_no": "Analog FPV: ik zag het beeld van mijn drone niet.",
  "py.stream.analog_busy": "Het Analog FPV-paneel gebruikt de Goggles. Start opnieuw als het klaar is.",
  "py.stream.analog_after_try": "Analog FPV draait misschien nog op de Goggles. Zet de Goggles uit en weer aan (of druk op Beëindigen in Analog FPV), druk dan op Controleer mijn Goggles en start opnieuw.",
- "py.stream.analog_keep": "Analog FPV (Bewaren) is geïnstalleerd op Goggles die met deze pc worden gebruikt. Het pc-scherm werkt er nog niet mee: sluit die Goggles aan, open Analog FPV, druk op Verwijderen en zet de Goggles daarna uit en weer aan.",
  "py.stream.analog_power_cycle": "Analog FPV draait misschien nog op de Goggles tot ze worden uitgezet. Zet de Goggles uit en weer aan, druk dan op Controleer mijn Goggles en start opnieuw."
 }

@@ -92,7 +92,7 @@ TEXTS = {
     'B1_on': 'Analog FPV is on (searching or waiting for a channel). ' + O4,
     'B1_o4': "Analog FPV is chosen in the goggles' menu. " + O4,
     'B2': 'The goggles are still starting Analog FPV. Wait one minute, then start again. ' + SAME,
-    'B2b': 'The goggles are still starting. Wait one minute, then start again. ' + SAME,
+    'B2b': 'The goggles are still starting. Wait up to three minutes, then start again. ' + SAME,
     'B3': ('Analog FPV is installed, but this program cannot tell its state. Open the Analog FPV panel (Status, Boot '
            'off or Remove), or switch the goggles off and on, then start again. ' + SAME),
     'B4': 'Analog FPV did not pause when asked, so the PC screen did not start. Switch the goggles off and on.',

@@ -678,7 +678,6 @@
  "analog.row.ready": "Analog ist jetzt nicht auf diesen Goggles. Wähle unten einen Weg.",
  "analog.row.running": "Läuft, bis du die Goggles ausschaltest.",
  "analog.row.running_older": "Bild an. Das Schließen dieses Fensters stoppt es und setzt die Goggles zurück.",
- "analog.row.installed": "Installiert: ANALOG {version}. Der PC-Bildschirm funktioniert nicht, solange es installiert ist. Um den PC-Bildschirm wieder zu nutzen, und vor jedem DJI-Firmware-Update: Drücke hier Entfernen und schalte dann die Goggles aus und wieder ein.",
  "analog.row.update": "Installiert: ANALOG {old}. Eine neuere Version ist bereit: {new}. {headline}",
  "analog.row.unfinished": "Die letzte Installation wurde nicht abgeschlossen. Entfernen stellt die Startdateien aus der gespeicherten Kopie wieder her.",
  "analog.row.unfinished_remove": "Das letzte Entfernen wurde nicht abgeschlossen. Entfernen stellt die Startdateien aus der gespeicherten Kopie wieder her.",
@@ -769,6 +768,5 @@
  "analog.report.saw_no": "Analog-FPV: Ich habe das Bild meiner Drohne nicht gesehen.",
  "py.stream.analog_busy": "Das Analog-FPV-Panel nutzt die Goggles. Starte erneut, wenn es fertig ist.",
  "py.stream.analog_after_try": "Analog-FPV läuft vielleicht noch auf den Goggles. Schalte die Goggles aus und wieder ein (oder drücke Beenden in Analog-FPV), drücke dann Meine Goggles prüfen und starte erneut.",
- "py.stream.analog_keep": "Analog-FPV (Behalten) ist auf Goggles installiert, die mit diesem PC benutzt werden. Der PC-Bildschirm funktioniert damit noch nicht: Verbinde diese Goggles, öffne Analog-FPV, drücke Entfernen und schalte die Goggles dann aus und wieder ein.",
  "py.stream.analog_power_cycle": "Analog-FPV läuft vielleicht noch auf den Goggles, bis sie ausgeschaltet werden. Schalte die Goggles aus und wieder ein, drücke dann Meine Goggles prüfen und starte erneut."
 }

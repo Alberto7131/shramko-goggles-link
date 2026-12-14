@@ -692,7 +692,7 @@
  "analog.row.running": "Running until you switch the goggles off.",
  "analog.row.running_outside": "Analog runs on these goggles, but it was started outside this program (for example from tinkerglass' own page). This program does not stop it: it ends when you switch the goggles off, then press Check my goggles.",
  "analog.row.running_older": "Picture on. Closing this window stops it and puts the goggles back.",
- "analog.row.installed": "Installed: ANALOG {version}. The PC screen does not work while it is installed. To use the PC screen again, and before any DJI firmware update: press Remove here, then switch the goggles off and on.",
+ "analog.row.installed": "Installed: ANALOG {version}. It starts with the goggles. The PC screen still works: Start asks once to pause Analog FPV until you switch the goggles off. Before any DJI firmware update: press Remove here, then switch the goggles off and on.",
  "analog.row.update": "Installed: ANALOG {old}. A newer version is ready: {new}. {headline}",
  "analog.row.unfinished": "The last install did not finish. Remove puts the start-up files back from the saved copy.",
  "analog.row.unfinished_remove": "The last removal did not finish. Remove puts the start-up files back from the saved copy.",
@@ -788,7 +788,7 @@
  "analog.report.saw_no": "Analog FPV: I did not see my drone's picture.",
  "py.stream.analog_busy": "The Analog FPV panel is using the goggles. Start again when it is done.",
  "py.stream.analog_after_try": "Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in Analog FPV), then press Check my goggles and start again.",
- "py.stream.analog_keep": "Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.",
+ "py.stream.analog_keep": "Analog FPV (Keep) is installed on goggles used with this PC. To use the PC screen, press Start again and agree to pause Analog FPV until you switch the goggles off. Or open Analog FPV, press Remove, then switch the goggles off and on.",
  "py.stream.analog_power_cycle": "Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and on, then press Check my goggles and start again.",
  "py.stream.analog_pause": "These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' menu until you switch the goggles off and on. Continue?",
  "py.stream.analog_pause_end": "These goggles have Analog FPV (Permanent). It was left running, so the PC screen did not start."

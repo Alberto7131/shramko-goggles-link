@@ -1270,7 +1270,10 @@ class AnalogApi:
             if main and main['zip_sha256'] != sha and 'permanent' in main['cards'] and not r['withdrawn']:
                 r['newer'] = {'version': main['version'], 'headline': main.get('headline')}
         elif r['state'] in INSTALLED:
-            r['installed_version'] = fin.get('pinned_bundle') or fin.get('version')
+            # 172-d F5: the package's own `ours` true = the install is this package's (its top-level `version`, the one
+            # that ran the status); `pinned_bundle` is tinkerglass' bundle (0.3.0-dev-...), not the analog's version
+            r['installed_version'] = (fin.get('version') if r['ours_pkg'] is True
+                                      else fin.get('pinned_bundle') or fin.get('version'))
         return r
 
     def _maintenance(self, device, incremental):

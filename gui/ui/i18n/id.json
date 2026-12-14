@@ -678,7 +678,6 @@
  "analog.row.ready": "Analog tidak ada di kacamata ini sekarang. Pilih salah satu cara di bawah.",
  "analog.row.running": "Berjalan sampai Anda mematikan kacamata.",
  "analog.row.running_older": "Gambar aktif. Menutup jendela ini menghentikannya dan mengembalikan kacamata.",
- "analog.row.installed": "Terpasang: ANALOG {version}. Layar PC tidak berfungsi selama terpasang. Untuk memakai layar PC lagi, dan sebelum pembaruan firmware DJI apa pun: tekan Hapus di sini, lalu matikan dan nyalakan kembali kacamata.",
  "analog.row.update": "Terpasang: ANALOG {old}. Versi yang lebih baru siap: {new}. {headline}",
  "analog.row.unfinished": "Pemasangan terakhir belum selesai. Hapus mengembalikan file start-up dari salinan yang tersimpan.",
  "analog.row.unfinished_remove": "Penghapusan terakhir belum selesai. Hapus mengembalikan file start-up dari salinan yang tersimpan.",
@@ -769,6 +768,5 @@
  "analog.report.saw_no": "Analog FPV: saya tidak melihat gambar drone saya.",
  "py.stream.analog_busy": "Panel Analog FPV sedang menggunakan kacamata. Mulai lagi setelah selesai.",
  "py.stream.analog_after_try": "Analog FPV mungkin masih berjalan di kacamata. Matikan dan nyalakan kembali kacamata (atau tekan Akhiri di Analog FPV), lalu tekan Periksa kacamata saya dan mulai lagi.",
- "py.stream.analog_keep": "Analog FPV (Simpan) terpasang pada kacamata yang dipakai dengan PC ini. Layar PC belum berfungsi dengannya: sambungkan kacamata itu, buka Analog FPV, tekan Hapus, lalu matikan dan nyalakan kembali kacamata.",
  "py.stream.analog_power_cycle": "Analog FPV mungkin masih berjalan di kacamata sampai dimatikan. Matikan dan nyalakan kembali kacamata, lalu tekan Periksa kacamata saya dan mulai lagi."
 }
