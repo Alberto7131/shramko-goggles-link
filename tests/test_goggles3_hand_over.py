@@ -542,6 +542,7 @@ def test_main_forgets_and_leaves_the_bridge_options_out(monkeypatch):
         monkeypatch.setattr(sl, name, lambda arg: None)
     monkeypatch.setattr(sl, 'say', lambda text='': None)
     monkeypatch.setattr(sl.os, 'name', 'nt')
+    monkeypatch.setattr(sl, 'take_analog_lock', lambda: None)  # lock L (rule L, 171) is pinned in test_tg_coexist_final_fix.py; here it would build a WindowsPath on Linux
 
     def bridge_path(argv):
         seen['forgotten'] = not hand_over.active()
@@ -587,6 +588,7 @@ def window_main(rig, options, sys_argv=()):
     m = rig.mp
     m.setattr(sys, 'argv', ['ShramkoGogglesLink.exe', *sys_argv])
     m.setattr(sl.os, 'name', 'nt')
+    m.setattr(sl, 'take_analog_lock', lambda: None)  # lock L (rule L, 171) is pinned in test_tg_coexist_final_fix.py; here it would build a WindowsPath on Linux
     m.setattr(sl, 'FB', dict(sl.FB))
     m.setattr(deploy, 'SESSION', {})
     for name in ('start_log', 'show_start_notice', 'feedback_start', 'bridge_import_stop', 'sampler_start',

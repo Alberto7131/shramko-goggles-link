@@ -237,6 +237,7 @@ def launcher(monkeypatch):
     monkeypatch.setattr(sl, 'environment_report', lambda: '')
     monkeypatch.setattr(sl, 'quick_edit_off', lambda *a: None)
     monkeypatch.setattr(sl.os, 'name', 'nt')
+    monkeypatch.setattr(sl, 'take_analog_lock', lambda: None)  # lock L (rule L, 171) is pinned in test_tg_coexist_final_fix.py; here it would build a WindowsPath on Linux
     import deploy_goggles3 as deploy
 
     def no_further(*a, **k):
