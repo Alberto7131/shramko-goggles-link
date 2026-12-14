@@ -735,7 +735,11 @@ Lead decisions after wave 2b (13.12 evening; read first):
   launcher ANALOG_* texts) still end "press Check my goggles, then start again": under D2 they should say "press Check
   my goggles, then Remove (or Stop analog)"; D3 pin test. Not verified: live (G8 Keep/power-cycle lines); bus names of
   two real Goggles 3 (G8 serial line: are the unit serials in `Goggles3-<SN>` different); `e3t-<SN>` = the same SN as
-  `Goggles3-<SN>` for one unit (device_profiles comment only, lead decides).
+  `Goggles3-<SN>` for one unit (device_profiles comment only, lead decides). Checks (SHRAMKO_GOGGLES_BRIDGE set, -rs):
+  the 9 test files that name a changed gate name (pc_screen_gate, analog_gate, keep_gate, goggles_key, bus_key,
+  choose_row, WRITES_ALLOWED, BUILTIN_COPY, a2_rows): 230 passed, 0 skipped. stage_check --base origin/train-171 --run:
+  385 test files (the whole lane diff, as in 7i); still in its pytest phase after 20 min when this stage ended, NO
+  result (its list phase printed only the removed-assert list of earlier stages). Commit 00d2617 = the fix.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
