@@ -752,7 +752,11 @@ class Session(js.Session):
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
             import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
             import winpnp
-            if winpnp.dji_assistant_processes():   # every kind talks to the goggles; the page asks the person
+            try:
+                running = winpnp.dji_assistant_processes()
+            except winpnp.AssistantUnknown:        # lead decision A1: unknown is handled as open; no question to close
+                return js.fail('assistant_unknown', shown(texts.ASSISTANT_OPEN_TEXT))
+            if running:                            # every kind talks to the goggles; the page asks the person
                 return js.fail('assistant_open', shown(texts.ASSISTANT_OPEN_TEXT))
             gate = _analog_gate()          # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles
             if gate is not None:
@@ -1148,6 +1152,9 @@ class LauncherCore:
             else:
                 code, text = 1, str(e.code)
                 self._problem_line(text)
+        except getattr(sl, 'AssistantUnchecked', ()):    # lead decision A1: the console's words have no i18n key
+            code, text = 1, texts.ASSISTANT_OPEN_TEXT
+            self._problem_line(text)
         except sl.Fatal as e:
             code, text = 1, str(e)
             self._problem_line(text)

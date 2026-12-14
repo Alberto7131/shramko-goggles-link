@@ -27,6 +27,17 @@ Lead decision 14.12: `orchestrator/bridge_goggles2.py` is granted to this lane f
 touches it. M1 test files: `tests/test_assistant_bridge_reconnect.py`, `tests/test_assistant_adversary.py`.
 Merge of train-171 (24f5e55, step 9): `tests/test_analog_wiring.py` (semantic conflict, see Status step 9).
 
+## Lead decisions 14.12 (2)
+
+Copied word for word from the lead's decisions 14.12 (wave 2e), section "Assistant, lane 171-assistant (after M3, origin
+2d7f089)":
+
+A1 orchestrator/winpnp.py _processes(): a failed process snapshot fails closed on every path that reaches the goggles. Retry once, then raise AssistantUnknown, handled like AssistantOpen (nothing sent, nothing ended). Console text, English constant: "Could not check whether DJI Assistant 2 is running. Close it if it is open, then start again." The window path shows the existing AssistantOpen text. No new i18n key: the analog lane owns gui/ui/i18n/*.json.
+
+A2 The "never ended by us" protection covers every process that can show the DJI Assistant 2 window: DJI Assistant 2.exe and DJIBrowser.exe, visible or hidden. "End it?" is offered only when neither runs and DJIService.exe is the only DJI process left; then two yeses, as #342 shipped. Why: a firmware update is started from and shown in the Assistant window, and ending a window process could cut it. This is also the default for the open question "may DJIService ever be ended": only alone, after two yeses.
+
+A3 The end-of-run read-only adb reads with no Assistant check after an Assistant appeared mid-run: known minor, for 1.7.2. Write it under "Known for 1.7.2" in the lane file.
+
 ## Status
 
 - [x] 1. Merge PR #342 head 11067c0 (`git merge --no-ff pr-342`, commit 02c0d75); conflicts: `shramko_goggles_link.py`
@@ -211,6 +222,29 @@ Merge of train-171 (24f5e55, step 9): `tests/test_analog_wiring.py` (semantic co
   stage_check --run: "pytest on the touched files (exit 1): 2 failed, 2660 passed, 4 skipped in 234.85s"; the 2 are
   the train's `test_first_screen_models.py` [de] [pt-BR] of step 9 (that file alone: 2 failed, 22 passed); "files
   outside the lane: 0"; "removed assert/raises lines ...: 11" as in step 9; trailers: only the PR commits of step 4.
+- [x] 13. Lead decision A1 (base 2d7f089). `winpnp._processes(fail_closed=False)`: one snapshot read (`_snapshot()`,
+  None when Windows gives no snapshot or no first entry, or any exception) is tried again after 0.2 s; when both fail,
+  `fail_closed=True` raises `winpnp.AssistantUnknown`. Only `dji_assistant_processes()` passes `fail_closed=True`; the
+  other callers (adb.exe lookups in `shramko_goggles_link.py`, `orchestrator/feedback.py`'s report) keep `[]` as before
+  (none is an Assistant check; feedback.py is not a lane file). Paths: `assistant_gate` (console main, every
+  `reach_service_mode` round) raises `AssistantUnchecked(AssistantOpen)` with `ASSISTANT_UNKNOWN_TEXT` (the lead's
+  words), so `run()` gives ASSISTANT_OPEN_RC and skips the end-state reads; `close_dji_assistant` raising inside it ends
+  nothing. Bridge engine: `transport_factory`'s check that raises anything refuses with
+  `AssistantUnknownRefused(AssistantRefused)` (sets `stop`, sticky), `bridge_path` maps it to `AssistantUnchecked`.
+  `--selfcheck`: "INFO  USB link: not opened, could not check whether DJI Assistant 2 is running"; the environment
+  report says "unknown". Window: start gate `js.fail('assistant_unknown', shown(texts.ASSISTANT_OPEN_TEXT))` (a code
+  the page does not answer with the close question), `HomeApi.close_assistant` the same code and text, ends nothing;
+  `LauncherCore.run` shows `texts.ASSISTANT_OPEN_TEXT` for `AssistantUnchecked`. No new i18n key. The analog panel's
+  `_gate()` already fails closed on an exception (gui/analog.py, not a lane file). macOS/Linux: `_processes()` still
+  returns [] (no WinDLL; known, lead decides).
+  Tests (8 new): `tests/test_assistant_safety.py` 6 (a fake kernel32 under the real `dji_assistant_processes`: twice
+  then AssistantUnknown, read again after one failure, console gate and `reach_service_mode`, bridge factory with its
+  production check, window start and close, window session text), `tests/test_assistant_bridge_reconnect.py` 2 (a
+  failing check refuses and stays refused; `bridge_path` text). NEG OK against 2d7f089 (`winpnp.py`,
+  `shramko_goggles_link.py`, `bridge_goggles2.py`, `gui/stream.py`, `gui/home.py`): 8 failed. Assistant files,
+  `test_bridge_launcher.py`, `test_bridge_one_device.py`: 96 passed. Not live-verified (fakes only).
+  stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
+  the base: 0", "pytest on the touched files (exit 0): 1587 passed, 3 skipped in 130.96s", "STAGE OK".
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run

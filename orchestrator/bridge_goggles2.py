@@ -194,7 +194,13 @@ class AssistantRefused(Refused):
     included; nothing is opened and the run ends (the launcher says its ASSISTANT_OPEN_TEXT)."""
 
 
+class AssistantUnknownRefused(AssistantRefused):
+    """Lead decision A1: the check for DJI Assistant 2 failed (the process list could not be read): handled as if it
+    ran, nothing is opened and the run ends (the launcher says its ASSISTANT_UNKNOWN_TEXT)."""
+
+
 ASSISTANT_RUNS_TEXT = 'DJI Assistant 2 is running: nothing more is sent to the goggles.'
+ASSISTANT_UNKNOWN_RUNS_TEXT = 'Could not check whether DJI Assistant 2 is running: nothing more is sent to the goggles.'
 BUSY_TEXT = ("Another program holds the goggles' USB link, most likely DJI Assistant 2. Close DJI Assistant 2, "
              'then start again.\n  Nothing was sent to the goggles.')
 LIBUSB_ERROR_BUSY = -6                            # libusb1 code
@@ -1872,7 +1878,11 @@ def transport_factory(up, bus_name, port, on_event, write_size=16384, *, pnp, op
     def factory(dll):
         if state['refused']:
             raise state['refused_as'](state['refused'])
-        if assistant():                   # opened after the start (to update these goggles?): nothing is opened
+        try:
+            running = assistant()
+        except Exception:  # noqa: BLE001 - winpnp.AssistantUnknown, or any failure of the check: fail closed (A1)
+            refuse(ASSISTANT_UNKNOWN_RUNS_TEXT, AssistantUnknownRefused)
+        if running:                       # opened after the start (to update these goggles?): nothing is opened
             refuse(ASSISTANT_RUNS_TEXT, AssistantRefused)
         try:
             if check_one_device(pnp, bus_name, port) is False:

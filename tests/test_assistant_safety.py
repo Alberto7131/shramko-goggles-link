@@ -436,3 +436,121 @@ def test_only_the_two_questions_close_and_only_winpnp_ends():
     assert callers['close_dji_assistant'] == {'shramko_goggles_link.py:assistant_gate', 'home.py:close_assistant'}
     assert callers['_terminate'] == {'winpnp.py:close_dji_assistant'}
     assert callers['_post_wm_close'] == {'winpnp.py:close_dji_assistant'}
+
+
+# ---- lead decision A1 (14.12): a process list that cannot be read is handled as "DJI Assistant 2 runs" ---------------
+
+import winpnp as _winpnp  # noqa: E402 - the real check, before conftest's fake replaces it for each test
+
+REAL_ASSISTANT_PROCESSES = _winpnp.dji_assistant_processes
+UNKNOWN = 'Could not check whether DJI Assistant 2 is running. Close it if it is open, then start again.'
+
+
+def kernel32(monkeypatch, *plan):
+    """Windows as winpnp's process list sees it: each CreateToolhelp32Snapshot takes the next item of `plan`: None =
+    Windows gives no snapshot, a list of (pid, exe) = a snapshot of those programs. The real check runs on it; no
+    program of this PC is read."""
+    import ctypes
+    import winpnp
+    left, rows, tries = list(plan), [], []
+
+    def snapshot(flags, pid):
+        tries.append(flags)
+        item = left.pop(0) if left else None
+        if item is None:
+            return winpnp.INVALID_HANDLE
+        rows[:] = list(item)
+        return 1000 + len(tries)
+
+    def walk(handle, ref):
+        if not rows:
+            return False
+        ref._obj.th32ProcessID, ref._obj.szExeFile = rows.pop(0)
+        return True
+    k32 = types.SimpleNamespace(CreateToolhelp32Snapshot=snapshot, Process32FirstW=walk, Process32NextW=walk,
+                                CloseHandle=lambda h: True, OpenProcess=lambda *a: 0,
+                                QueryFullProcessImageNameW=lambda *a: False)
+    monkeypatch.setattr(ctypes, 'WinDLL', lambda name, use_last_error=False: k32, raising=False)
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', REAL_ASSISTANT_PROCESSES)
+    return tries
+
+
+def test_a_process_list_that_cannot_be_read_is_read_once_more_then_unknown(pc, monkeypatch):
+    import winpnp
+    tries = kernel32(monkeypatch, None, None)
+    with pytest.raises(Exception) as e:            # before A1: [] ("nothing runs"), and the goggles were opened
+        winpnp.dji_assistant_processes()
+    assert type(e.value) is winpnp.AssistantUnknown and len(tries) == 2
+    kernel32(monkeypatch, None, None)
+    assert winpnp._processes() == []               # adb.exe lookups and reports: as before
+
+
+def test_a_process_list_that_fails_once_is_read_again(pc, monkeypatch):
+    import winpnp
+    tries = kernel32(monkeypatch, None, [(4, 'System'), (11, 'DJIBrowser.exe')])
+    assert winpnp.dji_assistant_processes() == [(11, 'DJIBrowser.exe', '')] and len(tries) == 2
+
+
+def test_the_console_touches_nothing_when_the_process_list_cannot_be_read(pc, monkeypatch, goggles):
+    kernel32(monkeypatch, None, None)
+    ask = answers()
+    with pytest.raises(app.AssistantOpen) as e:    # handled like AssistantOpen: ASSISTANT_OPEN_RC, no end-state reads
+        app.assistant_gate(ask)
+    assert str(e.value) == UNKNOWN
+    kernel32(monkeypatch, None, None)
+    with pytest.raises(app.AssistantOpen):         # every reach_service_mode round
+        app.reach_service_mode(goggles.adb)
+    assert ask.asked == [] and pc.events == [] and goggles.touched == []
+
+
+def test_the_bridge_opens_nothing_when_the_process_list_cannot_be_read(pc, monkeypatch):
+    import bridge_goggles2 as bridge
+    kernel32(monkeypatch, None, None)
+    opened = []
+    dev = dict(bus_name='e3t', instance_id='USB\\VID_2CA3&PID_0020\\SIM', port='Port_#0003.Hub_#0002', code=None,
+               verdict='not_zv902', layout={4: 'ff/43/01'}, nodes=[{'id': 'SIM-MI04', 'mi': 4}])
+    up = types.SimpleNamespace(usb=types.SimpleNamespace(UsbTransportError=OSError))
+    factory = bridge.transport_factory(up, 'e3t', 'Port_#0003.Hub_#0002', None, pnp=lambda *a: [dev],
+                                       open_inner=lambda dll: opened.append(dll) or pytest.fail('opened'))
+    with pytest.raises(bridge.AssistantRefused):    # its engine then sets stop
+        factory('x.dll')
+    assert opened == [] and pc.events == []
+
+
+def test_the_window_starts_and_ends_nothing_when_the_process_list_cannot_be_read(pc, monkeypatch):
+    from gui import stream, texts
+    kernel32(monkeypatch, None, None)
+    started = []
+
+    class Core:
+        def launcher(self):
+            return types.SimpleNamespace(main=lambda *a, **k: started.append('main'))
+    session = stream.Session(Core(), emit=lambda n, p: started.append(n))
+    r = session.run_session('picture', [])
+    assert r['ok'] is False and r['error']['code'] == 'assistant_unknown'   # no "close it?" question follows
+    assert r['error']['text'] == stream.shown(texts.ASSISTANT_OPEN_TEXT)
+    assert not session.busy() and started == []
+    kernel32(monkeypatch, None, None)
+    r = window_home().close_assistant(True)
+    assert code(r) == 'assistant_unknown' and r['error']['text'] == texts.localize(texts.ASSISTANT_OPEN_TEXT)
+    assert pc.events == []
+
+
+def test_the_windows_session_shows_the_known_words_when_the_check_fails(monkeypatch):
+    from gui import stream, texts
+    lines = []
+
+    class Fatal(Exception):
+        pass
+
+    class Unchecked(Fatal):
+        pass
+
+    def main(argv=None, hooks=None):            # a reach_service_mode round of the window's run: the check failed
+        raise Unchecked(UNKNOWN)
+    sl = types.SimpleNamespace(main=main, Fatal=Fatal, AssistantUnchecked=Unchecked, log_only=lines.append)
+    monkeypatch.setattr(stream, 'WindowHooks', lambda *a, **k: object())
+    rc, text = stream.LauncherCore(guard='g', launcher=sl).run([], None)
+    assert text == texts.ASSISTANT_OPEN_TEXT and rc == 1          # the words the window has in every language
+    assert '\nProblem: ' + texts.ASSISTANT_OPEN_TEXT in lines
+    assert app.ASSISTANT_UNKNOWN_TEXT == UNKNOWN and issubclass(app.AssistantUnchecked, app.AssistantOpen)

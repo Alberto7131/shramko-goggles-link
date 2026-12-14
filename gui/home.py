@@ -908,7 +908,11 @@ class HomeApi(js.HomeApi):
             return js.fail('busy', i18n.tr('py.home.settings_busy', 'Settings cannot change while a session runs. Press Stop first.'))
         import shramko_goggles_link as sl       # puts orchestrator/ on sys.path
         import winpnp
-        state = winpnp.close_dji_assistant(end_background=end_background is True)
+        try:
+            state = winpnp.close_dji_assistant(end_background=end_background is True)
+        except winpnp.AssistantUnknown:          # lead decision A1: the process list could not be read: nothing ended
+            sl.log_only('window: DJI Assistant 2: the process list could not be read, nothing was ended')
+            return js.fail('assistant_unknown', texts.localize(texts.ASSISTANT_OPEN_TEXT))
         sl.log_only('window: DJI Assistant 2 after the person asked to close it (end_background=%s): %s'
                     % (end_background is True, state))
         if state == 'closed':

@@ -121,3 +121,46 @@ def test_a_bridge_reconnect_opens_nothing_once_assistant_runs(monkeypatch, tmp_p
     assert len(links) >= 1 and links[0].writes, 'the first open did not happen: the rig is broken'
     assert len(links) == 1, 'the reconnect opened the goggles and sent the identity request while DJI Assistant 2 ran'
     assert isinstance(seen['refused'], bridge.AssistantRefused) and seen['stop'] is True
+
+
+# ---- lead decision A1 (14.12): a check that fails is handled as "DJI Assistant 2 runs" ------------------------------
+
+def test_a_failed_check_opens_nothing_and_stays_refused():
+    tries, opened = [], []
+
+    def check():
+        tries.append(1)
+        if len(tries) == 1:
+            raise OSError('the process list of this PC could not be read')
+        return []
+    up = types.SimpleNamespace(usb=types.SimpleNamespace(UsbTransportError=UsbError))
+    factory = bridge.transport_factory(up, 'e3t', 'Port_#0003.Hub_#0002', None, pnp=lambda *a: [dev()],
+                                       open_inner=lambda dll: opened.append(dll) or Link(), assistant=check)
+    with pytest.raises(bridge.AssistantRefused) as e:
+        factory('x.dll')
+    assert 'Could not check whether DJI Assistant 2 is running' in str(e.value)
+    with pytest.raises(bridge.AssistantRefused):        # the check would work now: this run still opens nothing
+        factory('x.dll')
+    assert opened == [] and len(tries) == 1
+
+
+def test_the_bridge_path_says_why_when_the_check_failed(monkeypatch):
+    import device_profiles
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])
+    monkeypatch.setattr(winpnp, 'dji_devices', lambda *a: [dev()])
+    monkeypatch.setattr(winpnp, 'close_dji_assistant', lambda *a, **k: pytest.fail('nothing is closed on this path'))
+    monkeypatch.setattr(sl, 'say', lambda text='': None)
+    monkeypatch.setattr(sl, 'log_only', lambda text: None)
+    monkeypatch.setattr(sl, 'environment_report', lambda: '')
+    monkeypatch.setattr(bridge, 'wait_for_device', lambda *a, **k: dev())
+    monkeypatch.setattr(device_profiles, 'dispatch', lambda code, verdict, experimental=False: 'bridge')
+    monkeypatch.setitem(sys.modules, 'eyepiece_pc', types.SimpleNamespace(find_ffmpeg=lambda: 'C:/ff/ffmpeg.exe'))
+
+    def run_bridge(*a, **k):                            # the engine's factory refused a reconnect: check failed
+        kind = getattr(bridge, 'AssistantUnknownRefused', bridge.AssistantRefused)
+        raise kind('Could not check whether DJI Assistant 2 is running: nothing more is sent to the goggles.')
+    monkeypatch.setattr(bridge, 'run_bridge', run_bridge)
+    with pytest.raises(sl.AssistantOpen) as e:
+        sl.bridge_path([FLAG])
+    assert str(e.value) == ('Could not check whether DJI Assistant 2 is running. Close it if it is open, then start '
+                            'again.')

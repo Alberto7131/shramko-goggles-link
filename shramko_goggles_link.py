@@ -829,7 +829,13 @@ def selfcheck(bridge=False):
         else:
             print('PASS  goggles on USB, mode: %s' % m)
             print(winpnp.describe(nodes))
-            if winpnp.dji_assistant_processes():     # it may be updating their firmware: no link is opened
+            try:
+                assistant = winpnp.dji_assistant_processes()
+            except winpnp.AssistantUnknown:          # lead decision A1: unknown is handled as running
+                assistant = None
+            if assistant is None:
+                print('INFO  USB link: not opened, could not check whether DJI Assistant 2 is running')
+            elif assistant:                          # it may be updating their firmware: no link is opened
                 print('INFO  USB link: not opened, DJI Assistant 2 is running')
             else:
                 try:
@@ -1031,6 +1037,12 @@ class AssistantOpen(Fatal):
     """DJI Assistant 2 runs: this program does not touch the goggles. The message says what to do."""
 
 
+class AssistantUnchecked(AssistantOpen):
+    """Lead decision A1: the process list could not be read (winpnp.AssistantUnknown), so it is handled as if DJI
+    Assistant 2 ran: nothing is sent, nothing is ended. The window shows ASSISTANT_OPEN_TEXT (no i18n key here)."""
+
+
+ASSISTANT_UNKNOWN_TEXT = 'Could not check whether DJI Assistant 2 is running. Close it if it is open, then start again.'
 ASSISTANT_OPEN_RC = 4       # DJI Assistant 2 is open (nothing wrong with this program or the goggles)
 # the window shows the same words (gui/texts.py; tests/test_assistant_safety.py compares them)
 ASSISTANT_OPEN_TEXT = ('DJI Assistant 2 is open, so this program does not touch the goggles.\n'
@@ -1089,23 +1101,28 @@ def _stdout_is_shown():
 def assistant_gate(ask=None):
     """DJI Assistant 2 and this program never work with the goggles at the same time: Assistant may be updating their
     firmware. Returns when no program of Assistant runs. `ask(question) -> bool` (console_person) lets the person
-    close it; without their yes nothing is closed, and a window of Assistant is never forced. Else AssistantOpen."""
+    close it; without their yes nothing is closed, and a window of Assistant is never forced. Else AssistantOpen.
+    A process list that cannot be read (winpnp.AssistantUnknown) is AssistantUnchecked: handled as if it ran."""
     import winpnp
-    procs = winpnp.dji_assistant_processes()
-    if not procs:
-        return
-    log_only('DJI Assistant 2 is running: %s' % ', '.join(p[1] for p in procs))
-    if ask is None or not ask(ASSISTANT_CLOSE_QUESTION):
-        raise AssistantOpen(ASSISTANT_OPEN_TEXT)
-    state = winpnp.close_dji_assistant()
-    stays = ASSISTANT_STAYS_TEXT             # a window, or Assistant's own program, is left: nothing was forced
-    if state == 'background':
-        if ask(ASSISTANT_END_QUESTION):
-            state = winpnp.close_dji_assistant(end_background=True)
-            if state == 'background':        # the second yes, but it is still there (an elevated DJIService)
-                stays = ASSISTANT_NOT_ENDED_TEXT
-        else:
-            stays = ASSISTANT_LEFT_TEXT      # No to "End it?": nothing was ended, and there is no window to look at
+    try:
+        procs = winpnp.dji_assistant_processes()
+        if not procs:
+            return
+        log_only('DJI Assistant 2 is running: %s' % ', '.join(p[1] for p in procs))
+        if ask is None or not ask(ASSISTANT_CLOSE_QUESTION):
+            raise AssistantOpen(ASSISTANT_OPEN_TEXT)
+        state = winpnp.close_dji_assistant()
+        stays = ASSISTANT_STAYS_TEXT             # a window, or Assistant's own program, is left: nothing was forced
+        if state == 'background':
+            if ask(ASSISTANT_END_QUESTION):
+                state = winpnp.close_dji_assistant(end_background=True)
+                if state == 'background':        # the second yes, but it is still there (an elevated DJIService)
+                    stays = ASSISTANT_NOT_ENDED_TEXT
+            else:
+                stays = ASSISTANT_LEFT_TEXT      # No to "End it?": nothing was ended, no window to look at
+    except winpnp.AssistantUnknown:
+        log_only('DJI Assistant 2: the process list could not be read; nothing reaches the goggles, nothing is ended')
+        raise AssistantUnchecked(ASSISTANT_UNKNOWN_TEXT) from None
     log_only('DJI Assistant 2 after the person asked to close it: %s' % state)
     if state != 'closed':
         raise AssistantOpen(stays)
@@ -1555,6 +1572,8 @@ def bridge_path(argv):
                  % (dev['bus_name'], dev['instance_id'], dev['port']))
         say(HAND_OVER_TEXT)
         return False
+    except bridge.AssistantUnknownRefused:      # lead decision A1: the process list could not be read before a (re)open
+        raise AssistantUnchecked(ASSISTANT_UNKNOWN_TEXT) from None
     except bridge.AssistantRefused:      # opened during the run, seen before a (re)open: nothing more was sent
         raise AssistantOpen(ASSISTANT_OPEN_TEXT) from None
     except bridge.BridgeError as e:
@@ -1810,8 +1829,11 @@ def environment_report():
             import winpnp
             lines.append('Graphics: %s' % '; '.join(winpnp.display_adapters()))
             lines.append('DJI USB libraries: %s' % (', '.join(goggles_usb.libusb0_dlls()) or 'none'))
-            lines.append('DJI Assistant running: %s'
-                         % (', '.join(n for _p, n, _x in winpnp.dji_assistant_processes()) or 'no'))
+            try:
+                running = ', '.join(n for _p, n, _x in winpnp.dji_assistant_processes()) or 'no'
+            except winpnp.AssistantUnknown:
+                running = 'unknown (the process list could not be read)'
+            lines.append('DJI Assistant running: %s' % running)
             everything = winpnp.usb_nodes()
             nodes = winpnp.list_goggles(everything)
             lines.append('Goggles on USB: %s %s\n%s' % (winpnp.mode(nodes), winpnp.goggles_name(nodes),

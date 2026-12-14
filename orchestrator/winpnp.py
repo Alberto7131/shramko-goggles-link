@@ -687,9 +687,33 @@ DJI_PROCESS_NAMES = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.ex
 ASSISTANT_MAIN = 'dji assistant 2.exe'     # its own program: never ended, with or without a window that shows
 
 
-def _processes():
+class AssistantUnknown(Exception):
+    """Lead decision A1 (14.12.2026): the PC's process list could not be read, twice, so whether DJI Assistant 2 runs
+    is unknown. Every path that reaches the goggles handles it like "it runs": nothing is sent, nothing is ended."""
+
+
+def _processes(fail_closed=False):
+    """[(pid, exe name)] of the programs of this PC. A failed snapshot is read once more; when that fails too it is
+    AssistantUnknown with `fail_closed` (the DJI Assistant 2 check), else [] as before (adb.exe lookups, reports)."""
     if not hasattr(C, 'WinDLL'):
         return []                   # DJI Assistant 2 and this check are Windows things
+    for attempt in (1, 2):
+        try:
+            out = _snapshot()
+        except Exception:  # noqa: BLE001 - any failure of the read is a failed snapshot
+            out = None
+        if out is not None:
+            return out
+        if attempt == 1:
+            time.sleep(0.2)
+    if fail_closed:
+        raise AssistantUnknown('the process list of this PC could not be read (twice)')
+    return []
+
+
+def _snapshot():
+    """One read of the process list: [(pid, exe name)], or None when Windows gives no snapshot or no first entry (a
+    list without a single program is not true: this one runs)."""
     class PROCESSENTRY32W(C.Structure):
         _fields_ = [('dwSize', W.DWORD), ('cntUsage', W.DWORD), ('th32ProcessID', W.DWORD),
                     ('th32DefaultHeapID', C.c_void_p), ('th32ModuleID', W.DWORD), ('cntThreads', W.DWORD),
@@ -702,11 +726,14 @@ def _processes():
     k32.CloseHandle.argtypes = [C.c_void_p]
     snap = k32.CreateToolhelp32Snapshot(2, 0)
     if not snap or snap == INVALID_HANDLE:
-        return []
+        return None
     out = []
     pe = PROCESSENTRY32W()
     pe.dwSize = C.sizeof(pe)
     ok = k32.Process32FirstW(snap, C.byref(pe))
+    if not ok:
+        k32.CloseHandle(snap)
+        return None
     while ok:
         out.append((int(pe.th32ProcessID), pe.szExeFile))
         ok = k32.Process32NextW(snap, C.byref(pe))
@@ -731,9 +758,10 @@ def _process_path(pid):
 
 
 def dji_assistant_processes():
-    """[(pid, name, path)] of running DJI Assistant 2 programs (any edition)."""
+    """[(pid, name, path)] of running DJI Assistant 2 programs (any edition). AssistantUnknown when the process list
+    cannot be read: the caller sends nothing to the goggles and ends nothing."""
     out = []
-    for pid, name in _processes():
+    for pid, name in _processes(fail_closed=True):
         if name.lower() in DJI_PROCESS_NAMES:
             path = _process_path(pid)
             if name.lower() == 'dji assistant 2.exe' or 'assistant' in path.lower() or not path:
