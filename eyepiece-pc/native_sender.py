@@ -16,6 +16,7 @@ Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
 import os
 import re
+import struct
 import subprocess
 import sys
 import threading
@@ -197,7 +198,8 @@ def red_knee(goggles, env=None):
 
     Off by default for every model. $SHRAMKO_NATIVE_RED_KNEE: unset, 'off', 'no' or '0' = none; 'on' = the model's
     entry in RED_KNEES (none for a model without one); 'K,C' with 0 < K < C <= 0.5 = those numbers. Anything else
-    is not passed on, so a typing mistake cannot stop a session."""
+    is not passed on, so a typing mistake cannot stop a session; that includes numbers the helper would read as
+    K = 0 or K = C (see _knee)."""
     return _knee(RED_KNEE_ENV, RED_KNEES, goggles, env)
 
 
@@ -215,7 +217,14 @@ def _knee(name, table, goggles, env):
         k, c = (float(v) for v in value.split(','))
     except ValueError:
         return ''
-    return '%g,%g' % (k, c) if 0 < k < c <= 0.5 else ''
+    if not 0 < k < c <= 0.5:
+        return ''
+    # The helper reads the text as two C floats and refuses K <= 0 and K >= C, which ends the session at its start.
+    # So the numbers are judged again as the helper will read them: '%g' writes 6 digits (0.29999999,0.3 goes out
+    # as 0.3,0.3), and a C float has no 1e-50
+    text = '%g,%g' % (k, c)
+    k, c = (struct.unpack('f', struct.pack('f', float(v)))[0] for v in text.split(','))
+    return text if 0 < k < c <= 0.5 else ''
 
 
 def native_command(helper, display, fps, mbit, keyframe_s, frames=0, width=1920, height=1080,
