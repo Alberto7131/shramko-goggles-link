@@ -589,6 +589,9 @@ def window_main(rig, options, sys_argv=()):
     m.setattr(sys, 'argv', ['ShramkoGogglesLink.exe', *sys_argv])
     m.setattr(sl.os, 'name', 'nt')
     m.setattr(sl, 'take_analog_lock', lambda: None)  # lock L (rule L, 171) is pinned in test_tg_coexist_final_fix.py; here it would build a WindowsPath on Linux
+    # the analog gate (review 7f) is pinned in test_stream_gate_order.py and test_analog_keep_per_goggles.py; here it
+    # would read the real analog folder (%LOCALAPPDATA%, else the home folder), on Linux through os.name 'nt'
+    m.setattr(sl, 'analog_gate', lambda bus=None: None)
     m.setattr(sl, 'FB', dict(sl.FB))
     m.setattr(deploy, 'SESSION', {})
     for name in ('start_log', 'show_start_notice', 'feedback_start', 'bridge_import_stop', 'sampler_start',
