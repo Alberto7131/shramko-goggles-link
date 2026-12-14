@@ -110,6 +110,7 @@ _RESET_COMPLETE_LAYOUT = struct.Struct('<4I')  # MessageType, MessageLength, Sta
 _KEEPALIVE_LAYOUT = struct.Struct('<3I')       # MessageType, MessageLength, RequestId
 _KEEPALIVE_COMPLETE_LAYOUT = struct.Struct('<4I')
 _INDICATE_LAYOUT = struct.Struct('<5I')        # ..., Status, StatusBufferLength, StatusBufferOffset
+_INDICATE_OFFSET_BASE = 8                       # byte offset of the Status field
 _UINT32 = struct.Struct('<I')
 
 
@@ -564,6 +565,9 @@ class RndisSession:
         self._negotiated = NegotiatedCapabilities(
             major_version=complete.major_version,
             minor_version=complete.minor_version,
+            # Constants, not echoed values: rndis.unpack_initialize_complete rejects
+            # any INITIALIZE_CMPLT whose flags are not 1 (connectionless) or whose
+            # medium is not 0 (802.3), so only those values can reach this point.
             device_flags=1,
             medium=0,
             max_packets_per_message=complete.max_packets_per_transfer,
@@ -702,12 +706,13 @@ class RndisSession:
         if buffer_length == 0:
             payload = b''
         else:
-            if (buffer_offset < _INDICATE_LAYOUT.size
-                    or buffer_offset + buffer_length > len(message)):
+            # MS-RNDIS 2.2.7: StatusBufferOffset counts from the Status field.
+            start = _INDICATE_OFFSET_BASE + buffer_offset
+            end = start + buffer_length
+            if start < _INDICATE_LAYOUT.size or end > len(message):
                 self._protocol_error(
-                    f'INDICATE_STATUS buffer [{buffer_offset}, '
-                    f'{buffer_offset + buffer_length}) falls outside the message')
-            payload = message[buffer_offset:buffer_offset + buffer_length]
+                    f'INDICATE_STATUS buffer [{start}, {end}) falls outside the message')
+            payload = message[start:end]
         return SessionEvent(
             SessionEventKind.INDICATE_STATUS, status=status, payload=payload)
 

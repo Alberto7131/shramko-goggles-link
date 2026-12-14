@@ -53,7 +53,7 @@ DEVICE_KEEPALIVE_COMPLETE_9 = bytes.fromhex(
 INDICATE_MEDIA_CONNECT = bytes.fromhex(
     '07000000 14000000 0b000140 00000000 00000000')
 INDICATE_INVALID_DATA = bytes.fromhex(
-    '07000000 18000000 150001c0 04000000 14000000 61626364')
+    '07000000 18000000 150001c0 04000000 0c000000 61626364')
 PACKET_FRAME = bytes.fromhex('020304050607 08090a0b0c0d 0800 11223344')
 PACKET = bytes.fromhex(
     '01000000 3e000000 24000000 12000000 00000000 00000000 '
@@ -117,7 +117,7 @@ def _halt(request_id):
 
 def _indicate(status, payload=b'', offset=None):
     if payload and offset is None:
-        offset = 20
+        offset = 12  # counted from the Status field at byte 8
     length = 20 + len(payload)
     return struct.pack(
         '<5I', 0x00000007, length, status, len(payload), offset or 0) + payload
@@ -926,9 +926,10 @@ def test_indicate_status_media_connect_is_surfaced_without_a_state_change():
     assert session.state is SessionState.READY
 
 
-def test_indicate_status_payload_offset_is_from_the_message_start():
-    # The Microsoft table defines StatusBufferOffset from byte 0 of the message,
-    # not from RequestId (these messages have none).
+def test_indicate_status_payload_offset_is_from_the_status_field():
+    # MS-RNDIS 2.2.7 counts StatusBufferOffset from the beginning of the Status
+    # field (byte 8), the same base rndis.py uses; a buffer that directly
+    # follows the 20-byte header therefore has offset 12.
     session = _ready()
     event = session.handle_message(INDICATE_INVALID_DATA)
     assert event.status == 0xC0010015
@@ -937,7 +938,21 @@ def test_indicate_status_payload_offset_is_from_the_message_start():
 
 def test_indicate_status_out_of_range_buffer_is_a_protocol_error():
     session = _ready()
-    _assert_protocol_error(session, _indicate(0xC0010015, b'abcd', offset=22))
+    _assert_protocol_error(session, _indicate(0xC0010015, b'abcd', offset=16))
+
+
+@pytest.mark.parametrize('offset, start, end', [
+    (0, 8, 12),                                # points into the fixed header
+    (11, 19, 23),                              # one byte inside the fixed header
+    (20, 28, 32),                              # message-start reading: buffer ends past byte 24
+    (0xFFFFFFFF, 8 + 0xFFFFFFFF, 12 + 0xFFFFFFFF),  # arithmetic must not wrap
+])
+def test_indicate_status_offset_outside_the_status_field_base_is_a_protocol_error(
+        offset, start, end):
+    session = _ready()
+    error = _assert_protocol_error(session, _indicate(0xC0010015, b'abcd', offset=offset))
+    assert error.reason == (
+        f'INDICATE_STATUS buffer [{start}, {end}) falls outside the message')
 
 
 def test_indicate_status_before_initialize_is_a_protocol_error():
