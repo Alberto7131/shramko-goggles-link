@@ -345,6 +345,35 @@ A5 The start gate (dji_assistant_processes and every caller that decides "Assist
   `winpnp.py`, `shramko_goggles_link.py`, `gui/stream.py` of 1246e64 in place. Request to the lead: the spec's
   hiddenimports (analog lane / train). The 27 skip reasons were not printed (-rf replaced -rs in the rerun): lead
   decides whether to read them in the train run.
+- [x] 20. Adversary round 5 (diff 1246e64..6d51fde: A4, A5; R4-1 after fix 10): SHIP, no major, 3 minor.
+  R4-1 closed: `close_dji_assistant` decides 'window' / 'kept' by name over `dji_named_processes()` (any folder) joined
+  with `dji_assistant_processes()`; 'background' only when the names are {DJIService.exe}; `_terminate` only for the
+  DJIService.exe pids of the filtered list, from a fresh read on the second yes (no pid kept from the first yes).
+  The round-4 tests pass with no xfail marker.
+  A4 closed: `_snapshot` returns None unless the failed `Process32NextW` left error 18 (ctypes' use_last_error copy,
+  read right after the call, before CloseHandle). A real read-only run of `_snapshot()` on this PC gave the whole list
+  (this program's own pid in it), so A4 does not make every start "unknown". Both Assistant readers
+  (`dji_assistant_processes`, `dji_named_processes`) read with `fail_closed=True`.
+  A5 closed: DJI Assistant 2.exe / DJIBrowser.exe count by name from any folder in `dji_assistant_processes`, the
+  one function every caller uses (console gate and every `reach_service_mode` round, `--check`, the environment
+  report, window start, bridge factory before each (re)open, the Analog panel at 2 places, `close_dji_assistant`'s
+  'closed'); no caller filters its result. Names in texts come only from DJI_PROCESS_NAMES matches through
+  `ntpath.basename`, so no folder can reach a text; the log lines carry names only.
+  Minor 1 (hardening, no test: pid reuse within milliseconds cannot be shown with the fakes): `_terminate(pid)` opens
+  by pid and does not check the image name on that handle; a pid reused between the last read and TerminateProcess
+  would be ended. Fix: open with PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, end only when
+  QueryFullProcessImageNameW on that handle names DJIService.exe.
+  Minor 2: a DJIService.exe whose path cannot be read counts as Assistant's own, so "never one of another folder"
+  (step 17) is not strict; hardly reachable (a process that refuses QUERY_LIMITED_INFORMATION refuses TERMINATE too).
+  Minor 3 (known from step 19, lead decides): the bridge's mid-run refusal, `bridge_path`'s `AssistantOpen(
+  ASSISTANT_OPEN_TEXT)`, the Analog panel and `--check` do not name the program; after the person's yes WM_CLOSE (never
+  a force) also reaches a DJIBrowser.exe of another folder.
+  Assistant test files (safety, adversary, bridge_reconnect, e3t): 76 passed. Not live-verified (fakes and one
+  read-only process list only; the real process tree of DJI Assistant 2 is unknown here, G8 lead).
+  stage_check --run (base 1246e64): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
+  the base: 0", "pytest on the touched files (exit 1): 2 failed, 3695 passed, 27 skipped in 874.42s (0:14:34)",
+  "STAGE FLAGGED". The 2 are step 19's `tests/test_gui_spec_lane_modules.py` hiddenimports pair (that file alone with
+  -rf: the same 2 FAILED, 2 passed); not this lane's code.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -389,3 +418,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 adversary round 4: most turns went to re-tracing every goggles entry (main, rounds, bridge, window, analog) to confirm A1 and to placing the failing test (a new test file is outside the lane list); a lane-file list "A1/A2 entry points with file:line" kept by the fixer and a named intake test file for adversaries would save about 4 turns.
 - 14.12 fixer R4-1: few turns; the most went to keeping tests off this PC's real process list once close_dji_assistant reads every process (which fakes the conftest and the rigs set) and to the 2-minute stage_check; a conftest note "fake every new process-list reader here" in the lane file would save a turn.
 - 14.12 worker A4-A5: most turns went to finding which refusal texts are pinned by `str(e) ==` (so the program names went into an exception attribute, not the message) and to reading run()'s tail to test it; a lane-file list "refusal texts and the tests that pin them exactly" would save about 3 turns.
+- 14.12 adversary round 5: few turns on the code (the lane file's step 19 list of callers made the trace short); the most cost is the 15-minute stage_check a docs-only commit still needs (`def run`/`__init__` select 3724 tests); a stage_check mode that skips the pytest run when only the lane file changed since its last green run would save it.
