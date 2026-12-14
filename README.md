@@ -24,7 +24,7 @@ On Goggles 3 the program uses the goggles' own service mode and puts a small rec
 
 **▶ Download the ready-to-run installer and see everything it does → https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/**
 
-**▶ Analog receiver (alpha, not in 1.6.9 yet):** once the release carrying [#301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301) ships, press **Analog receiver** in the app's Analog FPV panel and it downloads the sister project's one-click package (SHA-256 checked) and runs it for you, so there is no separate download to find. No app yet? [Download the Analog receiver one-click package (alpha) →](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest) (v0.3.1-alpha-oneclick at the time of writing, bench only, not for flying; limits are in the analog project note below).
+**▶ Analog receiver (alpha, not in a release yet):** once the release carrying [#301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301) ships, press **Analog receiver** in the app's Analog FPV panel and it downloads the sister project's one-click package (SHA-256 checked) and runs it for you, so there is no separate download to find. No app yet? [Download the Analog receiver one-click package (alpha) →](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest) (bench only, not for flying; limits are in the analog project note below).
 
 **▶ Watch it work — 35 s demo, DJI Goggles 3 plugged into a PC: https://youtu.be/kaMC9F0RkKg**
 
