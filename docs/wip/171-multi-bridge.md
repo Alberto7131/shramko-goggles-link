@@ -1,0 +1,36 @@
+# Lane 171-multi-bridge (GAP 2): the Goggles 2 / Integra path opens the chosen device beside other DJI devices
+
+Base: train-171 b4197d3. Brief: `U:/Temp/goggles-video/g8-171/multi/lane-171-multi-common.md`.
+Report: `U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-report.md`.
+
+## Design (no _upstream edit)
+- Upstream `ControlUsb.__init__` calls its module-global `select_control_device(devices)` on the PyUSB backend list,
+  then claims interface 4 of the one device it returns. We already swapped that global for the call (D5); now
+  `ControlOpener` (`control_opener(up, write_size, bus_name)`) swaps in `device_selector(up, bus_name)` when the
+  open is "by name": only the MI_04 (ff/43/01) nodes are asked for their USB name with goggles_usb's libusb0 matcher
+  `_node_bus_name` (standard GET_DESCRIPTOR string requests, bounded by SCAN_S), every node not taken is let go
+  (`usb.util.dispose_resources`, no claim), and upstream's own selector gets `[the one node]`.
+- `check_one_device(pnp, bus_name, port, choice)`: one DJI device = D5 as before (no string request at all);
+  several and no choice = `choose_text` ("choose one with --goggles <name>", the window rewrites it to "choose them
+  on the Goggles screen"); several and a choice = exactly one PnP device answers to it (full bus name or the part
+  before '-', as `winpnp.pick_device`) and it is the pick -> `CHOSEN`; none = gone (no attempt); two or more = refused.
+- `check_pick()` runs before every open (transport_factory, ask_model_first, --bridge-probe): sets the opener's
+  `by_name`; an opener without it (custom) with several devices is refused (fail closed).
+- Backend side: two control interfaces reporting the chosen name, or none reporting it while one name could not be
+  read = DeviceRefused; all others answering other names = upstream's DeviceNotFoundError (wait, no attempt).
+- After the open the identity reply decides as before: only ZV900 / ZV901 go on; ZV902 = Goggles3Answered, any other
+  = IdentityRefused, the link is closed.
+- The choice: `goggles_choice(argv)` = `--goggles` value, else `winpnp.SELECT['bus_name']`, else `SHRAMKO_GOGGLES`.
+
+## Status
+- [x] Step 1: chosen-device opener + check, tests `tests/test_bridge_chosen_device.py` (20), NEG OK on b4197d3
+- [ ] Step 2: panel lane requests for shramko_goggles_link.py (read `C:/dev/ggl-wt/171-multi-panel/docs/wip/171-multi-panel.md` at the end)
+
+## Requests to other lanes / the lead
+- none yet
+
+## Not verified
+- Live: the Integra's MI_04 libusb0 node reporting `e3t-<SN>` as a string through upstream's backend, and the Goggles 3
+  stock-mode MI_04 answering string requests in time (no live run in this lane; the lead's G8).
+
+## Cost notes
