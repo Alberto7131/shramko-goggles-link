@@ -30,7 +30,7 @@ PLANNED = {
     'community': {'feed': '(self)', 'open': '(self, url)',                          # lane D (lead 25)
                   'build_with_us': '(self, problem)'},                             # u161-ux S2 item 9
     'update': {'state': '(self)', 'open': '(self, where)'},                         # lane gui-andrey (lead 26)
-    'analog': {'open': '(self)', 'check': '(self)', 'start': '(self, version=None, consent=False)',  # 171-analog
+    'analog': {'open': '(self, goggles=None)', 'check': '(self, goggles=None)', 'start': '(self, version=None, consent=False)',  # 171-analog
                'install': '(self, consent=False)', 'update': '(self, consent=False)', 'cancel': '(self)',
                'stop': '(self)', 'remove': '(self)', 'boot': '(self, on, consent=False)', 'usb_off': '(self)',
                'clean_up': '(self)', 'retry_restore': '(self)', 'more': '(self)', 'report_context': '(self)',
