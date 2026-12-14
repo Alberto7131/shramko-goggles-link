@@ -269,6 +269,10 @@
  "shell.assistant_body": "Trzyma gogle tylko dla siebie. Jeśli właśnie aktualizuje oprogramowanie, nie zamykaj go: poczekaj na koniec aktualizacji. Przerwana aktualizacja może unieruchomić gogle.",
  "shell.assistant_close": "Zamknij DJI Assistant 2",
  "shell.assistant_keep": "Nie zamykaj",
+ "shell.pause_analog_title": "Wstrzymać Analog FPV?",
+ "shell.pause_analog_yes": "Kontynuuj",
+ "shell.pause_analog_no": "Anuluj",
+ "shell.pause_analog_left": "Analog FPV dalej działa, więc ekran PC się nie uruchomił.",
  "shell.assistant_end_title": "Program w tle nadal działa",
  "shell.assistant_end_body": "Okna DJI Assistant 2 już nie ma, ale jeden z jego programów nadal działa i trzyma gogle. Zakończ go tylko wtedy, gdy nie trwała aktualizacja.",
  "shell.assistant_end": "Zakończ",
@@ -670,6 +674,7 @@
  "analog.target": "Te gogle: {name}",
  "analog.row.goggles3": "Znaleziono DJI Goggles 3. Sprawdź moje gogle odczytuje firmware i to, czy analog już na nich jest, oraz raz pobiera pliki analogu ({size} MB). Niczego w goglach nie zmienia.",
  "analog.row.goggles3_nosize": "Znaleziono DJI Goggles 3. Sprawdź moje gogle odczytuje firmware i to, czy analog już na nich jest, oraz raz pobiera pliki analogu. Niczego w goglach nie zmienia.",
+ "analog.row.goggles3_asks": "Windows nazywa to urządzenie DJI e3t – tę nazwę mają i DJI Goggles 3, i Goggles Integra (Goggles 3 włączone przez kabel widać właśnie tak). Sprawdź moje gogle najpierw pyta urządzenie o model; tylko DJI Goggles 3 dostają coś więcej. Zanim to naciśniesz, nic do niego nie jest wysyłane.",
  "analog.row.pc_screen": "Ekran PC używa gogli.",
  "analog.row.dji_assistant": "DJI Assistant 2 jest otwarty na tym PC (może tylko jako ikona obok zegara). Zamknij go, potem naciśnij Sprawdź ponownie. To okno nigdy nie zamyka go za Ciebie.",
  "analog.row.lock_held": "Inne okno analogu używa gogli. Poczekaj, aż skończy, potem naciśnij Sprawdź moje gogle.",
@@ -690,6 +695,7 @@
  "analog.row.ready_older": "Na {fw_name} analog działa tylko wtedy, gdy ten PC jest podłączony, a to okno otwarte. Aktualizacja firmware to Twój wybór, w aplikacji DJI.",
  "analog.row.leftovers": "Pliki z wcześniejszego uruchomienia analogu z tego okna są nadal w goglach. Wyczyść usuwa je i nic więcej.",
  "analog.row.foreign": "Na tych goglach jest tinkerglass z jego własnej aplikacji webowej. Najpierw usuń go lub wstrzymaj tam.",
+ "analog.row.older_ours": "Na tych goglach jest wcześniejsza wersja analogu. Ta wersja nie uruchamia się ani nie instaluje na niej: najpierw naciśnij Usuń, potem Uruchom analog lub Zainstaluj.",
  "analog.row.fw_unknown": "Twoje gogle mają firmware {fw}. Na razie analog działa na {list}. Podaj nam swój firmware, a przyjrzymy się mu.",
  "analog.row.nothing_startable": "Na razie żadna wersja nie jest gotowa dla {fw_name}.",
  "analog.row.not_read": "Nie udało się odczytać gogli. Niczego w nich nie zmieniono. Naciśnij ponownie Sprawdź moje gogle.",
@@ -730,6 +736,7 @@
  "analog.code.consent": "Najpierw zaznacz pole nad przyciskiem.",
  "analog.code.not_checked": "Najpierw naciśnij Sprawdź moje gogle.",
  "analog.code.foreign": "Na tych goglach jest tinkerglass z jego własnej aplikacji webowej. Najpierw usuń go lub wstrzymaj tam.",
+ "analog.code.not_ours": "Na tych goglach jest wcześniejsza wersja analogu, więc ta wersja się nie uruchomiła ani nie zainstalowała. Niczego w goglach nie zmieniono. Jeśli działa próba, najpierw naciśnij Zatrzymaj analog. Jeśli jest zainstalowana na stałe, najpierw naciśnij Usuń, potem Zainstaluj lub Zaktualizuj.",
  "analog.code.not_startable": "Tej wersji nie da się uruchomić z tego programu. Niczego w goglach nie zmieniono.",
  "analog.code.changed": "Gogle zmieniły się od sprawdzenia. Naciśnij ponownie Sprawdź moje gogle.",
  "analog.code.pc_screen": "Ekran PC używa gogli. Najpierw go zatrzymaj.",
@@ -771,5 +778,6 @@
  "py.stream.analog_busy": "Panel Analog FPV używa gogli. Naciśnij Start ponownie, gdy skończy.",
  "py.stream.analog_after_try": "Analog FPV może nadal działać w goglach. Wyłącz i włącz gogle (albo naciśnij Zakończ w panelu Analog FPV), potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
  "py.stream.analog_keep": "Analog FPV (na stałe) jest zainstalowany na goglach używanych z tym PC. Ekran PC jeszcze z nim nie działa: podłącz te gogle, otwórz panel Analog FPV, naciśnij Usuń, potem wyłącz i włącz gogle.",
- "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, potem naciśnij Sprawdź moje gogle i uruchom ponownie."
+ "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
+ "py.stream.analog_pause": "Te gogle mają Analog FPV (na stałe). Ekran PC go wstrzymuje: ANALOG znika z menu gogli, dopóki ich nie wyłączysz i nie włączysz. Kontynuować?"
 }

@@ -269,6 +269,10 @@
  "shell.assistant_body": "Şu anda gözlüğü DJI Assistant 2 kullanıyor. Gözlüğün donanım yazılımı güncelleniyorsa DJI Assistant 2’yi kapatmayın. Güncellemenin bitmesini bekleyin. Yarıda kesilen güncelleme gözlüğü kullanılamaz hâle getirebilir.",
  "shell.assistant_close": "DJI Assistant 2'yi kapat",
  "shell.assistant_keep": "Kapatma",
+ "shell.pause_analog_title": "Analog FPV duraklatılsın mı?",
+ "shell.pause_analog_yes": "Devam",
+ "shell.pause_analog_no": "İptal",
+ "shell.pause_analog_left": "Analog FPV çalışır durumda bırakıldı, bu yüzden bilgisayar ekranı başlamadı.",
  "shell.assistant_end_title": "Arka plan programı hâlâ çalışıyor",
  "shell.assistant_end_body": "DJI Assistant 2’nin penceresi kapandı ama arka plandaki bir işlem hâlâ gözlüğü kullanıyor. Bu işlemi yalnızca gözlüğün donanım yazılımı güncellenmiyorsa sonlandırın.",
  "shell.assistant_end": "Sonlandır",
@@ -670,6 +674,7 @@
  "analog.target": "Bu gözlük: {name}",
  "analog.row.goggles3": "DJI Goggles 3 bulundu. “Gözlüğümü kontrol et”, donanım yazılımını ve analogun gözlükte zaten olup olmadığını okur ve analog dosyalarını bir kez indirir ({size} MB). Gözlükte hiçbir şeyi değiştirmez.",
  "analog.row.goggles3_nosize": "DJI Goggles 3 bulundu. “Gözlüğümü kontrol et”, donanım yazılımını ve analogun gözlükte zaten olup olmadığını okur ve analog dosyalarını bir kez indirir. Gözlükte hiçbir şeyi değiştirmez.",
+ "analog.row.goggles3_asks": "Windows bu DJI cihazına e3t diyor; bu adı hem DJI Goggles 3 hem de Goggles Integra taşıyabilir (kablosundan açılan bir Goggles 3 böyle görünür). “Gözlüğümü kontrol et” önce cihaza modelini sorar; bundan fazlasını yalnızca DJI Goggles 3 alır. Siz basana kadar cihaza hiçbir şey gönderilmez.",
  "analog.row.pc_screen": "Bilgisayar ekranı gözlüğü kullanıyor.",
  "analog.row.dji_assistant": "DJI Assistant 2 bu bilgisayarda açık (belki yalnızca saatin yanında bir simge olarak). Kapatın, sonra “Yeniden kontrol et” düğmesine basın. Bu pencere onu sizin yerinize asla kapatmaz.",
  "analog.row.lock_held": "Başka bir analog penceresi gözlüğü kullanıyor. Bitmesini bekleyin, sonra “Gözlüğümü kontrol et” düğmesine basın.",
@@ -690,6 +695,7 @@
  "analog.row.ready_older": "{fw_name} üzerinde analog yalnızca bu bilgisayar bağlıyken ve bu pencere açıkken çalışır. Donanım yazılımını güncellemek sizin seçiminiz, DJI'ın kendi uygulamasında.",
  "analog.row.leftovers": "Bu pencerenin önceki bir analog çalışmasından kalan dosyalar hâlâ gözlükte. Temizle onları siler, başka hiçbir şeyi değil.",
  "analog.row.foreign": "Bu gözlükte kendi web uygulamasından kurulmuş tinkerglass var. Önce orada kaldırın veya duraklatın.",
+ "analog.row.older_ours": "Bu gözlükte analogun daha eski bir sürümü var. Bu sürüm onun üzerine başlamaz ve kurulmaz: önce Kaldır'a, sonra Analogu başlat'a veya Kur'a basın.",
  "analog.row.fw_unknown": "Gözlüğünüzün donanım yazılımı {fw}. Analog şimdilik şunlarda çalışıyor: {list}. Donanım yazılımınızı bize bildirin, inceleyelim.",
  "analog.row.nothing_startable": "Şu an {fw_name} için hazır bir sürüm yok.",
  "analog.row.not_read": "Gözlük okunamadı. Üzerinde hiçbir şey değiştirilmedi. “Gözlüğümü kontrol et” düğmesine yeniden basın.",
@@ -730,6 +736,7 @@
  "analog.code.consent": "Önce düğmenin üstündeki kutuyu işaretleyin.",
  "analog.code.not_checked": "Önce “Gözlüğümü kontrol et” düğmesine basın.",
  "analog.code.foreign": "Bu gözlükte kendi web uygulamasından kurulmuş tinkerglass var. Önce orada kaldırın veya duraklatın.",
+ "analog.code.not_ours": "Bu gözlükte analogun daha eski bir sürümü var, bu yüzden bu sürüm başlamadı ve kurulmadı. Gözlükte hiçbir şey değiştirilmedi. Deneme çalışıyorsa önce Analogu durdur'a basın. Kalıcı kurulumsa önce Kaldır'a, sonra Kur'a veya güncellemeye basın.",
  "analog.code.not_startable": "Bu sürüm bu programdan başlatılamaz. Gözlükte hiçbir şey değiştirilmedi.",
  "analog.code.changed": "Kontrolden bu yana gözlük değişti. “Gözlüğümü kontrol et” düğmesine yeniden basın.",
  "analog.code.pc_screen": "Bilgisayar ekranı gözlüğü kullanıyor. Önce onu durdurun.",
@@ -771,5 +778,6 @@
  "py.stream.analog_busy": "Analog FPV paneli gözlüğü kullanıyor. O bitince Başlat'a yeniden basın.",
  "py.stream.analog_after_try": "Analog FPV gözlükte hâlâ çalışıyor olabilir. Gözlüğü kapatıp açın (ya da Analog FPV panelinde Bitir'e basın), sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
  "py.stream.analog_keep": "Analog FPV (Kalıcı) bu bilgisayarla kullanılan bir gözlükte kurulu. Bilgisayar ekranı henüz onunla çalışmıyor: o gözlüğü bağlayın, Analog FPV panelini açın, Kaldır'a basın, sonra gözlüğü kapatıp açın.",
- "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın."
+ "py.stream.analog_power_cycle": "Analog FPV, gözlük kapanana kadar gözlükte çalışıyor olabilir. Gözlüğü kapatıp açın, sonra “Gözlüğümü kontrol et” düğmesine basın ve yeniden başlatın.",
+ "py.stream.analog_pause": "Bu gözlükte Analog FPV (Kalıcı) var. Bilgisayar ekranı onu duraklatır: gözlüğü kapatıp açana kadar ANALOG gözlüğün menüsünden kalkar. Devam edilsin mi?"
 }

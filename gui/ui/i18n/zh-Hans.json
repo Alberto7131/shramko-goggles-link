@@ -269,6 +269,10 @@
  "shell.assistant_body": "它会独占眼镜。如果它正在更新固件，请不要关闭：等更新完成。中断更新可能导致眼镜无法使用。",
  "shell.assistant_close": "关闭 DJI Assistant 2",
  "shell.assistant_keep": "不关闭",
+ "shell.pause_analog_title": "暂停 Analog FPV？",
+ "shell.pause_analog_yes": "继续",
+ "shell.pause_analog_no": "取消",
+ "shell.pause_analog_left": "Analog FPV 保持运行，因此电脑画面没有启动。",
  "shell.assistant_end_title": "它的后台程序仍在运行",
  "shell.assistant_end_body": "DJI Assistant 2 的窗口已经关闭，但它的某个程序仍在运行并占用眼镜。只有在没有进行固件更新时才结束它。",
  "shell.assistant_end": "结束",
@@ -670,6 +674,7 @@
  "analog.target": "这副眼镜：{name}",
  "analog.row.goggles3": "已发现 DJI Goggles 3。“检查我的眼镜”会读取固件、查看眼镜上是否已有模拟图传，并下载一次模拟图传文件（{size} MB）。不会改动眼镜上的任何内容。",
  "analog.row.goggles3_nosize": "已发现 DJI Goggles 3。“检查我的眼镜”会读取固件、查看眼镜上是否已有模拟图传，并下载一次模拟图传文件。不会改动眼镜上的任何内容。",
+ "analog.row.goggles3_asks": "Windows 把这台 DJI 设备称为 e3t，DJI Goggles 3 和 Goggles Integra 都可能显示这个名字（用数据线供电开机的 Goggles 3 就会这样显示）。“检查我的眼镜”会先询问设备的型号；只有 DJI Goggles 3 才会收到更多内容。在你按下之前，不会向它发送任何内容。",
  "analog.row.pc_screen": "电脑画面正在使用眼镜。",
  "analog.row.dji_assistant": "这台电脑上打开了 DJI Assistant 2（可能只是时钟旁的一个图标）。请关闭它，然后点击“重新检测”。本窗口从不替你关闭它。",
  "analog.row.lock_held": "另一个模拟图传窗口正在使用眼镜。等它完成后，再点击“检查我的眼镜”。",
@@ -690,6 +695,7 @@
  "analog.row.ready_older": "在 {fw_name} 上，模拟图传只在这台电脑保持连接且本窗口打开时运行。是否升级固件由你决定，在 DJI 自己的应用中操作。",
  "analog.row.leftovers": "本窗口之前运行模拟图传留下的文件还在眼镜上。“清理”只删除这些文件，不动其他内容。",
  "analog.row.foreign": "这副眼镜上有通过 tinkerglass 自己的网页应用安装的 tinkerglass。请先在那里移除或暂停它。",
+ "analog.row.older_ours": "这副眼镜上装有较早版本的模拟图传。此版本不会在其之上启动或安装：请先按“移除”，再按“启动模拟图传”或“安装”。",
  "analog.row.fw_unknown": "你的眼镜固件是 {fw}。模拟图传目前支持 {list}。告诉我们你的固件，我们会看一看。",
  "analog.row.nothing_startable": "目前没有适用于 {fw_name} 的版本。",
  "analog.row.not_read": "无法读取眼镜。眼镜上没有任何改动。请再次点击“检查我的眼镜”。",
@@ -730,6 +736,7 @@
  "analog.code.consent": "请先勾选按钮上方的复选框。",
  "analog.code.not_checked": "请先点击“检查我的眼镜”。",
  "analog.code.foreign": "这副眼镜上有通过 tinkerglass 自己的网页应用安装的 tinkerglass。请先在那里移除或暂停它。",
+ "analog.code.not_ours": "这副眼镜上装有较早版本的模拟图传，因此此版本没有启动或安装。眼镜上没有任何改动。如果它正在运行（试用），请先按“停止模拟图传”。如果它被保留（保留），请先按“移除”，再按“安装”或“更新”。",
  "analog.code.not_startable": "此版本无法从本程序启动。眼镜上没有任何改动。",
  "analog.code.changed": "检查之后眼镜有了变化。请再次点击“检查我的眼镜”。",
  "analog.code.pc_screen": "电脑画面正在使用眼镜。请先停止它。",
@@ -771,5 +778,6 @@
  "py.stream.analog_busy": "Analog FPV 面板正在使用眼镜。等它完成后再点击“开始”。",
  "py.stream.analog_after_try": "Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机（或在 Analog FPV 面板中点击“结束”），然后点击“检查我的眼镜”，再重新开始。",
  "py.stream.analog_keep": "在这台电脑上用过的眼镜上已安装 Analog FPV（保留）。电脑画面暂时无法与它一起使用：请连接那副眼镜，打开 Analog FPV 面板，点击“移除”，然后将眼镜关机再开机。",
- "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，然后点击“检查我的眼镜”，再重新开始。"
+ "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，然后点击“检查我的眼镜”，再重新开始。",
+ "py.stream.analog_pause": "这副眼镜装有 Analog FPV（永久）。电脑画面会暂停它：在你将眼镜关机再开机之前，ANALOG 会从眼镜菜单中消失。继续吗？"
 }

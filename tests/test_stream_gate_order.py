@@ -42,7 +42,8 @@ def test_assistant_refuses_first_and_the_analog_gate_is_never_asked(monkeypatch,
 def test_with_no_assistant_the_analog_gate_refuses_for_this_bus(monkeypatch, gate):
     s, asked, started = _session(monkeypatch, 'none', gate)
     r = s.run_session('picture', ['--goggles', 'usb:1-2'])
-    assert r['ok'] is False and r['error']['code'] == 'analog_busy', r
+    want = 'analog_pause' if gate == 'keep' else 'analog_busy'      # 172-keep-screen: Keep asks P1, nothing starts
+    assert r['ok'] is False and r['error']['code'] == want, r
     assert asked == ['usb:1-2']
     assert not s.busy() and started == []
 
