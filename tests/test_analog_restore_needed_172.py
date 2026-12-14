@@ -21,7 +21,7 @@ OURS = 'gl-20261214-1'
 STATES = {   # name -> the status read-back of the goggles (needs_power_cycle true: never a stock read that clears facts)
     'temporary': dict(state='temporary_until_power_off', label=OURS),
     'leftovers_ours': dict(state='leftovers', label=OURS),
-    'leftovers_foreign': dict(state='leftovers', label='someone-else'),
+    'leftovers_foreign': dict(state='leftovers', label='gl-20261214-224601-e1e551', ours=False),  # F1: status run's own label
     'on_at_power_on': dict(state='on_at_power_on'),
     'keep_only': dict(state='installed_not_at_power_on'),
     'turned_off': dict(state='turned_off'),
@@ -132,7 +132,7 @@ def test_stop_with_no_read_checks_first_and_a_read_without_a_try_says_nothing_ru
 
 def test_a_foreign_temporary_is_never_ended_by_stop(tmp_path):
     w = trd.World(tmp_path, script={'status': {'final': tr.final('status', 'temporary_until_power_off',
-                                                                    label='not-ours')}})
+                                                                    label='gl-20261214-224601-e1e551', ours=False)}})
     w.api.check()
     r = w.api.stop()
     assert not r['ok'] and r['code'] == 'started_outside' and 'end' not in w.fp.verbs     # 172-c m1: its own code

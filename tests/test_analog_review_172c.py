@@ -290,9 +290,9 @@ def test_the_read_is_dropped_when_the_goggles_leave_usb(tmp_path):
 
 # -- m1: a Temporary started outside this program -------------------------------------------------------------------------
 @pytest.mark.parametrize('final', [
-    _status('temporary_until_power_off', label='tg-web-1'),                                     # another label
+    _status('temporary_until_power_off', label='gl-20261214-224601-e1e551', ours=False),    # F1: package says not ours
     _status('temporary_until_power_off', ours=False, ours_reason=an.OTHER_TINKERGLASS),        # tinkerglass' own
-], ids=['other_label', 'other_tinkerglass'])
+], ids=['package_not_ours', 'other_tinkerglass'])
 def test_a_temporary_started_outside_has_its_own_row_and_stop_sends_nothing_without_a_loop(tmp_path, final):
     w = trd.World(tmp_path, script={'status': {'final': final}})
     row = w.api.check()['row']
@@ -391,7 +391,7 @@ def test_the_p1_end_text_is_a_statement_in_every_maintained_language():
 
 # -- round 2 M-A: the outside row asks for a power cycle, so it carries Check to read again ------------------------------
 def test_outside_row_after_the_power_cycle_it_asks_for_reads_again_with_check(tmp_path):
-    w = trd.World(tmp_path, script={'status': {'final': _status('temporary_until_power_off', label='tg-web-1')}})
+    w = trd.World(tmp_path, script={'status': {'final': _status('temporary_until_power_off', label='gl-20261214-224601-e1e551', ours=False)}})
     row = w.api.check()['row']
     assert row['row'] == 'running_outside' and row['primary'] == 'check', row
     w.fp.script['status'] = {'final': STOCK}                    # the person switched the goggles off and on
@@ -404,7 +404,7 @@ def test_outside_row_after_the_power_cycle_it_asks_for_reads_again_with_check(tm
 def test_keyless_fact_never_ends_a_temporary_started_outside(tmp_path):
     w0 = trd.World(tmp_path)
     w0.api._save(not_restored=True, restore_verb='end')            # 1.7.1: no key
-    w = trd.World(tmp_path, nodes=NODES_B, script={'status': {'final': _status('temporary_until_power_off', label='tg-web-1')}})
+    w = trd.World(tmp_path, nodes=NODES_B, script={'status': {'final': _status('temporary_until_power_off', label='gl-20261214-224601-e1e551', ours=False)}})
     w.api.open()
     w.api.retry_restore()
     _settle(w)

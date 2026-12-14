@@ -1255,8 +1255,11 @@ class AnalogApi:
         r['ours_pkg'], r['ours_reason'] = cli_ours(fin)
         r['foreign'] = 'foreign' in (fin.get('tinkerglass'), res.get('tinkerglass')) \
             or r['ours_reason'] == OTHER_TINKERGLASS
-        label = fin.get('label') or res.get('label') or ''
-        r['ours'] = (isinstance(label, str) and label.startswith(LABEL_PREFIX)) or r['ours_reason'] == OLDER_OURS
+        # G8 1.7.2 (F1): the status reply's top-level `label` is the status run's own --label (every run of this
+        # program is gl-...), never the label of the install it reads, so it cannot tell whose the analog is. The
+        # package's own `ours` decides: false (not an earlier version of ours) or a foreign marker = not ours;
+        # true, or not said (v0.5.0-v0.5.3, leftover files) = ours unless marked foreign.
+        r['ours'] = r['ours_reason'] == OLDER_OURS or (r['ours_pkg'] is not False and not r['foreign'])
         installed = self._packages.installed()
         mine = [(rec.get('at', 0), sha, rec) for sha, rec in installed.items() if rec.get('key') == r['key']]
         if r['state'] in INSTALLED and mine:
