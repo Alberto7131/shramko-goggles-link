@@ -4,13 +4,22 @@ Base: train-171 b4197d3. Brief: U:/Temp/goggles-video/g8-171/multi/lane-171-mult
 
 ## Status
 
-- [~] Panel choice: `gui/analog.py` `usb_census` (`g3`, `adb` per device), `usb_facts(census, chosen)`, `pinned()`,
-  `one_adb()`/`identity()` (exactly one adb device, pinned by `-t`), `AnalogApi._choose`, `_reach_chosen`,
-  `_adb_devices` (the runner's gate before every CLI run), `_spawn_checked` (USB list first, then adb), A2 rows
-  `chosen_not_g3`, `chosen_gone`, `adb_other`, `no_goggles3`; snapshot `goggles`; page passes
-  `api.goggles.devices().selected` to `open`/`check`, shows `analog.target`; i18n (en, inline English, 13 languages);
-  tests `tests/test_analog_multi_goggles.py` (18). Not yet committed: touched-suite run, NEG control, ruff.
-- [ ] Report `U:/Temp/goggles-video/g8-171/multi/171-multi-panel-report.md`.
+- [x] Panel choice (9e929b3 + the commit that ticks this): `gui/analog.py` `usb_census` (`g3`, `adb` per device),
+  `usb_facts(census, chosen)`, `pinned()`, `one_adb()`/`identity()` (exactly one adb device with a usable serial,
+  pinned by `-t`), `AnalogApi._choose`, `_reach_chosen`, `_adb_devices` (the runner's gate before every CLI run),
+  `_spawn_checked` (USB list first, then adb), A2 rows `chosen_not_g3`, `chosen_gone`, `adb_other`, `no_goggles3`;
+  snapshot `goggles`; page passes `api.goggles.devices().selected` to `open`/`check`, shows `analog.target`; i18n
+  (en, inline English, 13 languages; `analog.row.two` and `analog.code.usb` re-translated to the new meaning).
+  Tests: `tests/test_analog_multi_goggles.py` 18 (NEG OK: 18 failed on b4197d3 with gui/analog.py and shell.html
+  swapped back); A2 fixture + 4 rows (DOM test in headless Edge 37 cases); old-behaviour assertions updated in
+  test_analog_read (G3+Integra no longer 'two', wrong model row), test_analog_release (odd serial via devices()),
+  test_gui_u166_analog and test_gui_168_building (open gets the choice, null). Touched suites: 471 passed
+  (test_analog_*, u166, i18n, contract, adversary) + 95 (i18n_all_keys, stream_gate_order, 168, 169, mac contract,
+  ui_rules); ruff clean.
+- [x] Report `U:/Temp/goggles-video/g8-171/multi/171-multi-panel-report.md`.
+
+Not verified: no live run (lane rule; the lead's G8): the real `deploy_goggles3.Adb.devices()` rows and
+`reach_service_mode` under the pin on the Goggles 3 + Integra bench; the window with a real Goggles-screen choice.
 
 ## How the panel's actions reach USB and adb (found 14.12)
 
@@ -41,3 +50,8 @@ Base: train-171 b4197d3. Brief: U:/Temp/goggles-video/g8-171/multi/lane-171-mult
    - `_stop_bundled_adb` / `kill-server` restarts adb for every device (skipped while an analog run lives).
 
 ## Cost notes
+
+- 14.12 worker: most turns went to finding how the selection could reach the panel without the files of other lanes
+  (host.py, goggles.py, jsapi.py) and to old-behaviour asserts in four other test files found one suite at a time;
+  cheaper: an agent-map line for the analog panel (entry points, its tests, the page's `analogCalls` checks) and
+  running every test file that greps `analog` once at the start.

@@ -422,6 +422,8 @@ def one_adb(adb):
     m = _TRANSPORT.search(str(desc or ''))
     if state != 'device' or not serial or not m:
         raise NotRead('no_adb')
+    if not ar.serial_ok(str(serial)):   # C3: a row without a usable serial is never asked; the CLI would refuse it
+        raise NotRead('serial')
     return str(serial), m.group(1)
 
 

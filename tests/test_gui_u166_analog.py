@@ -212,6 +212,7 @@ def test_in_the_window_the_button_shows_everywhere_and_the_drawer_opens_closes_a
     # 1.7.1: no door or media button; the panel answered open(); More on GitHub asks api.analog.more() with no
     # address, once, and nothing goes through community.open
     assert out['doorCount'] == 0 and out['mediaCount'] == 0, out
-    assert out['analogCalls'][0] == ['open'] and out['analogCalls'].count(['more']) == 1, out['analogCalls']
+    # 171-multi-panel: open() gets the row chosen on the Goggles screen (none chosen in the fake: null)
+    assert out['analogCalls'][0] == ['open', None] and out['analogCalls'].count(['more']) == 1, out['analogCalls']
     assert out['moreShown'] and out['opened'] == [], out
     assert out['msg'] == '' and out['helpMsg'] == '' and out['windowStayed'] is True, out
