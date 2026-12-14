@@ -51,9 +51,14 @@ PACING_MAX = 30                       # --pacing: access units in flight asked o
 REF_EVERY_MAX = 16                    # --ref-every: the helper accepts 1..16 (sgl-capture-win.cpp); 0 = auto
 # Key pictures, tuned in live runs on DJI Goggles 3 (2026-12-06; #195):
 # - No key picture every second: each one was a twitch in the goggles on a still screen. The helper makes one when
-#   the sender asks (its own late drop and the end of a pause, EP_NEEDKEY, a rise of the receiver's `dropped`
-#   counter, the stock receiver's log line "waiting for next keyframe", or KEY_SILENCE_S without a shown picture
-#   while pictures go out), at most one request in KEY_REQUEST_GAP_S, and one by time every NATIVE_KEY_SAFETY_MS.
+#   the sender asks, and one by time every NATIVE_KEY_SAFETY_MS. The sender asks for reasons of two kinds:
+#   - its own (a late drop that breaks the chain, the end of a pause): at once and straight to the helper
+#     (eyepiece_pc: FreshQueue.on_need_idr, the session), not through KeyRequests. In a wait for a key picture
+#     the queue asks once more at once when that key picture is dropped as late, then once in KEY_REQUEST_GAP_S
+#     while the wait lasts;
+#   - the goggles' (EP_NEEDKEY, a rise of the receiver's `dropped` counter, the stock receiver's log lines
+#     "waiting for next keyframe" and "hwdec: decoder error event", or KEY_SILENCE_S without a shown picture
+#     while pictures go out): through KeyRequests, at most one request in KEY_REQUEST_GAP_S.
 #   --keyframe-seconds / --keyframe-interval do not apply to the native path.
 # - The bytes a key picture may take (the helper's --key-bytes, NVENC with a one-picture VBV, where the ultra-low-
 #   latency tuning gives a key picture the bytes of one ordinary picture): 450 KB at 50 fps (key pictures of
