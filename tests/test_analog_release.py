@@ -426,7 +426,7 @@ def test_run_facts_take_only_plain_values():
         is None
 
 
-def test_nothing_of_ours_is_written_inside_the_unpacked_package(tmp_path, real):
+def test_nothing_of_ours_is_written_inside_the_unpacked_package(tmp_path, real):  # noqa: F811 - the fixture
     """CLI change 3: any unlisted executable in the package folder is `tampered`; we keep every file of ours outside
     it (run folders under the runner's base, never `runs/` there either)."""
     r, _rec, _events, pkg, store, script = real

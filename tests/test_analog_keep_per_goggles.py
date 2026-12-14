@@ -141,6 +141,10 @@ def test_console_pc_screen_refuses_while_the_panel_gate_is_closed(real_launcher,
                          ({an.POWER_CYCLE_FACTS: [an.bus_key(A)]}, 'Switch the goggles off and on')):
         (tmp_path / an.PANEL_STATE).write_text(json.dumps(facts), encoding='utf-8')
         for argv in (['--cli'], ['--cli', '--goggles', A]):     # D2: no --goggles = unknown key; A's own key
+            # D12 (round-2 blocker): main() writes os.environ['SHRAMKO_GOGGLES'] for --goggles; through monkeypatch
+            # it is undone after the test (test_device_profiles' picks run in the same process) and every run here
+            # starts without the previous run's goggles
+            monkeypatch.setenv('SHRAMKO_GOGGLES', '')
             del rec[:]
             with pytest.raises(sl.Fatal) as e:
                 sl.main(argv)

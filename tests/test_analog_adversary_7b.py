@@ -13,7 +13,6 @@ import pytest
 
 import test_analog_read as trd
 import test_analog_runner as tr
-from gui import analog_runner as ar
 
 REPO = Path(__file__).resolve().parents[1]
 EN = json.loads((REPO / 'gui' / 'ui' / 'i18n' / 'en.json').read_text(encoding='utf-8'))

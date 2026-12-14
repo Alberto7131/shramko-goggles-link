@@ -51,6 +51,10 @@ version on the goggles, 01.00.1600 first, new versions without a new Goggles Lin
   (`gui/ui/i18n/en.json`, `gui/ui/i18n/fr.json`, `gui/ui/i18n/hu.json`, `gui/ui/i18n/pl.json`, `gui/ui/i18n/ru.json`,
   `gui/ui/i18n/tr.json`, `gui/ui/i18n/uk.json`, `gui/ui/i18n/zh-Hans.json`, `gui/ui/i18n/de.json`,
   `gui/ui/i18n/pt-BR.json`), `tests/test_i18n_all_keys.py`, `gui/stream.py` (D2 only).
+- Lead decision D12 (14.12 (2)): also `tests/test_analog_panel.py` and `tests/test_analog_release.py`; D9 also
+  `gui/stream.py` and `shramko_goggles_link.py` (the two analog texts only). The lane-made tests these decisions name
+  or reverse (D7, D12): `tests/test_analog_keep_per_goggles.py`, `tests/test_analog_adversary_7f.py`,
+  `tests/test_analog_adversary_7b.py` (ruff only).
 
 **First-screen texts (spec part B) are a separate small lane, `171-lane-first-screen`**, not lane B and not this lane:
 it owns `orchestrator/device_profiles.py` (`Profile.support`, `supported_sentence()`), `gui/home.py`,
@@ -150,6 +154,22 @@ D5 Files this lane owns now also: tests/u166_analog_fake_api.js, tests/u168_buil
 D6 The v0.5.2 verbs pause/resume and the fields ours/session are for 1.7.2, not now (lane file note only).
 
 Note (D6): 1.7.1 does not call the v0.5.2 verbs `pause`/`resume` and does not read the fields `ours`/`session`; they are 1.7.2 work.
+
+## Lead decisions 14.12 (2)
+
+(Panel, lane 171-analog (after 7k, origin 440fe12))
+
+D7 Check with a known bus key. A Check whose read-back of the same goggles shows the analog not installed (stock) and no analog process in memory clears every fact of that bus key (keep, power_cycle) and clears try_up when the Try ran on that key. A Check under the unknown key clears nothing. Why: D2's "a Check never clears" was aimed at the shared adb serial (987654321ABCDEF). With the bus key, the goggles' own read-back is the strongest evidence, and without it the user stays locked out after the power cycle (round-2 major). The asserts 7k reversed (test_analog_adversary_7f.py:34-35, test_analog_read.py:323) go back to "a Check after the power cycle opens the gate" for the same bus key. Add: a Check of goggles B (another bus key) leaves every fact of goggles A.
+
+D8 Facts under the unknown key (no bus name, for example layout REV_0540 / trd.G3_TG). keep and try_up stored under the unknown key are cleared by a restored Remove or End whose read-back says stock_now true, under any key. Such a Remove sets the power_cycle fact (never try_up) under its own key when the analog may still be in memory. A power_cycle fact under the unknown key is cleared by a Check under a known bus key that reads stock and nothing in memory: after the power cycle the goggles come back with a bus name. Before you build the last sentence, read the coexist gate on the Start path (TG_STATE read in shramko_goggles_link.py and gui/stream.py) and write in Status, with file:line, whether it refuses the PC screen while the analog process is still in memory. If it does not, the last sentence becomes: an unknown-key power_cycle fact is cleared only by a restored Remove or End. Say which one you built. Test the round-2 probe sequence: G3_TG Check (installed, on at power-on) sets keep PC-wide; a restored Remove under the unknown key clears keep, sets power_cycle and leaves try_up false; power cycle; a G3 Check (bus key, stock, nothing in memory) opens the gate.
+
+D9 Texts. py.stream.analog_after_try: "switch the goggles off and on (or press End in Analog FPV), then press Check my goggles and start again". py.stream.analog_power_cycle: "switch the goggles off and on, then press Check my goggles and start again". The Keep refusal names Remove in Analog FPV as the way out. All 8 maintained locales and the English copies in gui/stream.py and shramko_goggles_link.py. grep the tests for the old wording.
+
+D10 analog.writes.backup names no device path: the BANNED rule in tests/test_analog_panel.py stays, and the panel list already shows the declared path. D3 gets its pin test: in each maintained locale, analog.row.installed holds the power-cycle phrase after that locale's analog.btn.remove value.
+
+D11 /data/local/tmp. Inside it, refuse any declared write whose file name is one of Goggles Link's own files (orchestrator/deploy_goggles3.py OUR_TMP_FILES). The one exception is natartos_watchdog.state, and only if the coexist contract names it as written by the analog package (look in docs/wip/171-coexist.md and docs/wip/train-plan/; cite file:line in Status). If no contract names it, refuse it too and say so in Status: the lead then asks the analog lead. Test both.
+
+D12 Test hygiene and files. The console case in tests/test_analog_keep_per_goggles.py sets SHRAMKO_GOGGLES through monkeypatch (round-2 blocker); run that file together with tests/test_device_profiles.py. The lane also owns tests/test_analog_panel.py and tests/test_analog_release.py (point its serial-1 pin at a serial-1 fixture if the built-in copy is serial 2 now). Fix the ruff F401/F811 in the three lane test files. Gate: stage_check with --base 440fe12. The whole suite is run by the lead at the merge, not by you.
 
 ## Stages (one kind of work each)
 
@@ -765,6 +785,14 @@ Lead decisions after wave 2b (13.12 evening; read first):
   The 5: the 3 above + test_first_screen_models.py::test_first_screen_keys_never_name_goggles_3_alone[de|pt-BR], red on
   origin/train-171 too (train, not lane). Skips: 9 for missing ffmpeg (SHRAMKO_FFMPEG not set here; not verified), none
   for goggles-bridge/needs_upstream/moderngl in the 3 chunks that finished. Not live-verified (no goggles).
+- [ ] 7l-2. Lead decisions 14.12 (2), D7-D12 (base 440fe12; section "Lead decisions 14.12 (2)" copied word for word).
+  - D12: tests/test_analog_keep_per_goggles.py console case sets SHRAMKO_GOGGLES through `monkeypatch.setenv(..., '')`
+    before every `sl.main` (undone after the test; each run starts without the previous run's goggles). `pytest
+    test_analog_keep_per_goggles.py test_device_profiles.py`: 3 failed, 23 passed before the edit; 26 passed after.
+    ruff F401 x3 (test_analog_adversary_7b, test_analog_package, test_analog_panel) removed, F811 in test_analog_release
+    (the `real` fixture parameter) marked noqa like test_analog_keep_per_goggles; `ruff check tests/test_analog*.py
+    tests/test_i18n_all_keys.py`: All checks passed. test_analog_release's serial-1 pin already reads
+    tests/fixtures/analog/channel_serial1.json since 7k (SERIAL1, :167), nothing to move. Owned files: D12 line added.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

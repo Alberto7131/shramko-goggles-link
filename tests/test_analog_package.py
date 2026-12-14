@@ -10,7 +10,6 @@ import os
 import struct
 import subprocess
 import sys
-import urllib.error
 import zipfile
 from pathlib import Path
 
