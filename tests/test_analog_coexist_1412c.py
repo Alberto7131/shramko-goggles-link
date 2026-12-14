@@ -4,6 +4,7 @@ coexist_gate). /vendor/tinkerglass gone but an analog process still in memory: t
 power-cycle text, read-only (one TG_STATE read, nothing written). No adb, no goggles."""
 import json
 import types
+from pathlib import Path
 
 import pytest
 
@@ -11,9 +12,33 @@ import deploy_goggles3 as dg
 import test_analog_read as trd
 import tg_coexist as tc
 from gui import analog, stream
+from gui import analog_channel as ch
 from test_analog_facts_1412b import _facts_of, _stock
 from test_analog_keep_per_goggles import A, B, SwitchAdb, nodes_of, plug
 from test_tg_coexist_detect import SL, SV, UI_START, base, flock
+
+FIX = Path(__file__).resolve().parent / 'fixtures' / 'analog'
+
+
+def _real_serial2():
+    doc = ch.check_bytes((FIX / 'channel_serial2.json').read_bytes(), (FIX / 'channel_serial2.json.sig').read_bytes())
+    assert doc['signer'] == 'mainpc-2026-12' and doc['serial'] == 2
+    return {(f['incremental'], v['version']): v for f in doc['firmwares'].values() for v in f['versions']}
+
+
+def test_d16_natartos_watchdog_state_is_the_one_goggles_link_name_the_analog_package_may_write():
+    entries = _real_serial2()
+    assert ch.start_problems(entries[('38460', 'v0.5.2-alpha')], '37.0.3-16887417') == []
+    assert ch.start_problems(entries[('38460', 'v0.5.1-alpha')], '37.0.3-16887417') == []
+    assert ch.write_allowed('/data/local/tmp/natartos_watchdog.state') is True
+    others = sorted((ch.GGL_TMP_FILES | ch.GGL_TMP_MORE) - {'natartos_watchdog.state'})
+    assert len(others) == len(ch.GGL_TMP_FILES) + len(ch.GGL_TMP_MORE) - 1
+    for name in others + ['natartos_watchdog.state/', 'sub/natartos_watchdog.state', 'natartos_watchdog.state.tmp',
+                          'natartos_watchdog.state.b64', '.ggl_probe_1']:
+        assert ch.write_allowed('/data/local/tmp/' + name) is False, name
+        v = dict(entries[('38460', 'v0.5.2-alpha')])
+        v['writes'] = v['writes'] + ['/data/local/tmp/' + name]
+        assert ch.start_problems(v, '37.0.3-16887417') == ['writes'], name
 
 # folder gone, nothing of the analog in memory: the stock goggles after a power cycle
 GONE = dict(t1='0', t1dir='0', state_rc='1', session='', tgd=[], lock=[], t5a=[], analog_view='',

@@ -56,12 +56,13 @@ def test_d1_real_serial2_channel_both_1600_entries_startable_1400_protocol():
            for f in doc['firmwares'].values() for v in f['versions']}
     assert got[('32055', 'v0.4.2-alpha')] == ['protocol'] and got[('32055', 'v0.3.1-alpha')] == ['protocol']
     assert got[('38460', 'v0.5.1-alpha')] == []
-    # lead decision D11 (14.12 (2)): v0.5.2 declares /data/local/tmp/natartos_watchdog.state, one of our own files that
-    # no coexist contract gives to the analog package: refused (the lead asks the analog lead)
-    assert got[('38460', 'v0.5.2-alpha')] == ['writes']
-    assert [w for f in doc['firmwares'].values() if f['incremental'] == '38460' for v in f['versions']
-            if v['version'] == 'v0.5.2-alpha' for w in v['writes'] if not ch.write_allowed(w)] == \
-        ['/data/local/tmp/natartos_watchdog.state']
+    # lead decision D16 (14.12 (3)): v0.5.2 declares /data/local/tmp/natartos_watchdog.state, the one file D16 gives to
+    # the analog package by name: startable again, every write allowed, and that file its only /data/local/tmp write
+    assert got[('38460', 'v0.5.2-alpha')] == []
+    w52 = [w for f in doc['firmwares'].values() if f['incremental'] == '38460' for v in f['versions']
+           if v['version'] == 'v0.5.2-alpha' for w in v['writes']]
+    assert all(ch.write_allowed(w) for w in w52) and \
+        [w for w in w52 if w.startswith('/data/local/tmp')] == ['/data/local/tmp/natartos_watchdog.state']
 
 
 # -- D2: a refused verb restores, never clears -------------------------------------------------------------------------

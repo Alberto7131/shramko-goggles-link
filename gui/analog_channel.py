@@ -91,10 +91,13 @@ WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor
 # v0.3.1's shared picture rows (tmpfs, gone at power-off)
 WRITES_ALLOWED_FILES = ('/tmp/odji_rows.shm',)
 # lead decision D11 (14.12 (2)): inside /data/local/tmp a declared write never names a file of Goggles Link's own (the
-# copy of orchestrator/deploy_goggles3.py OUR_TMP_FILES; tests/test_analog_package.py pins it equal). natartos_watchdog.state
-# is refused too: no coexist contract names it as written by the analog package (docs/wip/171-coexist.md and
-# docs/wip/train-plan/ have no line on it); the lead asks the analog lead
+# copy of orchestrator/deploy_goggles3.py OUR_TMP_FILES; tests/test_analog_package.py pins it equal).
 GGL_TMP = '/data/local/tmp'
+# lead decision D16 (14.12 (3)), the only exception to D11, by exact name: /data/local/tmp/natartos_watchdog.state as a
+# file. The analog lead declared it on 13.12 in v0.5.1's writes list ("natartos_watchdog.state from your
+# deploy_goggles3.py"), the 13.12 writes decision accepted those lists, and v0.5.2-alpha is the main version for
+# 01.00.1600. Its folder form, a nested path or a .tmp/.b64 form stays refused; a later answer may narrow this.
+GGL_TMP_ANALOG = frozenset((GGL_TMP + '/natartos_watchdog.state',))
 GGL_TMP_FILES = frozenset((
     'eyepiece.lock', 'eyepiece.log', 'eyepiece_fb.log', 'fb_shared', 'fb_stop', 'fb_override', 'fb_write.bin',
     'natartos.log', 'natartos_inject.log', 'natartos_restart', 'screencap.bin', 'screencap.log', 'natartos_watchdog.pid',
@@ -349,7 +352,8 @@ def write_allowed(path):
     low = path.lower()
     if any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS):
         return False
-    if _under(path, GGL_TMP) and _ggl_tmp_name(path.rsplit('/', 1)[-1]):     # one of our own files (D11)
+    if _under(path, GGL_TMP) and _ggl_tmp_name(path.rsplit('/', 1)[-1]) \
+            and (folder or path not in GGL_TMP_ANALOG):       # one of our own files (D11), except D16's one file
         return False
     return (not folder and path in WRITES_ALLOWED_FILES) or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
 

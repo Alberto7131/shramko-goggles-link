@@ -991,6 +991,28 @@ Lead decisions after wave 2b (13.12 evening; read first):
     notes no Keep; a stock read of A ending with B (and B -> no bus name) clears none of A's facts nor CYCLE_UNKNOWN;
     the same goggles before and after clear them (D7/D14). NEG OK vs e201631 (gui/analog.py): 2 failed.
     stage_check --base 4b293b1 --run: "374 passed in 105.72s"; FLAGGED only for the 2 D14 asserts above.
+  - D16: gui/analog_channel.py `GGL_TMP_ANALOG` = {'/data/local/tmp/natartos_watchdog.state'}; write_allowed lets that
+    exact file through D11's check (its folder form, a nested path, .tmp/.b64 stay refused; every other Goggles Link
+    name stays refused). Real serial-2 channel: 01.00.1600 v0.5.2-alpha start_problems [] again, v0.5.1 []. Changed
+    asserts under D16 (D11's refusal of that one file reversed): test_analog_adversary_7j.py:61 `== ['writes']` ->
+    `== []` plus every v0.5.2 write allowed and the state file its only /data/local/tmp write (stronger);
+    test_analog_package.py test_d11 (`write_allowed(p) is False` over OUR_TMP_FILES -> `is (p in GGL_TMP_ANALOG)`,
+    the state file refused -> the exception pinned to exactly that one path, and its 4 other forms refused) and the
+    review-7m sweep (the same `is (p in GGL_TMP_ANALOG)` form). New test test_d16_... in
+    tests/test_analog_coexist_1412c.py (serial-2 both 1600 entries [], every other name and form refused, also as
+    an added v0.5.2 write -> ['writes']). NEG OK vs b00b76a (gui/analog_channel.py): 1 failed. Channel/package/7j/
+    release/7m/1412c: 156 passed. stage_check --base 4b293b1 --run: "470 passed in 122.01s"; FLAGGED only for the 2
+    D14 asserts and the 7 D16 lines named here (7j.py:61-62, test_analog_package.py:143-144,147,175-176).
+    analog-answer-watchdog.md (data from the analog session, 14.12) read: it does NOT change D16. It says the writer
+    is the package's copy of our selinux_permissive (rule B: `echo blocked > .../natartos_watchdog.state` only when
+    the one-byte SELinux write reads back wrong; value always 'blocked'; status/pause never write it); v0.5.3 and the
+    next serial move the mark to /data/shramko-analog/selinux.blocked and drop the state file from writes (D16 can
+    then narrow to v0.5.2's zip_sha256). For the lead: (a) the package does not READ our 'blocked' before its own
+    SELinux write (only its in-process SESSION['blocked']), a rule-B gap until v0.5.3; (b) it names a symlink risk
+    of a root write into 0777 /data/local/tmp, the same pattern as our deploy_goggles3.py selinux_permissive and
+    _pc_restore writes of WD_STATE (outside this lane's D13 grant; not changed). v0.5.1 also writes
+    /data/local/tmp/shramko-analog-menu/ and tinkerglass-tgd.<16 hex> (not expressible as exact paths): the analog
+    lead keeps v0.5.1 as 'old' with our zip_sha256-pinned exception, which is D17.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

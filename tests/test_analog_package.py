@@ -140,11 +140,13 @@ def test_d11_no_declared_write_names_a_goggles_link_file_in_data_local_tmp():
     assert ch.GGL_TMP_FILES == frozenset(dg.OUR_TMP_FILES) and dg.TMP == ch.GGL_TMP     # the copy is the deploy list
     for name in dg.OUR_TMP_FILES:
         for p in ('/data/local/tmp/' + name, '/data/local/tmp/' + name + '/', '/data/local/tmp/sub/' + name):
-            assert ch.write_allowed(p) is False, p
-            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is False, p
-    # natartos_watchdog.state: no coexist contract names it as the analog package's (docs/wip/171-coexist.md,
-    # docs/wip/train-plan/): refused like the rest, until the analog lead's answer
-    assert ch.write_allowed('/data/local/tmp/natartos_watchdog.state') is False
+            assert ch.write_allowed(p) is (p in ch.GGL_TMP_ANALOG), p                  # D16: the one exception
+            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is (p in ch.GGL_TMP_ANALOG), p
+    # natartos_watchdog.state: D16 (14.12 (3)) allows the analog package that one file by exact name, nothing else
+    assert ch.GGL_TMP_ANALOG == {'/data/local/tmp/natartos_watchdog.state'}
+    for p in ('/data/local/tmp/natartos_watchdog.state/', '/data/local/tmp/sub/natartos_watchdog.state',
+              '/data/local/tmp/natartos_watchdog.state.tmp', '/data/local/tmp/natartos_watchdog.state.b64'):
+        assert ch.write_allowed(p) is False, p
     for good in ('/data/local/tmp/', '/data/local/tmp/shramko-v04/', '/data/local/tmp/analog.log',
                  '/data/local/tmp/natartos_watchdog.state.x', '/data/local/tmp/eyepiece.logs', '/data/tinkerglass/natartos.log'):
         assert ch.write_allowed(good) is True, good
@@ -172,8 +174,8 @@ def test_review_7m_every_name_goggles_link_writes_in_data_local_tmp_is_refused()
     for n in sorted(found | set(dg.OUR_TMP_FILES)):
         for p in ('/data/local/tmp/' + n, '/data/local/tmp/' + n + '/', '/data/local/tmp/' + n + '.tmp',
                   '/data/local/tmp/' + n + '.b64', '/data/local/tmp/sub/' + n):
-            assert ch.write_allowed(p) is False, p
-            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is False, p
+            assert ch.write_allowed(p) is (p in ch.GGL_TMP_ANALOG), p      # D16: natartos_watchdog.state, the file
+            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is (p in ch.GGL_TMP_ANALOG), p
     # each name pinned against its source constant
     assert tg_coexist.MARKER == ch.GGL_TMP + '/natartos_tg_paused' and dg.INJECT_PID == ch.GGL_TMP + '/natartos_inject.pid'
     launcher = (root / 'shramko_goggles_link.py').read_text(encoding='utf-8')
