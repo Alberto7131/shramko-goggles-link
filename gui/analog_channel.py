@@ -100,6 +100,17 @@ GGL_TMP_FILES = frozenset((
     'natartos.log', 'natartos_inject.log', 'natartos_restart', 'screencap.bin', 'screencap.log', 'natartos_watchdog.pid',
     'natartos_watchdog.log', 'natartos_watchdog.state', 'natartos_watchdog.restore', 'natartos_watchdog.stop',
     'natartos_watchdog.alive', 'natartos_watchdog.sh'))
+# review 7m: our files in /data/local/tmp that OUR_TMP_FILES does not list (tests/test_analog_package.py sweeps the
+# sources for every /data/local/tmp name and pins each one here): the coexist marker decide() reads
+# (orchestrator/tg_coexist.py MARKER), the N3 bridge the launcher pushes and runs as root (shramko_goggles_link.py
+# adb.push(bridge, '/data/local/tmp/eyepiece_bridge')), inject.sh's pid file (deploy_goggles3.INJECT_PID), the N3
+# scripts orchestrator/n3_adb.py push_script writes (each through <name>.b64)
+GGL_TMP_MORE = frozenset(('natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', 'usb_adb.sh', 'stock_usb.sh',
+                          'stop_root.sh', 'stop_revert.sh'))
+# the in-between names our writers use first: a checked push's <name>.tmp (device-safety rule 6), n3_adb's <name>.b64
+GGL_TMP_SUFFIXES = ('.tmp', '.b64')
+# deploy_goggles3.TMP_PROBE's write probe: .ggl_probe_<pid>, renamed to .ggl_probe_<pid>.m
+GGL_TMP_PREFIXES = ('.ggl_probe_',)
 WRITES_DENIED_DIRS = ('/system', '/dev/block')
 WRITES_DENIED_WORDS = ('bootloader', 'radio', 'reboot')
 _GOGGLES_PATH = re.compile(r'(/[A-Za-z0-9._-]+)+\Z')
@@ -320,6 +331,13 @@ def _bare(path):
     return path, False
 
 
+def _ggl_tmp_name(name):
+    """True when `name` is a file name Goggles Link writes in /data/local/tmp (D11, review 7m): one of ours, one of ours
+    with the in-between suffix our writers use first (GGL_TMP_SUFFIXES), or the write probe's prefix."""
+    names = {name} | {name[:-len(s)] for s in GGL_TMP_SUFFIXES if name.endswith(s)}
+    return any(n in GGL_TMP_FILES or n in GGL_TMP_MORE for n in names) or name.startswith(GGL_TMP_PREFIXES)
+
+
 def write_allowed(path):
     """True when goggles path `path` is inside the built-in allowlist and outside the deny list. A path ending in '/'
     is a folder: allowed only at or inside an allowed folder, never as a named file."""
@@ -331,7 +349,7 @@ def write_allowed(path):
     low = path.lower()
     if any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS):
         return False
-    if _under(path, GGL_TMP) and path.rsplit('/', 1)[-1] in GGL_TMP_FILES:     # one of our own files (D11)
+    if _under(path, GGL_TMP) and _ggl_tmp_name(path.rsplit('/', 1)[-1]):     # one of our own files (D11)
         return False
     return (not folder and path in WRITES_ALLOWED_FILES) or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
 

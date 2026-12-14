@@ -211,6 +211,9 @@ def test_a_restored_remove_clears_only_the_goggles_it_ran_on(tmp_path):
         plug(w, bus)
         w.api.check()
     assert w.api.pc_screen_gate(A) == 'keep' and w.api.pc_screen_gate(B) == 'keep'
+    # nothing left in memory (review 7m, D8: with needs_power_cycle true A waits for its power cycle instead,
+    # test_analog_facts_1412b.py::test_a_known_key_end_or_remove_that_may_leave_the_analog_in_memory_...)
+    w.fp.script['remove'] = {'final': tr.final('remove', 'not_installed', stock_now=True, needs_power_cycle=False)}
     assert w.api.remove()['ok']
     w.wait_state('removed')
     assert w.api.pc_screen_gate(A) is None

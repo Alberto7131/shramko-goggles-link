@@ -150,6 +150,44 @@ def test_d11_no_declared_write_names_a_goggles_link_file_in_data_local_tmp():
         assert ch.write_allowed(good) is True, good
 
 
+def test_review_7m_every_name_goggles_link_writes_in_data_local_tmp_is_refused():
+    # review 7m: D11 holds for every file of ours in /data/local/tmp, not only OUR_TMP_FILES. The sources that write
+    # there (launcher, orchestrator, the goggles-side scripts and binaries we push) are swept for each name
+    import re
+    import deploy_goggles3 as dg
+    import n3_adb
+    from orchestrator import tg_coexist
+    root = Path(__file__).resolve().parents[1]
+    files = [root / 'shramko_goggles_link.py', *sorted((root / 'orchestrator').glob('*.py'))]
+    files += sorted(p for d in ('goggles-mods/dist', 'goggles-mods/dist-n3') for p in (root / d).iterdir() if p.is_file())
+    name = r'([A-Za-z0-9._-]+)(?![A-Za-z0-9._\[-])'
+    pat = re.compile(r"(?:/data/local/tmp/|\{TMP\}/|TMP \+ '/|'%s/|push_script\(')" + name)
+    found = set()
+    for f in files:
+        found |= set(pat.findall(f.read_bytes().decode('latin-1')))
+    found -= {'%s.b64'}
+    seen = {'natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', '.ggl_probe_', 'stock_usb.sh',
+            'stop_root.sh', 'stop_revert.sh', 'usb_adb.sh', 'natartos_watchdog.state'}
+    assert seen <= found, seen - found                  # the sweep sees the names the review named, and the N3 scripts
+    for n in sorted(found | set(dg.OUR_TMP_FILES)):
+        for p in ('/data/local/tmp/' + n, '/data/local/tmp/' + n + '/', '/data/local/tmp/' + n + '.tmp',
+                  '/data/local/tmp/' + n + '.b64', '/data/local/tmp/sub/' + n):
+            assert ch.write_allowed(p) is False, p
+            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is False, p
+    # each name pinned against its source constant
+    assert tg_coexist.MARKER == ch.GGL_TMP + '/natartos_tg_paused' and dg.INJECT_PID == ch.GGL_TMP + '/natartos_inject.pid'
+    launcher = (root / 'shramko_goggles_link.py').read_text(encoding='utf-8')
+    assert "adb.push(bridge, '/data/local/tmp/eyepiece_bridge')" in launcher
+    assert f'{dg.TMP}/.ggl_probe_$$' in dg.TMP_PROBE and n3_adb.TMP == ch.GGL_TMP
+    assert {n for n, _ in n3_adb.SCRIPTS} | {'stock_usb.sh', 'stop_root.sh', 'stop_revert.sh'} <= ch.GGL_TMP_MORE
+    for bad in ('/data/local/tmp/.ggl_probe_123', '/data/local/tmp/.ggl_probe_123.m',
+                '/data/local/tmp/natartos_watchdog.sh.tmp', '/data/local/tmp/stop_root.sh.b64'):
+        assert ch.write_allowed(bad) is False, bad
+    for good in ('/data/local/tmp/', '/data/local/tmp/tg.tmp', '/data/local/tmp/eyepiece_bridge2',
+                 '/data/local/tmp/x.ggl_probe_', '/data/local/tmp/natartos_tg_paused.x', '/data/local/tmp/analog.b64'):
+        assert ch.write_allowed(good) is True, good
+
+
 def test_run_reporting_a_write_outside_writes_is_not_as_declared():
     writes = ['/vendor/tinkerglass', '/data/tinkerglass']
     assert ch.wrote_as_declared(writes, ['/vendor/other']) is False

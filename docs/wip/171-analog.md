@@ -882,6 +882,39 @@ Lead decisions after wave 2b (13.12 evening; read first):
     may be in memory; (2) D11: tg_coexist.MARKER (natartos_tg_paused) and /data/local/tmp/eyepiece_bridge accepted.
     For the lead: any-key clear of CYCLE_UNKNOWN / PC-wide keep (goggles B ends goggles X's wait). No env leak: 10
     changed files + test_device_profiles 234 passed; reverse order 52 passed.
+- [x] 7n. Fix of 7m (base 440fe12, from 85956b3). Both 7m tests pass; stage_check --base 440fe12 --run: 13 test files,
+  "288 passed in 61.18s", files outside the lane 0, STAGE FLAGGED only for the same 7 removed asserts explained under
+  7l-2 D7 and D11 (none new). Not verified: live (G8 Permanent "after Remove and before the power cycle, Start shows the
+  power-cycle text; after off and on plus Check my goggles it starts"); the whole suite (lead, at the merge).
+  - MAJOR 1 (D8 "under its own key") fixed, gui/analog.py `_finished`: under a known bus key the same in_memory rule
+    as under the unknown key, `self._power_cycle(ran_on, in_memory or not stock_now)`; the Keep fact of those goggles
+    becomes their power-cycle fact; a try_up whose `try_on` is these goggles is cleared only when nothing is in memory
+    (a keyless try_up still ends on stock_now under any key, D8 letter). A D7 stock Check after the power cycle clears
+    both, so nobody is locked out. New test tests/test_analog_facts_1412b.py::test_a_known_key_end_or_remove_that_may_
+    leave_the_analog_in_memory_waits_for_the_power_cycle (End of a Try and Remove of a Keep, needs_power_cycle true and
+    missing; panel and no-panel gate; goggles B not held; stock Check opens). NEG OK vs 85956b3 (gui/analog.py): this
+    test and the 7m D8 test, 2 failed. Changed test INPUT, no assert line changed: tests/test_analog_keep_per_goggles.py
+    ::test_a_restored_remove_clears_only_the_goggles_it_ran_on and tests/test_analog_wiring.py::test_update_cancel_
+    during_the_wait_installs_nothing used the fake's default remove read-back (needs_power_cycle true, test_analog_
+    runner.py:57) and asserted an open gate right after it; under D8 that read-back now keeps A waiting, so both script
+    the remove with needs_power_cycle false (nothing in memory); the in-memory case is the new test above.
+  - MAJOR 2 (D11, our tmp files) fixed, gui/analog_channel.py: `GGL_TMP_FILES` stays the pinned copy of OUR_TMP_FILES
+    (test_analog_package.py:140 unchanged); new `GGL_TMP_MORE` = natartos_tg_paused (tg_coexist.MARKER), eyepiece_bridge
+    (shramko_goggles_link.py:3094), natartos_inject.pid (deploy_goggles3.INJECT_PID :1550, inject.sh PIDFILE), the N3
+    scripts of orchestrator/n3_adb.py push_script (usb_adb.sh, stock_usb.sh, stop_root.sh, stop_revert.sh);
+    `GGL_TMP_SUFFIXES` ('.tmp' of a checked push, rule 6; '.b64' of push_script); `GGL_TMP_PREFIXES` ('.ggl_probe_',
+    deploy_goggles3 TMP_PROBE :2007). New test tests/test_analog_package.py::test_review_7m_every_name_goggles_link_
+    writes_in_data_local_tmp_is_refused sweeps the launcher, orchestrator/*.py and goggles-mods/dist{,-n3}/* for every
+    /data/local/tmp name and asserts each is refused (file, folder, .tmp, .b64, nested) and pins each extra name to its
+    source constant. NEG OK vs 85956b3 (gui/analog_channel.py): this test and the 7m D11 test, 2 failed. Real channel:
+    test_analog_release/7j unchanged and green (v0.5.1 stays startable). One shared constant across orchestrator and
+    gui was not made: deploy_goggles3.py is not a lane file (Request to the lead, optional: move OUR_TMP_FILES + these
+    names into one orchestrator constant and let analog_channel read it).
+  - MAJOR 3 (any-key clear of PC-wide keep, keyless try_up, CYCLE_UNKNOWN): not changed, lead decision needed.
+    Request to the lead: (a) accept as a documented risk (goggles X without a bus name wait until any goggles' restored
+    Remove/End reads stock_now, for CYCLE_UNKNOWN also nothing in memory), or (b) tie CYCLE_UNKNOWN to a power-cycle
+    proof (boot_id/uptime change read with TG_STATE) instead of another goggles' Remove. Restricting the clear to the
+    unknown key would lock users out (after the power cycle the goggles come back with a bus name).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -944,3 +977,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 14.12 re-review 7l: most turns went into the whole-suite stage_check (385 files, 38 min, summary only, no FAILED names) and a 4-chunk rerun with -rfEs to name the 5 failures; cheaper: stage_check printing the FAILED/SKIPPED lines, and a base such as f938a7f for a fix round.
 - 14.12 stage 7l-2 (D7-D12): most turns went into finding the right fake knobs (the World status defaults to needs_power_cycle true, End needs retry_restore) and a NEG that hit an already-correct ref (NEG BAD) before finding the commit that wrote the D3 phrase; cheaper: a fake-World cheat sheet in the lane file (status/remove/end defaults, how to reach each verb) and stage_check also picking tests/test_gui_i18n.py when en.json values change.
 - 14.12 review 7m: most turns went into tracing which read-back fields each `_finished` branch trusts per key; cheaper: one table in the lane file (verb x key known/unknown x stock_now x needs_power_cycle -> facts set/cleared).
+- 14.12 stage 7n (fix of 7m): most turns went into the source sweep for every /data/local/tmp name (n3_adb's '%s/' form, the [g] grep trick) and into finding which 2 gate tests failed (stage_check's log prints no test names); cheaper: stage_check printing the FAILED node ids, and one orchestrator constant for all our tmp names.

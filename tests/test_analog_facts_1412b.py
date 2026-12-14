@@ -183,6 +183,41 @@ def test_a_stock_remove_under_any_key_never_clears_a_try_of_other_goggles(tmp_pa
         assert w.api.pc_screen_gate(A) == 'after_try' and not _cycle_unknown(w), key
 
 
+def _final(verb, **kw):
+    fin = tr.final(verb, 'not_installed', **kw)
+    for k in [k for k, v in kw.items() if v is None]:
+        del fin[k]                                  # a field the read-back did not carry
+    return fin
+
+
+def test_a_known_key_end_or_remove_that_may_leave_the_analog_in_memory_waits_for_the_power_cycle(tmp_path):
+    # review 7m (D8 "under its own key"): a restored End/Remove under a known bus key whose read-back says stock_now
+    # but needs_power_cycle true or no answer keeps these goggles waiting (the power-cycle fact of the key; a Try of
+    # the key keeps try_up); a D7 stock Check after the power cycle opens the gate, so nobody is locked out
+    ka = an.bus_key(A)
+    for n, npc in enumerate((True, None)):
+        w = _try_on_a(tmp_path / f'end{n}')
+        w.fp.script['end'] = {'final': _final('end', stock_now=True, needs_power_cycle=npc)}
+        assert w.api.stop()['ok']
+        w.wait_state('restored')
+        assert 'end' in w.fp.verbs, npc
+        assert _facts_of(w) == ([], [ka], True, ka, False), npc
+        assert w.api.pc_screen_gate(A) == 'after_try' and an.keep_gate(w.api._saved, A) == 'after_try', npc
+        _stock(w)                                   # switched off and on: stock, nothing in memory
+        w.api.check()
+        assert _facts_of(w) == ([], [], False, None, False) and w.api.pc_screen_gate(A) is None, npc
+
+        w = _keep_on_a(tmp_path / f'remove{n}')
+        w.api.check()
+        _remove(w, stock_now=True, needs_power_cycle=npc)
+        assert _facts_of(w) == ([], [ka], False, None, False), npc    # the Keep fact became the power-cycle fact
+        assert w.api.pc_screen_gate(A) == 'power_cycle' and an.keep_gate(w.api._saved, A) == 'power_cycle', npc
+        assert w.api.pc_screen_gate(B) is None, npc  # other goggles are not held by it
+        _stock(w)
+        w.api.check()
+        assert _facts_of(w) == ([], [], False, None, False) and w.api.pc_screen_gate(A) is None, npc
+
+
 def test_a_restored_remove_under_a_known_key_clears_a_try_up_stored_without_a_key(tmp_path):
     w = trd.World(tmp_path, nodes=nodes_of(A), adb=SwitchAdb())
     w.api._save(try_up=True, **{an.CYCLE_UNKNOWN: True})    # older file, and the unknown key's power-cycle fact

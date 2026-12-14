@@ -1227,24 +1227,28 @@ class AnalogApi:
                     # review 7f: judge() calls a remove/end 'restored' also when its read-back says stock_now false
                     # (a removed version still in memory, a Temporary that still runs): then the Keep fact becomes a
                     # power-cycle fact of the same goggles and try_up stays, until a read says stock_now true
-                    # D2: a fact ends here on a read-back with stock_now under a known bus key (or by a stock Check, D7)
+                    # D2: a fact ends here on a read-back with stock_now and nothing in memory under a known bus key (or
+                    # by a stock Check, D7); review 7m: stock_now alone (files gone, needs_power_cycle true or no
+                    # answer) leaves the analog possibly in memory, so the goggles wait for the power cycle (D8, the
+                    # same in_memory rule under a known key as under the unknown key)
                     fin = last.final if isinstance(last.final, dict) else {}
                     stock_now = fin.get('stock_now') is True
                     in_memory = fin.get('needs_power_cycle') is not False      # said false, or it may still run
-                    stock = stock_now and ran_on is not None
                     self._save(not_restored=False, restore_verb=None, last=last.verb,
                                unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'))
                     if stock_now:
-                        # D8: the PC-wide keep and a try_up of the unknown key (or of these goggles) end on a stock
-                        # read-back under any key; the PC-wide power-cycle flag only when nothing is in memory either
+                        # D8: the PC-wide keep and a try_up of the unknown key end on a stock read-back under any key;
+                        # a try_up of these goggles and the PC-wide power-cycle flag only when nothing is in memory
                         self._save(keep=False)
-                        if self._saved.get('try_on') in (None, ran_on):
+                        try_on = self._saved.get('try_on')
+                        if try_on is None or (try_on == ran_on and not in_memory):
                             self._save(try_up=False, try_on=None)
                         if not in_memory:
                             self._save(**{CYCLE_UNKNOWN: False})
                     if ran_on is not None:
-                        self._power_cycle(ran_on, not stock)
-                        if last.verb == 'remove' or stock:
+                        # the Keep fact becomes the power-cycle fact of these goggles while the analog may be in memory
+                        self._power_cycle(ran_on, in_memory or not stock_now)
+                        if last.verb == 'remove' or stock_now:
                             self._keep(ran_on, False)
                     elif in_memory or not stock_now:
                         self._power_cycle(None, True)       # D8: the unknown key's power-cycle fact, never try_up

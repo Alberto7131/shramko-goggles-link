@@ -325,6 +325,9 @@ def test_update_cancel_during_the_wait_installs_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(an, 'POLL_S', 0.005)
     w = _installed_world(tmp_path)
     w.api.check()
+    # the remove leaves nothing in memory (review 7m, D8: with needs_power_cycle true the goggles wait for a power
+    # cycle and a stock Check, test_analog_facts_1412b.py)
+    w.fp.script['remove'] = {'final': tr.final('remove', 'not_installed', stock_now=True, needs_power_cycle=False)}
     assert w.api.update(consent=True)['ok']
     w.wait_state('power_cycle')
     assert w.api.cancel()['state'] == 'removed'
