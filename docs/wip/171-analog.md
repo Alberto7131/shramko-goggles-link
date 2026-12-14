@@ -55,6 +55,8 @@ version on the goggles, 01.00.1600 first, new versions without a new Goggles Lin
   `gui/stream.py` and `shramko_goggles_link.py` (the two analog texts only). The lane-made tests these decisions name
   or reverse (D7, D12): `tests/test_analog_keep_per_goggles.py`, `tests/test_analog_adversary_7f.py`, `tests/test_analog_adversary_7j.py` (D11),
   `tests/test_analog_adversary_7b.py` (ruff only), the new `tests/test_analog_facts_1412b.py` (D7, D8) and `tests/test_analog_texts_1412b.py` (D9, D10).
+- Lead decision D13 (14.12 (3)): `orchestrator/deploy_goggles3.py` (the coexist gate on the Start path only) and the
+  new `tests/test_analog_coexist_1412c.py`.
 
 **First-screen texts (spec part B) are a separate small lane, `171-lane-first-screen`**, not lane B and not this lane:
 it owns `orchestrator/device_profiles.py` (`Profile.support`, `supported_sentence()`), `gui/home.py`,
@@ -170,6 +172,22 @@ D10 analog.writes.backup names no device path: the BANNED rule in tests/test_ana
 D11 /data/local/tmp. Inside it, refuse any declared write whose file name is one of Goggles Link's own files (orchestrator/deploy_goggles3.py OUR_TMP_FILES). The one exception is natartos_watchdog.state, and only if the coexist contract names it as written by the analog package (look in docs/wip/171-coexist.md and docs/wip/train-plan/; cite file:line in Status). If no contract names it, refuse it too and say so in Status: the lead then asks the analog lead. Test both.
 
 D12 Test hygiene and files. The console case in tests/test_analog_keep_per_goggles.py sets SHRAMKO_GOGGLES through monkeypatch (round-2 blocker); run that file together with tests/test_device_profiles.py. The lane also owns tests/test_analog_panel.py and tests/test_analog_release.py (point its serial-1 pin at a serial-1 fixture if the built-in copy is serial 2 now). Fix the ruff F401/F811 in the three lane test files. Gate: stage_check with --base 440fe12. The whole suite is run by the lead at the merge, not by you.
+
+## Lead decisions 14.12 (3)
+
+(Panel, lane 171-analog (after 7n, origin 4b293b1))
+
+D13 The goggles' own state at Start is the main guard. orchestrator/deploy_goggles3.py is granted to this lane for the coexist gate on the Start path only (the coexist lane is merged into the train; no other 1.7.1 lane touches this function). When /vendor/tinkerglass is gone but an analog process is still in memory, the gate refuses the PC screen with the power-cycle text, instead of returning 'today' (deploy_goggles3.py:1280 at 7l). Read it with the same read-only marker the panel's read-back uses for "in memory" (needs_power_cycle; find how analog_cli status and tg_coexist decide it, cite file:line) and only read-only commands (pidof, ls, cat). No new adb write, no kill. Test: folder gone + process in memory gives the refusal; folder gone + nothing in memory gives 'today'; a read that fails counts as "in memory" (fail closed) on goggles where the panel ever saw the analog, and as 'today' otherwise (say which rule you built and why in Status).
+
+D14 With D13 in place, D8's main sentence applies: a power_cycle fact under the unknown key is cleared by a Check under a known bus key that reads stock and nothing in memory. The any-key clear of the unknown-key keep and try_up by a restored Remove/End (round 7m MAJOR 3) is accepted as a documented risk: write it under "Known risks" in the lane file with the reason (D13 reads the goggles' own state at Start, so a stale or wrongly cleared fact can no longer give the PC screen to goggles with the analog in memory). The D9 power-cycle text then holds for both keys.
+
+D15 A Check reads USB again after the status read; when bus_key differs from the key taken before the read, it notes no fact (no _note_stock, no _note_keep) and says the goggles changed (round 7m minor).
+
+D16 /data/local/tmp/natartos_watchdog.state is allowed for the analog package by name, the only exception to D11. Why: the analog lead declared it on 13.12 in the writes list of v0.5.1 ("natartos_watchdog.state from your deploy_goggles3.py"), our 13.12 writes decision accepted those lists, and v0.5.2-alpha is the main version for 01.00.1600 (owner's brief 13.12 ~14:10). The lead asks the analog lead what it writes there and when; a later answer may narrow this. Pin it: the real serial-2 channel's 01.00.1600 v0.5.2-alpha entry has start_problems [] again; any other Goggles Link name in /data/local/tmp stays refused.
+
+D17 Whole-folder declarations of /data/local/tmp/ (v0.5.1 and v0.3.1, published and signed before D11) stay accepted as a documented exception for exactly those entries (version + zip_sha256 pinned in the code). Any other entry that declares the whole /data/local/tmp/ folder is refused. The lead asks the analog lead to narrow v0.5.1's list in the next channel serial.
+
+Gate: stage_check with --base 4b293b1. Run tests/test_deploy*.py and tests/test_tg_coexist*.py (whatever exists) with the lane's analog tests.
 
 ## Stages (one kind of work each)
 
@@ -915,6 +933,32 @@ Lead decisions after wave 2b (13.12 evening; read first):
     Remove/End reads stock_now, for CYCLE_UNKNOWN also nothing in memory), or (b) tie CYCLE_UNKNOWN to a power-cycle
     proof (boot_id/uptime change read with TG_STATE) instead of another goggles' Remove. Restricting the clear to the
     unknown key would lock users out (after the power cycle the goggles come back with a bus name).
+- [ ] 7o. Lead decisions 14.12 (3), D13-D17 (base 4b293b1; section "Lead decisions 14.12 (3)" copied word for word).
+  - D13: orchestrator/deploy_goggles3.py coexist_gate, Start path only (kind 'deploy'; 'uninstall' unchanged): when
+    T1 says /vendor/tinkerglass gone (t1=0, t1dir=0), new `analog_in_memory(st, out)` reads the SAME TG_STATE answer
+    (one read-only command already sent: pidof, cat /proc, stat, getprop; no new adb command, no write, no kill) and
+    refuses with `TgRefused('analog_in_memory', ANALOG_IN_MEMORY_TEXT)` = gui/stream.py ANALOG_POWER_CYCLE_TEXT (the
+    window localizes it, pinned equal) instead of 'today'. The marker: analog_cli.py power_fields (v0.5.1 pkg,
+    analog_cli.py:215-229: needs_power_cycle = a running tgd session (`tgd status` session.running, :224-225) or USB
+    now != at power-on, or state leftovers/temporary; stock_now = not_installed and no USB 'tinkerglass' and no
+    session) is what the panel's read-back uses (gui/analog.py:822 nothing_in_memory = needs_power_cycle false;
+    _finished :1245). With the folder gone `tgd status` cannot run (analog_menu.py:421-423 `[ -x tgd ]`), so the gate
+    uses tg_coexist's process markers from TG_STATE: any `pidof tgd` pid (tg_coexist.py:47-48, also cmdline 'other'),
+    live session (session.lock in /proc/locks, :236), service.lock held or `pidof analog_view` (t5c, :59, :257), a
+    dji_glasses that maps /vendor/tinkerglass (a deleted file stays in maps, :49-51), init.svc.tinkerglass(_boot)
+    running/stopping (:67). sys.usb.config is not in TG_STATE (tg_coexist.py is not a lane file; a new command would
+    change the deploy's pinned command list, test_deploy_guard.py:388). Fail rule BUILT: a failed read (no
+    tg_check=done, or locks_rc not 0) counts as in memory when `ANALOG_SEEN()` (deploy_goggles3.analog_seen) is true:
+    this PC's panel-state.json (%LOCALAPPDATA%/ShramkoGogglesLink/analog, analog_runner.default_base) holds the new
+    never-cleared `analog_seen` or any fact, or exists and cannot be read; else 'today'. PC-wide, not per goggles:
+    the deploy has only the shared adb serial (D2), no bus key. gui/analog.py sets `analog_seen` (ANALOG_SEEN) in
+    _save when any fact is set and in _note_keep on any read other than not_installed. New
+    tests/test_analog_coexist_1412c.py, 15 tests (8 in-memory markers refuse with calls == [TG_STATE]; nothing in
+    memory -> today; failed read seen -> refusal, not seen -> today; uninstall unchanged; text pin; analog_seen file
+    cases; the panel records it). NEG OK vs 4b293b1 (deploy_goggles3.py, gui/analog.py): 15 failed. tests/test_deploy*,
+    test_tg_coexist*, test_analog*, test_fix_tmp_order, test_gui_stop_at_selinux*: 708 passed. stage_check --base
+    4b293b1 --run: "359 passed in 93.19s", removed asserts 0; flagged only deploy_goggles3.py outside the lane, now
+    listed under "Files this lane owns" (the D13 grant).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Lead decisions 14.12 (3), lane 171-analog: D13, the goggles' own state at Start (orchestrator/deploy_goggles3.py
+coexist_gate). /vendor/tinkerglass gone but an analog process still in memory: the PC screen is refused with the
+power-cycle text, read-only (one TG_STATE read, nothing written). No adb, no goggles."""
+import json
+import types
+
+import pytest
+
+import deploy_goggles3 as dg
+import tg_coexist as tc
+from gui import analog, stream
+from test_tg_coexist_detect import SL, SV, UI_START, base, flock
+
+# folder gone, nothing of the analog in memory: the stock goggles after a power cycle
+GONE = dict(t1='0', t1dir='0', state_rc='1', session='', tgd=[], lock=[], t5a=[], analog_view='',
+            ui=[f'600 tg=0 ours=0 start={UI_START}'], p_boot='', p_tg='', p_ui='running')
+
+
+class StateAdb:
+    def __init__(self, text):
+        self.text, self.calls = text, []
+
+    def shell(self, cmd, timeout=60):
+        self.calls.append(cmd)
+        if cmd == tc.TG_STATE:
+            return self.text
+        raise AssertionError('not a read of the coexist gate: %r' % cmd)
+
+
+@pytest.fixture
+def session(monkeypatch):
+    for k in ('tg_installed', 'selinux_owner', 'tg_paused', 'tg_refused'):
+        monkeypatch.setitem(dg.SESSION, k, dg.SESSION.get(k))
+    monkeypatch.setitem(dg.SESSION, 'tg_paused', False)
+    return dg.SESSION
+
+
+def gate(text, monkeypatch, seen=False, kind='deploy'):
+    monkeypatch.setattr(dg, 'ANALOG_SEEN', lambda: seen)
+    adb = StateAdb(text)
+    try:
+        return dg.coexist_gate(adb, log=lambda *_: None, wd_sha='a' * 64, kind=kind), adb.calls
+    except tc.TgRefused as e:
+        return e, adb.calls
+
+
+IN_MEMORY = {
+    'tgd boot session': dict(tgd=['500 boot']),
+    'tgd with its files gone': dict(tgd=['500 other']),
+    'session.lock held': dict(lock=[flock(SL)], slock_ino=str(SL)),
+    'service.lock held': dict(lock=[flock(SV)], svlock_ino=str(SV)),
+    'analog_view': dict(analog_view='321'),
+    'UI maps the removed bundle': dict(ui=[f'600 tg=1 ours=0 start={UI_START}']),
+    'init runs tinkerglass_boot': dict(p_boot='running'),
+    'init runs tinkerglass': dict(p_tg='running'),
+}
+
+
+@pytest.mark.parametrize('name', sorted(IN_MEMORY))
+def test_folder_gone_with_the_analog_in_memory_refuses_with_the_power_cycle_text(name, session, monkeypatch):
+    got, calls = gate(base(**dict(GONE, **IN_MEMORY[name])), monkeypatch)
+    assert isinstance(got, tc.TgRefused), got
+    assert got.text == dg.ANALOG_IN_MEMORY_TEXT
+    assert calls == [tc.TG_STATE]                       # read-only: no write, no kill, no `tgd status`
+    assert session['tg_refused'] is True                # zero writes in this run: its stop hook sends nothing
+
+
+def test_folder_gone_with_nothing_in_memory_is_today(session, monkeypatch):
+    got, calls = gate(base(**GONE), monkeypatch, seen=True)
+    assert got == 'today' and calls == [tc.TG_STATE]
+    assert session['tg_installed'] is False
+
+
+@pytest.mark.parametrize('cut', ['tg_check', 'locks'])
+def test_a_failed_read_counts_as_in_memory_only_where_the_panel_saw_the_analog(cut, session, monkeypatch):
+    text = base(**dict(GONE, tg_check=None)) if cut == 'tg_check' else base(**dict(GONE, locks_rc='1'))
+    got, _ = gate(text, monkeypatch, seen=True)
+    assert isinstance(got, tc.TgRefused) and got.text == dg.ANALOG_IN_MEMORY_TEXT
+    got, calls = gate(text, monkeypatch, seen=False)
+    assert got == 'today' and calls == [tc.TG_STATE]
+
+
+def test_the_uninstall_path_keeps_todays_decision(session, monkeypatch):
+    got, _ = gate(base(**dict(GONE, tgd=['500 boot'])), monkeypatch, kind='uninstall')
+    assert got == 'today'
+
+
+def test_the_refusal_text_is_the_windows_power_cycle_text():
+    assert dg.ANALOG_IN_MEMORY_TEXT == stream.ANALOG_POWER_CYCLE_TEXT
+    assert dg.ANALOG_PANEL_STATE[-1] == analog.PANEL_STATE
+
+
+def test_analog_seen_reads_the_panel_state_of_this_pc(tmp_path, monkeypatch):
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    from gui import analog_runner
+    path = analog_runner.default_base() / analog.PANEL_STATE
+    assert path == tmp_path.joinpath(*dg.ANALOG_PANEL_STATE)
+    assert dg.analog_seen() is False                    # no panel ever ran here
+    path.parent.mkdir(parents=True)
+    for saved, want in (({}, False), ({'keep_goggles': [], 'try_up': False}, False), ({'analog_seen': True}, True),
+                        ({'keep_goggles': ['k']}, True), ({'power_cycle_unknown': True}, True), ([], True)):
+        path.write_text(json.dumps(saved), encoding='utf-8')
+        assert dg.analog_seen() is want, saved
+    path.write_text('{not json', encoding='utf-8')
+    assert dg.analog_seen() is True                     # cannot be read: seen (fail closed)
+
+
+def test_the_panel_records_that_it_saw_the_analog(tmp_path):
+    api = types.SimpleNamespace(_saved={}, _state_path=tmp_path / analog.PANEL_STATE)
+    api._save = lambda **kw: analog.AnalogApi._save(api, **kw)
+    api._keep = lambda key, on: None
+    analog.AnalogApi._note_keep(api, 'k', 'not_installed')
+    assert analog.ANALOG_SEEN not in api._saved         # stock goggles: nothing seen
+    analog.AnalogApi._note_keep(api, 'k', 'leftovers')
+    assert json.loads(api._state_path.read_text(encoding='utf-8'))[analog.ANALOG_SEEN] is True
+    api._saved = {}
+    analog.AnalogApi._save(api, try_up=True, try_on='k')
+    assert api._saved[analog.ANALOG_SEEN] is True
+    api._saved = {}
+    analog.AnalogApi._save(api, try_up=False)
+    assert analog.ANALOG_SEEN not in api._saved

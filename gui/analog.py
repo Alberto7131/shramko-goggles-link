@@ -59,6 +59,10 @@ POWER_CYCLE_FACTS = 'power_cycle_goggles'
 # whose read-back says stock_now true and nothing in memory clears it (the Start path's coexist gate does not refuse
 # while tgd is still in memory: deploy_goggles3.coexist_gate returns 'today' as soon as /vendor/tinkerglass is gone)
 CYCLE_UNKNOWN = 'power_cycle_unknown'
+# panel-state.json: True once this PC's panel saw the analog on any goggles (a read other than not installed, or any
+# fact set); never cleared. D13 (14.12 (3)): the PC screen's coexist gate (orchestrator/deploy_goggles3.py
+# analog_seen) counts a failed read of the goggles' processes as "in memory" only on such a PC.
+ANALOG_SEEN = 'analog_seen'
 
 
 _BUS_UNIT = re.compile(r'\s*(?:goggles3|e3t)-([A-Za-z0-9]{1,64})\s*\Z', re.IGNORECASE)
@@ -559,6 +563,9 @@ class AnalogApi:
             return {}
 
     def _save(self, **kw):
+        if not self._saved.get(ANALOG_SEEN) and any(kw.get(k) for k in (KEEP_FACTS, POWER_CYCLE_FACTS, 'try_up',
+                                                                         CYCLE_UNKNOWN, 'keep')):
+            kw[ANALOG_SEEN] = True
         self._saved.update(kw)
         try:
             ar._write_atomic(self._state_path, json.dumps(self._saved, sort_keys=True))
@@ -1063,6 +1070,8 @@ class AnalogApi:
         installed or firmware-changed state. Clearing: _note_stock (a Check) and a restored Remove/End (_finished)."""
         if state in INSTALLED or state == 'firmware_changed':
             self._keep(key, True)
+        if state not in (None, 'not_installed') and not self._saved.get(ANALOG_SEEN):
+            self._save(**{ANALOG_SEEN: True})
 
     def _note_stock(self, r):
         """D7 (14.12 (2)): a Check whose read of the goggles with a known bus key says not installed, stock_now true
