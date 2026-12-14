@@ -524,7 +524,7 @@ CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', '
 RESTORE_ON = 'restore_on'
 NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_screen', 'run_live', 'write_verb',
                             'usb_guard', 'nothing_to_cancel', 'usage', 'refused', 'arguments', 'serial', 'no_browser',
-                            'no_panel', 'not_ours', 'not_needed'))
+                            'no_panel', 'not_ours', 'not_needed', 'started_outside'))
 ROW_SAYS_CODES = frozenset(('usb_chosen_not_g3', 'usb_chosen_gone', 'usb_adb_other', 'usb_no_goggles3'))  # = ANA_ROW_SAYS
 
 # 172 lead item 8 (analog v0.5.4 moved its install folder): its status says `ours` (installed by this package) and
@@ -596,6 +596,14 @@ def meaningful_now(verb, read, held=False):
     return True
 
 
+def outside_temporary(read):
+    """172-c m1: an ok read of a Temporary that is not ours (tinkerglass' own, ours_reason other_tinkerglass, or a label
+    that is not ours; a read that does not say `ours` at all is not judged here)."""
+    r = read if isinstance(read, dict) else {}
+    return bool(r.get('ok')) and r.get('state') == 'temporary_until_power_off' \
+        and (bool(r.get('foreign')) or r.get('ours') is False)
+
+
 def try_left_up(read):
     """Lead 38 item 7: an ok read that shows a Try session of ours (another run left it up): Stop ends it."""
     r = read if isinstance(read, dict) else {}
@@ -658,6 +666,10 @@ def _choose_row(f):
     if f.get('not_restored') and f.get('runner') != 'try':
         # a way out that did not restore: its own row (Try again, report) even when the Temporary still runs
         return row('not_restored', 'retry_restore', ['report'])
+    if outside_temporary(r) and f.get('runner') != 'try':
+        # 172-c m1: a Temporary started outside this program (tinkerglass' own web app, another label): no Stop (this
+        # program never ends it), no Check loop; it ends when the goggles are switched off
+        return row('running_outside')
     if f.get('runner') == 'try' or r.get('state') == 'temporary_until_power_off':
         return row('running_older' if older else 'running', 'stop')
     if f.get('pc_screen'):
@@ -1754,6 +1766,8 @@ class AnalogApi:
                 return answer
         if try_left_up(self._read):
             return self._act('end', gate='stop_left')       # 172-c M1: the write gate's fresh status must show it too
+        if outside_temporary(self._read):
+            return self._fail('started_outside')            # 172-c m1: never ended here; nothing sent, no Check loop
         return self._fail('nothing_runs')
 
     def closing(self, timeout=None):

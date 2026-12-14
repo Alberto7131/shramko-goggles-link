@@ -86,6 +86,10 @@ ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEX
 ANALOG_PAUSE_TEXT = ("These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' "
                      'menu until you switch the goggles off and on. Continue?')
 ANALOG_PAUSE_CODE = 'analog_pause'
+# 172-c m5: the end card of a session that ended at P1 states what happened (the question lives only in the dialog, so
+# after Cancel no "Continue?" stays on the card without a button)
+ANALOG_PAUSE_END_TEXT = ('These goggles have Analog FPV (Permanent). It was left running, so the PC screen did not '
+                         'start.')
 PAUSE_KINDS = ('picture', 'web360', 'play360')     # the Goggles 3 PC screen sessions (the launcher's coexist path C)
 PAUSE_YES_S = 120.0     # the person's yes holds for the next start within this time, and for that one start only
 # 172 item 1: goggles with Analog FPV (Permanent) this PC's panel never saw (put on by another PC: no Keep fact) pass the
@@ -215,7 +219,8 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           NOT_STARTED_TEXT: 'nothing_started',
           ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
           ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_POWER_CYCLE_TEXT: 'analog_power_cycle',   # lane 171-analog 6a item 1
-          ANALOG_PAUSE_TEXT: 'analog_pause'}                                                  # 172-keep-screen
+          ANALOG_PAUSE_TEXT: 'analog_pause',                                                  # 172-keep-screen
+          ANALOG_PAUSE_END_TEXT: 'analog_pause_end'}                                          # 172-c m5
 for _pre, _tbl in (('step.g3.', STEPS), ('step.br.', BRIDGE_STEPS)):
     for _sid, _row in _tbl.items():
         _KNOWN.setdefault(_row[3], _pre + _sid)
@@ -827,8 +832,12 @@ class Session(js.Session):
             bus = opts[opts.index('--goggles') + 1] if '--goggles' in opts[:-1] else None
             gate = _analog_gate(bus, pause_ok=True) if pause_ok else _analog_gate(bus)
             if gate == 'keep' and kind in PAUSE_KINDS and not pause_ok:
-                # 172-keep-screen: Analog FPV (Keep) on these goggles: the P1 question, not the Remove text
-                return js.fail(ANALOG_PAUSE_CODE, shown(ANALOG_PAUSE_TEXT))
+                # 172-c m3: a yes would still meet a Try, a power-cycle fact or facts that cannot be read: that refusal
+                # now, with its own text, never the question first
+                gate = _analog_gate(bus, pause_ok=True)
+                if gate is None:
+                    # 172-keep-screen: Analog FPV (Keep) on these goggles: the P1 question, not the Remove text
+                    return js.fail(ANALOG_PAUSE_CODE, shown(ANALOG_PAUSE_TEXT))
             if gate is not None:
                 return js.fail('analog_busy', shown(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_TEXT)))
             events = Events(self, kind)
@@ -970,7 +979,7 @@ class Session(js.Session):
         # choice point, so a clean end with the P1 text; the page asks P1 (code) and Continue runs this start again
         pause = kind in PAUSE_KINDS and getattr(events, 'end_code', None) == ANALOG_PAUSE_CODE
         if pause:
-            code, text = 0, ANALOG_PAUSE_TEXT
+            code, text = 0, ANALOG_PAUSE_END_TEXT       # 172-c m5: a statement; the page's dialog asks the question
         asked_by_answer = False
         with self._lock:
             self._end = (code, text)

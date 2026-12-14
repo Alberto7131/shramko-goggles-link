@@ -218,6 +218,22 @@ For the lead (decisions, not done here):
       already: now the --pause-analog flag). Tests: +6 in test_analog_review_172c.py (the adversary's 3 copied).
       NEG b94b2b8 whole file: 14 failed / 1 passed = NEG OK. Probes on this head: adv_tests 3 passed, reviewer's
       tmp/test_review_other_goggles.py 2 passed. tests/test_analog_*.py + i18n: 645 passed.
+- [x] 3 minors. (a) m1: `outside_temporary(read)` (ok Temporary, foreign or ours False) -> row `running_outside` (no
+      Stop, no Check: "started outside this program ... ends when you switch the goggles off"); Stop on it (stale page)
+      -> `started_outside` (NO_CHECK_CODES), nothing sent. (b) m3: gui/stream.py run_session: a 'keep' gate asks P1
+      only when the gate with the yes is None; else that gate's refusal and text now (after_try / power_cycle; the
+      panel itself already answered after_try first, the no-panel file path did not). (c) m4: console start_gate with
+      --pause-analog turns a remaining 'keep' (only facts that cannot be read) into 'facts_unreadable', text
+      ANALOG_GATE_TEXTS['facts_unreadable'] (no flag; start from the window). (d) m5: `_ended` of a P1 end uses
+      ANALOG_PAUSE_END_TEXT (statement, py.stream.analog_pause_end); the dialog keeps the question. i18n:
+      analog.row.running_outside, analog.code.started_outside, py.stream.analog_pause_end (en + 7 drafts). Tests changed:
+      restore_needed_172 foreign Stop -> started_outside; p1_restart_172b end text -> ANALOG_PAUSE_END_TEXT.
+      New file now 23 tests; NEG b94b2b8 (analog.py, stream.py, launcher, 8 i18n files swapped): 21 failed / 2 passed
+      = NEG OK (the 2: our own Temporary keeps Stop, and one B1 control true on old code).
+      Known, left: m6 (a P1 restart of a web360 session skips GogglesApi.watch_web360's DeoVR count / time watch /
+      hint: `_pause_redo` keeps (kind, options), not the GogglesApi call). Window with unreadable facts + the yes now
+      refuses up front, but with ANALOG_KEEP_TEXT ("press Remove"), not a facts text (m4's window half, rare: needs
+      ACTIVE None or a broken keep list).
 
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question

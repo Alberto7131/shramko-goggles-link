@@ -6,13 +6,24 @@ B1  The not_restored fact (a restore verb that did not finish) carries the key o
     without a key (1.7.1) is unknown goggles: the Check first, a verb only when that fresh read needs it without
     counting a Keep install. (The reviewer's probes U:/Temp/goggles-video/g8-172/review/tmp/test_review_other_goggles.py
     are the first two tests.)
-No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
+M1  The write gate's fresh status passes the same rule before end / remove / boot-off (else not_needed, nothing sent,
+    that status is the read); the read is dropped when the goggles leave USB.
+m1  A Temporary started outside this program: its own row, no Stop, no Check loop; Stop sends nothing.
+m3  A Try or power-cycle fact beside Keep: the window refuses with that fact's text, never the P1 question first.
+m4  Console --pause-analog with facts that cannot be read: a text that does not ask for the flag.
+m5  The end card of a session that ended at P1 is a statement (tests/test_gui_p1_restart_172b.py pins the end event).
+No goggles, no adb, no network, the launcher is never run: the stage-5 World of tests/test_analog_read.py.
 """
 import time
 
+import pytest
+
+import shramko_goggles_link as app
 import test_analog_read as trd
 import test_analog_runner as tr
+import winpnp
 from gui import analog as an
+from gui import stream
 
 OURS = 'gl-20261214-1'
 BUS_A = 'Goggles3-AAAAAAAAAAAAAAAA'      # the goggles whose restore failed
@@ -275,3 +286,97 @@ def test_the_read_is_dropped_when_the_goggles_leave_usb(tmp_path):
     w.api.stop()
     _settle(w)
     assert 'end' not in w.fp.verbs, w.fp.verbs
+
+
+# -- m1: a Temporary started outside this program -------------------------------------------------------------------------
+@pytest.mark.parametrize('final', [
+    _status('temporary_until_power_off', label='tg-web-1'),                                     # another label
+    _status('temporary_until_power_off', ours=False, ours_reason=an.OTHER_TINKERGLASS),        # tinkerglass' own
+], ids=['other_label', 'other_tinkerglass'])
+def test_a_temporary_started_outside_has_its_own_row_and_stop_sends_nothing_without_a_loop(tmp_path, final):
+    w = trd.World(tmp_path, script={'status': {'final': final}})
+    row = w.api.check()['row']
+    assert row['row'] == 'running_outside' and 'stop' not in _visible(row) and 'check' not in _visible(row), row
+    r = w.api.stop()                                    # a stale page still showing Stop
+    _settle(w)
+    assert not r['ok'] and r['code'] == 'started_outside', r
+    assert w.fp.verbs == ['status'] and 'check' not in _visible(r['row']), (w.fp.verbs, r['row'])
+
+
+def test_our_own_temporary_keeps_the_running_row_with_stop(tmp_path):
+    w = trd.World(tmp_path, script={'status': {'final': TEMPORARY}})
+    row = w.api.check()['row']
+    assert row['row'] == 'running' and row['primary'] == 'stop'
+
+
+# -- m3: the window refuses with the fact's own text when a yes could not start it ---------------------------------------
+class _Core:
+    def __init__(self):
+        self.ran = []
+
+    def launcher(self):
+        return app
+
+    def _log(self, line):
+        pass
+
+    def run(self, options, events):
+        self.ran.append(options)
+        events.checked.set()
+        return 0, ''
+
+    def stop_once(self):
+        pass
+
+    def web360_stop(self):
+        pass
+
+
+@pytest.mark.parametrize('facts, text, panel', [
+    ({'try_up': True}, stream.ANALOG_AFTER_TRY_TEXT, False),      # the panel itself answers after_try first
+    ({an.POWER_CYCLE_FACTS: ['x' * 64]}, stream.ANALOG_POWER_CYCLE_TEXT, True),
+    ({an.POWER_CYCLE_FACTS: ['x' * 64]}, stream.ANALOG_POWER_CYCLE_TEXT, False),
+], ids=['try_up-file', 'power_cycle-panel', 'power_cycle-file'])
+def test_a_try_or_power_cycle_fact_beside_keep_refuses_up_front_never_the_question(tmp_path, monkeypatch, facts, text,
+                                                                                  panel):
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])
+    w = trd.World(tmp_path)
+    w.api._save(**{an.KEEP_FACTS: [KEY_W]})
+    w.api._save(**facts)
+    monkeypatch.setattr(an, 'ACTIVE', w.api if panel else None)       # no panel: panel-state.json is read
+    monkeypatch.setattr(an.ar, 'default_base', lambda: w.api._state_path.parent)
+    monkeypatch.setattr(an.ar, 'journal_live', lambda base=None: None)
+    assert an.pc_screen_gate() == 'keep'
+    core = _Core()
+    s = stream.Session(core, emit=lambda n, p: None)
+    r = s.run_session('picture', [])
+    assert r['ok'] is False and r['error']['code'] == 'analog_busy', r      # b94b2b8: analog_pause (the question)
+    assert r['error']['text'] == text and core.ran == []
+    s.allow_pause(True)                                                     # a yes cannot change it either
+    r = s.run_session('picture', [])
+    assert r['error']['code'] == 'analog_busy' and r['error']['text'] == text and core.ran == []
+
+
+# -- m4: console, facts that cannot be read, with --pause-analog ----------------------------------------------------------
+def test_console_unreadable_facts_with_the_flag_never_ask_for_the_flag(tmp_path, monkeypatch):
+    (tmp_path / an.PANEL_STATE).write_text('{not json', encoding='utf-8')
+    monkeypatch.setattr(an, 'ACTIVE', None)
+    monkeypatch.setattr(an.ar, 'default_base', lambda: tmp_path)
+    monkeypatch.setattr(an.ar, 'journal_live', lambda base=None: None)
+    flag = app.PAUSE_ANALOG_FLAG
+    assert app.start_gate(['--cli']) == 'keep'                      # without the flag: the Keep text, which names it
+    gate = app.start_gate(['--cli', flag])
+    assert gate == 'facts_unreadable', gate
+    text = app.ANALOG_GATE_TEXTS[gate]
+    assert flag not in text and 'panel-state.json' in text and 'program window' in text
+
+
+# -- m5: the end card after P1 -------------------------------------------------------------------------------------------
+def test_the_p1_end_text_is_a_statement_in_every_maintained_language():
+    import json
+    from pathlib import Path
+    assert '?' not in stream.ANALOG_PAUSE_END_TEXT and 'Permanent' in stream.ANALOG_PAUSE_END_TEXT
+    i18n = Path(__file__).resolve().parents[1] / 'gui' / 'ui' / 'i18n'
+    for lang in ('en', 'fr', 'hu', 'pl', 'ru', 'tr', 'uk', 'zh-Hans'):
+        t = json.loads((i18n / ('%s.json' % lang)).read_text(encoding='utf-8'))['py.stream.analog_pause_end']
+        assert '?' not in t and '？' not in t, lang

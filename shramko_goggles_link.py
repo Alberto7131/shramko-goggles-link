@@ -2698,6 +2698,11 @@ ANALOG_GATE_TEXTS = {   # review 7f: the console PC screen asks the Analog FPV p
             % PAUSE_ANALOG_FLAG,
     'power_cycle': 'Analog FPV may still run on the goggles until they are switched off. Switch the goggles off and '
                    'on, then press Check my goggles in Analog FPV in the program window and start again.',
+    # 172-c m4: with the flag given, 'keep' is left only for facts that cannot be read: never ask for the flag again
+    'facts_unreadable': 'This program could not read what it saved about Analog FPV on the goggles (panel-state.json '
+                        'in its data folder may be in use or damaged), so the PC screen did not start. Start it from '
+                        'the program window instead: the window reads the goggles itself and asks before it pauses '
+                        'Analog FPV.',
 }
 ANALOG_BUSY_CLI_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
 
@@ -2726,7 +2731,8 @@ def start_gate(argv):
     argv = list(argv or [])
     bus = argv[argv.index('--goggles') + 1] if '--goggles' in argv[:-1] else None
     if PAUSE_ANALOG_FLAG in argv:
-        return analog_gate(bus, pause_ok=True)
+        gate = analog_gate(bus, pause_ok=True)
+        return 'facts_unreadable' if gate == 'keep' else gate     # 172-c m4: the yes passes every readable Keep fact
     return analog_gate(bus)
 
 

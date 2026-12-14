@@ -135,4 +135,4 @@ def test_a_foreign_temporary_is_never_ended_by_stop(tmp_path):
                                                                     label='not-ours')}})
     w.api.check()
     r = w.api.stop()
-    assert not r['ok'] and r['code'] == 'nothing_runs' and 'end' not in w.fp.verbs
+    assert not r['ok'] and r['code'] == 'started_outside' and 'end' not in w.fp.verbs     # 172-c m1: its own code

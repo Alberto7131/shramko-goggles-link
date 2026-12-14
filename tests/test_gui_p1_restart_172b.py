@@ -109,7 +109,8 @@ def test_the_p1_end_is_a_clean_question_not_the_console_words(win):
     end = win.ended()
     assert win.core.seen == [{'kind': 'picture', 'options': ['--goggles', A], 'p1': False}]
     assert end['code'] == stream.ANALOG_PAUSE_CODE and end['clean'] is True and end['reason'] == 'ended', end
-    assert end['text'] == stream.ANALOG_PAUSE_TEXT and '--cli' not in end['text'] and 'cannot pause' not in end['text']
+    # 172-c m5: the end card states what happened; the question is the page's dialog (code analog_pause)
+    assert end['text'] == stream.ANALOG_PAUSE_END_TEXT and '--cli' not in end['text'] and 'cannot pause' not in end['text']
     last = [p for n, p in win.events if n == 'status'][-1]
     assert last['state'] == 'ended' and last['code'] == stream.ANALOG_PAUSE_CODE and '--cli' not in last['text']
     assert win.statuses('error') == []                    # no red Problem pill (shell.html: lastError only if clean false)
