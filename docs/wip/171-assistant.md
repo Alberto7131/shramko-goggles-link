@@ -261,6 +261,9 @@ A3 The end-of-run read-only adb reads with no Assistant check after an Assistant
   DJI Assistant 2 is not known here, G8 lead).
   stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
   the base: 0", "pytest on the touched files (exit 0): 1664 passed, 3 skipped in 131.39s", "STAGE OK".
+- [x] 15. Lead decision A3: written under "## Known for 1.7.2" below (no code change). stage_check --run (base
+  1277d33): "files outside the lane: 0", "removed assert/raises lines ...: 0", "pytest on the touched files (exit 0):
+  1664 passed, 3 skipped in 136.57s", "STAGE OK". Lane branch pushed after this commit.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -282,6 +285,16 @@ Owner question of step 7 (M2), "may DJIService / DJIServiceCore / DJIBrowser eve
 gone": default set by lead decision A2 (step 14): only `DJIService.exe`, only when it is the only DJI program left,
 only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore never offered.
 
+## Known for 1.7.2
+
+- Lead decision A3 (14.12): the end-of-run read-only adb reads have no DJI Assistant 2 check. When Assistant appeared
+  mid-run and the run ended on another error or with trouble, the console's `_run_end` -> `goggles_end_state()` still
+  reads the goggles over adb (read-only), and the stop hook / deadman do not check for Assistant either. A run that
+  ends on AssistantOpen (or AssistantUnchecked, A1) skips `goggles_end_state()` (code ASSISTANT_OPEN_RC). Fix for
+  1.7.2: one `winpnp.dji_assistant_processes()` check (AssistantUnknown counted as running) before the end-state reads.
+- A running stream does not watch for Assistant between reopens (known minor of step 5; the bridge engine checks
+  before every reopen since step 10).
+
 ## Cost notes
 - 13.12 worker: most turns went to finding why #342 was red (two runs of one commit, then G4 timings of main and train-171 by run id) and to locating the 4 skip reasons (stage_check prints only 60 of 115 files); a stage_check --rs option that prints SKIPPED reasons, and a CI step that prints the G4 duration per run, would save about 6 turns.
 - 13.12 reviewer: most turns went to the two stage_check runs (3 min each, the second only to see the skip reasons) and to waiting for the first; a stage_check that prints the SKIPPED lines of its -rs run would have made the second run unnecessary.
@@ -291,3 +304,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 worker (merge + M1 + minors): most turns went to naming the 2 failures behind stage_check's "2 failed" (it prints only the summary and 60 of 131 files; a scratch wrapper to get the list, and a slip that ran pytest with no file list); a stage_check that prints the FAILED lines (-rf) would have saved about 5 turns and a 3-minute run.
 - 14.12 adversary round 3: most turns went to tracing main()'s dispatch order against the gate's `--selfcheck` exemption and every window/analog/bridge entry by reading code; an agent-map table "mode flag -> dispatch line -> first goggles contact" would have cut about 4 turns.
 - 14.12 fixer M3: few turns; the most went to where the intake test may live (a new test file is outside the lane list, so it went into `tests/test_assistant_adversary.py`) and to the 3-minute stage_check; a lane list that names intake test destinations ahead would save a turn.
+- 14.12 worker A1-A3: most turns went to finding a test seam for A1 (Session has no run(), LauncherCore does; an AST pin of close_dji_assistant's callers forbade moving the gate body) and to two 2-minute stage_check waits; an agent-map row "window session runner: LauncherCore.run(options, events)" and a note in the lane file of pins on caller names would have saved about 4 turns.
