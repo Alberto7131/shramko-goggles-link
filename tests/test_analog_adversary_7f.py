@@ -33,12 +33,10 @@ def test_a_remove_that_leaves_analog_in_memory_keeps_the_pc_screen_waiting(tmp_p
     w.fp.script['status'] = {'final': tr.final('status', 'not_installed', stock_now=True, needs_power_cycle=False)}
     # (after the power cycle: status reads stock_now true)
     w.api.check()
-    assert w.api.pc_screen_gate(A) == 'power_cycle'     # D2 (14.12): a Check never clears a fact
-    assert 'remove' in w.api.snapshot()['row']['actions']
-    w.fp.script.pop('remove')                       # a restored Remove whose read-back says stock_now
-    assert w.api.remove()['ok']
-    w.wait_state('removed')
+    # D7 (14.12 (2)): this Check of the same goggles (bus key A) reads stock and nothing in memory: it opens the gate
     assert w.api.pc_screen_gate(A) is None          # and only then the PC screen may start
+    assert w.api.pc_screen_gate() is None and not w.api.facts()['held']
+    assert 'remove' not in w.api.snapshot()['row']['actions']
 
 
 def test_an_end_that_leaves_the_temporary_running_keeps_the_pc_screen_waiting(tmp_path):

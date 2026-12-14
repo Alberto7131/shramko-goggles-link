@@ -54,7 +54,7 @@ version on the goggles, 01.00.1600 first, new versions without a new Goggles Lin
 - Lead decision D12 (14.12 (2)): also `tests/test_analog_panel.py` and `tests/test_analog_release.py`; D9 also
   `gui/stream.py` and `shramko_goggles_link.py` (the two analog texts only). The lane-made tests these decisions name
   or reverse (D7, D12): `tests/test_analog_keep_per_goggles.py`, `tests/test_analog_adversary_7f.py`,
-  `tests/test_analog_adversary_7b.py` (ruff only).
+  `tests/test_analog_adversary_7b.py` (ruff only), the new `tests/test_analog_facts_1412b.py` (D7, D8).
 
 **First-screen texts (spec part B) are a separate small lane, `171-lane-first-screen`**, not lane B and not this lane:
 it owns `orchestrator/device_profiles.py` (`Profile.support`, `supported_sentence()`), `gui/home.py`,
@@ -793,6 +793,20 @@ Lead decisions after wave 2b (13.12 evening; read first):
     (the `real` fixture parameter) marked noqa like test_analog_keep_per_goggles; `ruff check tests/test_analog*.py
     tests/test_i18n_all_keys.py`: All checks passed. test_analog_release's serial-1 pin already reads
     tests/fixtures/analog/channel_serial1.json since 7k (SERIAL1, :167), nothing to move. Owned files: D12 line added.
+  - D7: gui/analog.py `_note_stock` (called by check() after `_note_keep`): a Check whose read of goggles with a known
+    bus key says state not_installed, stock_now true and needs_power_cycle false (new read field `nothing_in_memory`;
+    a missing field counts as in memory) clears that key's Keep and power-cycle facts and try_up when `try_on` (new
+    panel-state field, the key a Try ran on; snapshot/restore and the stock Remove/End carry it) is that key. Unknown
+    key: nothing. Reverted under D7 (the 7k asserts): test_analog_adversary_7f.py:34-35 (the Check after the power
+    cycle opens the gate for A; plus gate() None, not held, no Remove offered) and test_analog_read.py:323 (status
+    read-back now says needs_power_cycle false, as after a power cycle; plus try_up False, not held), each replacing
+    the 7k remove-flow asserts with ones on the Check itself. New tests/test_analog_facts_1412b.py, 5 tests: Try on A
+    then a stock Check of A opens; Keep on A then a stock Check clears it; needs_power_cycle true/missing or stock_now
+    false/missing clears nothing (an installed read only adds Keep); unknown key (G3_TG) clears nothing; a Check of B
+    leaves every fact of A, then a Check of A clears them. NEG OK vs 87b7057 (gui/analog.py): 7 failed, 70 passed.
+    stage_check --base 440fe12 --run: 6 test files, "165 passed in 46.87s", FLAGGED only for the 6 removed asserts
+    test_analog_adversary_7f.py:36,37,39 and test_analog_read.py:323-325: the 7k remove-flow asserts D7 orders
+    reversed, replaced as above.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

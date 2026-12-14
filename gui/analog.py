@@ -738,9 +738,10 @@ class AnalogApi:
             self._refresh_channel()
             self._read = self._read_goggles()
             if self._read.get('ok') and self._read.get('status_outcome') == 'done':
-                # D2: a Check sets a Keep fact on an installed read and never clears any fact (Keep, Try, power
-                # cycle): only a restored Remove/End whose read-back says stock_now under the same bus key does
+                # a Check sets a Keep fact on an installed read (D2); D7 (14.12 (2)): a Check of goggles with a known
+                # bus key whose read says not installed, stock_now and nothing in memory clears that key's facts
                 self._note_keep(self._read.get('bus_key'), self._read.get('state'))
+                self._note_stock(self._read)
             if self._read.get('why') == 'dji_assistant':     # seen by reach(): refused, never closed (item 3)
                 self._gates['dji_assistant'] = True
                 code = 'dji_assistant'
@@ -806,7 +807,8 @@ class AnalogApi:
         r['usb_at_power_on'] = usb.get('at_power_on') is True
         r['needs_power_cycle'] = fin.get('needs_power_cycle') is True
         r['stock_now'] = fin.get('stock_now') is True
-        r['foreign'] = 'foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
+        r['nothing_in_memory'] = fin.get('needs_power_cycle') is False      # said, not missing (D7)
+        r['foreign'] ='foreign' in (fin.get('tinkerglass'), res.get('tinkerglass'))
         label = fin.get('label') or res.get('label') or ''
         r['ours'] = isinstance(label, str) and label.startswith(LABEL_PREFIX)
         installed = self._packages.installed()
@@ -1032,8 +1034,8 @@ class AnalogApi:
         if verb in ('install', 'remove'):
             self._save(unfinished=verb)
         if verb == 'try':
-            self._save(try_up=True)
-            self._power_cycle(key, True)            # these goggles wait for a restored End/Remove read-back
+            self._save(try_up=True, try_on=key)     # try_on: the Check of these goggles may clear try_up (D7)
+            self._power_cycle(key, True)            # these goggles wait for a stock read-back of them
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
         self._run_version = (offer or {}).get('version')
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
@@ -1053,19 +1055,34 @@ class AnalogApi:
 
     def _note_keep(self, key, state):
         """A read of the goggles with this bus key (a Check's status or a verb's read-back) sets their Keep fact on an
-        installed or firmware-changed state; a read never clears a fact (D2: only a restored Remove/End, _finished)."""
+        installed or firmware-changed state. Clearing: _note_stock (a Check) and a restored Remove/End (_finished)."""
         if state in INSTALLED or state == 'firmware_changed':
             self._keep(key, True)
 
+    def _note_stock(self, r):
+        """D7 (14.12 (2)): a Check whose read of the goggles with a known bus key says not installed, stock_now true
+        and nothing in memory (needs_power_cycle false) clears every fact of that key (Keep, power cycle) and try_up
+        when the Try ran on that key. The goggles' own read-back after the power cycle is the strongest evidence. A
+        Check under the unknown key (no bus name) clears nothing; a Check of other goggles leaves these facts."""
+        key = r.get('bus_key')
+        if not (isinstance(key, str) and key) or r.get('state') != 'not_installed' or r.get('stock_now') is not True \
+                or r.get('nothing_in_memory') is not True:
+            return
+        self._keep(key, False)
+        self._power_cycle(key, False)
+        if self._saved.get('try_up') and self._saved.get('try_on') == key:
+            self._save(try_up=False, try_on=None)
+
     def _fact_snapshot(self, key):
         """The facts a verb on the goggles with this key may change: restored by _restore_facts after a refusal."""
-        return {'try_up': self._saved.get('try_up'), 'keep': key is not None and key in (_facts(self._saved,
-                KEEP_FACTS) or ()), 'cycle': key is not None and key in (_facts(self._saved, POWER_CYCLE_FACTS) or ())}
+        return {'try_up': self._saved.get('try_up'), 'try_on': self._saved.get('try_on'),
+                'keep': key is not None and key in (_facts(self._saved, KEEP_FACTS) or ()),
+                'cycle': key is not None and key in (_facts(self._saved, POWER_CYCLE_FACTS) or ())}
 
     def _restore_facts(self, key, pre):
         if not isinstance(pre, dict):
             return
-        self._save(try_up=pre['try_up'])
+        self._save(try_up=pre['try_up'], try_on=pre.get('try_on'))
         if key is not None:
             self._keep(key, pre['keep'])
             self._power_cycle(key, pre['cycle'])
@@ -1203,12 +1220,12 @@ class AnalogApi:
                     # review 7f: judge() calls a remove/end 'restored' also when its read-back says stock_now false
                     # (a removed version still in memory, a Temporary that still runs): then the Keep fact becomes a
                     # power-cycle fact of the same goggles and try_up stays, until a read says stock_now true
-                    # D2: only here a fact ends, on a read-back with stock_now under a known bus key
+                    # D2: a fact ends here on a read-back with stock_now under a known bus key (or by a stock Check, D7)
                     fin = last.final if isinstance(last.final, dict) else {}
                     stock = fin.get('stock_now') is True and ran_on is not None
                     self._save(not_restored=False, restore_verb=None, last=last.verb,
                                unfinished=None if last.verb == 'remove' else self._saved.get('unfinished'),
-                               **({'try_up': False} if stock else {}))
+                               **({'try_up': False, 'try_on': None} if stock else {}))
                     self._power_cycle(ran_on, not stock)
                     if last.verb == 'remove' or stock:
                         self._keep(ran_on, False)
