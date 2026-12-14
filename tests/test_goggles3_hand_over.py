@@ -617,6 +617,9 @@ def window_main(rig, options, sys_argv=()):
     return out, passed
 
 
+@pytest.mark.skipif(sys.platform != 'win32', reason='window_main runs the program window\'s in-process start '
+                    '(gui/stream.py), which exists only on Windows; on Linux the flagged start never reaches the '
+                    'service-mode step under the os.name patch (CI ubuntu b4197d3). Runs in the windows-2022 job.')
 def test_window_flag_in_options_only_gives_the_flagged_refusal(rig):
     """Start Goggles 2 / Integra (gui/goggles.py, gui/home.py) puts the flag in options only; ZV902, then ZV901."""
     rig.device = Device(G3, INTEGRA)
@@ -627,6 +630,9 @@ def test_window_flag_in_options_only_gives_the_flagged_refusal(rig):
     assert only_asked(rig, 2)
 
 
+@pytest.mark.skipif(sys.platform != 'win32', reason='window_main runs the program window\'s in-process start '
+                    '(gui/stream.py), which exists only on Windows; on Linux the flagged start never reaches the '
+                    'service-mode step under the os.name patch (CI ubuntu b4197d3). Runs in the windows-2022 job.')
 def test_window_flag_in_options_only_flags_the_layout_refusal_too(rig):
     """not_goggles3_text after a hand-over (an Integra plugged in next to it), from main() with the flag in options."""
     a, b = pnp_nodes(), pnp_nodes(port='Port_#0007.Hub_#0002', inst=OTHER_INST)
