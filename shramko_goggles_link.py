@@ -1047,6 +1047,13 @@ ASSISTANT_STAYS_TEXT = ('DJI Assistant 2 is still running and was not forced to 
                         'the goggles.\n'
                         '  Look at its window (it may be asking something, or updating), close it yourself and start '
                         'again.')
+# console only (the window has its own "End it" dialog): no window is left, so ASSISTANT_STAYS_TEXT would be untrue
+ASSISTANT_LEFT_TEXT = ('DJI Assistant 2 has no window left, but a program of it is still running, so this program '
+                       'does not touch the goggles.\n'
+                       '  Nothing was ended. Start again when it has stopped, or after a restart of the PC.')
+ASSISTANT_NOT_ENDED_TEXT = ('DJI Assistant 2 has no window left, and a program of it is still running: Windows did not '
+                            'let this program end it, so this program does not touch the goggles.\n'
+                            '  Restart the PC and start again.')
 
 
 def console_person():
@@ -1091,11 +1098,17 @@ def assistant_gate(ask=None):
     if ask is None or not ask(ASSISTANT_CLOSE_QUESTION):
         raise AssistantOpen(ASSISTANT_OPEN_TEXT)
     state = winpnp.close_dji_assistant()
-    if state == 'background' and ask(ASSISTANT_END_QUESTION):
-        state = winpnp.close_dji_assistant(end_background=True)
+    stays = ASSISTANT_STAYS_TEXT             # a window, or Assistant's own program, is left: nothing was forced
+    if state == 'background':
+        if ask(ASSISTANT_END_QUESTION):
+            state = winpnp.close_dji_assistant(end_background=True)
+            if state == 'background':        # the second yes, but it is still there (an elevated DJIService)
+                stays = ASSISTANT_NOT_ENDED_TEXT
+        else:
+            stays = ASSISTANT_LEFT_TEXT      # No to "End it?": nothing was ended, and there is no window to look at
     log_only('DJI Assistant 2 after the person asked to close it: %s' % state)
     if state != 'closed':
-        raise AssistantOpen(ASSISTANT_STAYS_TEXT)
+        raise AssistantOpen(stays)
     say('DJI Assistant 2 is closed.')
 
 
@@ -1542,6 +1555,8 @@ def bridge_path(argv):
                  % (dev['bus_name'], dev['instance_id'], dev['port']))
         say(HAND_OVER_TEXT)
         return False
+    except bridge.AssistantRefused:      # opened during the run, seen before a (re)open: nothing more was sent
+        raise AssistantOpen(ASSISTANT_OPEN_TEXT) from None
     except bridge.BridgeError as e:
         raise Fatal(str(e)) from None
     log_only('bridge path summary: %s' % summary)

@@ -174,7 +174,37 @@ def test_a_program_left_without_a_window_needs_its_own_yes(pc, second):
     assert len(ask.asked) == 2 and 'firmware' in ask.asked[1]
 
 
-# ---- who is "a person at the console" -------------------------------------------------------------------------------
+# ---- review 13.12 minors: the console's last line is true once no window is left ------------------------------------
+
+def test_no_to_end_it_does_not_send_the_person_to_a_window(pc):
+    pc.add(11, 'DJIBrowser.exe', window=True)
+    pc.add(12, 'DJIService.exe')
+    ask = answers(True, False)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(ask)
+    text = str(e.value)
+    assert 'no window left' in text and 'Nothing was ended' in text and 'does not touch the goggles' in text
+    assert 'Look at its window' not in text
+    assert len(ask.asked) == 2 and pc.ended() == [] and set(pc.procs) == {12}
+
+
+def test_a_background_program_windows_does_not_let_end_is_said_so(pc, monkeypatch):
+    import winpnp
+    pc.add(11, 'DJIBrowser.exe', window=True)
+    pc.add(12, 'DJIService.exe')              # runs elevated: TerminateProcess is refused
+    tried = []
+    monkeypatch.setattr(winpnp, '_terminate', lambda pid: tried.append(pid) and False)
+    ask = answers(True, True)
+    with pytest.raises(app.AssistantOpen) as e:
+        app.assistant_gate(ask)
+    text = str(e.value)
+    assert tried == [12] and set(pc.procs) == {12}
+    assert 'did not let this program end it' in text and 'Restart the PC' in text
+    assert 'does not touch the goggles' in text
+    assert 'was not forced to close' not in text and 'Look at its window' not in text
+
+
+# ---- who is "a person at the console"-------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('typed, yes', [('y', True), (' YES ', True), ('n', False), ('', False), ('close', False)])
 def test_only_y_or_yes_is_yes(monkeypatch, typed, yes):

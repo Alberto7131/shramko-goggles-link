@@ -150,7 +150,24 @@ Merge of train-171 (24f5e55, step 9): `tests/test_analog_wiring.py` (semantic co
   (`home.plug_the_dji_goggles_3_into` names Goggles 3 without `{supported}`); `gui/ui/i18n/de.json`,
   `pt-BR.json` and the test are byte-identical to origin/train-171 (`git diff --stat` empty). Request to the lead:
   fix that key in de/pt-BR on the train (not lane files).
-- [ ] 10. M1 patch (lead decision 14.12), adversary tests into `tests/`, two console text minors.
+- [x] 10. M1 fixed on the branch (lead decision 14.12): `.../1313/m1-bridge-assistant.patch` applied as is on the
+  merge (`git apply --check` clean): `bridge_goggles2.AssistantRefused(Refused)`, `transport_factory(...,
+  assistant=None)` checks `winpnp.dji_assistant_processes()` before every open, reconnects included; the refusal
+  sets `stop` and stays; `bridge_path` turns it into `AssistantOpen(ASSISTANT_OPEN_TEXT)`; `pnp` stays
+  `winpnp.dji_devices`. `tests/test_assistant_bridge_reconnect.py` (from the patch, = the intake file) and
+  `tests/test_assistant_adversary.py` (copied from intake): 5 passed. NEG OK against 70093ec
+  (`bridge_goggles2.py`, `shramko_goggles_link.py`): 3 failed (both reconnect tests and the adversary's bridge test;
+  its two M2 tests pass on 70093ec, M2 was fixed in step 7).
+  Console text minors of the review (step 5, step 6): `assistant_gate` no longer ends on ASSISTANT_STAYS_TEXT ("Look
+  at its window", "was not forced") when no window is left: No to "End it?" -> new `ASSISTANT_LEFT_TEXT` ("Nothing
+  was ended. Start again when it has stopped, or after a restart of the PC."); a second yes that Windows refuses
+  (elevated DJIService, still 'background') -> new `ASSISTANT_NOT_ENDED_TEXT` ("Windows did not let this program end
+  it ... Restart the PC"). Console only: the window answers 'assistant_background' with its own "End it" dialog.
+  2 new tests in `tests/test_assistant_safety.py`; NEG OK against 70093ec (`shramko_goggles_link.py`; 2 failed).
+  Assistant tests plus `test_bridge_launcher.py`, `test_bridge_one_device.py`, `test_start_notice.py`: 93 passed.
+  stage_check --run: "pytest on the touched files (exit 1): 2 failed, 2653 passed, 4 skipped in 223.14s"; the 2 are
+  the train's `test_first_screen_models.py` [de] [pt-BR] of step 9 (that file alone: 2 failed, 22 passed);
+  "files outside the lane: 0"; "removed assert/raises lines ...: 11" as in step 9.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -166,12 +183,8 @@ Not verified:
 Request to the lead: #342 changes `tests/conftest.py` (autouse fake: no DJI Assistant 2 runs) and our commit changes
 `.github/workflows/ci.yml`; both are owner/maintainer files, not a foreign PR's.
 
-Request to the lead (step 7, M1, major): the Goggles 2 / Integra engine reopens the goggles on every reconnect
-without checking for DJI Assistant 2 (`orchestrator/bridge_goggles2.py` `transport_factory.factory`). Apply
-`U:/Temp/goggles-video/intake/1313/m1-bridge-assistant.patch` (bridge_goggles2.py, shramko_goggles_link.py, new
-`tests/test_assistant_bridge_reconnect.py`) or give this lane `orchestrator/bridge_goggles2.py`. Until then the
-train keeps the M1 hole: HOLD for the bridge path. A running stream still does not watch for Assistant between
-reopens (minor, known).
+Step 7 request (M1) closed by the lead decision of 14.12 and step 10. A running stream still does not watch for
+Assistant between reopens (minor, known; lead decides).
 Owner decides (step 7, M2): may DJIService / DJIServiceCore / DJIBrowser ever be ended after the main program is
 gone (#342's second yes)? If not, remove `_terminate` and tell the person to end them in Task Manager.
 
@@ -181,3 +194,4 @@ gone (#342's second yes)? If not, remove `_terminate` and tell the person to end
 - 13.12 fixer: most turns went to M1 (a fix in a file the lane does not own: patch, positive control, revert) and to the 3-minute stage_check; a lane file that lists the files a fix may need (bridge_goggles2.py) or a lead pre-decision on such findings would have saved about 4 turns.
 - 13.12 adversary: most turns went to tracing every path that opens the goggles (main, bridge_path, the engine's reconnect, selfcheck, the window) by reading code; an agent-map row "every place that opens the goggles' USB or adb" would have cut about 5 turns.
 - 13.12 adversary round 2: most turns went to checking the M1 patch outside the lane (a git-archive copy gave 17 false errors from tests that `git show` an old commit, so a temporary worktree was needed); a lead tool "apply patch P on ref R in a throwaway worktree and run tests T" would save about 3 turns.
+- 14.12 worker (merge + M1 + minors): most turns went to naming the 2 failures behind stage_check's "2 failed" (it prints only the summary and 60 of 131 files; a scratch wrapper to get the list, and a slip that ran pytest with no file list); a stage_check that prints the FAILED lines (-rf) would have saved about 5 turns and a 3-minute run.

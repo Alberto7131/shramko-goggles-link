@@ -189,6 +189,12 @@ class BusyClaim(Refused):
     waiting loop, no attempt counted, nothing written."""
 
 
+class AssistantRefused(Refused):
+    """DJI Assistant 2 runs (it may be updating these goggles' firmware): checked before every open, a reconnect
+    included; nothing is opened and the run ends (the launcher says its ASSISTANT_OPEN_TEXT)."""
+
+
+ASSISTANT_RUNS_TEXT = 'DJI Assistant 2 is running: nothing more is sent to the goggles.'
 BUSY_TEXT = ("Another program holds the goggles' USB link, most likely DJI Assistant 2. Close DJI Assistant 2, "
              'then start again.\n  Nothing was sent to the goggles.')
 LIBUSB_ERROR_BUSY = -6                            # libusb1 code
@@ -1834,7 +1840,7 @@ def check_one_device(pnp, bus_name, port):
 
 
 def transport_factory(up, bus_name, port, on_event, write_size=16384, *, pnp, open_inner=None,
-                      clock=time.monotonic, goggles2_consent=False, on_frame=None):
+                      clock=time.monotonic, goggles2_consent=False, on_frame=None, assistant=None):
     """BridgeEngine transport_factory: the chosen device only, behind GuardedTransport, after the identity probe.
 
     Every call first checks the one-device rule from PnP data (`pnp`, winpnp.dji_devices): more than one DJI
@@ -1853,6 +1859,9 @@ def transport_factory(up, bus_name, port, on_event, write_size=16384, *, pnp, op
     factory.state: failed (int), refused (message or None), refused_as (the Refused type), identity (the last
     accepted Identity)."""
     open_inner = open_inner or control_opener(up, write_size)
+    if assistant is None:                 # [(pid, name, path)] of running DJI Assistant 2 programs
+        import winpnp
+        assistant = winpnp.dji_assistant_processes
     retry = getattr(getattr(up, 'usb', None), 'UsbTransportError', BridgeError)
     state = dict(failed=0, refused=None, refused_as=IdentityRefused, identity=None)
 
@@ -1863,6 +1872,8 @@ def transport_factory(up, bus_name, port, on_event, write_size=16384, *, pnp, op
     def factory(dll):
         if state['refused']:
             raise state['refused_as'](state['refused'])
+        if assistant():                   # opened after the start (to update these goggles?): nothing is opened
+            refuse(ASSISTANT_RUNS_TEXT, AssistantRefused)
         try:
             if check_one_device(pnp, bus_name, port) is False:
                 raise retry('no DJI device on USB')       # gone: no attempt, the engine waits and retries
