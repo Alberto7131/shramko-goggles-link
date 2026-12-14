@@ -19,6 +19,39 @@ final class BuilderTests: XCTestCase {
         try SampleBuilder.formatDescription(sps: [spsBytes], pps: [ppsBytes])
     }
 
+    // Empty inputs are refused in the library's own terms, never handed to CoreMedia or
+    // dereferenced as a possibly-absent base address (the public API takes arbitrary Data).
+    func testEmptyInputsThrowLibraryErrors() throws {
+        let format = try makeFormat()
+        let timing = CMTime(value: 1, timescale: 30)
+        let backing = Data(repeating: 7, count: 64)
+        let empties: [(String, Data)] = [
+            ("Data()", Data()), ("zero-length slice", backing[10..<10]),
+            ("prefix(0)", backing.prefix(0)), ("Data(count: 0)", Data(count: 0)),
+        ]
+        for (name, empty) in empties {
+            XCTAssertThrowsError(try SampleBuilder.sampleBuffer(
+                avcc: empty, format: format, presentationTimeStamp: .zero, duration: timing),
+                "empty avcc: \(name)") { error in
+                XCTAssertEqual(error as? SampleBuilder.BuildError, .noPictureContent, name)
+            }
+            XCTAssertThrowsError(try SampleBuilder.formatDescription(sps: [empty], pps: [empty]),
+                                 "empty sets: \(name)") { error in
+                XCTAssertEqual(error as? SampleBuilder.BuildError, .noParameterSets, name)
+            }
+            XCTAssertThrowsError(try SampleBuilder.formatDescription(sps: [spsBytes], pps: [empty]),
+                                 "empty pps: \(name)") { error in
+                XCTAssertEqual(error as? SampleBuilder.BuildError, .noParameterSets, name)
+            }
+            XCTAssertThrowsError(try SampleBuilder.formatDescription(sps: [empty], pps: [ppsBytes]),
+                                 "empty sps: \(name)") { error in
+                XCTAssertEqual(error as? SampleBuilder.BuildError, .noParameterSets, name)
+            }
+        }
+        // A non-empty mixture still builds: only an empty set is refused.
+        _ = try SampleBuilder.formatDescription(sps: [spsBytes], pps: [ppsBytes])
+    }
+
     // R7 E1: the format description round-trips its exact parameter sets across
     // many builds with interleaved allocations (functional invariant; the pointer
     // lifetime itself is structural — one owned flat buffer per call).

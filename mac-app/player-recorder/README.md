@@ -38,6 +38,15 @@ for sample in samples {
 let outcomes = session.outcomes             // counters + exact end status
 ```
 
+**Concurrency.** A `ReceiveSession` (and the `AnnexBParser` inside it) has no
+internal synchronization. `@unchecked Sendable` lets the reference move between
+isolation domains; it does not make concurrent calls safe. Serialize every
+`feed`, `finish`, `abort` and every read of `outcomes` / `formatIdentity` on one
+serial queue, actor or lock, and never call `abort` from another thread while a
+`feed` is running. Copy `outcomes` (a value) on the owning context before sharing
+it. `ReceiveSample` is not `Sendable`; moving samples to another context is the
+caller's decision.
+
 `ReceiveSample` carries the `CMSampleBuffer` (AVCC length framing, exactly one
 explicit size entry, decode timestamp equal to presentation timestamp, sync
 attachments set), the ordered local AU id (`pictureID`), the stable format
@@ -144,7 +153,9 @@ validation.
   counters for earlier losses and exclusions.
 - **Invariant results versus diagnostic accounting.** The returned samples,
   their presentation times and the terminal state do not depend on how the
-  input was chunked. After the selection has ended, counters such as
+  input was chunked, including a chunk larger than the parser's pending cap:
+  overflow is judged as if the bytes had arrived one at a time, so a large chunk
+  of valid units is never mistaken for an overflow. After the selection has ended, counters such as
   `picturesSeen`, `cutoffPicturesExcluded`, `retainedDiscardedBytes`,
   `discardedBytes` and the parser's own counters describe how much input had
   been parsed at that point, so they can differ between chunkings of the same
@@ -180,7 +191,11 @@ store budget's worth of parameter payload.
   `aborted` (truncated, never silently complete).
 - A construction failure (format description or sample buffer CoreMedia
   refused) **throws** from `feed`/`finish`, increments `buildFailures` and sets
-  `end = failed`. Terminal; never swallowed, never retried by guessing.
+  `end = failed`. Terminal; never swallowed, never retried by guessing. The
+  throwing call returns no samples, including any it had already built:
+  `outcomes.samplesEmitted` counts samples **constructed**, so it can exceed the
+  number of samples a caller received. Count delivery from the arrays returned,
+  never from `samplesEmitted`.
 - Bytes offered after the selection ended are refused and counted
   (`refusedFeedBytes`), never fed.
 

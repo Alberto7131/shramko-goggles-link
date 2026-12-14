@@ -18,6 +18,8 @@ public enum SampleBuilder {
         case formatDescriptionFailed(OSStatus)
         case blockBufferFailed(OSStatus)
         case sampleBufferFailed(OSStatus)
+        /// No picture content to build a sample from: an access unit with no picture
+        /// slice, or an empty AVCC blob passed to `sampleBuffer(avcc:...)`.
         case noPictureContent
         /// The checked rational clock exceeded the CMTime range at this sample index;
         /// a terminal construction failure, surfaced to the caller, never clamped.
@@ -33,7 +35,10 @@ public enum SampleBuilder {
     /// The format description of a stream, from its parameter sets.
     public static func formatDescription(sps: [Data], pps: [Data]) throws -> CMVideoFormatDescription {
         let sets: [[UInt8]] = sps.map { [UInt8]($0) } + pps.map { [UInt8]($0) }
-        guard !sets.isEmpty, !sps.isEmpty, !pps.isEmpty else { throw BuildError.noParameterSets }
+        // An empty parameter set is as absent as a missing one; CoreMedia is never handed
+        // a zero-length pointer range.
+        guard !sets.isEmpty, !sps.isEmpty, !pps.isEmpty,
+              !sets.contains(where: \.isEmpty) else { throw BuildError.noParameterSets }
         var description: CMVideoFormatDescription?
         var status: OSStatus = -1
         // r4 (R4-PTR): the pointers handed to CoreMedia must stay valid for the whole
@@ -50,15 +55,19 @@ public enum SampleBuilder {
         for bytes in sets { offsets.append(run); run += bytes.count }
         let sizes = sets.map { $0.count }
         flat.withUnsafeBufferPointer { flatBuffer in
-            let base = flatBuffer.baseAddress!
+            // Non-empty by the guard above; a missing base address would leave `status`
+            // at its failure value rather than trap.
+            guard let base = flatBuffer.baseAddress else { return }
             var pointers: [UnsafePointer<UInt8>] = offsets.map { base + $0 }
             pointers.withUnsafeMutableBufferPointer { pointersBuffer in
                 sizes.withUnsafeBufferPointer { sizesBuffer in
+                    guard let pointerBase = pointersBuffer.baseAddress,
+                          let sizeBase = sizesBuffer.baseAddress else { return }
                     status = CMVideoFormatDescriptionCreateFromH264ParameterSets(
                         allocator: nil,
                         parameterSetCount: sets.count,
-                        parameterSetPointers: pointersBuffer.baseAddress!,
-                        parameterSetSizes: UnsafeMutablePointer(mutating: sizesBuffer.baseAddress!),
+                        parameterSetPointers: pointerBase,
+                        parameterSetSizes: UnsafeMutablePointer(mutating: sizeBase),
                         nalUnitHeaderLength: 4,
                         formatDescriptionOut: &description)
                 }
@@ -85,6 +94,9 @@ public enum SampleBuilder {
     /// One sample carrying one picture, ready for a decode session or a writer input.
     public static func sampleBuffer(avcc: Data, format: CMVideoFormatDescription,
                              presentationTimeStamp: CMTime, duration: CMTime) throws -> CMSampleBuffer {
+        // A sample carries at least one length prefix and one NAL byte; an empty blob is
+        // refused here, in this library's own terms, before any allocation.
+        guard !avcc.isEmpty else { throw BuildError.noPictureContent }
         var block: CMBlockBuffer?
         // The block buffer takes ownership of a private copy, so the sample stays valid
         // wherever the media pipeline takes it. The MP4 muxer wants a *contiguous* block
@@ -92,9 +104,7 @@ public enum SampleBuilder {
         // an unhelpful -12780, so the copy is made contiguous.
         let copy: UnsafeMutableRawPointer? = malloc(avcc.count)
         guard let copy else { throw BuildError.blockBufferFailed(-1) }
-        avcc.withUnsafeBytes { raw in
-            _ = memcpy(copy, raw.baseAddress!, avcc.count)
-        }
+        avcc.copyBytes(to: copy.assumingMemoryBound(to: UInt8.self), count: avcc.count)
         let envelopeStatus = CMBlockBufferCreateWithMemoryBlock(
             allocator: nil, memoryBlock: copy, blockLength: avcc.count,
             blockAllocator: kCFAllocatorMalloc, customBlockSource: nil,

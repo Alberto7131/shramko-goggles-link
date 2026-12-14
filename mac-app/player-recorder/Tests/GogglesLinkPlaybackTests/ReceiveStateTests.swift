@@ -1,4 +1,5 @@
 // Goggles Link for Mac (AGPL-3.0-or-later), built on Shramko Goggles Link.
+import CoreMedia
 import Foundation
 import XCTest
 import GogglesLinkPlayback
@@ -72,7 +73,8 @@ final class ReceiveStateTests: XCTestCase {
             if cap == 128 {
                 XCTAssertTrue(samples.isEmpty, "no sync from the interrupted IDR")
                 XCTAssertTrue(session.outcomes.syncRequired)
-                XCTAssertEqual(session.outcomes.parser.overflowDroppedBytes, 263)
+                // The shed amount is the byte-at-a-time value (cap / 2 + 1), whatever the chunk size.
+                XCTAssertEqual(session.outcomes.parser.overflowDroppedBytes, 65)
                 XCTAssertEqual(session.outcomes.parser.abandonedGroups, 1)
                 let openGroupPayloadBytes = configAndIDR.count - 12
                 XCTAssertEqual(session.outcomes.parser.abandonedAUDiscardedBytes, openGroupPayloadBytes)
@@ -90,6 +92,65 @@ final class ReceiveStateTests: XCTestCase {
         }
     }
 
+    // Chunking invariance against the pending cap: a chunk that is larger than
+    // maxPendingBytes but made of complete, valid units is not an overflow, and when a
+    // single unit really exceeds the cap, the decision is the same at every chunk size.
+    private func runOverflow(_ stream: Data, cap: Int, chunk: Int)
+        throws -> (ids: [Int], pts: [Int64], end: SelectionEnd, syncRequired: Bool, dropped: Int, groups: Int, seen: Int) {
+        let session = ReceiveSession(rate: rate, limits: ParserLimits(maxPendingBytes: cap))
+        var samples: [ReceiveSample] = []
+        for piece in Stream.chunks(stream, size: chunk) { samples += try session.feed(piece) }
+        samples += try session.finish()
+        assertAccounting(session.outcomes)
+        let o = session.outcomes
+        return (samples.map(\.pictureID),
+                samples.map { CMSampleBufferGetPresentationTimeStamp($0.sample).value },
+                o.end, o.syncRequired, o.parser.overflowDroppedBytes, o.parser.abandonedGroups, o.picturesSeen)
+    }
+
+    func testChunkLargerThanPendingCapIsNotAnOverflow() throws {
+        var stream = config + aud + Stream.idrSlice()
+        for i in 1..<400 { stream += aud + Stream.pSlice(frameNum: i % 16) }
+        let cap = 4096
+        XCTAssertGreaterThan(stream.count, cap)
+        let reference = try runOverflow(stream, cap: cap, chunk: 1)
+        XCTAssertEqual(reference.ids.count, 400)
+        XCTAssertEqual(reference.dropped, 0)
+        XCTAssertEqual(reference.end, .endOfStream)
+        for chunk in [7, 512, cap - 1, cap, cap + 1, 2 * cap, stream.count] {
+            let run = try runOverflow(stream, cap: cap, chunk: chunk)
+            XCTAssertEqual(run.ids, reference.ids, "chunk \(chunk)")
+            XCTAssertEqual(run.pts, reference.pts, "chunk \(chunk)")
+            XCTAssertEqual(run.end, reference.end, "chunk \(chunk)")
+            XCTAssertEqual(run.dropped, 0, "chunk \(chunk): valid units are not overflow")
+        }
+    }
+
+    func testGenuineOversizeUnitIsJudgedIdenticallyAtEveryChunkSize() throws {
+        let cap = 128
+        let oversize = Stream.nal(12, refIDC: 0, [UInt8](repeating: 0x55, count: 400))
+        // Built in steps: one long `+` chain of Data values is too slow for the type checker.
+        var stream: Data = config + aud + Stream.idrSlice()
+        stream += aud + Stream.pSlice(frameNum: 1)
+        stream += aud + oversize
+        stream += aud + Stream.pSlice(frameNum: 2)
+        stream += aud + Stream.idrSlice()
+        stream += aud + Stream.pSlice(frameNum: 1)
+        let reference = try runOverflow(stream, cap: cap, chunk: 1)
+        XCTAssertGreaterThan(reference.dropped, 0, "the oversize unit is shed")
+        XCTAssertEqual(reference.ids, [0, 1, 3, 4], "P2 follows the loss and is withheld (id 2); the next IDR resyncs")
+        for chunk in [2, 3, 7, 64, cap - 1, cap, cap + 1, 300, 1000, stream.count] {
+            let run = try runOverflow(stream, cap: cap, chunk: chunk)
+            XCTAssertEqual(run.ids, reference.ids, "chunk \(chunk)")
+            XCTAssertEqual(run.pts, reference.pts, "chunk \(chunk)")
+            XCTAssertEqual(run.end, reference.end, "chunk \(chunk)")
+            XCTAssertEqual(run.syncRequired, reference.syncRequired, "chunk \(chunk)")
+            XCTAssertEqual(run.dropped, reference.dropped, "chunk \(chunk)")
+            XCTAssertEqual(run.groups, reference.groups, "chunk \(chunk)")
+            XCTAssertEqual(run.seen, reference.seen, "chunk \(chunk)")
+        }
+    }
+
     func testTrailingOverflowIsVisibleWithoutAnotherAccessUnit() throws {
         let session = ReceiveSession(rate: rate, limits: ParserLimits(maxPendingBytes: 128))
         let filler = Stream.nal(12, refIDC: 0, [0x80])
@@ -97,7 +158,8 @@ final class ReceiveStateTests: XCTestCase {
         XCTAssertEqual(try session.feed(start).map(\.pictureID), [0])
         XCTAssertFalse(session.outcomes.syncRequired)
         XCTAssertTrue(try session.feed(Data(repeating: 0x55, count: 300)).isEmpty)
-        XCTAssertEqual(session.outcomes.parser.overflowDroppedBytes, 238)
+        // The shed amount is the byte-at-a-time value (cap / 2 + 1), whatever the chunk size.
+        XCTAssertEqual(session.outcomes.parser.overflowDroppedBytes, 65)
         XCTAssertTrue(session.outcomes.syncRequired)
         XCTAssertTrue(try session.finish().isEmpty)
         XCTAssertTrue(session.outcomes.syncRequired)

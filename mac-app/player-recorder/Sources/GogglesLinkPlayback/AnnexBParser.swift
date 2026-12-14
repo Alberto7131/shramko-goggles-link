@@ -230,6 +230,10 @@ public struct AnnexBParserStats: Equatable, Sendable {
 /// parser *knows* about. Each one is attached to the next access unit emitted, in
 /// stream order, as `AccessUnit.followsKnownLoss`, so the receive session can withhold
 /// dependent output across it. The flag is an event, never a count of missing pictures.
+///
+/// Like `ReceiveSession`, the parser has no internal synchronization: `@unchecked
+/// Sendable` allows the reference to cross isolation domains but every call, and every
+/// read of `stats`, must be serialized by the caller.
 public final class AnnexBParser: @unchecked Sendable {
     public let maxPendingBytes: Int
     /// r4 (R4-PARSER): the lead-in (SPS/PPS/SEI waiting for the next picture) is kept
@@ -287,9 +291,20 @@ public final class AnnexBParser: @unchecked Sendable {
 
     func feed(_ chunk: Data, onAccessUnit: AccessUnitHandler) {
         stats.bytesFed += chunk.count
-        pending.append(contentsOf: chunk)
-        shedExcess()
-        drain(final: false, onAccessUnit: onAccessUnit)
+        // The chunk is taken in slices no larger than the room left under the cap, with a
+        // drain after each. Overflow is therefore judged against bytes the parser has
+        // actually failed to resolve, exactly as if the input had arrived one byte at a
+        // time, and never against an oversized chunk that merely contains complete units.
+        // At least one pass runs, so an empty chunk still settles the pending state.
+        var offset = chunk.startIndex
+        repeat {
+            let room = max(1, maxPendingBytes - pending.count)
+            let end = chunk.index(offset, offsetBy: min(room, chunk.endIndex - offset))
+            pending.append(contentsOf: chunk[offset..<end])
+            offset = end
+            shedExcess()
+            drain(final: false, onAccessUnit: onAccessUnit)
+        } while offset < chunk.endIndex
     }
 
     /// Ends the stream: the last picture is emitted and the trailing bytes are accounted

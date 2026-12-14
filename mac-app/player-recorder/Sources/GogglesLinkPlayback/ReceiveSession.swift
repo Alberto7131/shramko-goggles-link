@@ -81,6 +81,12 @@ public struct ReceiveOutcomes: Equatable, Sendable {
     /// picture accounting; the pictures that never reach selection — abandoned groups,
     /// refused feeds — are byte/group events above, not pictures here).
     public var picturesSeen = 0
+    /// Samples **constructed** and selected, not samples delivered. A sample counts here
+    /// the moment it is built. If a later picture in the same `feed` or `finish` call then
+    /// fails construction, that call throws and returns nothing: the earlier samples were
+    /// counted here but are never handed to the caller. A consumer that needs the number
+    /// of samples it received, wrote or played must count the arrays it was given; it
+    /// must not read this counter as a delivery or success count.
     public var samplesEmitted = 0
     /// Validated pictures excluded because they preceded the selection origin (the
     /// excluded lead-in, reported separately from pre-sync).
@@ -147,6 +153,16 @@ public struct ReceiveOutcomes: Equatable, Sendable {
 /// and discontinuity observable. No player, writer, decoder, queue or recovery policy
 /// lives here; a picture that is not explicitly supported is rejected with a reason
 /// and the caller decides what to do about sync.
+///
+/// Concurrency contract. The session has no internal synchronization. `@unchecked
+/// Sendable` only allows the reference to be handed between isolation domains; it does
+/// not make concurrent use safe. `feed`, `finish`, `abort` and every read of `outcomes`
+/// and `formatIdentity` must be serialized by the caller (one serial queue, actor or
+/// lock), and a call must not begin while another is running. To cancel while a feed is
+/// in progress, stop feeding from the owning context and call `abort` there; do not call
+/// it from another thread. `ReceiveOutcomes` is a value: copy it on the owning context
+/// and pass the copy. `ReceiveSample` is not `Sendable` (it holds a `CMSampleBuffer`),
+/// so handing samples to another context is the caller's decision.
 public final class ReceiveSession: @unchecked Sendable {
     public let rate: VideoRate
     public let limit: ExactDuration?
@@ -181,6 +197,10 @@ public final class ReceiveSession: @unchecked Sendable {
     /// selection with `.failed`; samples built earlier in the same call are reported
     /// in `outcomes.samplesEmitted` but not returned. After the selection has ended,
     /// further bytes are refused and counted in `outcomes.refusedFeedBytes`.
+    ///
+    /// Overflow is judged as if the bytes had arrived one at a time: a chunk larger than
+    /// `limits.maxPendingBytes` is not itself an overflow, and returned samples,
+    /// presentation times and terminal state do not depend on the chunk size.
     public func feed(_ chunk: Data) throws -> [ReceiveSample] {
         defer { settleOutcomes() }
         guard case .active = selection.end else {
