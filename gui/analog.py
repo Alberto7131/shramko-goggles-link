@@ -536,6 +536,7 @@ class AnalogApi:
         self._still_working = False
         self._view = None
         self._usb = {'usb': 'none'}
+        self._usb_guard = False                         # the USB list's own guard at the last look (7r)
         self._bus = self._run_key = self._pre = None     # D2: bus name of the chosen goggles, its key at a spawn
         self._read = None
         self._gates = {}
@@ -690,6 +691,9 @@ class AnalogApi:
             self._bus = census[0]['bus_name'] if len(census) == 1 else None
         except Exception:  # noqa: BLE001
             self._usb, self._bus = {'usb': 'none'}, None
+        # 7r: what the USB list says now, kept apart; a read decides its guard from this and tinkerglass_guard.present()
+        # only, never from an earlier read (the D19 copy below is for the row and the actions)
+        self._usb_guard = bool(self._usb.get('guard'))
         # D19: the guard the read took (tinkerglass_guard.present(), another source than the USB list) is kept here,
         # in the one place every look passes through, while the bus key is the one the read answered for
         r = self._read
@@ -787,7 +791,7 @@ class AnalogApi:
 
     def _read_goggles(self):
         adb = self._adb_obj()
-        guard = bool(self._usb.get('guard'))
+        guard = self._usb_guard          # 7r: the USB list now, never the guard a previous read left in self._usb
         if not guard:
             try:
                 guard = bool(self._guard())
