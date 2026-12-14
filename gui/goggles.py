@@ -42,6 +42,7 @@ INTEGRA_MODEL = 'DJI Goggles Integra'
 BRIDGE_MODEL = INTEGRA_MODEL                          # code None + the Goggles 2 / Integra USB layout (see above)
 RISK_CODES = ('zv900',)                               # the bridge models that still need the risk box
 UNKNOWN_MODEL = 'DJI device (the model is read when a session starts)'
+E3T_MODEL = 'DJI Goggles 3 or Goggles Integra (the model is read when a session starts)'   # device_profiles.asks_model
 OTHER_MODEL = 'DJI device that is not goggles (drone, controller or camera)'
 RISK_TEXT = 'Tick the box first: this path is experimental. Nothing was started.'
 CHOOSE_TEXT = ('Several DJI devices are on USB. Click the Goggles 2 / Integra in the table first, then press the '
@@ -246,6 +247,8 @@ def device_rows(devs, selected=None, answered_g2=()):
             model = OTHER_MODEL
         elif prof is not None:
             model = prof.name
+        elif verdict == 'not_zv902' and dp.asks_model(d, devs):
+            model = E3T_MODEL                 # 1.7.1: a Goggles 3 switched on by charging can show like this too
         elif verdict == 'not_zv902':
             model = BRIDGE_MODEL
         else:

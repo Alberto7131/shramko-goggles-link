@@ -70,6 +70,29 @@ STOP_LATE_TEXT = ('The stop did not finish in time. The goggles return to their 
 ENDED_TEXT = 'The session ended.'
 # FA2-2a (G8 A2, lead 26): the program's exit never ends the process while a session thread still runs.
 CLOSING_TEXT = 'The program is closing: nothing new is started.'
+ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
+ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in '
+                         'Analog FPV), then press Check my goggles and start again.')
+ANALOG_KEEP_TEXT = ('Analog FPV (Keep) is installed on goggles used with this PC. The PC screen does not work with it '
+                    'yet: connect those goggles, open Analog FPV, press Remove, then switch the goggles off and on.')
+ANALOG_POWER_CYCLE_TEXT = ('Analog FPV may still run on the goggles until they are switched off. Switch the goggles '
+                           'off and on, then press Check my goggles and start again.')
+ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEXT,
+                     'power_cycle': ANALOG_POWER_CYCLE_TEXT}   # gui/analog.py pc_screen_gate(); else ANALOG_BUSY_TEXT
+
+
+def _analog_gate(bus=None):
+    """gui/analog.py pc_screen_gate(bus): None, or why the PC screen must not start now. `bus`: this session's
+    --goggles bus name (D2 key), None when not chosen. A build without the panel has no analog run to wait for; a gate
+    that fails otherwise keeps the goggles to the panel."""
+    try:
+        from gui import analog
+    except ImportError:
+        return None
+    try:
+        return analog.pc_screen_gate(bus)
+    except Exception:  # noqa: BLE001
+        return 'analog_busy'
 EXIT_WAIT_TEXT = ('Stopping: the goggles finish their current step safely, then the program closes. '
                   'Keep the cable in.')
 EXIT_WAIT_SLICE_S = 0.5
@@ -166,7 +189,9 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           FIRST_START_HINT: 'first_start', STOP_HINT: 'stop_hint', STEP_HINT['looking']: 'looking_hint',
           BRIDGE_WAIT_HINT: 'bridge_wait', BRIDGE_SENDING_TEXT: 'sending', BRIDGE_CHECK_HINT: 'check',
           PROBLEM_TEXT: 'problem',
-          NOT_STARTED_TEXT: 'nothing_started'}
+          NOT_STARTED_TEXT: 'nothing_started',
+          ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
+          ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_POWER_CYCLE_TEXT: 'analog_power_cycle'}   # lane 171-analog 6a item 1
 for _pre, _tbl in (('step.g3.', STEPS), ('step.br.', BRIDGE_STEPS)):
     for _sid, _row in _tbl.items():
         _KNOWN.setdefault(_row[3], _pre + _sid)
@@ -734,6 +759,19 @@ class Session(js.Session):
                 return js.fail('closing', shown(CLOSING_TEXT))
             if self._thread is not None:
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
+            import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
+            import winpnp
+            try:
+                running = winpnp.dji_assistant_processes()
+            except winpnp.AssistantUnknown:        # lead decision A1: unknown is handled as open; no question to close
+                return js.fail('assistant_unknown', shown(texts.ASSISTANT_OPEN_TEXT))
+            if running:                            # every kind talks to the goggles; the page asks the person
+                names = ', '.join(winpnp.program_names(running))      # A5: file names only, no new i18n key
+                return js.fail('assistant_open', '%s\n  (%s)' % (shown(texts.ASSISTANT_OPEN_TEXT), names))
+            # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles (D2: keyed by --goggles)
+            gate = _analog_gate(opts[opts.index('--goggles') + 1] if '--goggles' in opts[:-1] else None)
+            if gate is not None:
+                return js.fail('analog_busy', shown(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_TEXT)))
             events = Events(self, kind)
             if kind == 'bridge':
                 events.bridge_chip(opts)   # m4 (review 29): the bridge's 'settings' event names the chip it started
@@ -979,6 +1017,16 @@ class WindowHooks:
         self.core._log('window answer to the question %r: %r' % (str(prompt)[:80], answer))
         return answer
 
+    def ask_pause(self, prompt):
+        """171 coexist C2b: P1 (pause Analog FPV Permanent until the next power-on), asked by deploy after its reads.
+        The window has no P1 dialog yet (UI stage, wiring debt): it answers no, so deploy refuses P1_no with zero
+        writes and `tgd stop` is never sent from a window session."""
+        self.core._log('window answer to P1 %r: no (no P1 dialog in this version)' % (str(prompt)[:80],))
+        return False
+    # review minor 2: nobody was asked, so the refusal is P1_win (the window cannot pause it yet; --cli --pause-analog),
+    # not P1_no ("was left running"); tg_coexist.handover reads this mark
+    ask_pause.no_dialog = True
+
 
 class LauncherCore:
     """`shramko_goggles_link.main(options, WindowHooks(...))` in the session thread: the console's own path with
@@ -1115,6 +1163,9 @@ class LauncherCore:
             else:
                 code, text = 1, str(e.code)
                 self._problem_line(text)
+        except getattr(sl, 'AssistantUnchecked', ()):    # lead decision A1: the console's words have no i18n key
+            code, text = 1, texts.ASSISTANT_OPEN_TEXT
+            self._problem_line(text)
         except sl.Fatal as e:
             code, text = 1, str(e)
             self._problem_line(text)
