@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -181,6 +182,7 @@ SLOT = UsbSlot()
 ACTIVE = None                   # the window's AnalogApi (set_active; Desktop.analog, stage 6b)
 _SHUTDOWN = [None, None]        # the window's ShutdownBlockReasonCreate/Destroy hooks (gui/host.py)
 POLL_S = 1.0                    # Update: how often the USB list is read while the goggles are switched off and on
+READ_FRESH_S = 60.0             # 172 item 7: an older read is checked again before Stop ends a Try another run left
 UPDATE_WAIT_S = 15 * 60.0       # Update: how long the window waits for that power cycle
 
 
@@ -497,6 +499,28 @@ NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_s
 ROW_SAYS_CODES = frozenset(('usb_chosen_not_g3', 'usb_chosen_gone', 'usb_adb_other', 'usb_no_goggles3'))  # = ANA_ROW_SAYS
 
 
+def restore_needed(verb, read):
+    """Lead 38 item 5 (device safety): does the goggles' read show that this restore verb is still needed? 'end' only
+    on a Temporary that runs or our leftovers; 'remove' only on an installed or firmware-changed state or our
+    leftovers; 'boot-off' only on 'on_at_power_on'. Never `end` on goggles that only have Keep."""
+    r = read if isinstance(read, dict) else {}
+    st = r.get('state')
+    ours_left = st == 'leftovers' and r.get('ours') is True
+    if verb == 'end':
+        return st == 'temporary_until_power_off' or ours_left
+    if verb == 'remove':
+        return st in INSTALLED or st == 'firmware_changed' or ours_left
+    if verb == 'boot-off':
+        return st == 'on_at_power_on'
+    return False
+
+
+def try_left_up(read):
+    """Lead 38 item 7: an ok read that shows a Try session of ours (another run left it up): Stop ends it."""
+    r = read if isinstance(read, dict) else {}
+    return bool(r.get('ok')) and r.get('ours') is True and r.get('state') in ('temporary_until_power_off', 'leftovers')
+
+
 def asks_check(code):
     """True when the text the page shows for this panel code tells the person to press Check my goggles."""
     base = str(code or '').split(':')[0]
@@ -693,6 +717,8 @@ class AnalogApi:
         self._chosen = None             # the row chosen on the Goggles screen (bus name) at the last open/check
         self._pin = None                # (serial, transport, bus key, choice) of the Goggles 3 identity last verified
         self._read = None
+        self._read_at, self._read_seq, self._nr_seq = None, 0, 0     # 172 items 5, 7: age and order of the read
+        self._seq = itertools.count(1)
         self._gates = {}
         self._adb = None
         self._adb_ver = None
@@ -974,6 +1000,8 @@ class AnalogApi:
             self._refresh_channel()
             self._read = self._read_goggles()
             if self._read.get('ok'):
+                self._mark_read()
+            if self._read.get('ok'):
                 # D15 (14.12 (3)): USB again after the status read (no adb); other goggles than the key taken before
                 # the read (unplugged, swapped, a layout change): no fact is noted from it, the goggles changed
                 key_before = self._read.get('bus_key')
@@ -1157,21 +1185,43 @@ class AnalogApi:
     def clean_up(self):
         return self._act('end', cleanup=True)
 
+    def _check_first(self):
+        """The Check on the chosen row, as the page's check(name), for a verb that needs a read of the goggles now.
+        None when it read them; else the answer to give (its own refusal, or `not_read:<why>`, never not_checked)."""
+        res = self.check(self._chosen)
+        if res.get('ok') and (self._read or {}).get('ok'):
+            return None
+        if res.get('ok'):
+            return self._fail('not_read:' + str((self._read or {}).get('why') or 'error'))
+        return res
+
+    def _mark_read(self):
+        """An ok read of the goggles was taken now (a Check, a verb's read-back): its age and order (172 items 5, 7)."""
+        self._read_at, self._read_seq = time.monotonic(), next(self._seq)
+
     def retry_restore(self):
         """Try the restore again (the not_restored row's primary). 172-keep-screen 1a: with no ok read (a new window,
-        another row chosen, a `changed` refusal dropped it) the Check runs first on the chosen row, as the page's
-        check(name); a Check that cannot read answers itself; a stock read that cleared the fact (_note_stock) is the
-        end of it (nothing more to restore); else the restore runs on what the Check read."""
-        if not (self._read or {}).get('ok'):
-            res = self.check(self._chosen)
-            if not res.get('ok') or not (self._read or {}).get('ok'):
-                if res.get('ok'):           # the Check ran but could not read the goggles: its own code, never not_checked
-                    return self._fail('not_read:' + str((self._read or {}).get('why') or 'error'))
-                return res
+        another row chosen, a `changed` refusal dropped it), or a read older than the not_restored fact (lead item 5:
+        it may be older than a power cycle), the Check runs first on the chosen row; a Check that cannot read answers
+        itself; a stock read that cleared the fact (_note_stock) is the end of it. Item 5 (device safety): the saved
+        verb runs only when the read shows that restore is still needed (restore_needed); otherwise the fact ends
+        (Keep and power-cycle facts stay) and the row for what is on the goggles shows."""
+        if not (self._read or {}).get('ok') or self._read_seq <= self._nr_seq:
+            answer = self._check_first()
+            if answer is not None:
+                return answer
             if not self._saved.get('not_restored'):
                 return ok(**self.snapshot())
         verb = self._saved.get('restore_verb') or 'end'
-        return self._act(verb if verb in ar.RESTORE_VERBS else 'end')
+        verb = verb if verb in ar.RESTORE_VERBS else 'end'
+        if not restore_needed(verb, self._read):
+            with self._lock:
+                if self._state in BUSY_STATES or self._runner.busy():
+                    return self._fail('busy')
+                self._save(not_restored=False, restore_verb=None)
+                self._set('idle')
+            return ok(**self.snapshot())
+        return self._act(verb)
 
     def _offer_for(self, verb, version):
         r = self._read or {}
@@ -1427,6 +1477,7 @@ class AnalogApi:
                 r.pop(k, None)
         r['stock_now'] = fin.get('stock_now') is True
         self._read = r
+        self._mark_read()
         self._note_keep(getattr(self, '_run_key', None), st)
 
     def _start_run(self, verb, pkg, **kw):
@@ -1460,8 +1511,22 @@ class AnalogApi:
             with self._lock:
                 self._slot.release(self)
                 self._set('idle')
-            return self._fail('nothing_runs')
+            return self._stop_left_try()
         return ok(**self.snapshot())
+
+    def _stop_left_try(self):
+        """Lead 38 item 7 (live 1.7.1): this runner has no run and no Try session of its own, but the goggles may run a
+        Try another program run left up (a new window). With no ok read or one older than READ_FRESH_S the Check runs
+        first; a read that shows our Try ends it with `end` through _act (every write-verb gate: identity re-read, slot,
+        --expect-device/--expect-incremental). A read that shows no Try: nothing_runs, with Check on screen (1c)."""
+        if not (self._read or {}).get('ok') or self._read_at is None \
+                or not 0 <= time.monotonic() - self._read_at <= READ_FRESH_S:
+            answer = self._check_first()
+            if answer is not None:
+                return answer
+        if try_left_up(self._read):
+            return self._act('end')
+        return self._fail('nothing_runs')
 
     def closing(self, timeout=None):
         """The window closes: during a try one Stop and wait; during a write verb no Stop, wait. A Try on an older
@@ -1542,6 +1607,7 @@ class AnalogApi:
                         self._set('removed' if last.verb == 'remove' else 'restored')
                 else:
                     self._save(not_restored=True, restore_verb=last.verb)
+                    self._nr_seq = next(self._seq)      # a read from before this is older than the fact (item 5)
                     self._set('not_restored')
             elif last.verb == 'try':
                 if out == 'done':

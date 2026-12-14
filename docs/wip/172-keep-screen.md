@@ -79,9 +79,65 @@ gui/ui/** (pages, i18n), tests/**, this file. Anything else: write a request in 
       shell.pause_analog_{title,yes,no,left} in en + fr hu pl ru tr uk zh-Hans (my translations); community files
       (cs de id it nl pt-BR) fall back to English. Existing tests changed to the new behaviour: test_stream_gate_order
       (keep -> analog_pause), test_analog_wiring (no Remove text), test_gui_contract (pause_analog).
-- [ ] 3 tests + NEG + gates G1-G6. New: tests/test_analog_dead_end_172.py (55), tests/test_gui_keep_screen_172.py (11).
+- [x] 3 tests + NEG + gates G1-G6. New: tests/test_analog_dead_end_172.py (55), tests/test_gui_keep_screen_172.py (11).
       NEG on ef25559: dead_end 20 failed / 35 passed (the passing ones are A2 rows that ask nothing), keep_screen 10
-      failed / 1 passed: NEG OK both. Affected suites: 575 passed. Gates: pending.
+      failed / 1 passed: NEG OK both. Gates on 4b92bdb (log U:/Temp/goggles-video/main-pc/gates-172-keep-screen.log,
+      with SHRAMKO_GOGGLES_BRIDGE of this worktree): 7 of 7 PASS, G4 7246 passed, 56 skipped (41 min).
+      `skips_vs_base.sh` could not parse that log ("0 pytest summary lines"): skip reasons not compared.
+- [x] Lead 38 item 5 (device safety): `restore_needed(verb, read)` (end: temporary_until_power_off or our leftovers;
+      remove: INSTALLED, firmware_changed or our leftovers; boot-off: on_at_power_on); `retry_restore` runs the verb only
+      then, else clears not_restored + restore_verb (other facts stay) and answers ok; Check first also when the read is
+      older than the not_restored fact (`_read_seq <= _nr_seq`, `_mark_read()` in check and `_absorb`).
+- [x] Lead 38 item 7: `stop()` with nothing in the runner -> `_stop_left_try()`: no ok read or older than
+      READ_FRESH_S (60 s) -> Check first (`_check_first`); `try_left_up(read)` (ok, ours, temporary_until_power_off or
+      leftovers) -> `_act('end')` (all write-verb gates); else nothing_runs (its row shows Check, 1c).
+      Tests tests/test_analog_restore_needed_172.py (60): NEG on ef25559 59 failed / 1 passed (the passing one: a
+      foreign Temporary is never ended, true on old code too) = NEG OK. All tests/test_analog_*.py + touched window
+      tests: 586 passed. Gates NOT re-run after items 5 and 7.
+
+Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 again (G4 takes ~41 min: commit first):
+- [ ] Item 8 (analog v0.5.4, `older_ours`): the lead's message, verbatim points (a)-(e): keep the CLI's `ours` and
+      `ours_reason` from the status result (fin or fin['result']) in the read (today `_read_goggles` computes `ours`
+      from the label prefix, gui/analog.py ~line 1063 `r['ours'] = ...LABEL_PREFIX`); `older_ours` -> the way-out verbs
+      (end, remove, boot-off, and `_stop_left_try`) use the package that owns the install: `_packages.installed()`
+      records of this device first (same key first, newest first, like the fallback in `_installed_writes`/`_maintenance`),
+      then a read-only `status` with each other channel version for this firmware (newest first, each downloaded once,
+      stop at the first ours=true); one swappable probe function; remember the owning offer for the session; the row
+      names the version on the goggles (new i18n key, en + fr hu pl ru tr uk zh-Hans as draft); none owns it:
+      Temporary -> text "switching the goggles off and on ends it", Permanent -> "Remove needs the version that installed
+      it" + Report, no verb sent; `other_tinkerglass` -> the existing 'foreign' row; a `not_ours` code never asks for
+      Check in a loop (add to NO_CHECK_CODES with its own text, row from the cases above); install/try keep the chosen
+      offer, their not_ours text says to remove the older version first. Note: `try_left_up` and `restore_needed` use
+      `ours`, so (a) changes what they see. Tests with fake status results per case + NEG on ef25559.
+- [ ] Item 1 (P1_win in the window = main case: Keep put on by another laptop). Design worked out, not coded: in
+      gui/stream.py `WindowHooks.ask_pause` without consent also sets `self.events.end_code = ANALOG_PAUSE_CODE`; in
+      `Session._ended`, when `events.end_code == ANALOG_PAUSE_CODE`: end text = ANALOG_PAUSE_TEXT (never the P1_win
+      --cli text; `end_extra` already turns end_code into the session_end/status `code`), consider clean=True (no red
+      Problem pill, no lastError), and remember `self._pause_redo = (kind, list(self.last_options))` (cleared at the top
+      of every run_session). `Session.allow_pause(True)` with a redo: arm the yes, release the lock, then
+      `run_session(*redo)` and return `dict(result, armed=True, restarted=True)` (the second start's ask_pause answers
+      True through events.pause_ok); without a redo: arm only (the run_session-refusal path, page calls again()). shell.html:
+      a second `ggl.on('session_end', p => ...)` next to the one at ~line 838: `p.code === 'analog_pause'` -> askUser
+      (same keys as analogPause) -> `api.home.pause_analog(yes === true)`; Cancel -> `barMsg(ggl.t('shell.pause_analog_left'))`;
+      a failed restart -> barMsg(c.error.text). Also refuse `--pause-analog` inside window session options in
+      run_session (the window asks itself). Test (lead): fake core with no Keep fact whose run() calls ask_pause and
+      returns (1, tg_coexist.TEXTS['P1_win']) when it says no -> session_end code analog_pause, text without "--cli" ->
+      HomeApi.pause_analog(True) restarts with the same kind/options -> second ask_pause True. Docs in jsapi
+      HomeApi.pause_analog to mention the restart.
+- [ ] Item 2 (console): allowed file shramko_goggles_link.py, gate check only. Plan: `analog_gate(bus=None,
+      pause_ok=False)` -> `analog.pc_screen_gate(bus, pause_ok=True)` when pause_ok else the old call; a small
+      `start_gate(argv)` (bus from --goggles, pause_ok = PAUSE_ANALOG_FLAG in argv) used at the call site ~line 2181
+      ("review 7f: the PC screen never starts beside analog"). Test start_gate with a panel-state.json Keep fact
+      (ACTIVE None, `ar.default_base` and `ar.journal_live` patched as in test_the_console_gate_never_sees_a_window_yes):
+      with the flag None, without 'keep'; try_up/power-cycle still refuse. Never run the launcher.
+- [ ] Item 6 (e3t Goggles 3 by charger boot shown as other_dji): lead's message: `usb_census` marks g3 only by bus
+      name zv902 or the tinkerglass layout; the one DJI device on USB (or the chosen row) matching
+      orchestrator/device_profiles.asks_model (e3t name, shared layout, no other DJI device) becomes a Goggles 3
+      candidate; Check's `_reach_chosen` (pinned bus name) goes through the same identity request as the stream path
+      (goggles_usb asks path), the e3t_zv902 model gate stays; zv900/zv901 -> refused with a clear text (analog is for
+      Goggles 3 only), nothing else sent; before Check the row text says the model is read on Check (new i18n key, en
+      + 7). Nothing sent before Check. Tests: e3t census -> candidate; identity zv902 -> read goes on; zv900 -> refused,
+      no adb/DUML after the identity; two DJI devices with one e3t -> not a candidate. NEG on ef25559.
 
 For the lead (decisions, not done here):
 - Contract change: new JS method `home.pause_analog(consent)` (gui/jsapi.py HomeApi, tests/test_gui_contract.py).
@@ -95,3 +151,7 @@ For the lead (decisions, not done here):
 - Console: `--cli --pause-analog` still meets the panel's 'keep' gate before deploy (2d: unchanged).
 
 ## Cost notes
+- 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
+  live (stream.py, shramko_goggles_link.analog_gate, shell.html assistantOpen) and to four lead items arriving
+  mid-stage; G4 alone is 41 min. Cheaper: a map row for "PC screen gate: window run_session -> launcher analog_gate ->
+  gui/analog.pc_screen_gate" and lead items batched before the worker starts.
