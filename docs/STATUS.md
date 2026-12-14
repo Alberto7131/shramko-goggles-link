@@ -17,17 +17,17 @@ Updated for version 1.7.1. Version 1.7.1 never closes DJI Assistant 2 by force a
 
 ## What 1.7.1 changes
 
-Full list: [release notes](releases/1.7.1.md). Live check: pending.
+Full list: [release notes](releases/1.7.1.md). Live check: 2026-12-14, below.
 
 <!-- LIVE-171 -->
-LIVE: to be filled after G8.
+LIVE: the installer (SHA-256 `4b97d5a62d4d6fc610ae1741ad2b3849ce0c08ec908d384742166e91e1e875df`) ran on our DJI Goggles 3 (firmware 01.00.1600) on 2026-12-14 with a DJI Goggles Integra on USB beside it: the DJI Assistant 2 question, Analog FPV Check / Try / Stop analog / Remove with the power cycle after it, and the PC screen (59.3 and 58.3 frames per second on the goggles' video plane in two 60 s runs) passed, and the Integra stayed untouched. Not run: Keep installed from the panel and its survival after power-off, `--pause-analog`, an Integra start beside a Goggles 3. Report: [docs/wip/g8-171-report.md](wip/g8-171-report.md).
 <!-- /LIVE-171 -->
 
 - **DJI Assistant 2 is never closed by force** (#342): while it runs (window or browser part, visible or hidden), nothing is sent to the goggles on any path; the window asks before it closes it (default: do not close); only its background program with no window left can be ended, after a second yes; when the program cannot tell, it does not touch the goggles.
 - **Analog FPV screen:** reads a signed list of analog versions, picks the one for the goggles' firmware (01.00.1600 main path; 01.00.1400 shown without Start), checks the download's SHA-256. It writes to the goggles: Try until power-off; Keep (Permanent) adds files and changes the start-up until Remove, which puts the start-up files back from the copy saved before the install (on the goggles and on this PC); after power-off and on the goggles start as stock DJI. The PC screen does not start while analog runs or is kept on goggles used with this PC.
-- **Goggles with Analog FPV (Permanent):** read at Start; console `--cli --pause-analog` pauses ANALOG until the next power-on (goggles whose Permanent analog this PC's Analog FPV panel installed are refused: Remove it there first); SELinux stays permissive until power-off while analog is installed, and the end text says so; the window refuses and names the console option.
+- **Goggles with Analog FPV (Permanent):** read at Start; the PC screen never starts over it. **Known problem in 1.7.1:** once such goggles have started, the program still says "The goggles are still starting. Wait one minute, then start again." and refuses, so the console option `--cli --pause-analog` does not pause ANALOG yet (found in the live check of 2026-12-14; fixed for 1.7.2). Until then: Remove in the Analog FPV panel (it also removed a Keep that other tools had installed, on our goggles), then switch the goggles off and on.
 - **First screen:** names DJI Goggles 3 and DJI Goggles Integra as supported, Goggles 2 as experimental, the N3 as found and not supported yet. A Goggles 3 switched on by charging (`e3t`) is asked for its model (identity request only) instead of being refused.
-- **Several goggles on USB:** the Analog FPV panel acts on one Goggles 3 (the row chosen on the Goggles screen, or the only Goggles 3 on USB) and refuses before any adb when two Goggles 3 are on USB, when the chosen row is not a Goggles 3 or not on USB, or when another device is in ADB mode; the Goggles 2 / Integra path opens only the device with the chosen USB name. Not run live yet.
+- **Several goggles on USB:** the Analog FPV panel acts on one Goggles 3 (the row chosen on the Goggles screen, or the only Goggles 3 on USB) and refuses before any adb when two Goggles 3 are on USB, when the chosen row is not a Goggles 3 or not on USB, or when another device is in ADB mode; the Goggles 2 / Integra path opens only the device with the chosen USB name. The panel part ran live on 2026-12-14 beside an Integra; an Integra start beside a Goggles 3 was not run live.
 - **Native sender (opt-in), from TN000:** #310, #311, #312, #313, #314, #315, #343, #346; `-dpb_size 1` in the `-refs 0` retry (#320, #300).
 - **Languages:** window in de, pt-BR, it, nl, cs (@andriishramko-fpv) and id (@ayoobekerja8-sys); new lines in the 8 maintained languages, not read by native speakers.
 
