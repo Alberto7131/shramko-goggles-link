@@ -55,9 +55,10 @@ KEEP_FACTS = 'keep_goggles'     # panel-state.json: goggles_key() of every pair 
 # screen waits until a read of the same goggles says stock_now true (review 7f blocker)
 POWER_CYCLE_FACTS = 'power_cycle_goggles'
 # panel-state.json: the power-cycle fact under the unknown key (D8, 14.12 (2)): a restored Remove/End on goggles without
-# a bus name whose read-back leaves the analog possibly in memory. Every goggles wait; only a restored Remove or End
-# whose read-back says stock_now true and nothing in memory clears it (the Start path's coexist gate does not refuse
-# while tgd is still in memory: deploy_goggles3.coexist_gate returns 'today' as soon as /vendor/tinkerglass is gone)
+# a bus name whose read-back leaves the analog possibly in memory. Every goggles wait; a restored Remove or End whose
+# read-back says stock_now true and nothing in memory clears it, and (D14, 14.12 (3)) a Check under a known bus key
+# that reads stock and nothing in memory: since D13 the Start path's coexist gate (deploy_goggles3.coexist_gate)
+# refuses while an analog process is still in memory, so a wrongly cleared fact cannot give the PC screen to it
 CYCLE_UNKNOWN = 'power_cycle_unknown'
 # panel-state.json: True once this PC's panel saw the analog on any goggles (a read other than not installed, or any
 # fact set); never cleared. D13 (14.12 (3)): the PC screen's coexist gate (orchestrator/deploy_goggles3.py
@@ -1077,13 +1078,17 @@ class AnalogApi:
         """D7 (14.12 (2)): a Check whose read of the goggles with a known bus key says not installed, stock_now true
         and nothing in memory (needs_power_cycle false) clears every fact of that key (Keep, power cycle) and try_up
         when the Try ran on that key. The goggles' own read-back after the power cycle is the strongest evidence. A
-        Check under the unknown key (no bus name) clears nothing; a Check of other goggles leaves these facts."""
+        Check under the unknown key (no bus name) clears nothing; a Check of other goggles leaves these facts.
+        D14 (14.12 (3)): such a Check also clears the unknown key's power-cycle fact (CYCLE_UNKNOWN): after the power
+        cycle the goggles come back with a bus name, and D13's coexist gate reads the goggles' own state at Start."""
         key = r.get('bus_key')
         if not (isinstance(key, str) and key) or r.get('state') != 'not_installed' or r.get('stock_now') is not True \
                 or r.get('nothing_in_memory') is not True:
             return
         self._keep(key, False)
         self._power_cycle(key, False)
+        if self._saved.get(CYCLE_UNKNOWN) is True:      # D14 (14.12 (3)): D8's main sentence, now that D13 is the guard
+            self._save(**{CYCLE_UNKNOWN: False})
         if self._saved.get('try_up') and self._saved.get('try_on') == key:
             self._save(try_up=False, try_on=None)
 
@@ -1104,7 +1109,8 @@ class AnalogApi:
     def _power_cycle(self, key, on):
         """Sets or clears the power-cycle fact of the goggles with this bus key (POWER_CYCLE_FACTS). A set with an
         unknown key (None) sets the PC-wide power-cycle flag CYCLE_UNKNOWN (never try_up, D8), so every goggles wait;
-        a clear with an unknown key clears nothing (only a restored Remove/End with nothing in memory, _finished)."""
+        a clear with an unknown key clears nothing (a restored Remove/End with nothing in memory, _finished, or a
+        stock Check under a known bus key, _note_stock, D14)."""
         if not (isinstance(key, str) and key):
             if on:
                 self._save(**{CYCLE_UNKNOWN: True})

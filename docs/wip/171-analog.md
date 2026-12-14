@@ -189,6 +189,17 @@ D17 Whole-folder declarations of /data/local/tmp/ (v0.5.1 and v0.3.1, published 
 
 Gate: stage_check with --base 4b293b1. Run tests/test_deploy*.py and tests/test_tg_coexist*.py (whatever exists) with the lane's analog tests.
 
+## Known risks
+
+- D14 (14.12 (3)), accepted by the lead: the unknown-key facts (the PC-wide Keep `keep`, a try_up stored without a
+  key, and CYCLE_UNKNOWN) end on a restored Remove/End of ANY goggles whose read-back says stock_now true (for
+  CYCLE_UNKNOWN also nothing in memory), and CYCLE_UNKNOWN also on a stock Check with nothing in memory under any
+  known bus key (round 7m MAJOR 3): goggles B can end goggles X's wait. Why accepted: since D13 the Start path's
+  coexist gate (orchestrator/deploy_goggles3.py coexist_gate, `analog_in_memory`) reads the goggles' own state at
+  every Start and refuses the PC screen while an analog process is in memory, so a stale or wrongly cleared fact can
+  no longer give the PC screen to goggles with the analog in memory. What it does not cover: the analog still
+  INSTALLED (Keep) is the coexist gate's own tinkerglass-present path (T1 decision order), not this fact.
+
 ## Stages (one kind of work each)
 
 1. **Verifier** (copy). `_ed25519.py` from #301 at da742bb. Done: RFC 8032 test vectors 1-3 pass; a flipped bit fails.
@@ -959,6 +970,19 @@ Lead decisions after wave 2b (13.12 evening; read first):
     test_tg_coexist*, test_analog*, test_fix_tmp_order, test_gui_stop_at_selinux*: 708 passed. stage_check --base
     4b293b1 --run: "359 passed in 93.19s", removed asserts 0; flagged only deploy_goggles3.py outside the lane, now
     listed under "Files this lane owns" (the D13 grant).
+  - D14: gui/analog.py `_note_stock`: a Check under a known bus key that reads not_installed, stock_now true and
+    nothing in memory also clears CYCLE_UNKNOWN (D8's main sentence). Unknown-key Check: nothing (unchanged); the
+    PC-wide keep is never cleared by a Check. The any-key clear is written under "## Known risks" with the reason. The
+    D9 power-cycle text ("switch the goggles off and on, then press Check my goggles and start again") now holds for
+    both keys. Changed asserts (D14 reverses D8's built alternative), tests/test_analog_facts_1412b.py round-2 probe:
+    `_cycle_unknown(w) and gate(A) == 'power_cycle'`, `facts()['held'] and 'remove' in actions` and the following
+    restored-Remove asserts replaced by: CYCLE_UNKNOWN cleared, every fact empty, not held, keep_gate(B) and
+    keep_gate() None, pc_screen_gate(A) and () None (stronger: the no-panel path too). New test test_d14_only_a_
+    stock_check_...: needs_power_cycle true/missing or stock_now false keep CYCLE_UNKNOWN; unknown-key stock Check
+    keeps it; a stock Check of B clears it but never the PC-wide keep. NEG OK vs a643aad (gui/analog.py): 2 failed.
+    test_analog_facts_1412b + test_analog_coexist_1412c: 27 passed. stage_check --base 4b293b1 --run: "372 passed
+    in 94.86s"; FLAGGED only for the 2 removed asserts test_analog_facts_1412b.py:144-145 (the D8 alternative, D14
+    reverses them), replaced as written above.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

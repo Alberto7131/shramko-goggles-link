@@ -6,9 +6,9 @@ A Check under the unknown key (no bus name: layout REV_0540, trd.G3_TG) clears n
 every fact of goggles A.
 D8, facts under the unknown key: keep and try_up stored under it end on a restored Remove/End whose read-back says
 stock_now true, under any key; such a Remove under the unknown key sets the unknown key's power-cycle fact (never
-try_up) while the analog may still be in memory. The Start path's coexist gate does not refuse while tgd is still in
-memory (deploy_goggles3.coexist_gate: 'today' once /vendor/tinkerglass is gone), so that fact is cleared only by a
-restored Remove or End whose read-back says stock_now and nothing in memory, never by a Check.
+try_up) while the analog may still be in memory. That fact is cleared by a restored Remove or End whose read-back says
+stock_now and nothing in memory, and (D14, 14.12 (3), with D13's coexist gate at Start) by a Check under a known bus
+key that reads stock and nothing in memory.
 No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
 """
 import test_analog_read as trd
@@ -139,13 +139,31 @@ def test_the_round_2_probe_a_remove_under_the_unknown_key_then_the_power_cycle(t
     _stock(w)
     w.api.check()                                   # stock and nothing in memory under the bus key
     assert w.api._read['bus_key'] == an.bus_key(A) and w.api._read['nothing_in_memory'] is True
-    # built: the alternative of D8's last sentence (the coexist gate does not refuse while tgd is in memory), so the
-    # Check leaves the unknown key's power-cycle fact; the row offers Remove as the way out
-    assert _cycle_unknown(w) and w.api.pc_screen_gate(A) == 'power_cycle'
-    assert w.api.facts()['held'] and 'remove' in w.api.snapshot()['row']['actions']
-    _remove(w, stock_now=True, needs_power_cycle=False)     # a restored Remove: stock, nothing in memory
+    # D14 (14.12 (3)): with D13's coexist gate (the goggles' own state at Start) in place, D8's main sentence: this
+    # Check clears the unknown key's power-cycle fact, every goggles and the no-panel path start again
     assert not _cycle_unknown(w) and _facts_of(w) == ([], [], False, None, False)
+    assert not w.api.facts()['held'] and an.keep_gate(w.api._saved, B) is None and an.keep_gate(w.api._saved) is None
     assert w.api.pc_screen_gate(A) is None and w.api.pc_screen_gate() is None
+
+
+def test_d14_only_a_stock_check_with_nothing_in_memory_under_a_bus_key_clears_the_unknown_keys_power_cycle(tmp_path):
+    w = trd.World(tmp_path, nodes=nodes_of(A), adb=SwitchAdb())
+    w.api._save(**{an.CYCLE_UNKNOWN: True})
+    for kw in (dict(stock_now=True, needs_power_cycle=True), dict(stock_now=True, needs_power_cycle=None),
+               dict(stock_now=False, needs_power_cycle=False)):
+        _status(w, **kw)
+        w.api.check()
+        assert w.api._read['bus_key'] == an.bus_key(A) and _cycle_unknown(w), kw
+        assert w.api.pc_screen_gate(A) == 'power_cycle', kw
+    w.nodes = list(trd.G3_TG)                       # no bus name: the key is unknown
+    _stock(w)
+    w.api.check()
+    assert w.api._read['bus_key'] is None and w.api._read['nothing_in_memory'] is True and _cycle_unknown(w)
+    w.api._save(keep=True)                          # the unknown key's Keep: a Check never clears it (D14 risk note)
+    w.nodes = nodes_of(B)                           # other goggles with a bus name, stock, nothing in memory
+    w.api.check()
+    assert w.api._read['bus_key'] == an.bus_key(B) and not _cycle_unknown(w)
+    assert w.api._saved.get('keep') is True and w.api.pc_screen_gate(B) == 'keep'
 
 
 def test_an_end_under_the_unknown_key_with_nothing_in_memory_clears_its_keep_and_sets_nothing(tmp_path):
