@@ -49,7 +49,7 @@ On camera: show the desktop on the monitor and the same desktop in the goggles, 
 1. Close DJI Assistant 2 first. In the program open **Analog FPV**, press **Check my goggles**. The panel names your goggles and firmware and shows only the versions made for it.
 2. Read **Before you start**. Pick **Try it: gone after power-off** first. Tick the consent and press **Start analog**. Keep the USB cable in until the window says Running or Done.
 3. Props off, drone on the bench: power the analog drone, pick **ANALOG** in the goggles' menu, pick your video transmitter's band and channel.
-4. To end analog: press **Stop analog** in the program, then switch the goggles off and on before you fly a DJI drone (a relaxed security setting stays until then). Or just switch the goggles off and on.
+4. To end analog: press **Stop analog** in the program, then switch the goggles off and on before you fly a DJI drone (a relaxed security setting stays until then). If you switched the goggles off without Stop analog, open Analog FPV, press **Check my goggles** and then **Clean up** before you start the PC screen again.
 
 Say on camera: this is an alpha for the bench. Don't fly with it: the picture can freeze or stop at any moment, and nobody has measured the delay. It's unofficial, it may affect your DJI warranty, and the risk is yours. The program does not change your DJI firmware.
 
@@ -85,7 +85,7 @@ There are no leaderboards yet, so please don't promise them to viewers.
 - **Full-screen games** that change the screen mode: the picture comes back after a moment; a windowed game or 1920x1080 is smoother.
 - **360:** DeoVR turns with the head only in full screen (B). Head-turn delay in 360 is noticeable and not measured with a camera; if you get motion sick, keep it short.
 - **Integra:** PC picture yes, head tracking no.
-- **Analog and the PC screen don't run at the same time.** While analog runs (Try) or is kept on the goggles (Keep), Start of the PC screen is refused with a text that says why. After Try: Stop analog, or switch the goggles off and on. After Keep: Remove, then off and on.
+- **Analog and the PC screen don't run at the same time.** While analog runs (Try) or is kept on the goggles (Keep), Start of the PC screen is refused with a text that says why. After Try: press Stop analog (if you switched the goggles off instead, see the next line). After Keep: Remove, then off and on.
 - **Analog, goggles switched off instead of Stop analog:** empty analog folders stay on them and the PC screen is still refused. Open Analog FPV, press Check my goggles, then **Clean up**, then Start again.
 - **Analog:** bench only, props off; only the firmware the panel names (01.00.1600 has Start).
 - **Mac:** beta, tested by community members, no analog panel yet; tell your viewers so.
