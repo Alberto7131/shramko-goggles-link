@@ -56,3 +56,32 @@ def test_every_maintained_locale_names_its_own_buttons_in_the_way_out():
         # D9: the power cycle comes first, End (after a Try) in brackets, then Check my goggles
         assert ('(' in after or '（' in after) and after.index(check) > max(after.find('('), after.find('（')), name
         assert '(' not in cycle and '（' not in cycle, name
+
+
+# -- D10 -----------------------------------------------------------------------------------------------------------------
+# each maintained locale's words for "switch the goggles off and on" (the same in its power-cycle refusal)
+POWER_CYCLE_PHRASE = {'en': 'switch the goggles off and on', 'fr': 'éteignez et rallumez les lunettes',
+                      'hu': 'kapcsold ki és be a szemüveget', 'pl': 'wyłącz i włącz gogle',
+                      'ru': 'выключи и включи очки', 'tr': 'gözlüğü kapatıp açın', 'uk': 'вимкни й увімкни окуляри',
+                      'zh-Hans': '将眼镜关机再开机'}
+
+
+def test_d3_the_installed_row_says_switch_off_and_on_after_its_remove_button():
+    assert set(POWER_CYCLE_PHRASE) == set(MAINTAINED)
+    for name in MAINTAINED:
+        d = _locale(name)
+        row, remove, phrase = d.get('analog.row.installed', ''), d.get('analog.btn.remove', ''), POWER_CYCLE_PHRASE[name]
+        assert remove and remove in row, name
+        assert phrase in row.casefold()[row.index(remove) + len(remove):], (name, row)
+        assert phrase in d.get('py.stream.analog_power_cycle', '').casefold(), name
+
+
+def test_the_backup_line_names_no_device_path_the_list_shows_the_declared_one():
+    for name in MAINTAINED:
+        text = _locale(name).get('analog.writes.backup', '')
+        assert text and '/' not in text and 'shramko-analog' not in text, name
+    shell = (ROOT / 'gui' / 'ui' / 'shell.html').read_text(encoding='utf-8')
+    # the panel shows the declared path itself and adds this line under it (lead decision D1, 7k)
+    assert "/^\\/data\\/shramko-analog(\\/|$)/.test(w)) ? [ggl.t('analog.writes.backup')]" in shell
+    import test_analog_panel as tp
+    assert tp.BANNED.search('/data/') and tp.BANNED.search('/vendor')       # the BANNED rule of the panel stays

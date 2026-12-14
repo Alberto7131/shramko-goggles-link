@@ -846,6 +846,13 @@ Lead decisions after wave 2b (13.12 evening; read first):
     Follow-up: shell.html's inline English table still held the old after_try/power_cycle values (stage_check does not
     pick tests/test_gui_i18n.py::test_inline_english_table_equals_en_json for a changed value); synced with
     scripts/sync_shell_i18n.py; test_gui_i18n.py + test_analog_panel.py: 50 passed.
+  - D10: analog.writes.backup already names no path in all 8 maintained locales (7k); BANNED in test_analog_panel.py
+    unchanged; no product change. New in tests/test_analog_texts_1412b.py: the D3 pin (each maintained locale's
+    analog.row.installed holds its power-cycle phrase after its analog.btn.remove value, and the same phrase is in its
+    py.stream.analog_power_cycle) and the backup-line pin (no '/' and no folder name in any maintained locale; shell.html
+    adds the line under a declared /data/shramko-analog path; BANNED still matches /data/ and /vendor). NEG: the D3 pin
+    vs 12bbaeb (the 8 locales before 7g wrote the phrase; 50bd586 had it already, NEG BAD there): NEG OK, 1 failed; the
+    backup pin vs f938a7f (shell.html with the old folder): NEG OK. 5 passed; ruff clean.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
