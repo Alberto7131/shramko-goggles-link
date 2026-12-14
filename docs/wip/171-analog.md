@@ -53,7 +53,7 @@ version on the goggles, 01.00.1600 first, new versions without a new Goggles Lin
   `gui/ui/i18n/pt-BR.json`), `tests/test_i18n_all_keys.py`, `gui/stream.py` (D2 only).
 - Lead decision D12 (14.12 (2)): also `tests/test_analog_panel.py` and `tests/test_analog_release.py`; D9 also
   `gui/stream.py` and `shramko_goggles_link.py` (the two analog texts only). The lane-made tests these decisions name
-  or reverse (D7, D12): `tests/test_analog_keep_per_goggles.py`, `tests/test_analog_adversary_7f.py`,
+  or reverse (D7, D12): `tests/test_analog_keep_per_goggles.py`, `tests/test_analog_adversary_7f.py`, `tests/test_analog_adversary_7j.py` (D11),
   `tests/test_analog_adversary_7b.py` (ruff only), the new `tests/test_analog_facts_1412b.py` (D7, D8) and `tests/test_analog_texts_1412b.py` (D9, D10).
 
 **First-screen texts (spec part B) are a separate small lane, `171-lane-first-screen`**, not lane B and not this lane:
@@ -853,6 +853,22 @@ Lead decisions after wave 2b (13.12 evening; read first):
     adds the line under a declared /data/shramko-analog path; BANNED still matches /data/ and /vendor). NEG: the D3 pin
     vs 12bbaeb (the 8 locales before 7g wrote the phrase; 50bd586 had it already, NEG BAD there): NEG OK, 1 failed; the
     backup pin vs f938a7f (shell.html with the old folder): NEG OK. 5 passed; ruff clean.
+  - D11: no contract names natartos_watchdog.state as written by the analog package: grep of docs/wip/171-coexist.md
+    and docs/wip/train-plan/ for "watchdog.state"/"WD_STATE": 0 lines in the coexist docs (the only hits are
+    t3-d-feedback.md:196,256, our own feedback reader). So it is REFUSED with the rest; Request to the lead: ask the
+    analog lead. gui/analog_channel.py: `GGL_TMP_FILES` (copy of orchestrator/deploy_goggles3.py:1496-1500
+    OUR_TMP_FILES, pinned equal by the test) and `write_allowed` refuses a path under /data/local/tmp whose last name
+    is one of them (file, folder form, nested). Effect on the real channel (serial 2, built-in copy): the 01.00.1600
+    v0.5.2-alpha entry declares /data/local/tmp/natartos_watchdog.state, so start_problems is ['writes'] (was []):
+    v0.5.2 is not startable until the analog lead answers; v0.5.1 stays []. Changed assert under D11:
+    test_analog_adversary_7j.py:59 `== []` -> `== ['writes']` plus an assert that natartos_watchdog.state is the only
+    refused write of that entry. Open (lead decides): v0.5.1 and v0.3.1 declare the whole folder '/data/local/tmp/',
+    which covers our files too; D11 names file names only, so a folder declaration is still allowed. New
+    test_analog_package.py::test_d11_... (every OUR_TMP_FILES name refused as file, folder and nested; the state file
+    named; other names in /data/local/tmp and our names outside it allowed). NEG OK vs b31078e (analog_channel.py):
+    2 failed (the new test and the 7j pin). package/7j/release/channel: 135 passed; ruff clean.
+    stage_check --base 440fe12 --run: 12 test files, "284 passed in 60.44s"; FLAGGED only for 7 removed asserts: the 6
+    of D7 and 7j:59 of D11, each replaced as written above.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist

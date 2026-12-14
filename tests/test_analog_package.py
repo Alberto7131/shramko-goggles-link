@@ -134,6 +134,22 @@ def test_analog_backup_folder_is_allowed_and_only_that_folder():
     assert ch.writes_ok(['/data/local/shramko-analog/']) is False
 
 
+def test_d11_no_declared_write_names_a_goggles_link_file_in_data_local_tmp():
+    # lead decision D11 (14.12 (2)): inside /data/local/tmp, a declared write never names one of our own files
+    import deploy_goggles3 as dg
+    assert ch.GGL_TMP_FILES == frozenset(dg.OUR_TMP_FILES) and dg.TMP == ch.GGL_TMP     # the copy is the deploy list
+    for name in dg.OUR_TMP_FILES:
+        for p in ('/data/local/tmp/' + name, '/data/local/tmp/' + name + '/', '/data/local/tmp/sub/' + name):
+            assert ch.write_allowed(p) is False, p
+            assert ch.writes_ok(['/vendor/tinkerglass/', p]) is False, p
+    # natartos_watchdog.state: no coexist contract names it as the analog package's (docs/wip/171-coexist.md,
+    # docs/wip/train-plan/): refused like the rest, until the analog lead's answer
+    assert ch.write_allowed('/data/local/tmp/natartos_watchdog.state') is False
+    for good in ('/data/local/tmp/', '/data/local/tmp/shramko-v04/', '/data/local/tmp/analog.log',
+                 '/data/local/tmp/natartos_watchdog.state.x', '/data/local/tmp/eyepiece.logs', '/data/tinkerglass/natartos.log'):
+        assert ch.write_allowed(good) is True, good
+
+
 def test_run_reporting_a_write_outside_writes_is_not_as_declared():
     writes = ['/vendor/tinkerglass', '/data/tinkerglass']
     assert ch.wrote_as_declared(writes, ['/vendor/other']) is False

@@ -90,6 +90,16 @@ WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor
                        '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM', '/data/shramko-analog')
 # v0.3.1's shared picture rows (tmpfs, gone at power-off)
 WRITES_ALLOWED_FILES = ('/tmp/odji_rows.shm',)
+# lead decision D11 (14.12 (2)): inside /data/local/tmp a declared write never names a file of Goggles Link's own (the
+# copy of orchestrator/deploy_goggles3.py OUR_TMP_FILES; tests/test_analog_package.py pins it equal). natartos_watchdog.state
+# is refused too: no coexist contract names it as written by the analog package (docs/wip/171-coexist.md and
+# docs/wip/train-plan/ have no line on it); the lead asks the analog lead
+GGL_TMP = '/data/local/tmp'
+GGL_TMP_FILES = frozenset((
+    'eyepiece.lock', 'eyepiece.log', 'eyepiece_fb.log', 'fb_shared', 'fb_stop', 'fb_override', 'fb_write.bin',
+    'natartos.log', 'natartos_inject.log', 'natartos_restart', 'screencap.bin', 'screencap.log', 'natartos_watchdog.pid',
+    'natartos_watchdog.log', 'natartos_watchdog.state', 'natartos_watchdog.restore', 'natartos_watchdog.stop',
+    'natartos_watchdog.alive', 'natartos_watchdog.sh'))
 WRITES_DENIED_DIRS = ('/system', '/dev/block')
 WRITES_DENIED_WORDS = ('bootloader', 'radio', 'reboot')
 _GOGGLES_PATH = re.compile(r'(/[A-Za-z0-9._-]+)+\Z')
@@ -320,6 +330,8 @@ def write_allowed(path):
         return False
     low = path.lower()
     if any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS):
+        return False
+    if _under(path, GGL_TMP) and path.rsplit('/', 1)[-1] in GGL_TMP_FILES:     # one of our own files (D11)
         return False
     return (not folder and path in WRITES_ALLOWED_FILES) or any(_under(path, d) for d in WRITES_ALLOWED_DIRS)
 
