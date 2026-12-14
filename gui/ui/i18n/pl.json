@@ -741,6 +741,7 @@
  "analog.code.not_startable": "Tej wersji nie da się uruchomić z tego programu. Niczego w goglach nie zmieniono.",
  "analog.code.changed": "Gogle zmieniły się od sprawdzenia. Naciśnij ponownie Sprawdź moje gogle.",
  "analog.code.restore_other": "Nic nie zostało wysłane: to nie są gogle, na których przywracanie się nie zakończyło. To przywracanie dotyczy tamtych gogli: podłącz je i naciśnij Sprawdź moje gogle.",
+ "analog.code.not_needed": "Nic nie zostało wysłane: gogle zostały właśnie odczytane ponownie i już tego nie potrzebują. Wiersz pokazuje, co jest na nich teraz.",
  "analog.code.pc_screen": "Ekran PC używa gogli. Najpierw go zatrzymaj.",
  "analog.code.lock_held": "Inne okno analogu używa gogli. Poczekaj, aż skończy, potem naciśnij Sprawdź moje gogle.",
  "analog.code.run_live": "Krok analogu jeszcze trwa. Nie odłączaj gogli.",

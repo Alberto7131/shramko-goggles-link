@@ -741,6 +741,7 @@
  "analog.code.not_startable": "Ez a verzió nem indítható ebből a programból. A szemüvegen semmi nem változott.",
  "analog.code.changed": "A szemüveg megváltozott az ellenőrzés óta. Nyomd meg újra a Szemüvegem ellenőrzése gombot.",
  "analog.code.restore_other": "Semmit nem küldtünk: nem ez az a szemüveg, amelyen a visszaállítás nem fejeződött be. Az a visszaállítás ahhoz a szemüveghez tartozik: csatlakoztasd azt, és nyomd meg a Szemüvegem ellenőrzése gombot.",
+ "analog.code.not_needed": "Semmit nem küldtünk: a szemüveget most újra kiolvastuk, és erre már nincs szüksége. A sor azt mutatja, mi van most rajta.",
  "analog.code.pc_screen": "A PC-képernyő használja a szemüveget. Előbb állítsd le.",
  "analog.code.lock_held": "Egy másik analóg ablak használja a szemüveget. Várd meg, amíg végez, aztán nyomd meg a Szemüvegem ellenőrzése gombot.",
  "analog.code.run_live": "Egy analóg lépés még fut. Ne húzd ki a szemüveget.",

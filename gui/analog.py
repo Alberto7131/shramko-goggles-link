@@ -524,7 +524,7 @@ CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', '
 RESTORE_ON = 'restore_on'
 NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_screen', 'run_live', 'write_verb',
                             'usb_guard', 'nothing_to_cancel', 'usage', 'refused', 'arguments', 'serial', 'no_browser',
-                            'no_panel', 'not_ours'))
+                            'no_panel', 'not_ours', 'not_needed'))
 ROW_SAYS_CODES = frozenset(('usb_chosen_not_g3', 'usb_chosen_gone', 'usb_adb_other', 'usb_no_goggles3'))  # = ANA_ROW_SAYS
 
 # 172 lead item 8 (analog v0.5.4 moved its install folder): its status says `ours` (installed by this package) and
@@ -575,6 +575,25 @@ def restore_needed_unknown(verb, read):
     it may be the person's own setup on other goggles; its row offers the person's own Remove and boot switch."""
     r = read if isinstance(read, dict) else {}
     return restore_needed(verb, r) and r.get('state') in ('temporary_until_power_off', 'leftovers')
+
+
+WAY_OUT_VERBS = frozenset(('end', 'remove', 'boot-off'))     # 172-c M1: gated on the write gate's fresh status
+
+
+def meaningful_now(verb, read, held=False):
+    """172-c M1: the person's own End (Clean up) / Remove / boot switch off makes sense on this read: End on a running
+    Temporary or our leftovers; Remove on an installed or firmware-changed state or leftovers, or while `held` (an
+    unfinished install/remove, or a fact of these goggles that only a restored Remove clears: the D2 way out);
+    boot-off on 'on_at_power_on'. Other verbs: their own gates."""
+    r = read if isinstance(read, dict) else {}
+    st = r.get('state')
+    if verb == 'end':
+        return restore_needed('end', r)
+    if verb == 'remove':
+        return st in INSTALLED or st in ('firmware_changed', 'leftovers') or bool(held)
+    if verb == 'boot-off':
+        return st == 'on_at_power_on'
+    return True
 
 
 def try_left_up(read):
@@ -997,6 +1016,13 @@ class AnalogApi:
         # 7r: what the USB list says now, kept apart; a read decides its guard from this and tinkerglass_guard.present()
         # only, never from an earlier read (the D19 copy below is for the row and the actions)
         self._usb_guard = bool(self._usb.get('guard'))
+        # 172-c M1: goggles that left USB (or other goggles now) may come back switched off and on: their read is
+        # dropped (the next action checks first); kept while a run, a Try session or an Update's wait owns it
+        r = self._read
+        if r and r.get('ok') and 'bus_key' in r and self._state not in BUSY_STATES and not self._runner.busy() \
+                and self._runner.session is None \
+                and (self._usb.get('usb') != 'goggles3' or bus_key(self._bus) != r['bus_key']):
+            self._read = None
         # D19: the guard the read took (tinkerglass_guard.present(), another source than the USB list) is kept here,
         # in the one place every look passes through, while the bus key is the one the read answered for
         r = self._read
@@ -1187,6 +1213,19 @@ class AnalogApi:
             r['status_why'] = panel_code(run) or 'status_failed'
             self._last = run_facts(run)
             return r
+        return self._status_read(r, fin)
+
+    def _status_read(self, base, fin):
+        """The read of the goggles that a done `status` answer `fin` gives, on top of `base` (the identity part of an
+        ok read: serial, device, incremental, bus key, firmware card). A Check's read, and (172-c M1) the write gate's
+        fresh status right before end / remove / boot-off."""
+        r = dict(base)
+        for k in ('installed_version', 'installed_sha', 'newer', 'withdrawn'):
+            r.pop(k, None)
+        v = self._view
+        device, incremental = r.get('device'), r.get('incremental')
+        g = v.for_goggles(device, incremental) if v is not None and v.channel else {'known': False}
+        r['status_outcome'] = 'done'
         r['state'] = fin.get('state')
         res = fin.get('result') if isinstance(fin.get('result'), dict) else {}
         usb = fin.get('tinkerglass_usb') if isinstance(fin.get('tinkerglass_usb'), dict) else {}
@@ -1352,7 +1391,7 @@ class AnalogApi:
                 self._save(not_restored=False, restore_verb=None, **{RESTORE_ON: None})
                 self._set('idle')
             return ok(**self.snapshot())
-        return self._act(verb)
+        return self._act(verb, gate='restore' if on is not None else 'restore_unknown')    # M1: the same rule, fresh
 
     def _restore_on(self):
         """The key of the goggles the not_restored fact belongs to, None when unknown (172-c B1)."""
@@ -1380,7 +1419,11 @@ class AnalogApi:
                 return o
         return None
 
-    def _act(self, verb, version=None, consent=False, cleanup=False, update=False):
+    def _act(self, verb, version=None, consent=False, cleanup=False, update=False, gate=None):
+        """`gate` (172-c M1): the rule the write gate's fresh status must pass before end / remove / boot-off: 'restore'
+        (restore_needed), 'restore_unknown' (restore_needed_unknown), 'stop_left' (try_left_up), else the person's own
+        button (meaningful_now); an Update's remove: the fresh state is installed."""
+        gate = gate or ('update' if update else None)
         with self._lock:
             if self._state in BUSY_STATES or self._runner.busy():
                 return self._fail('busy')
@@ -1419,19 +1462,21 @@ class AnalogApi:
                               else {'n': 1, 'm': 1, 'verb': verb, 'flow': verb})
             self._set('starting' if verb == 'try' else 'writing')
         try:
-            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS)
+            run = self._spawn_checked(verb, offer, accept_risk=bool(consent) or verb not in CONSENT_VERBS, gate=gate)
         except _Refused as e:
             with self._lock:
                 self._last_code = e.code
                 self._update = None
-                self._set('idle' if e.code in ('changed', 'cancelled') else 'error')
+                self._set('idle' if e.code in ('changed', 'cancelled', 'not_needed') else 'error')
                 self._slot.release(self)
                 self._pending_stop = False
             return self._fail(e.code)
         return ok(label=run.label, **self.snapshot())
 
-    def _spawn_checked(self, verb, offer, accept_risk):
-        """Gates, slot, identity re-read, status, then the verb; raises _Refused before any write."""
+    def _spawn_checked(self, verb, offer, accept_risk, gate=None):
+        """Gates, slot, identity re-read, status, then the verb; raises _Refused before any write. 172-c M1: end,
+        remove and boot-off go only when that status passes `gate`'s rule (_act); else `not_needed`, nothing sent, and
+        that status becomes the panel's read (_take_fresh)."""
         why = self._gate()
         if why is not None:
             raise _Refused(why)
@@ -1490,6 +1535,11 @@ class AnalogApi:
             raise _Refused('state:%s' % fin.get('state'))
         if verb == 'install' and fin.get('state') not in INSTALL_OK_STATES:
             raise _Refused('state:%s' % fin.get('state'))
+        if verb in WAY_OUT_VERBS:
+            fresh = self._status_read(r, fin)
+            if not self._needed_now(verb, fresh, gate):
+                self._take_fresh(fresh, gate)
+                raise _Refused('not_needed')
         # D2 (review 7h): the facts of these goggles as they were before the spawn; a refused or needs_risk verb wrote
         # nothing on the goggles and puts exactly these back (it never clears a fact it did not set)
         self._run_key = key
@@ -1507,6 +1557,30 @@ class AnalogApi:
         self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
         return self._start_run(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
                                writes=self._writes, accept_risk=accept_risk)
+
+    def _needed_now(self, verb, fresh, gate):
+        """172-c M1: does the write gate's fresh read pass the rule of this press? (see _act)"""
+        if gate == 'restore':
+            return restore_needed(verb, fresh)
+        if gate == 'restore_unknown':
+            return restore_needed_unknown(verb, fresh)
+        if gate == 'stop_left':
+            return verb == 'end' and try_left_up(fresh)
+        if gate == 'update':
+            return verb == 'remove' and fresh.get('state') in INSTALLED
+        held = bool(self._saved.get('unfinished')) or keep_gate(self._saved, self._bus) is not None
+        return meaningful_now(verb, fresh, held)
+
+    def _take_fresh(self, fresh, gate):
+        """172-c M1: a press the fresh status refused: that status is the panel's read now (the row matches the goggles
+        as they are), with the facts a Check notes from it; a restore no longer needed ends the not_restored fact."""
+        self._read = fresh
+        self._mark_read()
+        self._note_keep(fresh.get('bus_key'), fresh.get('state'))
+        self._note_stock(fresh)
+        self._note_seen(fresh)
+        if gate in ('restore', 'restore_unknown') and self._saved.get('not_restored'):
+            self._save(not_restored=False, restore_verb=None, **{RESTORE_ON: None})
 
     def _fresh_offer(self, verb, offer):
         """The channel again right before a download and a run: a withdrawal published after the check, a changed zip
@@ -1679,7 +1753,7 @@ class AnalogApi:
             if answer is not None:
                 return answer
         if try_left_up(self._read):
-            return self._act('end')
+            return self._act('end', gate='stop_left')       # 172-c M1: the write gate's fresh status must show it too
         return self._fail('nothing_runs')
 
     def closing(self, timeout=None):

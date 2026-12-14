@@ -741,6 +741,7 @@
  "analog.code.not_startable": "Bu sürüm bu programdan başlatılamaz. Gözlükte hiçbir şey değiştirilmedi.",
  "analog.code.changed": "Kontrolden bu yana gözlük değişti. “Gözlüğümü kontrol et” düğmesine yeniden basın.",
  "analog.code.restore_other": "Hiçbir şey gönderilmedi: bunlar geri yüklemenin tamamlanmadığı gözlük değil. O geri yükleme o gözlüğe ait: o gözlüğü bağlayın ve “Gözlüğümü kontrol et” düğmesine basın.",
+ "analog.code.not_needed": "Hiçbir şey gönderilmedi: gözlük az önce yeniden okundu ve buna artık ihtiyacı yok. Satır, gözlükte şu an ne olduğunu gösteriyor.",
  "analog.code.pc_screen": "Bilgisayar ekranı gözlüğü kullanıyor. Önce onu durdurun.",
  "analog.code.lock_held": "Başka bir analog penceresi gözlüğü kullanıyor. Bitmesini bekleyin, sonra “Gözlüğümü kontrol et” düğmesine basın.",
  "analog.code.run_live": "Bir analog adımı hâlâ çalışıyor. Gözlüğün kablosunu çıkarmayın.",

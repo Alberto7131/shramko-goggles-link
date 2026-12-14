@@ -203,6 +203,21 @@ For the lead (decisions, not done here):
       the keyless probe fails there only at the row check, the not_restored row stays).
       Known, not done: `unfinished` (Remove row) is PC-wide without a key too; the user's own Remove on the
       `unfinished` row of other goggles is the person's press, but its text may be about other goggles.
+- [x] 2 MAJOR M1 (adversary.md) = review m2: `_spawn_checked(..., gate)` judges end / remove / boot-off on the read its
+      own fresh `status` gives (`_status_read`, the Check's read code moved out of `_read_goggles`): gate 'restore'
+      restore_needed, 'restore_unknown' restore_needed_unknown, 'stop_left' try_left_up, 'update' installed, else the
+      person's own button `meaningful_now` (End: Temporary or our leftovers; Remove: installed, firmware_changed,
+      leftovers, or `held` = unfinished / a fact of these goggles (the D2 way out stays); boot-off: on_at_power_on).
+      Refused -> `not_needed` (NO_CHECK_CODES, state idle), nothing sent, `_take_fresh`: that status is the read (+ the
+      Check's _note_keep/_note_stock/_note_seen), a restore gate ends not_restored. `_look_usb` drops an ok read when the
+      goggles left USB or other goggles are there (not while a run, a Try session or an Update's wait owns it).
+      i18n analog.code.not_needed (en + 7 drafts). Existing tests changed to the new rule: older_ours_172 (retry fact
+      with the key; Stop: status turns stock after the press), adversary_7j D2 (Remove on stock B is now refused: B
+      has our leftovers by the press), guard_fresh_7r (after a replug the row is goggles3/Check, D19's kept guard row
+      came from the read that is now dropped), keep_per_goggles console test (pinned 'press Remove', failed on b94b2b8
+      already: now the --pause-analog flag). Tests: +6 in test_analog_review_172c.py (the adversary's 3 copied).
+      NEG b94b2b8 whole file: 14 failed / 1 passed = NEG OK. Probes on this head: adv_tests 3 passed, reviewer's
+      tmp/test_review_other_goggles.py 2 passed. tests/test_analog_*.py + i18n: 645 passed.
 
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question

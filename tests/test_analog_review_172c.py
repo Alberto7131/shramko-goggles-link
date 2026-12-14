@@ -178,3 +178,100 @@ def test_a_keyless_fact_never_removes_or_switches_off_a_keep_install_and_ends(tm
         assert w.fp.verbs == ['status'], (verb, w.fp.verbs)
         assert w.api._saved['not_restored'] is False             # the row for what is on the goggles, no loop
         assert w.api.status()['row']['row'] != 'not_restored'
+
+
+# -- M1 (adversary.md): the write gate's fresh status passes the same rule before end / remove / boot-off -----------------
+# The adversary's three tests (U:/Temp/goggles-video/g8-172/review/adv_tests/test_adv_172_restore_stale.py), as they were
+def test_stop_never_ends_goggles_whose_fresh_status_shows_keep_only(tmp_path):
+    w = trd.World(tmp_path, script={'status': {'final': TEMPORARY}})
+    w.api.check()
+    assert w.api.status()['row']['row'] == 'running'
+    w.fp.script['status'] = {'final': KEEP_ONLY}       # switched off and on within READ_FRESH_S: the Try is gone
+    r = w.api.stop()
+    _settle(w)
+    assert 'end' not in w.fp.verbs, w.fp.verbs
+    assert not r['ok'] and r['code'] == 'not_needed', r
+    row = w.api.status()['row']                        # the fresh status is the read: Keep, no Stop, no loop
+    assert row['row'] == 'installed' and 'stop' not in _visible(row), row
+    assert w.api.status()['state'] == 'idle'
+
+
+def test_try_the_restore_again_never_ends_keep_only_on_a_read_from_before_a_power_cycle(tmp_path):
+    w0 = trd.World(tmp_path)
+    w0.api._save(not_restored=True, restore_verb='end', **{an.RESTORE_ON: KEY_W})
+    w = trd.World(tmp_path, script={'status': {'final': TEMPORARY}})
+    w.api.check()
+    w.fp.script['status'] = {'final': KEEP_ONLY}
+    r = w.api.retry_restore()
+    _settle(w)
+    assert 'end' not in w.fp.verbs, w.fp.verbs
+    assert r['code'] == 'not_needed' and w.api._saved['not_restored'] is False      # the fact ends, nothing sent
+    assert w.api.status()['row']['row'] == 'installed'
+
+
+def test_try_the_restore_again_in_the_same_window_after_a_check_and_a_power_cycle(tmp_path):
+    w = trd.World(tmp_path, script={'end': {'final': tr.final('end', 'temporary_until_power_off')}})
+    w.api.check()
+    assert w.api.start(consent=True)['ok']
+    w.wait_state('running')
+    w.api.stop()
+    w.wait_state('not_restored')
+    w.fp.script['status'] = {'final': TEMPORARY}
+    w.api.check()
+    assert w.api._saved.get('not_restored')
+    n = len(w.fp.verbs)
+    w.fp.script['status'] = {'final': KEEP_ONLY}
+    w.api.retry_restore()
+    _settle(w)
+    assert 'end' not in w.fp.verbs[n:], w.fp.verbs[n:]
+    assert w.api.status()['row']['row'] == 'installed'
+
+
+def test_the_persons_own_boot_off_and_clean_up_go_only_when_the_fresh_status_needs_them(tmp_path):
+    w = trd.World(tmp_path, script={'status': {'final': _status('on_at_power_on')}})
+    w.api.check()
+    w.fp.script['status'] = {'final': KEEP_ONLY}       # boot-on was switched off elsewhere meanwhile
+    r = w.api.boot(False)
+    _settle(w)
+    assert r['code'] == 'not_needed' and 'boot-off' not in w.fp.verbs, (r.get('code'), w.fp.verbs)
+    assert w.api._read['state'] == 'installed_not_at_power_on'
+    (tmp_path / 'c').mkdir()
+    w = trd.World(tmp_path / 'c', script={'status': {'final': _status('leftovers', label=OURS)}})
+    w.api.check()
+    w.fp.script['status'] = {'final': STOCK}            # the leftovers are gone by the press
+    r = w.api.clean_up()
+    _settle(w)
+    assert r['code'] == 'not_needed' and 'end' not in w.fp.verbs, (r.get('code'), w.fp.verbs)
+    w.fp.script['status'] = {'final': _status('leftovers', label=OURS)}
+    w.api.check()
+    assert w.api.clean_up()['ok']                       # still there: Clean up runs
+    _settle(w)
+    assert 'end' in w.fp.verbs
+
+
+def test_the_meaningful_rule_of_the_persons_own_buttons():
+    m = an.meaningful_now
+    assert m('end', {'state': 'temporary_until_power_off'}) and m('end', {'state': 'leftovers', 'ours': True})
+    assert not m('end', {'state': 'installed_not_at_power_on'}) and not m('end', {'state': 'not_installed'})
+    for st in ('installed_not_at_power_on', 'on_at_power_on', 'firmware_changed', 'leftovers'):
+        assert m('remove', {'state': st}), st
+    assert not m('remove', {'state': 'not_installed'})
+    assert m('remove', {'state': 'not_installed'}, held=True)       # the D2 way out of a held fact stays
+    assert m('boot-off', {'state': 'on_at_power_on'}) and not m('boot-off', {'state': 'installed_not_at_power_on'})
+    assert m('usb-off', {}) and m('boot-on', {})
+
+
+def test_the_read_is_dropped_when_the_goggles_leave_usb(tmp_path):
+    w = trd.World(tmp_path, script={'status': {'final': TEMPORARY}})
+    w.api.check()
+    assert w.api._read['ok']
+    w.nodes = []                                        # switched off: they leave USB
+    w.api.open()
+    assert w.api._read is None
+    w.nodes = list(trd.G3)                              # back on: Check first, never the read from before
+    w.api.open()
+    assert w.api.status()['row']['row'] == 'goggles3'
+    w.fp.script['status'] = {'final': KEEP_ONLY}
+    w.api.stop()
+    _settle(w)
+    assert 'end' not in w.fp.verbs, w.fp.verbs

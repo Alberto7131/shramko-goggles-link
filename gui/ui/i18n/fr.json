@@ -726,6 +726,7 @@
  "analog.code.not_startable": "Cette version ne peut pas démarrer depuis ce programme. Rien n'a été modifié sur les lunettes.",
  "analog.code.changed": "Les lunettes ont changé depuis la vérification. Appuyez à nouveau sur Vérifier mes lunettes.",
  "analog.code.restore_other": "Rien n'a été envoyé : ce ne sont pas les lunettes où la restauration n'a pas abouti. Cette restauration concerne ces autres lunettes : branchez-les et appuyez sur Vérifier mes lunettes.",
+ "analog.code.not_needed": "Rien n'a été envoyé : les lunettes viennent d'être relues et n'en ont plus besoin. La ligne montre ce qu'elles ont maintenant.",
  "analog.code.pc_screen": "L'écran PC utilise les lunettes. Arrêtez-le d'abord.",
  "analog.code.lock_held": "Une autre fenêtre analogique utilise les lunettes. Attendez qu'elle termine, puis appuyez sur Vérifier mes lunettes.",
  "analog.code.run_live": "Une étape de l'analogique est encore en cours. Ne débranchez pas les lunettes.",

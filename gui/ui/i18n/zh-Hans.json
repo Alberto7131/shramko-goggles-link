@@ -741,6 +741,7 @@
  "analog.code.not_startable": "此版本无法从本程序启动。眼镜上没有任何改动。",
  "analog.code.changed": "检查之后眼镜有了变化。请再次点击“检查我的眼镜”。",
  "analog.code.restore_other": "未发送任何内容：这不是恢复未完成的那副眼镜。那次恢复属于那副眼镜：请连接它并点击“检查我的眼镜”。",
+ "analog.code.not_needed": "未发送任何内容：刚刚重新读取了眼镜，它已不再需要这一步。这一行显示眼镜现在的状态。",
  "analog.code.pc_screen": "电脑画面正在使用眼镜。请先停止它。",
  "analog.code.lock_held": "另一个模拟图传窗口正在使用眼镜。等它完成后，再点击“检查我的眼镜”。",
  "analog.code.run_live": "模拟图传的某个步骤仍在进行。不要拔掉眼镜。",
