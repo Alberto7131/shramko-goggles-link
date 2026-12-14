@@ -690,6 +690,12 @@ class AnalogApi:
             self._bus = census[0]['bus_name'] if len(census) == 1 else None
         except Exception:  # noqa: BLE001
             self._usb, self._bus = {'usb': 'none'}, None
+        # D19: the guard the read took (tinkerglass_guard.present(), another source than the USB list) is kept here,
+        # in the one place every look passes through, while the bus key is the one the read answered for
+        r = self._read
+        if r and r.get('ok') and r.get('guard') and 'bus_key' in r and self._usb.get('usb') == 'goggles3' \
+                and bus_key(self._bus) == r['bus_key']:
+            self._usb['guard'] = True
         return self._usb
 
     def _refresh_channel(self):
@@ -758,10 +764,6 @@ class AnalogApi:
                 if bus_key(self._bus) != key_before:
                     self._read = {'ok': False, 'why': 'changed', 'guard': self._read.get('guard')}
                     code = self._last_code = 'changed'
-                else:
-                    # review 7o: the second look rebuilt self._usb from the USB list alone; the guard the read took
-                    # from tinkerglass_guard.present() (the interface GUID, another source) stays in the row
-                    self._usb['guard'] = bool(self._usb.get('guard') or self._read.get('guard'))
             if self._read.get('ok') and self._read.get('status_outcome') == 'done':
                 # a Check sets a Keep fact on an installed read (D2); D7 (14.12 (2)): a Check of goggles with a known
                 # bus key whose read says not installed, stock_now and nothing in memory clears that key's facts
