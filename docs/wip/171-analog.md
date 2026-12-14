@@ -760,7 +760,7 @@ Lead decisions after wave 2b (13.12 evening; read first):
   choose_row, WRITES_ALLOWED, BUILTIN_COPY, a2_rows): 230 passed, 0 skipped. stage_check --base origin/train-171 --run:
   385 test files (the whole lane diff, as in 7i); still in its pytest phase after 20 min when this stage ended, NO
   result (its list phase printed only the removed-assert list of earlier stages). Commit 00d2617 = the fix.
-- [ ] 7l. Re-review of the 7j findings on f938a7f..440fe12: HOLD. Fixed and checked in the code: the blocker (facts keyed
+- [x] 7l. (closed by 7l-2, the lead decisions 14.12 (2)) Re-review of the 7j findings on f938a7f..440fe12: HOLD. Fixed and checked in the code: the blocker (facts keyed
   by bus_key of Goggles3-/e3t-<SN>, `changed` on a key change, try/install refused on an unknown key), majors 2-3
   (_fact_snapshot/_restore_facts on refused or needs_risk Try/Install), major 4 (a Check only sets Keep; flips of
   test_analog_adversary_7f.py:34 and test_analog_read.py:323 confirmed, each replaced by a stronger assert), major 5
@@ -785,7 +785,14 @@ Lead decisions after wave 2b (13.12 evening; read first):
   The 5: the 3 above + test_first_screen_models.py::test_first_screen_keys_never_name_goggles_3_alone[de|pt-BR], red on
   origin/train-171 too (train, not lane). Skips: 9 for missing ffmpeg (SHRAMKO_FFMPEG not set here; not verified), none
   for goggles-bridge/needs_upstream/moderngl in the 3 chunks that finished. Not live-verified (no goggles).
-- [ ] 7l-2. Lead decisions 14.12 (2), D7-D12 (base 440fe12; section "Lead decisions 14.12 (2)" copied word for word).
+- [x] 7l-2. Lead decisions 14.12 (2), D7-D12 (base 440fe12; section "Lead decisions 14.12 (2)" copied word for word).
+  Commits: D12 87b7057, D7 c9fee2c, D8 bf80bc2, D9 6d15e4b (+ 1e3d0b9 shell.html inline English), D10 b31078e, D11
+  87f4a26; pushed to origin/lane/171-analog. Last stage_check (--base 440fe12 --run, after D11): 12 test files, "284
+  passed in 60.44s", STAGE FLAGGED only for the 7 removed asserts explained under D7 and D11. Not verified: live (G8
+  Keep/power-cycle lines; G8 guard path line: after Remove on the REV_0540 layout the PC screen now waits until a
+  restored Remove/End with nothing in memory, not a Check, lead decides); the whole suite (lead, at the merge);
+  SHRAMKO_FFMPEG skips not run here. Requests to the lead: ask the analog lead about natartos_watchdog.state (v0.5.2
+  on 1600 not startable meanwhile); whole-folder /data/local/tmp/ declarations (D11 open); no End button (D9).
   - D12: tests/test_analog_keep_per_goggles.py console case sets SHRAMKO_GOGGLES through `monkeypatch.setenv(..., '')`
     before every `sl.main` (undone after the test; each run starts without the previous run's goggles). `pytest
     test_analog_keep_per_goggles.py test_device_profiles.py`: 3 failed, 23 passed before the edit; 26 passed after.
@@ -929,3 +936,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
   cheaper: the lead decision naming the pinning tests (BANNED, test_analog_read:323) and the way-out row up front.
 - 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.
 - 14.12 re-review 7l: most turns went into the whole-suite stage_check (385 files, 38 min, summary only, no FAILED names) and a 4-chunk rerun with -rfEs to name the 5 failures; cheaper: stage_check printing the FAILED/SKIPPED lines, and a base such as f938a7f for a fix round.
+- 14.12 stage 7l-2 (D7-D12): most turns went into finding the right fake knobs (the World status defaults to needs_power_cycle true, End needs retry_restore) and a NEG that hit an already-correct ref (NEG BAD) before finding the commit that wrote the D3 phrase; cheaper: a fake-World cheat sheet in the lane file (status/remove/end defaults, how to reach each verb) and stage_check also picking tests/test_gui_i18n.py when en.json values change.
