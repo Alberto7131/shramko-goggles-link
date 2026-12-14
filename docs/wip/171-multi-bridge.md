@@ -16,8 +16,10 @@ Report: `U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-report.md`.
   before '-', as `winpnp.pick_device`) and it is the pick -> `CHOSEN`; none = gone (no attempt); two or more = refused.
 - `check_pick()` runs before every open (transport_factory, ask_model_first, --bridge-probe): sets the opener's
   `by_name`; an opener without it (custom) with several devices is refused (fail closed).
-- Backend side: two control interfaces reporting the chosen name, or none reporting it while one name could not be
-  read = DeviceRefused; all others answering other names = upstream's DeviceNotFoundError (wait, no attempt).
+- Backend side: two control interfaces reporting the chosen name, or any control interface whose name could not be
+  read (even beside one that reports it, A1 of the check) = DeviceRefused, every node let go, nothing claimed; all
+  others answering other names = upstream's DeviceNotFoundError (wait, no attempt). Upstream's selector raising after
+  the pick (LinkSpeedError, RuntimeError) lets the picked node go (R2).
 - After the open the identity reply decides as before: only ZV900 / ZV901 go on; ZV902 = Goggles3Answered, any other
   = IdentityRefused, the link is closed.
 - The choice: `goggles_choice(argv)` = `--goggles` value, else `winpnp.SELECT['bus_name']`, else `SHRAMKO_GOGGLES`.
@@ -26,7 +28,10 @@ Report: `U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-report.md`.
 - [x] Step 1 (75d2ef0): chosen-device opener + check, tests `tests/test_bridge_chosen_device.py` (20), NEG OK on b4197d3 (20 failed); tests/test_bridge_*.py + test_goggles3_hand_over.py 466 passed, ruff clean
 - [x] Step 2: panel lane requests for shramko_goggles_link.py: `C:/dev/ggl-wt/171-multi-panel/docs/wip/171-multi-panel.md` did not exist at the end of this worker (14.12): no request taken. A later worker reads it again.
 
+- [x] Step 3 fix round of U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-check.md (this commit): A1 major (by_bus_name refuses on any unread control interface), R2 (handle let go when upstream's selector raises), R3 (gone text names the device, not "no DJI device"); tests: adversary 4 + 2 new in test_bridge_chosen_device.py; adv + chosen + one_device 43 passed; NEG OK on b4197d3 and on 6297be5 (6 failed each), ruff clean. R4 not done: no production code sets winpnp.SELECT['port'] (only tests), so a port-only choice cannot happen today. R5 = request below. R6 informational.
+
 ## Requests to other lanes / the lead
+- Panel lane 171-multi-panel (gui/, R5 of the check): choose_text, same_name_text, unread_name_text, no_pick_text of orchestrator/bridge_goggles2.py reach the window in English in every language (no en.json key). gui/texts.py rewrites choose_text to "choose them on the Goggles screen" (plural for one device): needs keys in en.json + shell.html + every translation, and the rewrite in singular.
 - Lead (docs, after G8 live): docs/FAQ.md:75 and docs/STATUS.md:195 say the bridge path needs "only one DJI device on USB"; with this lane it needs one only when no device is chosen (--goggles / the selected row).
 
 ## Not verified

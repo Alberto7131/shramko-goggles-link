@@ -314,6 +314,38 @@ def test_an_opener_that_cannot_pick_by_name_is_refused_with_several_devices():
         factory('x.dll')
 
 
+# ---- fix round of the review (R2 handle, R3 words) ------------------------------------------------------------------
+
+@needs_upstream
+def test_the_name_hit_is_let_go_when_upstreams_selector_raises(rig, monkeypatch):
+    integra, g3 = Phys(E3T), Phys(G3, answer=b'E3T ZV902')
+    rig.backend = g3.nodes + integra.nodes
+
+    def full_speed(devices):                                # upstream's LinkSpeedError / RuntimeError after the pick
+        raise RuntimeError('USB link is full-speed (12 Mbps)')
+    monkeypatch.setattr(rig.up.usb, 'select_control_device', full_speed)
+    with pytest.raises(RuntimeError, match='full-speed'):
+        factory_for(rig, BOTH, E3T)('x.dll')
+    assert (4, 'dispose') in integra.calls and not integra.kinds() & TOUCH and integra.only_descriptor_reads()
+    assert not g3.kinds() & TOUCH and rig.up.usb.select_control_device is full_speed
+
+
+@needs_upstream
+def test_a_choice_that_names_no_device_on_usb_says_which_device_is_gone(rig, tmp_path):
+    integra, g3 = Phys(E3T), Phys(G3, answer=b'E3T ZV902')
+    rig.backend = g3.nodes + integra.nodes
+    other = 'wm170-1581F4XYZ'
+    with pytest.raises(getattr(rig.up.usb, 'UsbTransportError', bridge.BridgeError)) as e:
+        factory_for(rig, BOTH, other)('x.dll')              # two DJI devices are there: not "no DJI device"
+    assert E3T in str(e.value) and 'no dji device' not in str(e.value).lower()
+    opener = bridge.control_opener(rig.up, bus_name=E3T)
+    with pytest.raises(bridge.BridgeError) as e:
+        bridge.run_bridge(pnp_dev(E3T, PORT_I), [FLAG, '--bridge-probe', '--goggles', other], lambda t='': None,
+                          lambda t: None, log_dir=tmp_path, pnp=lambda: list(BOTH), up=rig.up, transport=opener)
+    assert 'The DJI device "%s" is not on USB any more' % E3T in str(e.value) and 'Nothing was sent' in str(e.value)
+    assert integra.calls == [] and g3.calls == []
+
+
 # ---- the choice reaches the bridge from --goggles -----------------------------------------------------------------
 
 def test_goggles_choice_reads_the_flag_then_the_window_then_the_environment(monkeypatch):

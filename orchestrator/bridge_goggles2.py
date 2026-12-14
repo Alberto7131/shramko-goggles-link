@@ -1798,7 +1798,13 @@ def device_selector(up, bus_name=''):
     def select(devices):
         devices = list(devices)
         if bus_name:
-            return base(by_bus_name([d for d in devices if is_control_node(d)], bus_name))
+            picked = by_bus_name([d for d in devices if is_control_node(d)], bus_name)
+            try:
+                return base(picked)
+            except BaseException:         # LinkSpeedError, RuntimeError: the name request's handle is let go (R2)
+                for node in picked:
+                    let_go(node)
+                raise
         n = sum(1 for d in devices if is_control_node(d))
         if n > 1:
             raise DeviceRefused(two_devices_text('%d control interfaces of DJI devices on the DJI driver' % n))
@@ -1821,8 +1827,9 @@ def by_bus_name(nodes, bus_name):
 
     The name test is goggles_usb's libusb0 matcher (_node_bus_name): standard GET_DESCRIPTOR string requests only (no
     DUML, no bulk transfer, no claim), bounded by goggles_usb.SCAN_S for all nodes; every node not taken is let go
-    at once. Two nodes reporting the name, or none reporting it while the name of a node could not be read:
-    DeviceRefused, nothing was opened."""
+    at once. Two nodes reporting the name, or any node whose name could not be read (even beside one that reports
+    it: the mute one may carry the same name, as a Goggles 3 in its charger boot calls itself e3t-<serial> and the
+    Goggles 3 and the Integra can share the serial): DeviceRefused, every node let go, nothing was claimed."""
     import goggles_usb
     deadline = goggles_usb._clock() + goggles_usb.SCAN_S
     hits, unread = [], 0
@@ -1836,11 +1843,11 @@ def by_bus_name(nodes, bus_name):
             continue
         unread += hit is None
         let_go(node)
-    if len(hits) > 1:
+    if len(hits) > 1 or unread:           # ambiguity of any kind (A1): refused before upstream claims a node
         for node in hits:
             let_go(node)
-        raise DeviceRefused(same_name_text(bus_name, '%d control interfaces on the DJI driver' % len(hits)))
-    if not hits and unread:
+        if len(hits) > 1:
+            raise DeviceRefused(same_name_text(bus_name, '%d control interfaces on the DJI driver' % len(hits)))
         raise DeviceRefused(unread_name_text(bus_name))
     return hits
 
@@ -2015,7 +2022,7 @@ def transport_factory(up, bus_name, port, on_event, write_size=16384, *, pnp, op
             refuse(ASSISTANT_RUNS_TEXT, AssistantRefused)
         try:
             if check_pick(pnp, bus_name, port, choice, open_inner) is False:
-                raise retry('no DJI device on USB')       # gone: no attempt, the engine waits and retries
+                raise retry('DJI device "%s" not on USB' % bus_name)   # gone: no attempt, the engine retries
             inner = open_inner(dll)
         except Refused as e:              # DeviceRefused, BusyClaim: before any write, no attempt counted
             refuse(str(e), type(e))
@@ -2167,7 +2174,7 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
     open_inner = transport or control_opener(up, bus_name=bus_name)
     if opts['probe']:
         if check_pick(pnp, bus_name, port, choice, open_inner) is False:
-            raise BridgeError('No DJI device on USB any more. Nothing was sent.')
+            raise BridgeError('The DJI device "%s" is not on USB any more. Nothing was sent.' % bus_name)
         return run_probe(open_inner, dll or 'simulated.dll', say)
     # F3: which goggles these are, before this PC's video card is judged
     identity = None
