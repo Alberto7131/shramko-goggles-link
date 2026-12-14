@@ -674,6 +674,7 @@
  "analog.target": "Te gogle: {name}",
  "analog.row.goggles3": "Znaleziono DJI Goggles 3. Sprawdź moje gogle odczytuje firmware i to, czy analog już na nich jest, oraz raz pobiera pliki analogu ({size} MB). Niczego w goglach nie zmienia.",
  "analog.row.goggles3_nosize": "Znaleziono DJI Goggles 3. Sprawdź moje gogle odczytuje firmware i to, czy analog już na nich jest, oraz raz pobiera pliki analogu. Niczego w goglach nie zmienia.",
+ "analog.row.goggles3_asks": "Windows nazywa to urządzenie DJI e3t – tę nazwę mają i DJI Goggles 3, i Goggles Integra (Goggles 3 włączone przez kabel widać właśnie tak). Sprawdź moje gogle najpierw pyta urządzenie o model; tylko DJI Goggles 3 dostają coś więcej. Zanim to naciśniesz, nic do niego nie jest wysyłane.",
  "analog.row.pc_screen": "Ekran PC używa gogli.",
  "analog.row.dji_assistant": "DJI Assistant 2 jest otwarty na tym PC (może tylko jako ikona obok zegara). Zamknij go, potem naciśnij Sprawdź ponownie. To okno nigdy nie zamyka go za Ciebie.",
  "analog.row.lock_held": "Inne okno analogu używa gogli. Poczekaj, aż skończy, potem naciśnij Sprawdź moje gogle.",

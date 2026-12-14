@@ -674,6 +674,7 @@
  "analog.target": "这副眼镜：{name}",
  "analog.row.goggles3": "已发现 DJI Goggles 3。“检查我的眼镜”会读取固件、查看眼镜上是否已有模拟图传，并下载一次模拟图传文件（{size} MB）。不会改动眼镜上的任何内容。",
  "analog.row.goggles3_nosize": "已发现 DJI Goggles 3。“检查我的眼镜”会读取固件、查看眼镜上是否已有模拟图传，并下载一次模拟图传文件。不会改动眼镜上的任何内容。",
+ "analog.row.goggles3_asks": "Windows 把这台 DJI 设备称为 e3t，DJI Goggles 3 和 Goggles Integra 都可能显示这个名字（用数据线供电开机的 Goggles 3 就会这样显示）。“检查我的眼镜”会先询问设备的型号；只有 DJI Goggles 3 才会收到更多内容。在你按下之前，不会向它发送任何内容。",
  "analog.row.pc_screen": "电脑画面正在使用眼镜。",
  "analog.row.dji_assistant": "这台电脑上打开了 DJI Assistant 2（可能只是时钟旁的一个图标）。请关闭它，然后点击“重新检测”。本窗口从不替你关闭它。",
  "analog.row.lock_held": "另一个模拟图传窗口正在使用眼镜。等它完成后，再点击“检查我的眼镜”。",

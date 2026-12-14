@@ -674,6 +674,7 @@
  "analog.target": "Ez a szemüveg: {name}",
  "analog.row.goggles3": "DJI Goggles 3 megtalálva. A Szemüvegem ellenőrzése kiolvassa a firmware-t és azt, hogy van-e már rajta analóg, és egyszer letölti az analóg fájlokat ({size} MB). A szemüvegen semmit nem változtat.",
  "analog.row.goggles3_nosize": "DJI Goggles 3 megtalálva. A Szemüvegem ellenőrzése kiolvassa a firmware-t és azt, hogy van-e már rajta analóg, és egyszer letölti az analóg fájlokat. A szemüvegen semmit nem változtat.",
+ "analog.row.goggles3_asks": "A Windows e3t néven mutatja ezt a DJI eszközt, ezen a néven a DJI Goggles 3 és a Goggles Integra is megjelenhet (a kábelről bekapcsolt Goggles 3 így látszik). A Szemüvegem ellenőrzése először a modelljét kérdezi meg az eszköztől; csak a DJI Goggles 3 kap ennél többet. Amíg meg nem nyomod, semmit nem küld neki.",
  "analog.row.pc_screen": "A PC-képernyő használja a szemüveget.",
  "analog.row.dji_assistant": "A DJI Assistant 2 nyitva van ezen a PC-n (lehet, hogy csak ikonként az óra mellett). Zárd be, aztán nyomd meg az Ellenőrzés újra gombot. Ez az ablak sosem zárja be helyetted.",
  "analog.row.lock_held": "Egy másik analóg ablak használja a szemüveget. Várd meg, amíg végez, aztán nyomd meg a Szemüvegem ellenőrzése gombot.",

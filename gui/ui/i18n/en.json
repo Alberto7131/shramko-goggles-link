@@ -674,6 +674,7 @@
  "analog.target": "These goggles: {name}",
  "analog.row.goggles3": "DJI Goggles 3 found. Check my goggles reads the firmware and whether analog is already on them, and downloads the analog files once ({size} MB). It changes nothing on the goggles.",
  "analog.row.goggles3_nosize": "DJI Goggles 3 found. Check my goggles reads the firmware and whether analog is already on them, and downloads the analog files once. It changes nothing on the goggles.",
+ "analog.row.goggles3_asks": "Windows calls this DJI device e3t, a name DJI Goggles 3 and Goggles Integra share (a Goggles 3 switched on by its cable shows like this). Check my goggles first asks the device its model; only DJI Goggles 3 get anything more. Nothing is sent to it before you press it.",
  "analog.row.pc_screen": "The PC screen is using the goggles.",
  "analog.row.dji_assistant": "DJI Assistant 2 is open on this PC (maybe only as an icon next to the clock). Close it, then press Check again. This window never closes it for you.",
  "analog.row.lock_held": "Another analog window is using the goggles. Wait until it finishes, then press Check my goggles.",

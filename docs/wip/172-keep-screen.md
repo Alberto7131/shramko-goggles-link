@@ -130,19 +130,39 @@ Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 aga
       ("review 7f: the PC screen never starts beside analog"). Test start_gate with a panel-state.json Keep fact
       (ACTIVE None, `ar.default_base` and `ar.journal_live` patched as in test_the_console_gate_never_sees_a_window_yes):
       with the flag None, without 'keep'; try_up/power-cycle still refuse. Never run the launcher.
-- [ ] Item 6 (e3t Goggles 3 by charger boot shown as other_dji): lead's message: `usb_census` marks g3 only by bus
-      name zv902 or the tinkerglass layout; the one DJI device on USB (or the chosen row) matching
-      orchestrator/device_profiles.asks_model (e3t name, shared layout, no other DJI device) becomes a Goggles 3
-      candidate; Check's `_reach_chosen` (pinned bus name) goes through the same identity request as the stream path
-      (goggles_usb asks path), the e3t_zv902 model gate stays; zv900/zv901 -> refused with a clear text (analog is for
-      Goggles 3 only), nothing else sent; before Check the row text says the model is read on Check (new i18n key, en
-      + 7). Nothing sent before Check. Tests: e3t census -> candidate; identity zv902 -> read goes on; zv900 -> refused,
-      no adb/DUML after the identity; two DJI devices with one e3t -> not a candidate. NEG on ef25559.
+- [x] Item 6 (e3t Goggles 3 by charger boot shown as other_dji). Only gui/analog.py (no goggles_usb / device_profiles
+      change). `usb_census` -> new field `asks` (`_asks_model`): the only vendor-2CA3 device on USB, name e3t-*, not
+      g3/tinkerglass, and in stock mode exactly device_profiles.asks_model (winpnp.dji_devices layout); in ADB mode the
+      name alone (needed: after the reach the device comes back in ADB mode and the status run's `_adb_devices`, the
+      D15 look after the read and the write gate must still see the same goggles; there the getprop model gate of
+      identity() decides, no USB packet). `usb_facts` -> usb goggles3 + `asks` for it (no row or its row chosen).
+      Row `goggles3_asks` before Check (primary check, in CHECK_ROWS; text: the model is asked first, nothing sent
+      before the press). `_reach_chosen`: candidate in stock mode -> `ask_model(bus)` under `pinned(bus)` (new
+      injectable, default `_default_ask_model` = goggles_usb.Goggles.open(bus_name) on the asks path + detect(), model
+      code from the links' identity answers; off the asks path or in ADB mode it sends nothing) BEFORE the reach;
+      'zv902' -> the reach (launcher's own path, which asks again: ask_every_open) -> identity() e3t_zv902 gate;
+      zv900/zv901/zv300 -> read why `not_goggles3` -> row `other_goggles` with the model name, nothing else sent;
+      silence/no driver -> `model_unread` (not_read row, Check). Candidate in ADB mode: no ask, no reach.
+      i18n `analog.row.goggles3_asks` en + 7 (drafts). Test tests/test_analog_e3t_172.py (19).
+- [x] NEG on ef25559 for both new files together: 41 failed / 5 passed = NEG OK (the 5: item 8's "ours as before"
+      control and item 6's four "never a candidate / never asked" safety cases, true on old code too). One command
+      `pytest tests/test_analog_*.py tests/test_i18n_all_keys.py tests/test_gui_i18n.py tests/test_gui_u166_analog.py`:
+      636 passed, 1 failed (test_inline_english_table_equals_en_json: shell.html sync, see Requests). Also
+      test_171_multi_panel_adv.py + test_gui_adversary.py: 10 passed. Gates G1-G6 NOT run (lead, after the merge).
+      Not verified (no goggles): the e3t name and layout of a charger-booted Goggles 3 in ADB mode (assumed: same
+      e3t-<SN> name, as the bench Integra in tests/test_analog_multi_goggles.py E3T_ADB); that the launcher's
+      reach_service_mode raises service mode on an asked e3t device after ZV902 (goggles_usb code read, not run);
+      v0.5.4's real status JSON (field names `ours`/`ours_reason` as the lead wrote them); the page's rendering of the
+      new rows `older_ours`, `goggles3_asks` (generic `analog.row.<row>` text, shell.html not touched).
 
 Requests to the lead (worker 2, items 8 and 6):
 - After merging: run `python scripts/sync_shell_i18n.py` (en.json got new analog.* keys; shell.html carries an inline
   copy, not my file). Until then tests/test_gui_i18n.py::test_inline_english_table_equals_en_json fails in this
   worktree (the only failure of the analog + i18n run).
+- Item 8: the panel has no `resume` verb; if the page offers Keep's Resume through boot-on, v0.5.4 (per the analog
+  lead) does not refuse boot-on, so nothing is gated there. Translations of the 3 new keys are my drafts.
+- Item 6: the console/stream path is unchanged; facts of e3t-<SN> and Goggles3-<SN> share one key (bus_key reads the
+  unit serial), so Keep/power-cycle facts follow the goggles across both names.
 
 For the lead (decisions, not done here):
 - Contract change: new JS method `home.pause_analog(consent)` (gui/jsapi.py HomeApi, tests/test_gui_contract.py).
@@ -160,3 +180,8 @@ For the lead (decisions, not done here):
   live (stream.py, shramko_goggles_link.analog_gate, shell.html assistantOpen) and to four lead items arriving
   mid-stage; G4 alone is 41 min. Cheaper: a map row for "PC screen gate: window run_session -> launcher analog_gate ->
   gui/analog.pc_screen_gate" and lead items batched before the worker starts.
+- 172 worker 2 (items 8, 6): most turns went to reading gui/analog.py's read/act/finish paths and the test World
+  fakes (FakePopen per-verb script, FakeAdb online in "stock") and to item 8 being redesigned mid-stage (probe ->
+  no probe) after reading for the first design. Cheaper: the analog lead's CLI answer before the item is written, and
+  a map row "analog panel: usb_census/usb_facts -> _reach_chosen -> identity -> _read_goggles -> _spawn_checked ->
+  _finished; tests World in tests/test_analog_read.py, fake CLI in tests/test_analog_runner.py".

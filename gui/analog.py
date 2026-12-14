@@ -44,6 +44,7 @@ from gui import analog_channel as ch
 from gui import analog_runner as ar
 
 GOGGLES3_DEVICE = 'e3t_zv902'
+GOGGLES3_CODE = 'zv902'             # the model code of its USB identity answer "E3T ZV902" (item 6)
 DJI_VID = 0x2CA3
 TINKERGLASS_REV = 'REV_0540'
 GETPROP_TIMEOUT_S = 10
@@ -355,9 +356,30 @@ def usb_census(nodes):
     for key, d in devs.items():
         code, verdict = device_profiles.classify_usb(d['bus_name'], {})
         tg = any(TINKERGLASS_REV in h for h in d['hwids'])
+        adb = winpnp.mode(d['nodes']) == 'adb'
         out.append({'key': key, 'bus_name': d['bus_name'], 'code': code, 'verdict': verdict, 'tinkerglass': tg,
-                    'g3': tg or verdict == 'zv902', 'adb': winpnp.mode(d['nodes']) == 'adb'})
+                    'g3': tg or verdict == 'zv902', 'adb': adb,
+                    'asks': len(devs) == 1 and not tg and verdict != 'zv902' and _asks_model(key, d, adb, nodes)})
     return out
+
+
+def _asks_model(key, d, adb, nodes):
+    """172 item 6: the one DJI device on USB named e3t-<serial> (a Goggles 3 switched on by its cable, or an Integra:
+    name and interfaces cannot tell them apart) is a Goggles 3 candidate. In stock mode only with exactly the layout
+    both share (device_profiles.asks_model): Check asks its model first (the identity request, nothing else before
+    the answer). In service mode the adb identity (getprop, identity()) decides before anything is read."""
+    import device_profiles
+    import winpnp
+    if (d['bus_name'] or '').split('-')[0].strip().lower() != device_profiles.E3T_NAME:
+        return False
+    if adb:
+        return True
+    try:
+        dji = winpnp.dji_devices(list(nodes or ()))
+    except Exception:  # noqa: BLE001 - a list that cannot be read: not a candidate
+        return False
+    dev = next((x for x in dji if str(x.get('instance_id') or '').upper() == key), None)
+    return dev is not None and device_profiles.asks_model(dev, dji)
 
 
 def chosen_name(value):
@@ -379,11 +401,13 @@ def usb_facts(census, chosen=None):
             return {'usb': 'chosen_gone', 'chosen': chosen}
         if len(named) > 1:
             return {'usb': 'two'}
-        if not named[0]['g3']:
+        if not (named[0]['g3'] or named[0].get('asks')):
             return {'usb': 'chosen_not_g3', 'chosen': chosen}
         target = named[0]
     elif not census:
         return {'usb': 'none'}
+    elif not g3 and len(census) == 1 and census[0].get('asks'):
+        target = census[0]                          # item 6: its model is read on Check
     elif not g3:
         if len(census) > 1:
             return {'usb': 'no_goggles3'}
@@ -397,8 +421,10 @@ def usb_facts(census, chosen=None):
         return {'usb': 'two'}
     if any(d['adb'] for d in census if d is not target):
         return {'usb': 'adb_other'}
-    return {'usb': 'goggles3', 'guard': bool(target['tinkerglass']), 'bus': target['bus_name'],
-            'adb': bool(target['adb'])}
+    f = {'usb': 'goggles3', 'guard': bool(target['tinkerglass']), 'bus': target['bus_name'], 'adb': bool(target['adb'])}
+    if not target['g3']:
+        f['asks'] = True            # item 6: a Goggles 3 candidate; Check asks the model before anything else
+    return f
 
 
 @contextlib.contextmanager
@@ -492,7 +518,7 @@ INSTALLED = frozenset(ar.INSTALLED_STATES)
 # text or analog.code.usb / analog.code.other, as shell.html anaCodeText picks them); tests/test_analog_dead_end_172.py
 # pins both lists against gui/ui/i18n/en.json
 CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', 'removed', 'firmware_changed', 'not_read',
-                        'not_restored'))
+                        'not_restored', 'goggles3_asks'))
 NO_CHECK_CODES = frozenset(('busy', 'consent', 'foreign', 'not_startable', 'pc_screen', 'run_live', 'write_verb',
                             'usb_guard', 'nothing_to_cancel', 'usage', 'refused', 'arguments', 'serial', 'no_browser',
                             'no_panel', 'not_ours'))
@@ -610,8 +636,12 @@ def _choose_row(f):
     if not r:
         if not f.get('channel_present'):
             return row('internet_once', 'retry', size_mb=f.get('size_mb'))
+        if f.get('asks'):           # item 6: an e3t-<serial> device; its model is read on Check, nothing sent before
+            return row('goggles3_asks', 'check')
         return row('goggles3', 'check', size_mb=f.get('size_mb'))
     if not r.get('ok'):
+        if r.get('why') == 'not_goggles3':                  # item 6: it answered another model: nothing else sent
+            return row('other_goggles', 'ask_analog', model=MODEL_NAMES.get(r.get('detail')), code=r.get('detail'))
         if r.get('why') in ('adb_other', 'wrong_model'):    # adb lists more than one device, or not a Goggles 3
             return row('adb_other', 'check')
         return row('not_read', 'check', why=r.get('why'))
@@ -710,17 +740,44 @@ def _default_reach(adb):
         raise NotRead('dji_assistant' if assistant else 'reach', str(e)) from None
 
 
+def _default_ask_model(bus):
+    """172 item 6: the model of the one e3t device by the identity request (00/ff), through the stream path's own
+    goggles_usb: Goggles.open of the pinned bus name opens it as unknown (device_profiles.asks_model, ask_every_open,
+    never a driver setup), detect() sends a link not known as zv902 the identity request and nothing more when it
+    answers another model. The model code the answer named ('zv902', 'zv901', ...), else None (silence, no driver,
+    not opened, two answers that disagree)."""
+    import goggles_usb
+    try:
+        g = goggles_usb.Goggles.open(bus_name=bus)
+    except goggles_usb.NotGoggles3 as e:
+        return e.code or None
+    except Exception:  # noqa: BLE001 - not opened: the model is not read
+        return None
+    if getattr(g, 'adb_mode', False) or not getattr(g, 'asked', False):
+        return None                 # not the asks path (service mode, or another device than the candidate)
+    try:
+        info = g.detect()
+    except Exception:  # noqa: BLE001 - busy, gone: the model is not read
+        return None
+    codes = {getattr(link, 'model_code', None) for link in g.links} - {None}
+    if isinstance(info, dict) and info.get('refused'):
+        codes.add(info.get('device_id'))
+    return codes.pop() if len(codes) == 1 else None
+
+
 class AnalogApi:
     """jsapi namespace `analog` (see the module text). Everything that touches the PC or the goggles is injectable:
     `usb_nodes()`, `guard()` (tinkerglass_guard.present), `assistant()` (DJI Assistant 2 processes, read only),
-    `adb_path`, `adb_factory(path)`, `adb_version(path)`, `reach(adb)`, `channel()` -> ChannelView, `packages`
+    `adb_path`, `adb_factory(path)`, `adb_version(path)`, `reach(adb)`, `ask_model(bus)` (item 6: the identity request
+    to an e3t candidate), `channel()` -> ChannelView, `packages`
     (PackageStore), `runner` (analog_runner.Runner; its `adb_devices` and `on_event` are set here), `session_busy()`
     (the PC screen's Session.busy), `pid_alive(pid)`, `cli_adb(path, version)` (analog_runner.adb_copy)."""
 
     def __init__(self, *, runner, packages, channel, usb_nodes=None, guard=None, assistant=None, adb_path=None,
                  adb_factory=None, adb_version=None, reach=None, session_busy=None, pid_alive=None, cli_adb=None,
-                 slot=None, emit=None, opener=None):
+                 slot=None, emit=None, opener=None, ask_model=None):
         self._runner = runner
+        self._ask_model = ask_model or _default_ask_model
         self._open = opener or _default_open
         self._packages = packages
         self._channel = channel
@@ -994,6 +1051,16 @@ class AnalogApi:
             raise NotRead('adb_other', '%d adb devices' % len(rows))
         if not self._bus:               # no bus name to pin the reach to: never a device the reach would guess
             raise NotRead('no_name')
+        if self._usb.get('asks'):
+            # item 6: a Goggles 3 candidate (e3t-<serial>). In service mode nothing goes over USB: identity()'s getprop
+            # model gate decides. In stock mode first the identity request alone, as the stream path asks it
+            # (goggles_usb's asks path); the reach (service mode) only after the answer "ZV902"
+            if self._usb.get('adb'):
+                return
+            with pinned(self._bus):
+                model = self._ask_model(self._bus)
+            if model != GOGGLES3_CODE:
+                raise NotRead('not_goggles3' if model in MODEL_NAMES else 'model_unread', str(model or ''))
         with pinned(self._bus):
             self._reach(adb)
 

@@ -659,6 +659,7 @@
  "analog.target": "Ces lunettes : {name}",
  "analog.row.goggles3": "DJI Goggles 3 détectées. Vérifier mes lunettes lit le firmware, regarde si l'analogique y est déjà, et télécharge une fois les fichiers de l'analogique ({size} Mo). Rien n'est modifié sur les lunettes.",
  "analog.row.goggles3_nosize": "DJI Goggles 3 détectées. Vérifier mes lunettes lit le firmware, regarde si l'analogique y est déjà, et télécharge une fois les fichiers de l'analogique. Rien n'est modifié sur les lunettes.",
+ "analog.row.goggles3_asks": "Windows appelle cet appareil DJI e3t, un nom que partagent les DJI Goggles 3 et les Goggles Integra (des Goggles 3 allumées par leur câble apparaissent ainsi). Vérifier mes lunettes demande d'abord son modèle à l'appareil ; seules les DJI Goggles 3 reçoivent quelque chose de plus. Rien ne lui est envoyé avant que vous appuyiez.",
  "analog.row.pc_screen": "L'écran PC utilise les lunettes.",
  "analog.row.dji_assistant": "DJI Assistant 2 est ouvert sur ce PC (peut-être seulement en icône près de l'horloge). Fermez-le, puis appuyez sur Vérifier à nouveau. Cette fenêtre ne le ferme jamais à votre place.",
  "analog.row.lock_held": "Une autre fenêtre analogique utilise les lunettes. Attendez qu'elle termine, puis appuyez sur Vérifier mes lunettes.",
