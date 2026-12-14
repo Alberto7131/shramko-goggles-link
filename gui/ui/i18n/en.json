@@ -684,7 +684,7 @@
  "analog.row.guard": "Analog starts on these goggles at power-on in its own USB mode. Turn off analog's USB mode: ANALOG stays in the menu; then switch the goggles off and on.",
  "analog.row.ready": "Analog is not on these goggles now. Pick a way below.",
  "analog.row.running": "Running until you switch the goggles off.",
- "analog.row.running_outside": "Analog runs on these goggles, but it was started outside this program (for example from tinkerglass' own page). This program does not stop it: it ends when you switch the goggles off.",
+ "analog.row.running_outside": "Analog runs on these goggles, but it was started outside this program (for example from tinkerglass' own page). This program does not stop it: it ends when you switch the goggles off, then press Check my goggles.",
  "analog.row.running_older": "Picture on. Closing this window stops it and puts the goggles back.",
  "analog.row.installed": "Installed: ANALOG {version}. The PC screen does not work while it is installed. To use the PC screen again, and before any DJI firmware update: press Remove here, then switch the goggles off and on.",
  "analog.row.update": "Installed: ANALOG {old}. A newer version is ready: {new}. {headline}",

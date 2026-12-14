@@ -669,7 +669,7 @@
  "analog.row.guard": "L'analogique démarre sur ces lunettes à l'allumage dans son propre mode USB. Appuyez sur Désactiver le mode USB de l'analogique : ANALOG reste dans le menu ; puis éteignez et rallumez les lunettes.",
  "analog.row.ready": "L'analogique n'est pas sur ces lunettes pour l'instant. Choisissez une option ci-dessous.",
  "analog.row.running": "En cours jusqu'à ce que vous éteigniez les lunettes.",
- "analog.row.running_outside": "L'analogique tourne sur ces lunettes, mais il a été lancé en dehors de ce programme (par exemple depuis la page de tinkerglass). Ce programme ne l'arrête pas : il s'arrête quand vous éteignez les lunettes.",
+ "analog.row.running_outside": "L'analogique tourne sur ces lunettes, mais il a été lancé en dehors de ce programme (par exemple depuis la page de tinkerglass). Ce programme ne l'arrête pas : il s'arrête quand vous éteignez les lunettes ; ensuite, appuyez sur « Vérifier mes lunettes ».",
  "analog.row.running_older": "Image active. Fermer cette fenêtre l'arrête et remet les lunettes en état.",
  "analog.row.installed": "Installé : ANALOG {version}. L'écran PC ne fonctionne pas tant que c'est installé. Pour réutiliser l'écran PC, et avant toute mise à jour du firmware DJI : appuyez ici sur Supprimer, puis éteignez et rallumez les lunettes.",
  "analog.row.update": "Installé : ANALOG {old}. Une version plus récente est prête : {new}. {headline}",

@@ -518,7 +518,7 @@ INSTALLED = frozenset(ar.INSTALLED_STATES)
 # text or analog.code.usb / analog.code.other, as shell.html anaCodeText picks them); tests/test_analog_dead_end_172.py
 # pins both lists against gui/ui/i18n/en.json
 CHECK_ROWS = frozenset(('adb_other', 'goggles3', 'dji_assistant', 'lock_held', 'removed', 'firmware_changed', 'not_read',
-                        'not_restored', 'goggles3_asks', 'not_restored_other'))
+                        'not_restored', 'goggles3_asks', 'not_restored_other', 'running_outside'))
 # 172-c review B1: panel-state.json key of the goggles a restore did not finish on (goggles_key(), the per-goggles facts'
 # key); None or missing (a 1.7.1 fact, goggles without a unit serial in their bus name) = unknown goggles
 RESTORE_ON = 'restore_on'
@@ -574,7 +574,8 @@ def restore_needed_unknown(verb, read):
     serial): the fresh read itself must need it, and a Keep install (an installed state, its boot setting) never counts:
     it may be the person's own setup on other goggles; its row offers the person's own Remove and boot switch."""
     r = read if isinstance(read, dict) else {}
-    return restore_needed(verb, r) and r.get('state') in ('temporary_until_power_off', 'leftovers')
+    return restore_needed(verb, r) and r.get('state') in ('temporary_until_power_off', 'leftovers') \
+        and not outside_temporary(r)      # 172-c round 2: a Temporary that is not ours never gets `end` from a keyless fact
 
 
 WAY_OUT_VERBS = frozenset(('end', 'remove', 'boot-off'))     # 172-c M1: gated on the write gate's fresh status
@@ -669,7 +670,7 @@ def _choose_row(f):
     if outside_temporary(r) and f.get('runner') != 'try':
         # 172-c m1: a Temporary started outside this program (tinkerglass' own web app, another label): no Stop (this
         # program never ends it), no Check loop; it ends when the goggles are switched off
-        return row('running_outside')
+        return row('running_outside', 'check')
     if f.get('runner') == 'try' or r.get('state') == 'temporary_until_power_off':
         return row('running_older' if older else 'running', 'stop')
     if f.get('pc_screen'):

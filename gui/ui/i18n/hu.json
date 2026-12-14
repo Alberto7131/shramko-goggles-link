@@ -684,7 +684,7 @@
  "analog.row.guard": "Az analóg ezen a szemüvegen bekapcsoláskor indul, a saját USB-módjában. Nyomd meg az Analóg USB-mód kikapcsolása gombot: az ANALOG a menüben marad; aztán kapcsold ki és be a szemüveget.",
  "analog.row.ready": "Az analóg most nincs ezen a szemüvegen. Válassz egy módot lent.",
  "analog.row.running": "Fut, amíg ki nem kapcsolod a szemüveget.",
- "analog.row.running_outside": "Az analóg fut ezen a szemüvegen, de nem ez a program indította (például a tinkerglass saját oldala). Ez a program nem állítja le: akkor áll le, amikor kikapcsolod a szemüveget.",
+ "analog.row.running_outside": "Az analóg fut ezen a szemüvegen, de nem ez a program indította (például a tinkerglass saját oldala). Ez a program nem állítja le: akkor áll le, amikor kikapcsolod a szemüveget; utána nyomd meg a „Szemüveg ellenőrzése” gombot.",
  "analog.row.running_older": "A kép megy. Az ablak bezárása leállítja, és visszaállítja a szemüveget.",
  "analog.row.installed": "Telepítve: ANALOG {version}. A PC-képernyő nem működik, amíg ez telepítve van. Hogy újra használhasd a PC-képernyőt, és bármilyen DJI firmware-frissítés előtt: nyomd meg itt az Eltávolítás gombot, aztán kapcsold ki és be a szemüveget.",
  "analog.row.update": "Telepítve: ANALOG {old}. Újabb verzió érhető el: {new}. {headline}",
