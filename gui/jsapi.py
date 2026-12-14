@@ -47,8 +47,11 @@ EVENTS = {
     'report_offer': "{'trigger': 'error'|'trouble'|'unclean', 'text': str}  (where the console prints OFFER_*)",
     'session_end': "{'kind': str, 'reason': str, 'clean': bool, 'text': str}",
     # u164-q Q2 (lead 33): once per 360 session when its page keeps drawing slowly (gui/stream.Events.slow_draw_line)
-    'notice':      "{'kind': str, 'id': 'slow_draw'|'slow_refresh', 'n': int, 'gpu': str|None, 'text': str}  (English text; the "
-                   "360 screen shows video360.slow_draw / video360.slow_draw_nogpu)",
+    'notice':      "{'kind': str, 'id': 'slow_draw'|'slow_refresh'|'nvenc_driver'|'mode_change'|'game_load'|'processor'|"
+                   "'encoder_stall'|'nvenc_old_card', 'n': int, 'gpu': str|None, 'text': str}  (English text; "
+                   "game_load adds 'fps': int, nvenc_old_card 'card': str; the 360 screen shows video360.slow_draw / "
+                   "video360.slow_draw_nogpu, Home home.nvenc_driver / home.mode_change / home.game_load / "
+                   "home.processor / home.encoder_stall / home.nvenc_old_card)",
     # u161-quality B1 item 2 (lead 28): the settings the session runs with, from its own run-log lines and plan
     'settings':    "{'path': 'receiver'|'bridge', 'preset': str|None, 'fps': int|None, 'mbit': float|None, "
                    "'vbv_frames': int|None, 'encoder': str|None, 'encoder_preset': str|None, 'capture': str|None, "
@@ -282,9 +285,14 @@ class CommunityApi:
         runs in a worker thread with a capped wait, so a dead network never holds the call long. ok(source=
         'published'|'cache'|'snapshot'|'none', generated=str, author={...}, board=[{name, login, url, date,
         items: [{date, kind, what, link}] (<= 3, newest first)}] (the honor board of the week: people with a
-        contribution in the 7 days ending at `generated`, newest first, the same day alphabetical, <= 8), everyone=[{login, name, url, initials, badges: [{kind, n}], total, step}]
-        (alphabetical, case-insensitive; step 'Supporter'|'Contributor'|'Core'|'' by the own total, never a place),
-        join=[{action, how, link, screen}], links={...})."""
+        contribution in the 7 days ending at `generated`, newest first, the same day alphabetical, <= 8), everyone=[{login, name, url, initials, what, badges: [{kind, n}], total, step}]
+        (alphabetical, case-insensitive; 1.7.0: + tier 'first-pr'|'builder'|'area-lead'|'core'|'supporter' (the code
+        ladder by the own merged code count or the lead's mark, never a place), step = its English label, area = the
+        marked area's name or ''), join=[{action, how, link, screen}], links={...},
+        pilots={pilots, day, tiers, next, source: 'published'|'cache'} | None (1.7.0: GET community.PILOTS_URL once
+        per run from the first feed(), one host, 3 s, 4 KB, validated; the last valid value cached; None = no valid
+        value ever, the screen hides the block; a valid 0 is no data too), pilots_pending=bool (the read is still
+        running after the capped wait: the screen asks feed() once more to show a late value in this run))."""
         raise NotImplementedError
 
     def open(self, url):
@@ -299,7 +307,10 @@ class CommunityApi:
         version and `problem` without e-mail, paths, links or serials), version=str, analog={analog_repo,
         analog_contributing, analog_roadmap, analog_issues, analog_join: url} (u166-analog: the doors of the Analog
         FPV panel, fixed GitHub links of the sibling project, opened through open()), recv={recv_plan, recv_prompt,
-        recv_issue: url} (u167-recv-tab: the doors of the Goggles to PC / phone tab). Opens and sends nothing."""
+        recv_issue: url} (u167-recv-tab: the doors of the Goggles to PC / phone tab), analog_media={analog_video,
+        analog_page: url} (1.6.8: the video and the project page of the Analog FPV panel), building={vista_repo,
+        recv_issue, phone_page, n3_firmware: url} (1.6.8: the Being built now list of this panel; 1.6.9 adds
+        phone_page, the page of the phone apps on our site). Opens and sends nothing."""
         raise NotImplementedError
 
 

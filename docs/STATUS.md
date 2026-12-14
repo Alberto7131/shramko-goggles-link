@@ -1,15 +1,101 @@
 # Status
 
-Updated with version 1.6.6 (once released). Version 1.6.5 changed head tracking near straight down, centring and YouTube 360, and was checked on our Goggles 3 without the goggles on the head. Version 1.6.4 added a quarter-second encoder buffer, steady 60 on 60 Hz screens and the 1920x1080 switch by default; it was checked on our Goggles 3 and Integra. Version 1.6.3 added head look in the simulator on Goggles 3 and a message for PCs without NVIDIA or AMD on the bridge path; it was checked live on our Goggles 3 on 2026-12-06 with the goggles on the desk. Version 1.6.2 added a receiver fix, an optional 1920x1080 switch and Turkish; its installer was run live on our Goggles 3 on 2026-12-05. Version 1.6.1 was checked live on our Goggles 3 only. Version 1.6.0 (live check of the built installer 2026-12-05, see below) is the last one whose installer had the full live series on Goggles 3; a 1.6.1 candidate passed the checks of the program window on the same Goggles 3. Version 1.5.1 released 2026-12-04; its fix is inside 1.6.0. Version 1.5.0 released 2026-12-04. Version 1.4.0 released 2026-12-03 (its installer was run live on one Goggles 3 the same evening); 1.3.2 released 2026-12-03; 1.3.1 and 1.3.0 released 2026-12-02.
+Updated for version 1.7.0. Version 1.7.0 changes how setup and reconnect on Goggles 3 end and what the window says (texts, run-log lines, counts), adds texts for old NVIDIA cards, a `-refs 0` retry for cards like the GTX 1650, Home notices, the window in French, a pilots counter and a code ladder; live check: pending. Version 1.6.9 starts the capture on Goggles 3 again after 0.2 s when an exclusive-fullscreen game changes the screen mode, gives AMD cards named without "AMD" the AMD encoder on Goggles 3, words the messages for goggles that adb lists offline or that stop answering during setup better, and adds optional anonymous version statistics (off by default); the receiver on Goggles 3 is byte for byte the one of 1.6.7. Version 1.6.8 changes only the window and its texts; the code that talks to the goggles is the same as in 1.6.7. Version 1.6.7 kept 100 pictures a second when a game draws fewer and sent a Goggles 3 named `e3t` the Goggles 3 way; its installer was run on our Goggles 3 and Integra on a desk. Version 1.6.6 added the heavy-film mode for 8K 60 fps films and was checked on one laptop. Version 1.6.5 changed head tracking near straight down, centring and YouTube 360, and was checked on our Goggles 3 without the goggles on the head. Version 1.6.4 added a quarter-second encoder buffer, steady 60 on 60 Hz screens and the 1920x1080 switch by default; it was checked on our Goggles 3 and Integra. Version 1.6.3 added head look in the simulator on Goggles 3 and a message for PCs without NVIDIA or AMD on the bridge path; it was checked live on our Goggles 3 on 2026-12-06 with the goggles on the desk. Version 1.6.2 added a receiver fix, an optional 1920x1080 switch and Turkish; its installer was run live on our Goggles 3 on 2026-12-05. Version 1.6.1 was checked live on our Goggles 3 only. Version 1.6.0 (live check of the built installer 2026-12-05, see below) is the last one whose installer had the full live series on Goggles 3; a 1.6.1 candidate passed the checks of the program window on the same Goggles 3. Version 1.5.1 released 2026-12-04; its fix is inside 1.6.0. Version 1.5.0 released 2026-12-04. Version 1.4.0 released 2026-12-03 (its installer was run live on one Goggles 3 the same evening); 1.3.2 released 2026-12-03; 1.3.1 and 1.3.0 released 2026-12-02.
 
 ## In short
 
-**Works today on DJI Goggles 3:** the PC screen shows inside the goggles over the USB cable, 1080p, 50 or 100 frames per second (installer of 1.4.0, `ShramkoGogglesLink-Setup-1.4.0.exe`, live on 2026-12-03: 99.1 sent on average at the end of a 60 s run; with a simulator in front the goggles received 40 to 50 per second), with head tracking forwarded to opentrack. That was run with the installer of 1.4.0 (`ShramkoGogglesLink-Setup-1.4.0.exe`); the built installers of 1.5.0 and 1.6.0 were run on the goggles (see "What 1.6.0 changes" and "What 1.5.0 changes"). Since 1.3.0 the program works only with Goggles 3: other models are refused before any command is sent to them (the experimental flag `--experimental-bridge` for Goggles 2 and Integra, new in 1.5.0, is the one exception).
+**Works today on DJI Goggles 3:** the PC screen shows inside the goggles over the USB cable, 1080p, 50 or 100 frames per second (installer of 1.4.0, `ShramkoGogglesLink-Setup-1.4.0.exe`, live on 2026-12-03: 99.1 sent on average at the end of a 60 s run; with a simulator in front the goggles received 40 to 50 per second), with head tracking forwarded to opentrack. That was run with the installer of 1.4.0 (`ShramkoGogglesLink-Setup-1.4.0.exe`); the built installers of 1.5.0 and 1.6.0 were run on the goggles (see "What 1.6.0 changes" and "What 1.5.0 changes"). Service mode and the receiver are for Goggles 3 only. Integra and Goggles 2 get the picture through their own DJI Virtual Flight screen, with nothing installed on them. An N3 or an unknown device is refused and nothing is changed on it.
 
 - Download (e-mail gate): https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/
 - 35 s demo: https://youtu.be/kaMC9F0RkKg
 
-**DJI Goggles Integra:** supported since 1.6.1. The built installer showed a picture at 54-77 fps on our own Integra (1.6.0, 2026-12-04/05); no head tracking; open More > DJI Virtual Flight on the goggles first. **Goggles 2:** experimental (the window starts it only from the Goggles screen after a risk box; we have not checked it ourselves). **N3:** not supported, nothing is opened on it; Mac, Linux, N3 and Goggles 2 are being built by the community and become official after a check.
+**DJI Goggles Integra:** supported since 1.6.1. The built installer showed a picture at 54-77 fps on our own Integra (1.6.0, 2026-12-04/05), and Canaill51 ran the released 1.6.5 on his (firmware 01.09.00.00: a picture on the first Start 3 times out of 3, Discussion #113); no head tracking; open More > DJI Virtual Flight on the goggles first. **Goggles 2:** experimental (the window starts it only from the Goggles screen after a risk box; we have not checked it ourselves; the only live run was by its author, on earlier code). **N3:** not supported yet; experimental, the community is testing it, no dates ([which firmware, how to update or roll back](n3-firmware.md)). Owners can help the research with the experimental tools (off by default), see [warnings](warnings.md#dji-goggles-n3-experimental-tools).
+
+**Mac:** beta package 1.6.5 on the download page, Goggles 3 only (Apple chip checked on goggles by jonkers71, Intel not checked). **Linux:** launcher from source for X11 and for Wayland (`--capture pipewire`), Goggles 3 only, experimental; we have not run it on goggles ourselves. Both are community work and become official after a check.
+
+**Research:** goggles to PC has a first recorder script for developers, [tools/goggles-recv](../tools/goggles-recv/README.md): not a part of the installed program and not run on goggles yet. Analog FPV is a separate project, [Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link).
+
+## What 1.7.0 changes
+
+Full list: [release notes](releases/1.7.0.md). The receiver the program puts on Goggles 3 is the one of 1.6.7 and 1.6.9.
+
+<!-- LIVE-170 -->
+LIVE (12.12, the installer, SHA-256 `e8395676cd386c72...`, this project's goggles, one PC with an NVIDIA card): **Goggles 3** 60 pictures a second on the display in six runs alternated with 1.6.9 on the same goggles (1.6.9: 60), picture check PASS; **from power-on** setup [6/6] and 57.8 a second, after the stop `/vendor` read-only, none of our processes, SELinux enforcing (on a test build of the same commit); **Integra** alone: 2634 pictures, 42-50 a second sent (same test build); Integra next to Goggles 3: refused (one device at a time, as before).
+<!-- /LIVE-170 -->
+
+- **Setup and reconnect (Goggles 3):** the named-run adb text with "Looked for: <name>" and the "adb does not list them" steps; the 5th setup round that loses the goggles ends with a text that says so; a hint after the 2nd connection in a row shorter than 2 minutes, a stop at the start of the round after the 5th; a loader wait up to 24 s while a start is in progress; an end at once when adb loses the goggles; run-log times and adb evidence. Nothing new is sent to the goggles except read-only commands.
+- **Old NVIDIA cards:** no "update to 610" for GTX 6, 7, 9 and 10 series and the like; video cards and drivers in the run log; the ZV900/ZV901 refusal names the model; a hint after two encoder stalls in a row.
+- **#300:** a `-refs 0` retry, kept only when the test stream has one reference frame. Not run on a GTX 1650; refused on our RTX 4090.
+- **Window:** Home notices (low send rate, processor, stall, old card); the window in French (#291, @aircaine); the new lines in 8 languages.
+- **Community screen:** pilots counter (from our site, hidden without data) and the code ladder.
+- **Contributors:** @aircaine (#291), @Canaill51 (#294 `goggles-recv --stream`, #297 Linux launcher tests).
+- **Moved to 1.7.1:** a spare FFmpeg for old drivers.
+
+**Known open problems:** the goggles' video decoder can stall (`hwdec: no free stream buffer` in the run log): on 12.12 one 1.6.9 run and one 1.7.0 run out of 15 that evening on our Goggles 3, and in run logs people sent since 1.6.4; our test stand stops a run when it appears; looked at in 1.7.1. Plus the list of 1.6.9 below.
+
+**Not verified for 1.7.0:** each new text and path on goggles beyond the live check above (power-on and Integra alone on a test build of the same commit); the longer loader wait against the watchdog's grace time; the port and cable advice; a GTX 1650; the pilots card against the real site; the new lines in the other languages by native readers; the Home notices in a real window; the old-card texts on a real GTX 9 or 10 card; goggles-recv `--stream` with a real player; plus the list of 1.6.9.
+
+## What 1.6.9 changes
+
+Full list: [release notes](releases/1.6.9.md). The receiver the program puts on Goggles 3 is byte for byte the one of 1.6.7.
+
+<!-- LIVE-169 -->
+LIVE (11.12, the built installer `ShramkoGogglesLink-Setup-1.6.9.exe`, SHA-256 `628d84fa...`, on this project's goggles, one PC with an NVIDIA card): **Goggles 3** (zv902), switched on 1 minute before the first run (the path from power-on): two runs, each READY after 32-35 s (picture on the goggles' display), stopped by Ctrl+C in the program's own console, exit 0; after each run `/vendor` read-only, none of our processes, SELinux enforcing (even root is refused reading its state). **Integra** (ZV900 family): picture on the first 20 s try; two runs of 90 s that the program ended itself, exit 0: 3446 pictures (about 38 fps sent) without the flag, 5012 (about 56 fps sent) with `--experimental-integra-native-capture`. Then on Goggles 3, the same installer: a 300 s stream during which the monitor's refresh rate was changed twice (60 to 59 Hz and back, the screen-mode change behind #77 and #76): each change stopped the capture with the same error a game in exclusive fullscreen causes, the capture started again and the picture was back on the goggles before the next statistics line (within 3 s), the hint was shown once, no late-dropped pictures; then Liftoff Micro Drones started through Steam during a stream: about 4 minutes with the simulator in front (screenshot), about 55 fps sent, no late-dropped pictures, the stream went on after the simulator was closed; stopped by Ctrl+C, exit 0, the goggles back in their own state (SELinux enforcing, `/vendor` read-only, none of our processes), the monitor back at its own mode (3840x2160 at 30 Hz) after every run.
+<!-- /LIVE-169 -->
+
+- **Goggles 3: exclusive-fullscreen game changes the screen mode (#77, #76):** the capture starts again after 0.2 s instead of 1 s, and the window says once to use borderless fullscreen or 1920x1080. Other stops of the capture are handled as before. Checked live on Goggles 3 with a refresh-rate change during the stream (picture back within 3 s); not with a real exclusive-fullscreen game.
+- **AMD cards named without "AMD"** (for example "Radeon RX 5500 XT"): the AMD hardware encoder instead of the processor, chosen by the PCI vendor number or brand words. Not checked on an AMD card.
+- **adb lists the goggles offline and no other adb runs:** the window says to switch the goggles off and on and to use a USB port on the PC itself; it no longer blames phone-mirroring programs.
+- **Goggles silent during setup:** the message says so (switch them off and on) instead of "firmware not supported" or a reflash list; nothing new is sent to the goggles.
+- **Problem reports** name the goggles the run found (N3, Integra).
+- **`--restore-usb` (#103):** prints the interfaces it found and how, the driver of each after the rescan, or why it found nothing; it removes the same devices in the same order as before. [FAQ](FAQ.md): two read-only PowerShell commands for the drivers of the goggles' USB interfaces, run on Windows 10 22H2 only.
+- **Anonymous version statistics:** a switch on the About screen, off by default; the fields are listed in the [FAQ](FAQ.md#does-the-program-send-statistics-about-which-version-i-use).
+- **Being built now:** Phone apps (Android, iPhone), in development, a prototype that does not stream.
+- **Off by default:** `--experimental-integra-native-capture` (console, with `--experimental-bridge`, NVIDIA only; it sets the primary monitor to 1920x1080 for the session; our Integra, one PC, two runs of 120 s each way: 64-68 fps against 43-51, ffmpeg CPU 6 % against 147 %; the picture in the goggles not filmed); N3 research tools behind `--experimental-n3-*` (a window button only for the read-only N3 report); the N3 is not supported yet.
+- **Contributors:** @Canaill51 (#292: the Linux launcher runs one copy at a time and stops quickly on SIGTERM), @jonkers71 (#276: RNDIS message codecs for tools/goggles-recv; #273: Mac app tests for a start cut in the middle), @TN000 (#182: a `--synthetic` input and trace for the native Windows helper, PC only, never used by a session).
+
+**Known open problems:** the same as for 1.6.8 below.
+
+**Not verified for 1.6.9:** a real game in exclusive fullscreen (the restart was checked with a refresh-rate change instead); an AMD card; real goggles that adb lists offline or that go silent during setup; `--restore-usb` on real goggles and the commands on Windows 10 1809-1909; a real statistics request to the site; the helper with `--synthetic` built and run; the Linux launcher on goggles; the new lines in the other languages by a native reader; plus the list of 1.6.8.
+
+## What 1.6.8 changes
+
+Full list: [release notes](releases/1.6.8.md). Nothing changes in how the program talks to the goggles: that code is the same as in 1.6.7; the changes are in the window, its texts and the docs.
+
+<!-- LIVE-168 -->
+- **Run on goggles:** the installer of 1.6.8, twice on Goggles 3: the goggles showed the screen, normal stop, goggles back as before (Enforcing, `/vendor` read-only).
+<!-- /LIVE-168 -->
+
+- **Being built now:** a list in the window's Build it with us panel, each item with where it stands and no dates: the Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac (experimental, a community project by @EklavyaSehrawat, vista-goggles-relay); a stream from the goggles to a PC or phone (in development, #229, tasks #280 to #284); DJI Goggles N3 (not supported yet, experimental, the community is testing it) with the new page [n3-firmware.md](n3-firmware.md); a pointer to the Analog FPV panel.
+- **Analog FPV panel (#275):** the sister project's alpha 0.3.1 (black and white, right eyepiece only, bench only, not for flying), with Watch the video and Project page buttons.
+- **Turkish:** analog FPV and research wording, two connection warnings (@kutsaltotem, #270, #271).
+- **Mac:** the package on the download page stays 1.6.5, a beta, without the list.
+
+**Known open problems:** no open issue names a problem with 1.6.7 itself. Open reports without a 1.6.7 version: #268 (goggles no longer open as a device on a laptop or a phone after "flashing"; model, firmware, program version not known yet) and #279 (Mac, program 1.2.0: a Terminal permission box comes back, 50 pictures a second). Plus the lists of 1.6.7, 1.6.6 and 1.6.5 below.
+
+**Not verified for 1.6.8:** the path from goggles switched off and on, a run with only an Integra on USB (the code that talks to the goggles is identical to 1.6.7), the Mac app (stays 1.6.5, has no list), the new buttons opening their pages from the real program window, the new lines in the other languages by a native reader; plus the list of 1.6.7.
+
+## What 1.6.7 changes
+
+Full list: [release notes](releases/1.6.7.md).
+
+<!-- LIVE-167 -->
+- **Run on goggles:** our Goggles 3 (firmware 01.00.1400: the desktop, a DeoVR page, the simulator) and our Integra, with the installer of 1.6.7, on a desk; the goggles on the head were not checked.
+<!-- /LIVE-167 -->
+
+- **100 and 50 pictures a second:** when the video card encodes a game or the desktop, the stream goes to 50 only under 55 pictures a second, with late pictures, or with a hot video card; before, anything under 95 counted as "this PC is too slow". 360 sessions and x264 keep the old rule. Found in the reports of 10 PCs. On our PC a still desktop gave 64 pictures a second when 100 were asked. Replayed on the rates of seven reports (56.8 to 94.0 a second), three minutes each: three changes before, none now.
+- **A Goggles 3 named `e3t` on USB (#265):** the Integra path asks the goggles who they are first. If they answer as Goggles 3, the Goggles 3 path takes over, and asks again at every open. It starts from the ordinary Start button (the window shows such goggles as an Integra) and needs DJI's USB driver. Not run on such goggles.
+- **Clearer reasons (#257, #260):** an NVIDIA driver older than 610, adb that does not see the goggles, the goggles' own video holding the screen (three tries, then a stop), no Chrome or Edge. On Integra a second way to grab the screen.
+- **360 and the monitor:** leaving a DeoVR video page no longer closes the 360 window (#246); the 1920x1080 switch keeps the monitor's own signal (@TN000, #224).
+- **Off by default:** the native Windows sender `--capture=native` (@TN000, #160 and #200; built from source, not in the installer, the merged version not run by us), the N3 tools (#256; the `v1.6.6-n3-test-*` builds are another branch).
+- **Also:** the window in Hungarian (@koderkolyok, #221), READMEs in Hungarian and Polish (@koderkolyok, #226; @zoladkow, #233), a research tab "Goggles → PC / phone" (#228), Wayland capture on Linux (@Canaill51, #222).
+<!-- MAC-167 -->
+- **Mac:** no package of 1.6.7 yet; the one on the download page is 1.6.5, a beta. The source of a new Mac app, the one by swissgenfpv (@tinob-lgtm) joined with this program, is in `mac-app/`; it has not been run on goggles ([#58](https://github.com/AndriiShramko/shramko-goggles-link/issues/58)).
+<!-- /MAC-167 -->
+
+**Known open problems:** the window goes on calling a Goggles 3 named `e3t` an Integra (no head turning from the 360 and Simulator tabs); a GTX 900 or 10 card without NVIDIA driver 610 cannot encode (the processor does it on Goggles 3; no picture on Integra); plus the lists of 1.6.6 and 1.6.5 below, except the native Windows sender: its source code is in since 1.6.7.
+
+**Not verified for 1.6.7:** a Goggles 3 named `e3t`, the 100 and 50 rule in a real game, the driver message on a PC with an old NVIDIA driver, the second way to grab the screen on the laptops that need it, the goggles on the head, other firmware than 01.00.1400, Goggles 2, AMD, Mac and Linux with goggles.
 
 ## What 1.6.6 changes
 
@@ -17,7 +103,7 @@ Full list: [release notes](releases/1.6.6.md). **8K 60 fps films in the goggles 
 
 **Known open problems:** DeoVR has changed its player, and the program may say "head turns are slower until we update" there; 8K films under 50 fps can still drop pictures on a hot laptop graphics card at a high refresh rate (the mode does not switch for them); the heavy-film mode is checked on one laptop only; plus the 1.6.5 list below.
 
-**Not verified for 1.6.6:** the heavy-film mode on other graphics cards and screens and with the goggles on the head, other firmware than 01.00.1400, Goggles 2, AMD, PCs with Intel graphics only, Mac and Linux with goggles. The Mac package of 1.6.5 still waits for its tester report; there is no Mac package of 1.6.6.
+**Not verified for 1.6.6:** the heavy-film mode on other graphics cards and screens and with the goggles on the head, other firmware than 01.00.1400, Goggles 2, AMD, PCs with Intel graphics only, Mac and Linux with goggles. The Mac package on the download page is 1.6.5, a beta; there is no Mac package of 1.6.6.
 
 ## What 1.6.5 changes
 
@@ -25,7 +111,7 @@ Full list: [release notes](releases/1.6.5.md). **Goggles 3, looking far down:** 
 
 **Known open problems:** very fast head moves through straight down can still move the picture faster than the head for a moment; colour on Integra, Goggles 2 and Intel's zero-copy chain not changed; the 2.25 px colour shift of #199 is not in 1.6.5; on the hybrid laptop DeoVR at 3840p shows about 50 of the film's 60 pictures per second, limited by the graphics card's video decoder getting hot; DeoVR opened from the window waits for Play; "Fly now in your browser" on the Simulator tab opens your own browser, without head tracking; the native Windows sender (#160) is not in 1.6.5.
 
-**Not verified for 1.6.5:** other firmware than 01.00.1400, Goggles 2, AMD, PCs with Intel graphics only, Mac and Linux with goggles, the colour change on Integra and Goggles 2, Integra changes of 1.6.1 on a real Integra (Discussion #113).
+**Not verified for 1.6.5:** other firmware than 01.00.1400, Goggles 2, AMD, PCs with Intel graphics only, Mac and Linux with goggles, the colour change on Integra and Goggles 2.
 
 ## What 1.6.4 changes
 
@@ -90,7 +176,7 @@ The live series of this release on the built installer (ShramkoGogglesLink-Setup
 - A picture that stops while the PC keeps sending is noticed after 5 s, the stream is stopped with one text, one retry. Not run on the goggles.
 - A refused first file in `/data/local/tmp` now stops the setup before any change and writes a fixed read-only set of facts into the log (issues #71, #79, #85, #87, #122). It does not fix the refusal. Not run on the goggles.
 - Experimental `--experimental-bridge`: DJI Goggles 2 and Integra in their More > DJI Virtual Flight screen, through goggles-bridge (pull request #73 by itamarbeer; GPL-3.0, carried unmodified). Needs DJI's own USB driver from DJI Assistant 2 (Assistant closed during the run) and only one DJI device on USB. No head tracking, no 360 modes with this flag. Run on real goggles by three people on two models, on earlier versions of the code: the author on a Goggles 2 (firmware 01.13.00.00), Canaill51 on an Integra (firmware 01.09.00.00), our own run on an Integra (firmware not recorded). The code as merged and the built installer have not yet been run on Goggles 2 or Integra. No claim for other firmware.
-- Experimental `--experimental-n3-report`: N3 is not supported and the program opens nothing on an N3. For an owner who has already opened adb on his own goggles, it only reads and tells which steps of the Goggles 3 install would be possible; it writes nothing to the goggles. Not run on a real N3.
+- Experimental `--experimental-n3-report`: N3 is not supported and the program opens nothing on an N3. For an owner who has already opened adb on his own goggles, it only reads and tells which steps of the Goggles 3 install would be possible; it writes nothing to the goggles. koderkolyok later ran it on a real N3 (firmware 01.00.09.00); the two parsing bugs found there are fixed.
 - `--selfcheck` with a refused model ends with `selfcheck: UNSUPPORTED MODEL` and exit code 1.
 - A run without `--web360` keeps the capture and encoder choice of 1.4.0 (compared with the 1.4.0 code by a test).
 - Not changed: the code that installs the receiver files on the goggles, apart from the stop above; the watchdog on the goggles.
@@ -203,7 +289,7 @@ The messages for states that cannot be produced on a desk are checked with made-
 
 - 1.3.0 was checked live only on firmware 01.00.1400. Other firmware is not verified with 1.3.0 (01.00.1300 was reported working with 1.2.0 by a user).
 - A sleeping PC was not tried on real goggles. A pulled cable was tried once during the 1.4.0 checks (the owner pulled it by hand): the program printed "The connection to the goggles ended" and stopped cleanly with exit code 0 when the test tool pressed Ctrl+C; what the goggles showed afterwards was not read.
-- Refusal of other models (Integra, Goggles 2, N3) was not run on real goggles of those models; the Integra was only listed and left alone on the same USB.
+- 1.3.0: the refusal of other models (Integra, Goggles 2, N3) was not run on real goggles of those models; the Integra was only listed and left alone on the same USB.
 - Starting from stock mode after a power cycle: not run in the 1.3.0 checks; run once in the 1.4.0 checks (second 300 s run, the owner had power-cycled the goggles).
 - AMD (`h264_amf`) and Intel (`h264_qsv`) encoders were not run in the 1.3.0 checks.
 - Windows versions other than the one used on the test laptop.
@@ -217,7 +303,7 @@ The messages for states that cannot be produced on a desk are checked with made-
 - 1.5.0, not verified: the live series on the installer (the 360 site mode on the merged code, the monitor switch of the program itself, the report sent to the live site, the stopped-picture guard, the refused-setup stop, `--selfcheck` with a refused model); turning the head in the 360 site mode (the direction rests on signs marked as not confirmed on goggles in `eyepiece-pc/web360/sites.py`); Edge, a premium DeoVR account, a 120 Hz monitor, other graphics cards; the delay from a head turn to the picture and the panel's delay; `mac/debug_usb.py` on a Mac.
 - Known problems reported on 1.4.0 and not fixed in 1.5.0: #122 (Windows, firmware 01.00.1400: the first copy to the goggles refused with `Permission denied`, the same step as the issues above), #124 (macOS 27.2.1, firmware 01.00.1600: test pattern, then `GogglesLost`), #128 (version 1.4, firmware 1600: "not conect", logs attached, not diagnosed), #103 (DJI Assistant 2 no longer detects the Goggles 3 after a session), #77 (not smooth while the counter shows about 100 fps). Causes are not established; 1.5.0 solves none of them.
 - 1.5.0, 360 mode, open: the piece from capture to send of the `web360 lat:` line is not measured; a non-zero `dispout ... errors` count in two of three DeoVR runs (cause not known); the cause of the YouTube player failure is not known.
-- 1.5.0, `--experimental-bridge` and `--experimental-n3-report`: not run on the merged code or on the installer; the N3 report was never run on a real N3.
+- 1.5.0, `--experimental-bridge` and `--experimental-n3-report`: not run on the merged code or on the installer of 1.5.0. Both were run on real goggles later, see "In short" and "What 1.5.0 changes".
 
 ## What changes on the PC and on the goggles
 
@@ -233,12 +319,13 @@ Experimental, off by default. Without a key the receiver starts as in 1.3.0 (no 
 
 1. Goggles 2: experimental, not checked by us on the released code. Integra: supported since 1.6.1.
 2. Latency from a head turn to the picture, measured with a camera (not measured; the stream numbers are in the 1.5.0 notes and say what they are).
-3. macOS, Linux.
-4. Code signing of the installer (Windows SmartScreen shows "unknown publisher": More info, Run anyway).
+3. An official Mac or Linux version: today the Mac package is a beta and the Linux launcher is experimental.
+4. DJI Goggles N3: not supported, research only.
+5. Code signing of the installer (Windows SmartScreen shows "unknown publisher": More info, Run anyway).
 
 ## Build
 
-- Goggles side: `bash goggles-mods/build.sh` (unmodified natartos PR #5 sources, pinned in `scripts/fetch_upstreams.ps1`).
+- Goggles side: `bash goggles-mods/build.sh` (natartos PR #5 sources, pinned in `scripts/fetch_upstreams.ps1`, plus the patches in `goggles-mods/patches/natartos-f51ba1d-fixes/`).
 - Installer: `powershell -ExecutionPolicy Bypass -File scripts\build_onefile.ps1` (PyInstaller, spec in `packaging/`). The version is written once, as `__version__` in `shramko_goggles_link.py`; the build puts it into the file name and the file properties.
 - Icon: `python packaging/icon/make_icon.py` draws `packaging/icon/shramko-goggles-link.ico` (16 to 256 px) and the 1024 px PNG.
 - From source: `python shramko_goggles_link.py`.

@@ -7,16 +7,23 @@
 # It goes into the file name, into the Windows version resource and into the program's first line.
 #
 # Programs bundled next to the launcher (run as separate processes, not linked):
-#   SHRAMKO_FFMPEG   ffmpeg.exe with h264_nvenc + ddagrab (a GPL build)
+#   SHRAMKO_FFMPEG   ffmpeg.exe with h264_nvenc + ddagrab (a GPL build); only the build whose SHA-256 is on the
+#                    'SHA-256 of ffmpeg.exe:' line of packaging/licenses/ffmpeg-SOURCE.txt (packaging/ffmpeg_pin.py)
 #   SHRAMKO_ADB_DIR  Android platform-tools folder with adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll
 # goggles-mods/dist comes from goggles-mods/build.sh (unmodified natartos PR #5 sources, see THIRD_PARTY.md).
+import importlib.util
 import os
 import re
 from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, '..'))
-FFMPEG = os.environ.get('SHRAMKO_FFMPEG') or os.path.join(
-    ROOT, 'installer-out', 'dist', 'ShramkoGogglesLink', '_internal', 'ffmpeg.exe')
+# The build stops here, before Analysis bundles anything, unless FFMPEG is the pinned build (1.7.0 was first
+# built with the gates' SHRAMKO_FFMPEG: another FFmpeg than ffmpeg-SOURCE.txt names, 49 fps instead of 60).
+_pin_spec = importlib.util.spec_from_file_location('ffmpeg_pin', os.path.join(ROOT, 'packaging', 'ffmpeg_pin.py'))
+_pin = importlib.util.module_from_spec(_pin_spec)
+_pin_spec.loader.exec_module(_pin)
+FFMPEG = _pin.ffmpeg_to_bundle(ROOT)
+_pin.require_pinned(FFMPEG)
 ADB_DIR = os.environ.get('SHRAMKO_ADB_DIR') or r'C:\dev\_tools\platform-tools'
 
 with open(os.path.join(ROOT, 'shramko_goggles_link.py'), encoding='utf-8') as _f:
@@ -37,13 +44,16 @@ hiddenimports = ['_paths', 'goggles_usb', 'deploy_goggles3', 'duml', 'eyepiece_p
 # Imported inside functions (T1/T2): without them the built file says "autotune not available" and the
 # one-copy guard, notices and device profiles depend on PyInstaller's guess. tests/test_spec_hiddenimports.py
 # checks that every in-repo module the launcher can reach is listed here.
-hiddenimports += ['device_profiles', 'instance_guard', 'notices', 'bridge_goggles2', 'n3_report',  # orchestrator
+hiddenimports += ['device_profiles', 'instance_guard', 'notices', 'bridge_goggles2', 'n3_report', 'n3_adb', 'n3_check',  # orchestrator
                   'autotune', 'gpu_probe', 'settings', 'capture_base', 'capture_win',  # eyepiece-pc (t2-a, t2-b)
-                  'latency', 'health', 'flvdemux',
+                  'latency', 'health', 'flvdemux', 'reverse_relay',   # reverse_relay: the N3 one-command video path (n3_video)
                   'latprobe', 'analyze', 'marker', 'clockfit', '_lp_paths',
                   'fake_receiver']                                                      # tools/latprobe (t2-c, --tune-full)
 hiddenimports += ['feedback', 'foreground', 'timeline']   # t3-d: report a problem (orchestrator, eyepiece-pc)
 hiddenimports += ['tinkerglass_guard']   # the install path stops on goggles that run tinkerglass
+hiddenimports += ['hand_over']   # 1.6.7 F3: goggles_usb's memory of a Goggles 3 that Windows calls e3t
+hiddenimports += ['simcaps', 'nvcap']   # --sim-cap (eyepiece-pc)
+hiddenimports += ['integra_native']   # 1.6.9: --experimental-integra-native-capture (orchestrator, imported inside bridge_goggles2)
 # t5-a's 360 player (contract 15): the sender imports vr360.backend; the player and its parts load with --play360
 hiddenimports += ['vr360', 'vr360.backend', 'vr360.player', 'vr360.decode', 'vr360.gl_view', 'vr360.view_math',
                   'vr360.audio_win', 'vr360.pose_predict']
@@ -67,6 +77,7 @@ hiddenimports += ['gui.sim', 'gui.community']
 # answers with the contract class (34af1f2: `state NotImplementedError` from gui.update on every launch).
 # tests/test_gui_spec_lane_modules.py: every lane_handler module and every gui/*.py file is listed.
 hiddenimports += ['gui.report', 'gui.update', 'gui.links']
+hiddenimports += ['gui.stats']   # 1.6.9: optional anonymous version statistics (started by gui.host)
 hiddenimports += ['gui.texts']   # u161-ux S2: window words for the launcher's texts
 hiddenimports += ['gui.i18n']    # u161-i18n: the window's languages (a package; its tables are gui/ui/i18n/*.json)
 hiddenimports += collect_submodules('usb')
@@ -125,6 +136,7 @@ a = Analysis(
     ],
     datas=[(os.path.join(ROOT, 'gui', 'ui'), 'gui/ui'),        # train GUI: shell.html, manifest, screens
            (os.path.join(ROOT, 'goggles-mods', 'dist'), 'goggles-mods/dist'),
+           (os.path.join(ROOT, 'goggles-mods', 'dist-n3'), 'goggles-mods/dist-n3'),  # N3-only 0002 bridge, --experimental-n3-stream
            (os.path.join(ROOT, 'packaging', 'licenses'), 'licenses')] + BRIDGE_DATAS,
     hiddenimports=hiddenimports,
     hookspath=[],
