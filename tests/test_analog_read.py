@@ -140,8 +140,8 @@ class World:
 # -- device (USB list only, before any adb) ---------------------------------------------------------------------------
 @pytest.mark.parametrize('nodes, code, row', [
     ([], 'usb_none', 'none'),
-    (G3 + INTEGRA, 'usb_two', 'two'),
-    (G3 + OTHER, 'usb_two', 'two'),
+    # 171-multi-panel GAP 1: a Goggles 3 beside other DJI devices is acted on (tests/test_analog_multi_goggles.py)
+    (INTEGRA + OTHER, 'usb_no_goggles3', 'no_goggles3'),
     (G3 + G3_TG, 'usb_two', 'two'),
     (INTEGRA, 'usb_other_goggles', 'other_goggles'),
     (G2, 'usb_other_goggles', 'other_goggles'),
@@ -187,7 +187,8 @@ def test_guard_path_without_adb_is_not_read(tmp_path):
 def test_wrong_model_no_package_calls(tmp_path):
     w = World(tmp_path, adb=FakeAdb(device='e3t_zv901\r\n'))
     r = w.api.check()
-    assert r['row']['row'] == 'not_read' and w.api._read['why'] == 'wrong_model'
+    # 171-multi-panel: the one adb device is not a Goggles 3: the row says another device answers over adb
+    assert r['row']['row'] == 'adb_other' and w.api._read['why'] == 'wrong_model'
     assert w.pk.calls == [] and w.fp.calls == []
     assert [c[2] for c in w.adb.shells] == ['getprop ro.product.device']     # the firmware is not even asked
 

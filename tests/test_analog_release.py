@@ -343,10 +343,8 @@ def test_every_value_we_pass_matches_the_cli_patterns(tmp_path):
 
 
 class _OddSerialAdb(tar.FakeAdb):
-    def find_goggles(self):
-        super().find_goggles()
-        self.serial = '-oddserial'
-        return self.serial
+    def devices(self):          # 171-multi-panel: the panel takes the serial from adb's one row (gui/analog.one_adb)
+        return [('-oddserial', st, d) for _s, st, d in super().devices()]
 
 
 def test_a_serial_the_cli_would_refuse_is_never_passed(tmp_path):
