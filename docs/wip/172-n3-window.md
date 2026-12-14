@@ -65,13 +65,30 @@ what 1.6.9 ships. This lane adds **no new device command, no new hack** — it s
 ## Status
 
 - [x] 0. Design (this file). Worktree + branch from origin/main.
-- [ ] 1. Firmware map: `orchestrator/n3_firmware.py` + `docs/n3-firmware.md` + `tests/test_n3_firmware.py`.
-- [ ] 2. Window: Home N3 state (`path='n3'`), Goggles `n3_stream` consent+Start, i18n, HTML.
-- [ ] 3. Tests (neg control), ruff.
-- [ ] 4. Tester text `docs/wip/172-n3-tester.md`.
+- [x] 1. Firmware map: `orchestrator/n3_firmware.py` (picture/wall/partial/unknown + source per fw) +
+      `docs/n3-firmware.md` rewritten to the same map + `tests/test_n3_firmware.py` (7 tests). (commit 3efe91b)
+- [x] 2. Window: Home N3 is its own `path='n3'` (truthful line, no Goggles-3 Start, "Open the Goggles screen");
+      Goggles screen gets the experimental **N3 picture** card (honest consent + Start) ->
+      `GogglesApi.n3_stream(risk_ack)` -> `run_session('n3_stream', [--experimental-n3-stream])`; Stop restores
+      the DJI screen through the launcher's existing `n3_video` finally. i18n en.json + shell inline table.
+      No new device command. (commit 93e86b4)
+- [x] 3. Tests + ruff. Added `tests/test_n3_firmware.py` and the `n3_stream` cases in `tests/test_gui_goggles.py`;
+      updated `tests/test_gui_integra_home.py` (N3 is its own path now) and `tests/test_gui_contract.py`
+      (n3_stream in the API). ruff clean on all touched files. (commit 93e86b4)
+      **Neg control** (ran the new tests against a throwaway `origin/main` worktree): the 7 behavioral tests
+      FAIL there (`n3_stream`/`N3 path`/contract) and `test_n3_firmware.py` errors on the missing module.
+- [x] 4. Tester text `docs/wip/172-n3-tester.md`.
 - [ ] 5. Push `wip/172-n3-window`.
+
+**Not live-verified (needs an N3 tester).** There is no N3 on this PC. The window wiring is unit-tested with a
+fake session; the actual picture/activation/restore on real goggles is the already-merged `--experimental-n3-stream`
+path, confirmed earlier by community testers (#293 fw 0400), not re-run here.
 
 ## Cost notes
 
 - Read the brief's evidence summary instead of re-reading long issues; confirmed only fw numbers + fps in
   #293/#309 with `gh ... --json body -q .body | grep` (two short reads).
+- Targeted pytest only (never the full suite; a live G8 is running). The heavy Edge-based i18n tests were not
+  run — the pure-Python i18n checks (keys, English==en.json, inline-table sync) were, and pass; the lead's full
+  gate runs the Edge ones. `scripts/sync_shell_i18n.py` was needed after adding en.json keys (shell.html inline
+  English table).
