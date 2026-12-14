@@ -180,9 +180,11 @@ FLAGS = {'--selfcheck', '--restore-usb', '--version', '--about', '--scan-report'
          '--match-display',               # train 1.6.2 (u162-res): the captured monitor runs 1920x1080 while streaming
          '--no-match-display',            # 1.6.4 (u164-res): keep the monitor mode (the switch is on by default)
          '--gui', '--cli',                # train GUI: no options or --gui = the window (Windows), --cli = the console
-         '--sim-cap'}                     # sims capped at the stream's fps while the picture is up (simcaps.py)
+         '--sim-cap',                     # sims capped at the stream's fps while the picture is up (simcaps.py)
+         '--pause-analog'}                # 171 coexist C2b: the console's yes to P1 (Analog FPV Permanent paused)
 GUI_FLAG, CLI_FLAG = '--gui', '--cli'
 BUTTONS_FLAG = '--goggles-buttons'
+PAUSE_ANALOG_FLAG = '--pause-analog'
 MATCH_DISPLAY_FLAG = '--match-display'   # = eyepiece_pc's flag; with --web360 the 360 rules win
 NO_MATCH_DISPLAY_FLAG = '--no-match-display'
 # 1.6.4 (u164-res, owner 06.12: minimal latency): without either flag a stream gets this, so the sender switches a
@@ -581,6 +583,9 @@ def usage():
             '  --sim-cap                 while streaming, cap all games at the stream rate (NVIDIA Max\n'
             '                            Frame Rate + the sims\' own settings); your values come back\n'
             '                            at the stop, after a crash at the next start\n'
+            '  --pause-analog            goggles with Analog FPV (Permanent): pause it for this power-on so\n'
+            '                            the PC screen can start; ANALOG comes back after you switch the\n'
+            '                            goggles off and on\n'
             '  --goggles-buttons         experimental: during the picture the receiver on the goggles\n'
             '                            takes their buttons, Back on the goggles stops the picture\n'
             '  --idle-minutes=<m>       dim the picture after it has not changed for m minutes\n'
@@ -1906,6 +1911,40 @@ def window_start(argv):
             and check_argv(argv) is None)
 
 
+def take_analog_lock():
+    """171 coexist rule L: the picture run and --uninstall take lock L (the analog CLI's own lock) before their first
+    adb or DUML action, never --scan-report, --selfcheck or --restore-usb (the analog CLI runs `--cli --scan-report`
+    while it holds the lock). Re-entrant for this process' own owner line. A live other owner, an unreadable owner
+    or a line that does not match: Fatal with the refusal's text (B6a/B6g/B6); nothing was sent to the goggles."""
+    import tg_coexist
+    try:
+        tg_coexist.LOCK.take(__version__)
+    except tg_coexist.TgRefused as e:
+        log_only('analog lock: refused (%s), no adb command, no DUML packet' % e.code)
+        raise Fatal(str(e)) from None
+    log_only('analog lock: held by this run')
+
+
+def _frees_analog_lock(main_fn):
+    """Rule L: lock L, taken inside main() by take_analog_lock(), is held to main()'s last exit step (its finally with
+    stop_once and the watchdog wait) and freed here after it, on every way out: a return, Fatal, SystemExit, Ctrl+C.
+    The window runs main() once per session in one process: each call frees only a lock it did not hold on entry.
+    functools is imported here: the imports above the hidden `--analog-run` dispatch stay the light set
+    (tests/test_analog_runner.py pins it)."""
+    import functools
+    @functools.wraps(main_fn)
+    def run_main(*a, **k):
+        import tg_coexist
+        held_before = tg_coexist.LOCK.held
+        try:
+            return main_fn(*a, **k)
+        finally:
+            if not held_before:
+                tg_coexist.LOCK.free()
+    return run_main
+
+
+@_frees_analog_lock
 def main(argv=None, hooks=None):
     """The launcher's one path. `argv` None = the command line; `hooks` (see Hooks) only from the program window."""
     argv = dropped_video(sys.argv[1:] if argv is None else list(argv))   # contract 15: a dropped video plays in 360
@@ -1993,6 +2032,8 @@ def main(argv=None, hooks=None):
         raise SystemExit(selfcheck(bridge=True) if BRIDGE_FLAG in argv else selfcheck())   # no flag: c7a3d50 call
     if '--scan-report' not in argv and '--uninstall' not in argv:
         options = tune_before_goggles(options)   # review bb r1 M1: measure before any goggles contact
+    if '--scan-report' not in argv:      # 171 rule L: before the first adb or DUML action (bridge path included),
+        take_analog_lock()               # held to the last exit step; _frees_analog_lock frees it after main()
 
     notice_shown = False
     if bridge_run:
@@ -2040,6 +2081,9 @@ def main(argv=None, hooks=None):
         deploy.scan_report(adb, log=say)
         say('Nothing was changed on the goggles. Send the lines above and the report file named below.')
         return
+    new_run = getattr(deploy, 'new_run', None)
+    if new_run is not None:              # 171 coexist: one run's flags start clean in a GUI process too
+        new_run()
     import deadman                       # window closed / log-off / shutdown: tell the goggles to stop (t1-d)
     if hooks is None:
         deadman.install(adb, active=lambda: deadman.session_active(deploy.SESSION), log=log_only)
@@ -2124,6 +2168,7 @@ def main(argv=None, hooks=None):
     finally:
         stop_once()
         sampler_stop()                   # d1.3: after the stop, never before it
+        tg_end_lines(deploy, sys.exc_info()[1])   # 171 coexist C2b: E1/E2/R1 on every exit, Ctrl+C included
         if state.get('sim_cap'):
             sim_cap_stop(log_only, state['sim_cap'])
         # web360: the browser never outlives the program (a fatal error, --once or Back after a lost connection)
@@ -2184,9 +2229,46 @@ TMP_REFUSED_LATER = ('  An earlier round of this run installed the receiver and 
                      'added nothing.')
 
 
+def pause_ask(argv, hooks=None):
+    """171 coexist C2b: P1 for goggles whose Analog FPV (Permanent) session is decision C; deploy asks it after the
+    reads, lock L held. `--pause-analog` is the console's yes (the P1 text is shown, then the pause); the window
+    asks through its hooks (`ask_pause`); else None: deploy refuses B5 (zero writes)."""
+    if PAUSE_ANALOG_FLAG in argv:
+        def yes(text):
+            say(text)
+            say('%s was given: pausing Analog FPV until the goggles are switched off and on.' % PAUSE_ANALOG_FLAG)
+            return True
+        return yes
+    ask = getattr(hooks, 'ask_pause', None) if hooks is not None else None
+    return ask if callable(ask) else None
+
+
+def tg_end_lines(deploy, pending=None):
+    """171 coexist C2b: the end texts of a picture run (tg_coexist.end_lines: E1 after a pause, E2 for our permissive
+    write while tinkerglass is installed, R1 when the O4 radio did not come back), said once on every exit. A line the
+    pending problem text already carries is not repeated. Never raises (main()'s finally)."""
+    try:
+        session = getattr(deploy, 'SESSION', None)
+        if not isinstance(session, dict):
+            return []
+        import tg_coexist
+        said = str(pending or '')
+        lines = [ln for ln in tg_coexist.end_lines(session) if ln not in said]
+        for ln in lines:
+            say(ln)
+        return lines
+    except Exception as e:  # noqa: BLE001
+        log_only('end lines not said: %s' % e)
+        return []
+
+
 def tmp_refused_text(deploy, e, rounds):
-    """d0 review m1: "this run installed nothing" only when this process installed nothing (round 1)."""
+    """d0 review m1: "this run installed nothing" only when this process installed nothing (round 1).
+    171 coexist C2b: after this run paused Analog FPV (DONE_TG_PAUSED) the text ends with E1."""
     text = deploy.TMP_REFUSED_TEXT.format(summary=e.summary)
+    if getattr(deploy, 'SESSION', {}).get('tg_paused'):
+        import tg_coexist
+        text += '\n  ' + tg_coexist.TEXTS['E1']
     if rounds <= 1:
         return text
     lines = [ln for ln in text.split('\n') if 'installed nothing' not in ln and 'were not touched' not in ln]
@@ -2326,6 +2408,8 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     # review 3 M1: the flag of main()'s argv (the window passes it in its options, not in sys.argv) reaches the
     # refusal texts; a run without it calls reach_service_mode exactly as before
     bridge_kw = {'bridge_run': True} if bridge_run_of(argv) else {}
+    ask = pause_ask(argv, hooks)         # 171 coexist C2b: P1; None = deploy refuses B5 on an Analog FPV session
+    ask_kw = {'ask': ask} if ask is not None else {}
     while True:
         park()                           # review 21 m1: no new round after dead-man fired (only --web360 sets it)
         rounds += 1
@@ -2340,9 +2424,9 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
         say('Service mode is on. Installing the receiver in the goggles...')
         try:
             if buttons:
-                deploy.deploy(adb, log=dlog, warn=say, buttons=True)
+                deploy.deploy(adb, log=dlog, warn=say, buttons=True, **ask_kw)
             else:
-                deploy.deploy(adb, log=dlog, warn=say)                  # the 1.3.0 call
+                deploy.deploy(adb, log=dlog, warn=say, **ask_kw)        # the 1.3.0 call (+ P1's answer, C2b)
         except deploy.SelinuxWriteMismatch as e:     # never retried: no second /dev/mem write
             also = '\n' + SETUP_LOST_LINE % lost if lost else ''
             # C5 (review B1): the subclass is checked inside, so deploy fakes without SelinuxNoAnswer still work
@@ -2353,6 +2437,9 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                         f'{notices.RECOVERY or "  Switch the goggles off and on."}') from e
         except deploy.TmpRefused as e:               # t3-c H8: never retried (no second read set); stop_once runs
             raise Fatal(tmp_refused_text(deploy, e, rounds)) from e
+        except getattr(deploy, 'TgRefused', ()) as e:    # 171 coexist: zero writes, terminal, never retried
+            log_only('tinkerglass refusal %s in round %d' % (getattr(e, 'code', '?'), rounds))
+            raise Fatal(str(e)) from e
         except (RuntimeError, SystemExit) as e:
             park()                       # review 21 m1: no adb query after dead-man fired
             # Asked first, also for F7's case: find_goggles() ties adb to the number the goggles have now, and a stop
@@ -2442,7 +2529,15 @@ def _owns_console():
 
 def _analog_run_live():
     """True while an analog step of this PC still runs (its journal, gui/analog_runner.py) or when that cannot be
-    asked: its adb must not lose the server in the middle of a write to the goggles (1.7.1 spec A0 "Journal")."""
+    asked: its adb must not lose the server in the middle of a write to the goggles (1.7.1 spec A0 "Journal").
+    171 coexist kill-server rule: also True while lock L names a live owner that is not this process (an analog CLI
+    run by hand, the panel), read-only."""
+    try:
+        import tg_coexist
+        if tg_coexist.LOCK.other_live():
+            return True
+    except Exception:  # noqa: BLE001
+        return True
     try:
         from gui import analog_runner
         return analog_runner.journal_live() is not None

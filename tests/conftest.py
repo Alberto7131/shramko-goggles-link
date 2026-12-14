@@ -269,3 +269,18 @@ def _no_host_ip_powershell(monkeypatch):
         return
     monkeypatch.setattr(n3_adb, 'ensure_host_ip', lambda log=None: None)
     yield
+
+
+@pytest.fixture(autouse=True, scope='session')
+def _analog_lock_in_test_temp(tmp_path_factory):
+    """171 coexist rule L: main() takes the analog lock (tg_coexist.lock_path(): ANALOG_LOCK, else TMP/TEMP). In tests
+    it lives in pytest's own temp folder, never in the owner's %TMP%, where a real analog panel may hold it (a live
+    owner there would turn every main() test into a B6 refusal). A test that needs TMP/TEMP deletes ANALOG_LOCK with
+    monkeypatch, which puts it back afterwards."""
+    old = os.environ.get('ANALOG_LOCK')
+    os.environ['ANALOG_LOCK'] = str(tmp_path_factory.mktemp('analog-lock') / 'shramko-analog-goggles.lock')
+    yield
+    if old is None:
+        os.environ.pop('ANALOG_LOCK', None)
+    else:
+        os.environ['ANALOG_LOCK'] = old

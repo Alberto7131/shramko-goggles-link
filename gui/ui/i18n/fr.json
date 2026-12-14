@@ -149,8 +149,8 @@
  "video360.see_the_report": "Voir le rapport",
  "video360.turn_your_head_the_video_turns": "Tournez la tête : la vidéo tourne avec vous.",
  "video360.head_direction": "Direction de la tête",
- "video360.yaw": "yaw",
- "video360.pitch": "pitch",
+ "video360.yaw": "lacet",
+ "video360.pitch": "tangage",
  "video360.field_of_view": "champ de vision",
  "video360.details": "Détails",
  "video360.cancel": "Annuler",
@@ -755,5 +755,15 @@
  "py.stream.analog_busy": "Le panneau FPV analogique utilise les lunettes. Appuyez à nouveau sur Démarrer quand il a terminé.",
  "py.stream.analog_after_try": "Le FPV analogique tourne peut-être encore sur les lunettes. Ouvrez le panneau FPV analogique et appuyez d'abord sur Vérifier mes lunettes, puis à nouveau sur Démarrer.",
  "py.stream.analog_keep": "Le FPV analogique (Garder) est installé sur des lunettes utilisées avec ce PC. L'écran PC ne fonctionne pas encore avec : branchez ces lunettes, ouvrez le panneau FPV analogique, appuyez sur Supprimer, puis éteignez et rallumez les lunettes.",
- "py.stream.analog_power_cycle": "Le FPV analogique peut encore tourner sur les lunettes jusqu'à leur extinction. Éteignez et rallumez les lunettes, ouvrez le panneau FPV analogique et appuyez sur Vérifier mes lunettes, puis à nouveau sur Démarrer."
+ "py.stream.analog_power_cycle": "Le FPV analogique peut encore tourner sur les lunettes jusqu'à leur extinction. Éteignez et rallumez les lunettes, ouvrez le panneau FPV analogique et appuyez sur Vérifier mes lunettes, puis à nouveau sur Démarrer.",
+ "community.tiers_note": "Paliers selon votre propre code fusionné : 1 First PR, 3 Builder, 10 Core ; Area lead est nommé par le mainteneur. Aide sans code : Supporter. Personne n'est classé.",
+ "community.tier_first_pr": "Première PR",
+ "community.tier_builder": "Builder",
+ "community.tier_area_lead": "Responsable de domaine",
+ "community.tier_core": "Core",
+ "community.tier_supporter": "Supporter",
+ "community.pilots_line": "Le travail de ces personnes a été téléchargé par {n}+ pilotes",
+ "community.pilots_next": "Prochain objectif : {n} pilotes",
+ "community.pilots_how": "Pilotes ayant téléchargé le programme depuis notre site, comptés une seule fois, mis à jour chaque jour.",
+ "community.pilots_as_of": "Au {day}."
 }

@@ -41,7 +41,6 @@ import runpy
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import traceback
@@ -116,7 +115,10 @@ def default_base():
 
 
 def default_lock_path():
-    return Path(os.environ.get('TMP') or os.environ.get('TEMP') or tempfile.gettempdir()) / LOCK_NAME
+    """171 coexist rule L: one function with the launcher's lock L, in the analog CLI's order (ANALOG_LOCK, TMP,
+    TEMP), so the runner passes its child the path the launcher locks."""
+    import tg_coexist           # orchestrator/: on sys.path in the launcher and the window, a top-level module in the build
+    return tg_coexist.lock_path()
 
 
 def program_command():
