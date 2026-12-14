@@ -341,12 +341,12 @@ class AnalogApi:
     fail(code, ...) of a refusal; nothing here waits for a run (runs report through the `analog` event). The PC
     screen's gate, the window-close wait and the panel's own facts are not page methods (gui/report.py rule)."""
 
-    def open(self):
-        """The USB list and the channel, no adb."""
+    def open(self, goggles=None):
+        """The USB list and the channel, no adb. `goggles`: the bus name of the row chosen on the Goggles screen."""
         raise NotImplementedError
 
-    def check(self):
-        """Check my goggles: service mode, identity, the package's read-only status."""
+    def check(self, goggles=None):
+        """Check my goggles (the chosen Goggles 3): service mode, identity, the package's read-only status."""
         raise NotImplementedError
 
     def start(self, version=None, consent=False):
