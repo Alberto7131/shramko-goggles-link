@@ -2053,7 +2053,8 @@ def main(argv=None, hooks=None):
         raise Fatal('--bridge-probe runs only on the DJI Goggles 2 / Goggles Integra path (Windows, without '
                     '--scan-report or --uninstall).\n  Nothing was sent to the goggles.')
     if '--scan-report' not in argv and '--uninstall' not in argv:
-        gate = analog_gate()             # review 7f: the PC screen never starts beside analog (console and window)
+        # review 7f: the PC screen never starts beside analog (console and window); D2: keyed by --goggles, else unknown
+        gate = analog_gate(argv[argv.index('--goggles') + 1] if '--goggles' in argv[:-1] else None)
         if gate is not None:
             log_only('analog gate: %s; the PC screen was not started' % gate)
             raise Fatal(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_CLI_TEXT) + '\n  Nothing was sent to the goggles.')
@@ -2557,16 +2558,17 @@ ANALOG_GATE_TEXTS = {   # review 7f: the console PC screen asks the Analog FPV p
 ANALOG_BUSY_CLI_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
 
 
-def analog_gate():
-    """gui/analog.py pc_screen_gate() for the PC screen of this process: None, or why it must not start ('analog_busy',
-    'after_try', 'keep', 'power_cycle'). It reads the panel's facts also with no window. A build without the panel has
-    nothing to wait for; a gate that cannot be asked keeps the goggles to the panel."""
+def analog_gate(bus=None):
+    """gui/analog.py pc_screen_gate(bus) for the PC screen of this process: None, or why it must not start
+    ('analog_busy', 'after_try', 'keep', 'power_cycle'). `bus`: the --goggles bus name (D2 key; None: unknown, every
+    stored fact blocks). It reads the panel's facts also with no window. A build without the panel has nothing to
+    wait for; a gate that cannot be asked keeps the goggles to the panel."""
     try:
         from gui import analog
     except ImportError:
         return None
     try:
-        return analog.pc_screen_gate()
+        return analog.pc_screen_gate(bus)
     except Exception:  # noqa: BLE001
         return 'analog_busy'
 

@@ -914,7 +914,7 @@
     const writes = (main && main.writes) || [];
     $('analog').querySelectorAll('[data-writes]').forEach(ul => {
       const notes = (writes.some(w => w.indexOf('/DCIM') >= 0) ? [ggl.t('analog.writes.dcim')] : [])
-        .concat(writes.some(w => /^\/data\/local\/shramko-analog(\/|$)/.test(w)) ? [ggl.t('analog.writes.backup')] : []);
+        .concat(writes.some(w => /^\/data\/shramko-analog(\/|$)/.test(w)) ? [ggl.t('analog.writes.backup')] : []);
       anaFill(ul, writes.concat(notes));
     });
     // the buttons: row.primary is the one primary (barbtn run); a busy state shows only Cancel or a pending Stop

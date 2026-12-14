@@ -106,7 +106,7 @@ def test_32055_oneclick_is_listed_without_any_card():
 def test_builtin_lists_are_the_spec_lists():
     assert ch.WRITES_ALLOWED_DIRS == ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass',
                                       '/data/local/tmp', '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM',
-                                      '/data/local/shramko-analog')
+                                      '/data/shramko-analog')
     assert ch.WRITES_ALLOWED_FILES == ('/tmp/odji_rows.shm',)       # lead decisions 6a item 5 and 13.12 (6b-1)
     for bad in ('/system', '/system/bin/sh', '/dev/block/by-name/boot', '/vendor/tinkerglassX', '/vendor',
                 '/cache', '/cache/upgrade_testX', 'vendor/tinkerglass', '/data//tinkerglass', '/vendor/tinkerglass//',
@@ -120,16 +120,19 @@ def test_builtin_lists_are_the_spec_lists():
 
 
 def test_analog_backup_folder_is_allowed_and_only_that_folder():
-    # analog v0.5.2 keeps its backup in /data/local/shramko-analog (lead decisions after wave 2b): that folder and
-    # what is under it, never a sibling that only starts with the same name, never /data/local itself
-    for good in ('/data/local/shramko-analog', '/data/local/shramko-analog/', '/data/local/shramko-analog/backup.tar'):
+    # analog v0.5.2-alpha keeps its backup in /data/shramko-analog (root, 0700; lead decision D1 14.12, in place of
+    # /data/local/shramko-analog): that folder and what is under it, never a sibling that only starts with the same
+    # name, never /data itself, never the old /data/local/shramko-analog
+    for good in ('/data/shramko-analog', '/data/shramko-analog/', '/data/shramko-analog/backup.tar'):
         assert ch.write_allowed(good) is True, good
-    for bad in ('/data/local/shramko-analog-x', '/data/local/shramko-analogx', '/data/local/shramko-analog-x/a',
-                '/data/local', '/data/local/', '/data/local/shramko', '/data/local/shramko-analog/../tmp2',
-                '/data/local/shramko-analog/radio'):
+    for bad in ('/data/shramko-analog-x', '/data/shramko-analogx', '/data/shramko-analog-x/a', '/data', '/data/',
+                '/data/shramko', '/data/shramko-analog/../tmp2', '/data/shramko-analog/radio',
+                '/data/local/shramko-analog', '/data/local/shramko-analog/', '/data/local/shramko-analog/backup.tar',
+                '/data/local', '/data/local/'):
         assert ch.write_allowed(bad) is False, bad
-    assert ch.writes_ok(['/vendor/tinkerglass/', '/data/local/shramko-analog/']) is True
-    assert ch.writes_ok(['/data/local/shramko-analog-x/']) is False
+    assert ch.writes_ok(['/vendor/tinkerglass/', '/data/shramko-analog/']) is True
+    assert ch.writes_ok(['/data/shramko-analog-x/']) is False
+    assert ch.writes_ok(['/data/local/shramko-analog/']) is False
 
 
 def test_run_reporting_a_write_outside_writes_is_not_as_declared():

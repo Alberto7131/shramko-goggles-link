@@ -10,7 +10,6 @@ No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
 import json
 from pathlib import Path
 
-import pytest
 import test_analog_read as trd
 import test_analog_runner as tr
 from gui import analog as an
@@ -23,7 +22,6 @@ G3_B = [trd.node('USB\\VID_2CA3&PID_0020\\G3B', 'Goggles3-0QZ7TEST0000B1'),
         trd.node('USB\\VID_2CA3&PID_0020&MI_00\\7&2', mi=0, parent='USB\\VID_2CA3&PID_0020\\G3B')]
 STILL = dict(stock_now=False, needs_power_cycle=True)     # "a removed version still in memory" (contract)
 REFUSED = {'rc': 3, 'state': 'not_installed'}             # exit 3: the CLI refused before any write
-FINDING = pytest.mark.xfail(strict=True, raises=AssertionError, reason='review 7j finding, fails on 48627b7')
 
 
 def _keep_on_a(tmp_path):
@@ -44,7 +42,6 @@ def _check_b_stock(w):
 
 
 # -- D1: the allowlist -------------------------------------------------------------------------------------------------
-@FINDING
 def test_d1_backup_folder_is_data_shramko_analog_and_only_that():
     assert ch.write_allowed('/data/shramko-analog/') and ch.write_allowed('/data/shramko-analog/backup/x')
     for p in ('/data/shramko-analog-x', '/data/shramko-analogx', '/data', '/data/', '/data/local/shramko-analog',
@@ -52,7 +49,6 @@ def test_d1_backup_folder_is_data_shramko_analog_and_only_that():
         assert not ch.write_allowed(p), p
 
 
-@FINDING
 def test_d1_real_serial2_channel_both_1600_entries_startable_1400_protocol():
     doc = ch.check_bytes((FIX / 'channel_serial2.json').read_bytes(), (FIX / 'channel_serial2.json.sig').read_bytes())
     assert doc['signer'] == 'mainpc-2026-12' and doc['serial'] == 2
@@ -64,7 +60,6 @@ def test_d1_real_serial2_channel_both_1600_entries_startable_1400_protocol():
 
 
 # -- D2: a refused verb restores, never clears -------------------------------------------------------------------------
-@FINDING
 def test_d2_a_refused_try_keeps_the_power_cycle_fact_a_remove_left(tmp_path):
     # review 7h probe: Keep, remove read back with analog still in memory, Check, a Try the CLI refuses (exit 3)
     w = _keep_on_a(tmp_path)
@@ -83,7 +78,6 @@ def test_d2_a_refused_try_keeps_the_power_cycle_fact_a_remove_left(tmp_path):
     assert w.api.pc_screen_gate() is not None       # tgd still in memory from this power-on: no PC screen
 
 
-@FINDING
 def test_d2_a_refused_install_on_goggles_b_keeps_the_keep_of_goggles_a(tmp_path):
     w = _keep_on_a(tmp_path)                        # goggles A: Permanent installed
     _check_b_stock(w)
@@ -96,7 +90,6 @@ def test_d2_a_refused_install_on_goggles_b_keeps_the_keep_of_goggles_a(tmp_path)
 
 
 # -- D2: goggles B never clears a fact of goggles A (shared adb serial) ------------------------------------------------
-@FINDING
 def test_d2_a_restored_remove_on_goggles_b_keeps_the_keep_of_goggles_a(tmp_path):
     w = _keep_on_a(tmp_path)
     _check_b_stock(w)
@@ -106,7 +99,6 @@ def test_d2_a_restored_remove_on_goggles_b_keeps_the_keep_of_goggles_a(tmp_path)
     assert w.api.pc_screen_gate() is not None       # A still has Permanent
 
 
-@FINDING
 def test_d2_a_check_of_goggles_b_never_ends_the_try_of_goggles_a(tmp_path):
     w = trd.World(tmp_path, nodes=trd.G3)
     w.api.check()
@@ -118,7 +110,6 @@ def test_d2_a_check_of_goggles_b_never_ends_the_try_of_goggles_a(tmp_path):
 
 
 # -- D2 / 7h minor: the no-panel path (console, restart) reads try_up -------------------------------------------------
-@FINDING
 def test_d2_the_no_panel_gate_reads_try_up(tmp_path, monkeypatch):
     base = tmp_path / 'analog'
     base.mkdir()

@@ -320,6 +320,10 @@ def test_try_then_replug_pc_screen_start_refused(tmp_path):
     assert w.api.pc_screen_gate() == 'after_try'
     w.fp.state = 'not_installed'                    # switched off and on: the package says nothing runs
     w.api.check()
+    assert w.api.pc_screen_gate() == 'after_try'    # lead decision D2 (14.12): a Check never clears a fact
+    assert 'remove' in w.api.snapshot()['row']['actions']       # the way out: a restored Remove read stock_now
+    assert w.api.remove()['ok']
+    w.wait_state('removed')
     assert w.api.pc_screen_gate() is None
 
 

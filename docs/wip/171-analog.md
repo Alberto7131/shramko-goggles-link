@@ -703,6 +703,39 @@ Lead decisions after wave 2b (13.12 evening; read first):
     GOGGLES_ENV:283); shramko_goggles_link.py analog_gate():2560 (console: key from --goggles, else unknown).
     Tests to update: tests/test_analog_keep_per_goggles.py, tests/test_analog_adversary_7f.py (keys by serial today).
 - [ ] 7j. Review + goggles-safety adversary of 2501b37..48627b7 (lane's own commit 48627b7 only; merge excluded): HOLD. 48627b7 is texts, D4 test, fixture (bytes = serial-2 cdn files, sha fa521d00/88e0a094): D4, D5, D6 met; D1, D2, D3-pin NOT done (gui/analog.py, gui/analog_channel.py, gui/stream.py, shramko_goggles_link.py equal 2501b37). tests/test_analog_adversary_7j.py: 7 strict xfails (AssertionError only), `--runxfail` on 48627b7: 7 failed at the finding line (D1 x2; D2: refused Try clears the remove's power-cycle fact, refused Install on B and restored Remove on B clear A's Keep, a Check of B ends A's Try, no-panel gate ignores try_up); NEG: neg_control says nothing to control (the source equals 2501b37). Fix removes each marker; D2 also flips test_analog_adversary_7f.py:34 (a Check clears).
+- [x] 7k. Fix of 7j (base f938a7f): D1 and D2 built, the 7 strict-xfail markers of test_analog_adversary_7j.py removed
+  (7 pass). D2, gui/analog.py: `bus_key(bus_name)` = `goggles_key(<SN>)` of `Goggles3-<SN>`/`e3t-<SN>` (else None =
+  unknown key, every fact blocks); `_look_usb` keeps `_bus` (the one DJI device's bus name, the goggles the panel
+  chose), `_read_goggles` stores `bus_key`; `_spawn_checked` re-reads the USB list and refuses `changed` when the key
+  differs from the check's, or is unknown for try/install (a fact set there could never be cleared); facts are set and
+  cleared by that key, never the adb serial. Before every spawn `_fact_snapshot` (try_up, the key's Keep and power-cycle
+  membership); a refused/needs_risk Try or Install puts it back (`_restore_facts`; findings 2, 3). A Check never clears
+  (finding 4; `_note_keep` only sets Keep); only a restored Remove/End whose read-back says stock_now under a known key
+  clears try_up and that key's power-cycle and Keep facts; nothing keyed clears the PC-wide `keep` flag. `keep_gate(saved,
+  bus)` reads try_up ('after_try') on the no-panel path (7h minor); `pc_screen_gate(bus)`; gui/stream.py run_session
+  passes the session's `--goggles` value; launcher `analog_gate(bus)` from `--goggles` in argv, else unknown. Way out
+  (a Check no longer opens the gate): `facts()['held']` and `choose_row` add `remove` to the ready, ready_older,
+  older_not_startable and nothing_startable rows while this bus has a fact (a2_rows.json unchanged, `held` defaults
+  False). Changed asserts under lead decision D2 (a Check never clears), each replaced by a stronger one:
+  test_analog_adversary_7f.py:34-35 and test_analog_read.py:323 (the Check after the power cycle opened the gate) now
+  assert the gate stays closed after that Check, the row offers Remove, and only the restored Remove opens it.
+  test_analog_keep_per_goggles.py moved from adb serials to bus names (A/B share the adb serial): every assert kept;
+  `r['serial'] == B` became `serial == trd.SERIAL and bus_key == bus_key(B) != bus_key(A)`; "A not in text" became
+  "no unit serial and no adb serial in the file"; the console test adds `--goggles A` (refused) and
+  `analog_gate(B) is None`; +1 test on `bus_key`. D1: `/data/shramko-analog` in place of `/data/local/shramko-analog`
+  (gui/analog_channel.py, shell.html regex), boundary tests in test_analog_package.py (-x, x, /data, /data/, old
+  folder refused); built-in copy = the serial-2 bytes (fa521d00, check_bytes: mainpc-2026-12, serial 2; new
+  test_the_builtin_copy_is_the_signed_channel_serial_2); the serial-1 bytes moved to
+  tests/fixtures/analog/channel_serial1.json(.sig), and test_analog_release's `real_channel` + floor test and
+  test_analog_panel's `_builtin_view` point there with their asserts unchanged. NOT changed, request to the lead:
+  `analog.writes.backup` keeps no path, because test_analog_panel.py:38-39 `BANNED` forbids `/data/` in panel texts; the
+  writes list shows the declared path itself with this line under it (regex on `/data/shramko-analog`). If the text
+  must spell the path, the lead relaxes BANNED. NEG OK vs f938a7f (7 source files incl. the built-in copy): 22 failed, 1
+  passed. LEFT for the next worker: `py.stream.analog_after_try` / `analog_power_cycle` (8 locales, stream.py and
+  launcher ANALOG_* texts) still end "press Check my goggles, then start again": under D2 they should say "press Check
+  my goggles, then Remove (or Stop analog)"; D3 pin test. Not verified: live (G8 Keep/power-cycle lines); bus names of
+  two real Goggles 3 (G8 serial line: are the unit serials in `Goggles3-<SN>` different); `e3t-<SN>` = the same SN as
+  `Goggles3-<SN>` for one unit (device_profiles comment only, lead decides).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -758,4 +791,7 @@ Lead decisions after wave 2b (13.12 evening; read first):
   per commit does not fit a 30-reply stage; cheaper: a stage base at the merge commit (50bd586) for the next worker,
   and the stage split into D1+D3+D4 (texts, allowlist) and D2 (Keep key) as two workers.
 - 14.12 review+adversary 7j: most turns went into reading the gate code paths (goggles_key, keep_gate, _finished, _act) to confirm D1/D2 were simply not built (7i stopped before them); cheaper: the prompt naming that 48627b7 holds no source change, and stage_check --base 50bd586 (the 385-file origin/train-171 list is a whole-suite run).
+- 14.12 fix 7k: most turns went into the test rewrites a key change forces (keep_per_goggles by bus name, two
+  Check-clears asserts, D1 fixtures) and one discovery that BANNED forbids paths in panel texts after the locale edit;
+  cheaper: the lead decision naming the pinning tests (BANNED, test_analog_read:323) and the way-out row up front.
 - 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.

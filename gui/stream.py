@@ -81,15 +81,16 @@ ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEX
                      'power_cycle': ANALOG_POWER_CYCLE_TEXT}   # gui/analog.py pc_screen_gate(); else ANALOG_BUSY_TEXT
 
 
-def _analog_gate():
-    """gui/analog.py pc_screen_gate(): None, or why the PC screen must not start now. A build without the panel has
-    no analog run to wait for; a gate that fails otherwise keeps the goggles to the panel."""
+def _analog_gate(bus=None):
+    """gui/analog.py pc_screen_gate(bus): None, or why the PC screen must not start now. `bus`: this session's
+    --goggles bus name (D2 key), None when not chosen. A build without the panel has no analog run to wait for; a gate
+    that fails otherwise keeps the goggles to the panel."""
     try:
         from gui import analog
     except ImportError:
         return None
     try:
-        return analog.pc_screen_gate()
+        return analog.pc_screen_gate(bus)
     except Exception:  # noqa: BLE001
         return 'analog_busy'
 EXIT_WAIT_TEXT = ('Stopping: the goggles finish their current step safely, then the program closes. '
@@ -758,7 +759,8 @@ class Session(js.Session):
                 return js.fail('closing', shown(CLOSING_TEXT))
             if self._thread is not None:
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
-            gate = _analog_gate()          # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles
+            # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles (D2: keyed by --goggles)
+            gate = _analog_gate(opts[opts.index('--goggles') + 1] if '--goggles' in opts[:-1] else None)
             if gate is not None:
                 return js.fail('analog_busy', shown(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_TEXT)))
             events = Events(self, kind)

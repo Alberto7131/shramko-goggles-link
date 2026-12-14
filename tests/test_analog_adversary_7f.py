@@ -30,8 +30,14 @@ def test_a_remove_that_leaves_analog_in_memory_keeps_the_pc_screen_waiting(tmp_p
     assert w.api._read.get('state') == 'not_installed' and w.api._read.get('ok')
     assert w.api.pc_screen_gate(A) is not None
     assert w.api.pc_screen_gate() is not None
-    w.fp.script.pop('status')                       # after the power cycle: status reads stock_now true
+    w.fp.script['status'] = {'final': tr.final('status', 'not_installed', stock_now=True, needs_power_cycle=False)}
+    # (after the power cycle: status reads stock_now true)
     w.api.check()
+    assert w.api.pc_screen_gate(A) == 'power_cycle'     # D2 (14.12): a Check never clears a fact
+    assert 'remove' in w.api.snapshot()['row']['actions']
+    w.fp.script.pop('remove')                       # a restored Remove whose read-back says stock_now
+    assert w.api.remove()['ok']
+    w.wait_state('removed')
     assert w.api.pc_screen_gate(A) is None          # and only then the PC screen may start
 
 

@@ -84,9 +84,10 @@ PERMANENT_KEYS = frozenset({'e3t_zv902/38460'})      # Keep only on these device
 # /cache/upgrade_test: the folder of the two start-up files (tinkerglass writes `.tmp.<pid>` temps there, renames them
 # and makes the folder 0700), lead decision 13.12 in place of the two file names.
 # /mnt/media_rw/sdcard0/DCIM: videos recorded in analog mode get their timing fixed in place (lead decision 13.12).
-# /data/local/shramko-analog: analog v0.5.2 keeps its backup there (agreed 13.12, lead decisions after wave 2b).
+# /data/shramko-analog: analog v0.5.2-alpha keeps its backup there (root, 0700; lead decision D1 14.12, in place of
+# /data/local/shramko-analog, which is refused).
 WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/data/tinkerglass', '/data/vendor/tinkerglass', '/data/local/tmp',
-                       '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM', '/data/local/shramko-analog')
+                       '/cache/upgrade_test', '/mnt/media_rw/sdcard0/DCIM', '/data/shramko-analog')
 # v0.3.1's shared picture rows (tmpfs, gone at power-off)
 WRITES_ALLOWED_FILES = ('/tmp/odji_rows.shm',)
 WRITES_DENIED_DIRS = ('/system', '/dev/block')

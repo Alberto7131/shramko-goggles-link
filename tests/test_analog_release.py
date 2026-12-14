@@ -10,6 +10,7 @@ import json
 import re
 import time
 import types
+from pathlib import Path
 
 import pytest
 
@@ -162,14 +163,16 @@ def test_a_run_inside_folders_declared_with_a_slash_is_as_declared():
     assert ch.wrote_as_declared(REAL_WRITES['v0.3.1-alpha'], ['/tmp/odji_rows.shm', '/data/local/tmp/x'])
 
 
-# -- item 3: the real channel serial 1 is the built-in copy -------------------------------------------------------------
+# -- item 3: the real channel serial 1 (a fixture since D1; the built-in copy is serial 2) ---------------------
+SERIAL1 = Path(__file__).resolve().parent / 'fixtures' / 'analog' / 'channel_serial1.json'
+SERIAL2 = Path(__file__).resolve().parent / 'fixtures' / 'analog' / 'channel_serial2.json'
 REAL_SHA = '570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741'     # v0.5.1-alpha zip, 1731189 bytes
 REAL_ADB = '37.0.3-16887417'
 
 
 @pytest.fixture(scope='module')
 def real_channel():
-    return ch.BUILTIN_COPY.read_bytes(), ch.BUILTIN_COPY.with_name(ch.BUILTIN_COPY.name + '.sig').read_bytes()
+    return SERIAL1.read_bytes(), SERIAL1.with_name(SERIAL1.name + '.sig').read_bytes()
 
 
 def _real_view(real_channel, ggl_version='1.7.1'):
@@ -178,7 +181,7 @@ def _real_view(real_channel, ggl_version='1.7.1'):
                           ggl_version=ggl_version, adb_version=REAL_ADB)
 
 
-def test_the_builtin_copy_is_the_signed_channel_serial_1(real_channel):
+def test_the_serial_1_fixture_is_the_signed_channel_serial_1(real_channel):
     data, sig = real_channel
     assert hashlib.sha256(data).hexdigest().startswith('9e60b8e2')            # the published bytes (raw = jsDelivr)
     assert ch.signer_of(data, sig) == 'mainpc-2026-12'                         # our verifier, the main PC's key
@@ -228,12 +231,34 @@ def test_the_real_channel_lists_the_1400_versions_with_no_start(real_channel):
 def test_the_builtin_copy_is_the_serial_floor_and_texts_only(tmp_path):
     def offline(url, timeout=None):
         raise OSError('offline')
-    store = ch.ChannelStore(tmp_path, urlopen=offline, adb_version=REAL_ADB, ggl_version='1.7.1')
+    store = ch.ChannelStore(tmp_path, urlopen=offline, adb_version=REAL_ADB, ggl_version='1.7.1',
+                            builtin_path=SERIAL1)
     assert store.stored_serial() == 1
     v = store.refresh()
     assert v.source == 'builtin' and v.channel['serial'] == 1 and not v.downloads_allowed
     m = v.for_goggles('e3t_zv902', '38460')['main']
     assert m['version'] == 'v0.5.1-alpha' and len(m['limits']) == 6 and m['cards'] == []    # texts only, no Start
+
+
+def test_the_builtin_copy_is_the_signed_channel_serial_2(tmp_path):
+    # lead decision D1 (14.12): the built-in copy is the published serial 2, byte for byte (cdn.json, cdn.sig)
+    data = ch.BUILTIN_COPY.read_bytes()
+    sig = ch.BUILTIN_COPY.with_name(ch.BUILTIN_COPY.name + '.sig').read_bytes()
+    assert data == SERIAL2.read_bytes() and sig == SERIAL2.with_name(SERIAL2.name + '.sig').read_bytes()
+    assert hashlib.sha256(data).hexdigest().startswith('fa521d00')
+    doc = ch.check_bytes(data, sig)
+    assert doc['serial'] == 2 and doc['signer'] == 'mainpc-2026-12'
+
+    def offline(url, timeout=None):
+        raise OSError('offline')
+    store = ch.ChannelStore(tmp_path, urlopen=offline, adb_version=REAL_ADB, ggl_version='1.7.1')
+    assert store.stored_serial() == 2
+    v = store.refresh()
+    assert v.source == 'builtin' and v.channel['serial'] == 2 and not v.downloads_allowed
+    g = v.for_goggles('e3t_zv902', '38460')
+    versions = [g['main']['version']] + [o['version'] for o in g['others']]
+    assert 'v0.5.2-alpha' in versions and 'v0.5.1-alpha' in versions
+    assert all(o['cards'] == [] for o in [g['main']] + g['others'])                  # texts only, no Start
 
 
 def test_the_build_ships_the_builtin_copy_and_its_signature():
