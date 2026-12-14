@@ -243,6 +243,10 @@ For the lead (decisions, not done here):
       bool, cut answer). NEG on ef25559^ (33f7de2, the old key=value regex): 11 failed / 1 passed = NEG OK (on b94b2b8
       it passes by design: this checks the merged parser). Not verified: the raw stdout form of `tgd status` over adb
       (one line or pretty, extra lines) - the lead checks it live in G8.
+- [x] Done run fix: the first Done run (2 failed / 1584 passed / 2 skipped) found (1) m1's outside row on this panel's
+      own Try (the read's `ours` came from the Check before the Try, no label): `_absorb` of a done `try` now sets
+      ours True / foreign False (test extended); (2) test_stream_gate_order's `_analog_gate` fake took no `pause_ok`
+      (fake now answers the yes like keep_gate: Keep passes, other gates stay).
 
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
@@ -259,3 +263,8 @@ For the lead (decisions, not done here):
   Cheaper: the Status design already named every function; a map row for the session end path would save two reads.
 - 172 worker b follow-up: one extra turn because test_analog_texts_1412b pinned the old console words; grep tests for
   the exact old sentence before changing a user text.
+- 172-c (review round): most turns went to existing tests that pinned the old behaviour (keyless not_restored facts,
+  Remove on stock goggles, D19's kept guard row, a console text that already failed on b94b2b8) and to a conflict
+  between the lead's keyless rule and the reviewer's probe (resolved: a keyless fact never removes a Keep install).
+  Cheaper: the brief naming which existing tests pin a behaviour it changes, and the probe tests checked against the
+  brief's own rules before the worker starts.

@@ -1711,6 +1711,8 @@ class AnalogApi:
             for k in ('installed_version', 'installed_sha', 'newer', 'withdrawn'):
                 r.pop(k, None)
         r['stock_now'] = fin.get('stock_now') is True
+        if run.verb == 'try' and run.outcome == 'done':
+            r['ours'], r['foreign'] = True, False      # 172-c m1: our own Try runs it, never the outside row
         pkg_ours, reason = cli_ours(fin)    # item 8: the verb's own word on whose install it is, when it says one
         if pkg_ours is not None or reason is not None:
             r['ours_pkg'], r['ours_reason'] = pkg_ours, reason

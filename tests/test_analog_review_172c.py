@@ -307,6 +307,13 @@ def test_our_own_temporary_keeps_the_running_row_with_stop(tmp_path):
     w = trd.World(tmp_path, script={'status': {'final': TEMPORARY}})
     row = w.api.check()['row']
     assert row['row'] == 'running' and row['primary'] == 'stop'
+    (tmp_path / 'own').mkdir()
+    w = trd.World(tmp_path / 'own')                     # the Check read no label; then this panel's own Try runs
+    w.api.check()
+    assert w.api.start(consent=True)['ok']
+    w.wait_state('running')
+    row = w.api.status()['row']
+    assert row['row'] in ('running', 'running_older') and row['primary'] == 'stop', row
 
 
 # -- m3: the window refuses with the fact's own text when a yes could not start it ---------------------------------------
