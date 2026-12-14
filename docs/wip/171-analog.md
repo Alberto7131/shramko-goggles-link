@@ -843,6 +843,9 @@ Lead decisions after wave 2b (13.12 evening; read first):
     stage_check --base 440fe12 --run: 10 test files, "216 passed in 54.21s" (FLAGGED only for the 6 D7 asserts);
     plus test_i18n_all_keys, test_bridge_texts, test_bridge_launcher, test_start_notice, test_analog_panel,
     test_analog_keep_per_goggles: 82 passed, 0 skipped.
+    Follow-up: shell.html's inline English table still held the old after_try/power_cycle values (stage_check does not
+    pick tests/test_gui_i18n.py::test_inline_english_table_equals_en_json for a changed value); synced with
+    scripts/sync_shell_i18n.py; test_gui_i18n.py + test_analog_panel.py: 50 passed.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
