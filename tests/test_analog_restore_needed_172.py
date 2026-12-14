@@ -57,7 +57,9 @@ def test_the_rule_for_each_restore_verb_and_state(verb, name):
 @pytest.mark.parametrize('verb, name', CASES)
 def test_after_a_restart_the_saved_verb_runs_only_when_the_read_needs_it(tmp_path, verb, name):
     w0 = trd.World(tmp_path)
-    w0.api._save(not_restored=True, restore_verb=verb, **{an.POWER_CYCLE_FACTS: ['x' * 64]})
+    # 172-c B1: the fact carries the key of the goggles it belongs to (here the World's own Goggles 3)
+    w0.api._save(not_restored=True, restore_verb=verb, **{an.POWER_CYCLE_FACTS: ['x' * 64],
+                                                          an.RESTORE_ON: an.bus_key('Goggles3-753XN9N702FSPF')})
     w = trd.World(tmp_path, script={'status': {'final': _status(name)}})      # a new window: no read in memory
     w.api.open()
     r = w.api.retry_restore()
@@ -133,4 +135,4 @@ def test_a_foreign_temporary_is_never_ended_by_stop(tmp_path):
                                                                     label='not-ours')}})
     w.api.check()
     r = w.api.stop()
-    assert not r['ok'] and r['code'] == 'nothing_runs' and 'end' not in w.fp.verbs
+    assert not r['ok'] and r['code'] == 'started_outside' and 'end' not in w.fp.verbs     # 172-c m1: its own code

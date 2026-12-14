@@ -186,6 +186,74 @@ For the lead (decisions, not done here):
   per-goggles Keep / power-cycle facts of the goggles that failed still hold the PC screen.
 - Console: `--cli --pause-analog` still meets the panel's 'keep' gate before deploy (2d: unchanged).
 
+### 172-c review round (worker 172-c, branch fix/172-c from b94b2b8; reports U:/Temp/goggles-video/g8-172/review)
+- [x] 1 BLOCKER B1 (review.md): the not_restored fact now carries `restore_on` (RESTORE_ON = goggles_key of the bus
+      name the verb ran on, `_run_key`). `retry_restore`: USB list first (no adb): other goggles (another key, or a bus
+      name without a unit serial) -> `restore_other` (nothing sent, not even a status; nothing cleared; text says the
+      restore belongs to other goggles + Check); a read of other goggles after the Check first -> the same. Row
+      `not_restored_other` (primary Check, in CHECK_ROWS) while no read of these goggles; after their Check their own
+      row (no loop). A fact without a key (1.7.1, or no unit serial) = unknown goggles: always the Check first; the verb
+      only when that fresh read needs it AND it is not a Keep install (`restore_needed_unknown`: Temporary or leftovers
+      only; a remove/boot-off on Keep is never sent, the installed row offers the person's own Remove), else the fact
+      ends. `_note_stock` clears not_restored only when restore_on == the read's key; a restored verb in `_finished`
+      clears it only when restore_on is unknown or == ran_on. i18n analog.row.not_restored_other,
+      analog.code.restore_other (en + 7 drafts). Existing keyless tests fixed (restore_needed_172 line 60, dead_end
+      stock-check test: fact saved with the World's key). Tests tests/test_analog_review_172c.py (9 for B1).
+      NEG b94b2b8: 8 failed / 1 passed = NEG OK; on 46b6592: 7 failed / 2 passed (1.7.1 never sent `remove` to B:
+      the keyless probe fails there only at the row check, the not_restored row stays).
+      Known, not done: `unfinished` (Remove row) is PC-wide without a key too; the user's own Remove on the
+      `unfinished` row of other goggles is the person's press, but its text may be about other goggles.
+- [x] 2 MAJOR M1 (adversary.md) = review m2: `_spawn_checked(..., gate)` judges end / remove / boot-off on the read its
+      own fresh `status` gives (`_status_read`, the Check's read code moved out of `_read_goggles`): gate 'restore'
+      restore_needed, 'restore_unknown' restore_needed_unknown, 'stop_left' try_left_up, 'update' installed, else the
+      person's own button `meaningful_now` (End: Temporary or our leftovers; Remove: installed, firmware_changed,
+      leftovers, or `held` = unfinished / a fact of these goggles (the D2 way out stays); boot-off: on_at_power_on).
+      Refused -> `not_needed` (NO_CHECK_CODES, state idle), nothing sent, `_take_fresh`: that status is the read (+ the
+      Check's _note_keep/_note_stock/_note_seen), a restore gate ends not_restored. `_look_usb` drops an ok read when the
+      goggles left USB or other goggles are there (not while a run, a Try session or an Update's wait owns it).
+      i18n analog.code.not_needed (en + 7 drafts). Existing tests changed to the new rule: older_ours_172 (retry fact
+      with the key; Stop: status turns stock after the press), adversary_7j D2 (Remove on stock B is now refused: B
+      has our leftovers by the press), guard_fresh_7r (after a replug the row is goggles3/Check, D19's kept guard row
+      came from the read that is now dropped), keep_per_goggles console test (pinned 'press Remove', failed on b94b2b8
+      already: now the --pause-analog flag). Tests: +6 in test_analog_review_172c.py (the adversary's 3 copied).
+      NEG b94b2b8 whole file: 14 failed / 1 passed = NEG OK. Probes on this head: adv_tests 3 passed, reviewer's
+      tmp/test_review_other_goggles.py 2 passed. tests/test_analog_*.py + i18n: 645 passed.
+- [x] 3 minors. (a) m1: `outside_temporary(read)` (ok Temporary, foreign or ours False) -> row `running_outside` (no
+      Stop, no Check: "started outside this program ... ends when you switch the goggles off"); Stop on it (stale page)
+      -> `started_outside` (NO_CHECK_CODES), nothing sent. (b) m3: gui/stream.py run_session: a 'keep' gate asks P1
+      only when the gate with the yes is None; else that gate's refusal and text now (after_try / power_cycle; the
+      panel itself already answered after_try first, the no-panel file path did not). (c) m4: console start_gate with
+      --pause-analog turns a remaining 'keep' (only facts that cannot be read) into 'facts_unreadable', text
+      ANALOG_GATE_TEXTS['facts_unreadable'] (no flag; start from the window). (d) m5: `_ended` of a P1 end uses
+      ANALOG_PAUSE_END_TEXT (statement, py.stream.analog_pause_end); the dialog keeps the question. i18n:
+      analog.row.running_outside, analog.code.started_outside, py.stream.analog_pause_end (en + 7 drafts). Tests changed:
+      restore_needed_172 foreign Stop -> started_outside; p1_restart_172b end text -> ANALOG_PAUSE_END_TEXT.
+      New file now 23 tests; NEG b94b2b8 (analog.py, stream.py, launcher, 8 i18n files swapped): 21 failed / 2 passed
+      = NEG OK (the 2: our own Temporary keeps Stop, and one B1 control true on old code).
+      Known, left: m6 (a P1 restart of a web360 session skips GogglesApi.watch_web360's DeoVR count / time watch /
+      hint: `_pause_redo` keeps (kind, options), not the GogglesApi call). Window with unreadable facts + the yes now
+      refuses up front, but with ANALOG_KEEP_TEXT ("press Remove"), not a facts text (m4's window half, rare: needs
+      ACTIVE None or a broken keep list).
+- [x] 4 rule R `tgd status` parser (tg_coexist.status_ram, ef25559) against real answers. No raw adb stdout of `tgd status`
+      is captured in g8-171/g8-172 logs (grep 'tgd status' finds only a lead note). Found instead: the analog CLI
+      v0.5.2 run.log files of live G8 run 1214b (14.12.2026, tgd 0.3.0-dev-f5042f0) print tgd's status answer as their
+      `tgd` object: copied to tests/fixtures/tgd/status_live_ram_false.json (status run) and status_live_ram_true.json
+      (try run), 23 keys each, `ram` at the top level beside nested objects (session, usb, build, battery), no serials.
+      Test tests/test_tg_status_ram_live_172c.py (12: one line, CRLF, pretty, noise before/after, ok:false, ram not a
+      bool, cut answer). NEG on ef25559^ (33f7de2, the old key=value regex): 11 failed / 1 passed = NEG OK (on b94b2b8
+      it passes by design: this checks the merged parser). Not verified: the raw stdout form of `tgd status` over adb
+      (one line or pretty, extra lines) - the lead checks it live in G8.
+- [x] Done run fix: the first Done run (2 failed / 1584 passed / 2 skipped) found (1) m1's outside row on this panel's
+      own Try (the read's `ours` came from the Check before the Try, no label): `_absorb` of a done `try` now sets
+      ours True / foreign False (test extended); (2) test_stream_gate_order's `_analog_gate` fake took no `pause_ok`
+      (fake now answers the yes like keep_gate: Keep passes, other gates stay).
+- [x] Done on 944b92e: `pytest -q -p no:cacheprovider tests/test_analog_*.py tests/test_gui_*.py tests/test_stream*.py
+      tests/test_console_pause_gate_172b.py tests/test_i18n_all_keys.py tests/test_tg_status_ram_live_172c.py`:
+      1586 passed, 2 skipped (3:46). NEG b94b2b8 tests/test_analog_review_172c.py (23): 21 failed / 2 passed = NEG OK.
+      Probes on 944b92e: adversary adv_tests 3 passed, reviewer tmp/test_review_other_goggles.py 2 passed.
+      Not run (lead): gates G1-G6, the full suite, push. Not verified live: the new rows' look in the page
+      (generic analog.row.<row> text, shell.html only synced), the 7 translations (drafts).
+
 ## Cost notes
 - 172 worker 1: most turns went to finding where the window's start, the launcher's own gate and the page's question
   live (stream.py, shramko_goggles_link.analog_gate, shell.html assistantOpen) and to four lead items arriving
@@ -201,3 +269,8 @@ For the lead (decisions, not done here):
   Cheaper: the Status design already named every function; a map row for the session end path would save two reads.
 - 172 worker b follow-up: one extra turn because test_analog_texts_1412b pinned the old console words; grep tests for
   the exact old sentence before changing a user text.
+- 172-c (review round): most turns went to existing tests that pinned the old behaviour (keyless not_restored facts,
+  Remove on stock goggles, D19's kept guard row, a console text that already failed on b94b2b8) and to a conflict
+  between the lead's keyless rule and the reviewer's probe (resolved: a keyless fact never removes a Keep install).
+  Cheaper: the brief naming which existing tests pin a behaviour it changes, and the probe tests checked against the
+  brief's own rules before the worker starts.

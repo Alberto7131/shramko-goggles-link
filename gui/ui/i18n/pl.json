@@ -680,9 +680,11 @@
  "analog.row.lock_held": "Inne okno analogu używa gogli. Poczekaj, aż skończy, potem naciśnij Sprawdź moje gogle.",
  "analog.row.run_live": "Krok analogu jeszcze trwa. Nie odłączaj gogli.",
  "analog.row.not_restored": "Gogle NIE zostały w pełni przywrócone. Nie odłączaj ich. Naciśnij Ponów przywracanie. Po próbie wyłączenie i włączenie gogli też to naprawia. Po instalacji na stałe kopia plików uruchamiania jest w folderze danych tego programu na tym PC.",
+ "analog.row.not_restored_other": "Przywracanie, które się nie zakończyło, dotyczyło innych gogli, nie tych. Do tych gogli nic z tego powodu nie jest wysyłane: podłącz tamte gogle, żeby je dokończyć. Żeby użyć tych gogli, naciśnij Sprawdź moje gogle.",
  "analog.row.guard": "Analog uruchamia się na tych goglach przy włączeniu, we własnym trybie USB. Naciśnij Wyłącz tryb USB analogu: ANALOG zostaje w menu; potem wyłącz i włącz gogle.",
  "analog.row.ready": "Analogu nie ma teraz na tych goglach. Wybierz sposób poniżej.",
  "analog.row.running": "Działa, dopóki nie wyłączysz gogli.",
+ "analog.row.running_outside": "Analog działa na tych goglach, ale został uruchomiony poza tym programem (na przykład ze strony tinkerglass). Ten program go nie zatrzymuje: kończy się, gdy wyłączysz gogle.",
  "analog.row.running_older": "Obraz włączony. Zamknięcie tego okna go zatrzymuje i przywraca gogle.",
  "analog.row.installed": "Zainstalowano: ANALOG {version}. Ekran PC nie działa, dopóki to jest zainstalowane. Żeby znów używać ekranu PC, i przed każdą aktualizacją firmware DJI: naciśnij tutaj Usuń, potem wyłącz i włącz gogle.",
  "analog.row.update": "Zainstalowano: ANALOG {old}. Nowsza wersja jest gotowa: {new}. {headline}",
@@ -739,6 +741,9 @@
  "analog.code.not_ours": "Na tych goglach jest wcześniejsza wersja analogu, więc ta wersja się nie uruchomiła ani nie zainstalowała. Niczego w goglach nie zmieniono. Jeśli działa próba, najpierw naciśnij Zatrzymaj analog. Jeśli jest zainstalowana na stałe, najpierw naciśnij Usuń, potem Zainstaluj lub Zaktualizuj.",
  "analog.code.not_startable": "Tej wersji nie da się uruchomić z tego programu. Niczego w goglach nie zmieniono.",
  "analog.code.changed": "Gogle zmieniły się od sprawdzenia. Naciśnij ponownie Sprawdź moje gogle.",
+ "analog.code.restore_other": "Nic nie zostało wysłane: to nie są gogle, na których przywracanie się nie zakończyło. To przywracanie dotyczy tamtych gogli: podłącz je i naciśnij Sprawdź moje gogle.",
+ "analog.code.not_needed": "Nic nie zostało wysłane: gogle zostały właśnie odczytane ponownie i już tego nie potrzebują. Wiersz pokazuje, co jest na nich teraz.",
+ "analog.code.started_outside": "Nic nie zostało wysłane: ten analog został uruchomiony poza tym programem (na przykład ze strony tinkerglass). Kończy się, gdy wyłączysz gogle.",
  "analog.code.pc_screen": "Ekran PC używa gogli. Najpierw go zatrzymaj.",
  "analog.code.lock_held": "Inne okno analogu używa gogli. Poczekaj, aż skończy, potem naciśnij Sprawdź moje gogle.",
  "analog.code.run_live": "Krok analogu jeszcze trwa. Nie odłączaj gogli.",
@@ -779,5 +784,6 @@
  "py.stream.analog_after_try": "Analog FPV może nadal działać w goglach. Wyłącz i włącz gogle (albo naciśnij Zakończ w panelu Analog FPV), potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
  "py.stream.analog_keep": "Analog FPV (na stałe) jest zainstalowany na goglach używanych z tym PC. Ekran PC jeszcze z nim nie działa: podłącz te gogle, otwórz panel Analog FPV, naciśnij Usuń, potem wyłącz i włącz gogle.",
  "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
- "py.stream.analog_pause": "Te gogle mają Analog FPV (na stałe). Ekran PC go wstrzymuje: ANALOG znika z menu gogli, dopóki ich nie wyłączysz i nie włączysz. Kontynuować?"
+ "py.stream.analog_pause": "Te gogle mają Analog FPV (na stałe). Ekran PC go wstrzymuje: ANALOG znika z menu gogli, dopóki ich nie wyłączysz i nie włączysz. Kontynuować?",
+ "py.stream.analog_pause_end": "Te gogle mają Analog FPV (na stałe). Pozostał włączony, więc ekran PC się nie uruchomił."
 }

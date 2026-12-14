@@ -84,7 +84,8 @@ def test_stop_ends_an_older_versions_try_left_up(tmp_path):
                                          ('end', 'temporary_until_power_off'), ('remove', 'installed_not_at_power_on')])
 def test_try_the_restore_again_restores_an_older_versions_install(tmp_path, verb, state):
     w0 = trd.World(tmp_path)
-    w0.api._save(not_restored=True, restore_verb=verb)
+    # 172-c B1: the fact carries the key of the goggles it belongs to (here the World's own Goggles 3)
+    w0.api._save(not_restored=True, restore_verb=verb, **{an.RESTORE_ON: an.bus_key('Goggles3-753XN9N702FSPF')})
     w = trd.World(tmp_path, script={'status': {'final': older(state)}})      # a new window: no read in memory
     w.api.open()
     assert w.api.retry_restore()['ok']
@@ -105,10 +106,10 @@ def test_older_versions_leftovers_get_clean_up_not_the_foreign_row(tmp_path):
 def test_after_stop_of_an_older_try_the_read_no_longer_says_older(tmp_path):
     w = trd.World(tmp_path, script={'status': {'final': older('temporary_until_power_off')},
                                     'end': {'final': tr.final('end', 'not_installed', stock_now=True,
-                                                              needs_power_cycle=False)}})
+                                                              needs_power_cycle=False), 'polls': 40}})
     w.api.check()
+    w.api.stop()            # 172-c M1: the write gate's status still shows the older Try, so `end` goes
     w.fp.script['status'] = {'final': tr.final('status', 'not_installed', stock_now=True, needs_power_cycle=False)}
-    w.api.stop()            # the status after the restore agrees: restored
     _settle(w)
     assert 'end' in w.fp.verbs and w.api.status()['state'] == 'restored', (w.fp.verbs, w.api.status()['state'])
     assert not an.older_version_on(w.api._read)
