@@ -45,7 +45,8 @@ EVENTS = {
     'goggles_log': "{'line': str}  (on_goggles_log)",
     'health':      "{'temp_c': float|None, 'battery_pct': int|None, 'state': 'ok'|'warn'|'stop'|'unknown', 'why': str}",
     'report_offer': "{'trigger': 'error'|'trouble'|'unclean', 'text': str}  (where the console prints OFFER_*)",
-    'session_end': "{'kind': str, 'reason': str, 'clean': bool, 'text': str}",
+    'session_end': "{'kind': str, 'reason': str, 'clean': bool, 'text': str, 'code': str (only when set: C1 consent "
+                   "refusal, 'analog_pause' = ask P1, Continue = home.pause_analog(True) restarts that start)}",
     # u164-q Q2 (lead 33): once per 360 session when its page keeps drawing slowly (gui/stream.Events.slow_draw_line)
     'notice':      "{'kind': str, 'id': 'slow_draw'|'slow_refresh'|'nvenc_driver'|'mode_change'|'game_load'|'processor'|"
                    "'encoder_stall'|'nvenc_old_card', 'n': int, 'gpu': str|None, 'text': str}  (English text; "
@@ -143,7 +144,9 @@ class HomeApi:
         Analog FPV (Keep) on the goggles; the text is orchestrator/tg_coexist.py TEXTS['P1']). True (Continue): the
         next start of a PC screen session carries the yes, for that one start (gui/stream.py Session.allow_pause; the
         launcher's coexist path pauses Analog FPV until the next power-off). Anything else (Cancel): no yes is kept.
-        ok(armed=bool)."""
+        ok(armed=bool). 172 item 1: asked also on a session_end with code 'analog_pause' (goggles with Analog FPV
+        Permanent this PC's panel never saw: the session ended at P1); then True starts that same session again (same
+        kind and options) and answers run_session's result plus armed=True, restarted=True; Cancel forgets it."""
         raise NotImplementedError
 
     def environment(self):

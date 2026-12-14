@@ -109,27 +109,28 @@ Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 aga
       Check in a loop (add to NO_CHECK_CODES with its own text, row from the cases above); install/try keep the chosen
       offer, their not_ours text says to remove the older version first. Note: `try_left_up` and `restore_needed` use
       `ours`, so (a) changes what they see. Tests with fake status results per case + NEG on ef25559.
-- [ ] Item 1 (P1_win in the window = main case: Keep put on by another laptop). Design worked out, not coded: in
-      gui/stream.py `WindowHooks.ask_pause` without consent also sets `self.events.end_code = ANALOG_PAUSE_CODE`; in
-      `Session._ended`, when `events.end_code == ANALOG_PAUSE_CODE`: end text = ANALOG_PAUSE_TEXT (never the P1_win
-      --cli text; `end_extra` already turns end_code into the session_end/status `code`), consider clean=True (no red
-      Problem pill, no lastError), and remember `self._pause_redo = (kind, list(self.last_options))` (cleared at the top
-      of every run_session). `Session.allow_pause(True)` with a redo: arm the yes, release the lock, then
-      `run_session(*redo)` and return `dict(result, armed=True, restarted=True)` (the second start's ask_pause answers
-      True through events.pause_ok); without a redo: arm only (the run_session-refusal path, page calls again()). shell.html:
-      a second `ggl.on('session_end', p => ...)` next to the one at ~line 838: `p.code === 'analog_pause'` -> askUser
-      (same keys as analogPause) -> `api.home.pause_analog(yes === true)`; Cancel -> `barMsg(ggl.t('shell.pause_analog_left'))`;
-      a failed restart -> barMsg(c.error.text). Also refuse `--pause-analog` inside window session options in
-      run_session (the window asks itself). Test (lead): fake core with no Keep fact whose run() calls ask_pause and
-      returns (1, tg_coexist.TEXTS['P1_win']) when it says no -> session_end code analog_pause, text without "--cli" ->
-      HomeApi.pause_analog(True) restarts with the same kind/options -> second ask_pause True. Docs in jsapi
-      HomeApi.pause_analog to mention the restart.
-- [ ] Item 2 (console): allowed file shramko_goggles_link.py, gate check only. Plan: `analog_gate(bus=None,
-      pause_ok=False)` -> `analog.pc_screen_gate(bus, pause_ok=True)` when pause_ok else the old call; a small
-      `start_gate(argv)` (bus from --goggles, pause_ok = PAUSE_ANALOG_FLAG in argv) used at the call site ~line 2181
-      ("review 7f: the PC screen never starts beside analog"). Test start_gate with a panel-state.json Keep fact
-      (ACTIVE None, `ar.default_base` and `ar.journal_live` patched as in test_the_console_gate_never_sees_a_window_yes):
-      with the flag None, without 'keep'; try_up/power-cycle still refuse. Never run the launcher.
+- [x] Item 1 (P1_win in the window = main case: Keep put on by another laptop), worker 172-b, branch fix/172-b.
+      gui/stream.py: `WindowHooks.ask_pause` without the yes marks `events.end_code = ANALOG_PAUSE_CODE` (only kinds
+      PAUSE_KINDS); `Session._ended` turns that end into clean=True, text ANALOG_PAUSE_TEXT (never P1_win/--cli), no
+      'error' status, session_end/status `code` 'analog_pause', and keeps `_pause_redo = (kind, last_options)` when the
+      start answered ok (checks passed or the page has its answer); an end before that answer is answered by
+      run_session itself as fail('analog_pause') (one question, no code on session_end, page analogPause + again()).
+      `allow_pause(True)` with a redo arms the yes and runs `run_session(*redo)` -> its result + armed, restarted;
+      Cancel, any new run_session and a Stop (`_stop` drops the code) forget it. run_session refuses `--pause-analog`
+      (and `--pause-analog=`) in window options and drops an armed yes. shell.html: second `ggl.on('session_end')`
+      next to the lastError one: code 'analog_pause' -> askUser (analogPause's keys) -> `api.home.pause_analog(yes ===
+      true)`; Cancel -> barMsg(shell.pause_analog_left); failed restart -> barMsg(c.error.text). No new i18n key.
+      jsapi: EVENTS session_end documents `code`; HomeApi.pause_analog documents the restart.
+      Test tests/test_gui_p1_restart_172b.py (13, fake core: P1 no -> (1, TEXTS['P1_win'])): NEG on ef25559 13 failed
+      = NEG OK (on d38bfaf 12 failed / 1 passed: the uninstall kind keeps today's end, true before too).
+- [x] Item 2 (console), worker 172-b: shramko_goggles_link.py `analog_gate(bus=None, pause_ok=False)` (only a True
+      yes -> `pc_screen_gate(bus, pause_ok=True)`) and `start_gate(argv)` (bus from --goggles, yes = PAUSE_ANALOG_FLAG
+      in argv), used at the review 7f call site in main(). Console 'keep' text without the flag unchanged.
+      Test tests/test_console_pause_gate_172b.py (4, panel-state.json Keep fact, ACTIVE None): flag -> None, no flag ->
+      'keep', try_up -> after_try, power-cycle -> power_cycle, unreadable -> analog_busy. NEG on ef25559 4 failed = OK.
+      Run (one command): tests/test_stream*, test_gui_* (incl. contract, keep_screen_172, p1_restart_172b),
+      test_analog_wiring*, the new console test, test_analog_keep_per_goggles, test_goggles3_hand_over,
+      test_bridge_goggles2: 1116 passed, 6 skipped. Gates not run (lead).
 - [ ] Item 6 (e3t Goggles 3 by charger boot shown as other_dji): lead's message: `usb_census` marks g3 only by bus
       name zv902 or the tinkerglass layout; the one DJI device on USB (or the chosen row) matching
       orchestrator/device_profiles.asks_model (e3t name, shared layout, no other DJI device) becomes a Goggles 3
@@ -155,3 +156,6 @@ For the lead (decisions, not done here):
   live (stream.py, shramko_goggles_link.analog_gate, shell.html assistantOpen) and to four lead items arriving
   mid-stage; G4 alone is 41 min. Cheaper: a map row for "PC screen gate: window run_session -> launcher analog_gate ->
   gui/analog.pc_screen_gate" and lead items batched before the worker starts.
+- 172 worker b (items 1, 2): most turns went to reading the session start/end paths in stream.py and one timing
+  fix (a fake core ends before run_session answers: decide by checks-passed, not by who takes the lock first).
+  Cheaper: the Status design already named every function; a map row for the session end path would save two reads.

@@ -2178,7 +2178,7 @@ def main(argv=None, hooks=None):
                     '--scan-report or --uninstall).\n  Nothing was sent to the goggles.')
     if '--scan-report' not in argv and '--uninstall' not in argv:
         # review 7f: the PC screen never starts beside analog (console and window); D2: keyed by --goggles, else unknown
-        gate = analog_gate(argv[argv.index('--goggles') + 1] if '--goggles' in argv[:-1] else None)
+        gate = start_gate(argv)
         if gate is not None:
             log_only('analog gate: %s; the PC screen was not started' % gate)
             raise Fatal(ANALOG_GATE_TEXTS.get(gate, ANALOG_BUSY_CLI_TEXT) + '\n  Nothing was sent to the goggles.')
@@ -2682,19 +2682,32 @@ ANALOG_GATE_TEXTS = {   # review 7f: the console PC screen asks the Analog FPV p
 ANALOG_BUSY_CLI_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
 
 
-def analog_gate(bus=None):
+def analog_gate(bus=None, pause_ok=False):
     """gui/analog.py pc_screen_gate(bus) for the PC screen of this process: None, or why it must not start
     ('analog_busy', 'after_try', 'keep', 'power_cycle'). `bus`: the --goggles bus name (D2 key; None: unknown, every
     stored fact blocks). It reads the panel's facts also with no window. A build without the panel has nothing to
-    wait for; a gate that cannot be asked keeps the goggles to the panel."""
+    wait for; a gate that cannot be asked keeps the goggles to the panel. `pause_ok` (172 item 2): the person's yes to
+    P1 given on the console (PAUSE_ANALOG_FLAG): a Keep fact no longer refuses; a Try, a power-cycle fact and facts
+    that cannot be read still do (gui/analog.py keep_gate)."""
     try:
         from gui import analog
     except ImportError:
         return None
     try:
-        return analog.pc_screen_gate(bus)
+        return analog.pc_screen_gate(bus, pause_ok=True) if pause_ok is True else analog.pc_screen_gate(bus)
     except Exception:  # noqa: BLE001
         return 'analog_busy'
+
+
+def start_gate(argv):
+    """The PC screen's analog gate for this start (review 7f): bus from --goggles (D2 key, else unknown); 172 item 2:
+    `--cli --pause-analog` is the console's yes to P1 (deploy pauses Analog FPV until the next power-off), so it passes
+    a Keep fact. The window never passes the flag (gui/stream.py run_session refuses it; the window asks P1 itself)."""
+    argv = list(argv or [])
+    bus = argv[argv.index('--goggles') + 1] if '--goggles' in argv[:-1] else None
+    if PAUSE_ANALOG_FLAG in argv:
+        return analog_gate(bus, pause_ok=True)
+    return analog_gate(bus)
 
 
 def _stop_bundled_adb():
