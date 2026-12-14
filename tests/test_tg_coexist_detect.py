@@ -118,7 +118,8 @@ def young(age):
     ({'session': 'mode=boot tgd=500 ui=600 started=1 healthy=0 dir=v1'}, 'B2'),
     ({'t5d': ['mode=1', 'locked=1', 'freq=5800'], 'session': 'mode=boot tgd=500 ui=600 started=1 healthy=0 dir=v1',
       **young(5)}, 'B2'),
-    ({'sel': 'Enforcing', 'enf': '1', 'p_boot': 'running'}, 'B2b'),
+    ({'sel': 'Enforcing', 'enf': '1', 'p_boot': 'running', 'session': '', 'tgd': ['500 boot'], 'lock': []}, 'B2b'),
+    ({'sel': 'Enforcing', 'enf': '1', 'p_boot': 'running'}, 'B3'),   # tgd boot supervises a live session: rule 4
     ({'session': '', 'tgd': [], 'lock': [], 'uptime': '60.00'}, 'B2b'),
     ({'uptime': '179.00'}, 'B2b'),
     ({'session': 'garbage'}, 'B3'),

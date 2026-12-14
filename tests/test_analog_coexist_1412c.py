@@ -209,3 +209,44 @@ def test_d15_a_stock_check_whose_goggles_changed_during_the_read_clears_nothing(
     plug(w, A)                                      # the same goggles before and after: the D7/D14 clear
     assert w.api.check()['ok'] and _facts_of(w) == ([], [], False, None, False)
     assert not w.api._saved.get(analog.CYCLE_UNKNOWN) and w.api.pc_screen_gate(A) is None
+
+
+# B2b, G8 of 1.7.1 (d6a33f1, 14.12.2026): `tgd boot` never detaches (tinkerglass tgd.c:513, cmd_session(1, 0)), so
+# init.svc.tinkerglass_boot reads `running` for the whole Analog Permanent session. Live: Start refused with B2b three
+# times at uptime ~8600 s beside a live boot session under Permissive, and the pause path was never reached.
+LIVE_BOOT = dict(uptime='8609.55', p_boot='running')
+
+
+def _decide(**over):
+    tc.new_run()
+    st = tc.parse_tg_state(base(**over))
+    return st, tc.decide(st, 'a' * 64, ram=lambda: False)
+
+
+def test_b2b_not_beside_a_live_permanent_session_hours_after_power_on(session, monkeypatch):
+    st, d = _decide(**LIVE_BOOT)
+    assert st['session_ok'] and st['session']['mode'] == 'boot' and st['sel'] == 'permissive' and not st['doubt']
+    assert d == 'C'                                     # rule 4: a healthy boot session, the pause order
+    from test_tg_coexist_detect import fake
+    monkeypatch.setattr(tc.LOCK, 'held', True)
+    tc.new_run()
+    adb = fake(base(**LIVE_BOOT))
+    with pytest.raises(dg.TgRefused) as e:
+        dg.coexist_gate(adb, log=lambda s: None, wd_sha='a' * 64)
+    assert e.value.code == 'B5'                         # deploy without --pause-analog: the pause path, not B2b
+    assert set(adb.calls) <= {tc.TG_STATE, tc.TGD_STATUS}
+
+
+def test_b2b_early_in_a_boot_even_beside_a_live_session():
+    assert _decide(uptime='60.00', p_boot='running')[1] == 'B2b'
+    assert _decide(uptime='60.00')[1] == 'B2b'
+
+
+@pytest.mark.parametrize('over', [
+    dict(session='', tgd=[], lock=[]),                  # tgd boot runs, no session yet
+    dict(session='', tgd=['500 boot'], lock=[]),        # its tgd is up, the session file not yet written
+    dict(ui=['600 tg=0 ours=0 start=1']),               # the session's UI does not map /vendor/tinkerglass yet
+])
+def test_b2b_while_tgd_boot_runs_without_an_established_session(over):
+    st, d = _decide(uptime='600.00', p_boot='running', **over)
+    assert not st['session_ok'] and d == 'B2b'
