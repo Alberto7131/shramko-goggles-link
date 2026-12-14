@@ -1037,6 +1037,7 @@ Lead decisions after wave 2b (13.12 evening; read first):
   during the read record nothing). NEG OK vs 0d1b55c (gui/analog.py): 3 failed (both review tests and the new one).
   review_7o + coexist_1412c + facts_1412b: 34 passed. No assert changed. stage_check --base 4b293b1 --run: "474
   passed in 101.41s", outside the lane 0; FLAGGED only for the same 9 removed lines explained under D14, D16.
+- [x] 7q. Review 7p (round 2, git diff 46574ec..bcfd020): SHIP. Both round-1 majors closed (review_7o + coexist_1412c + facts_1412b + keep_per_goggles + test_analog_read: 114 passed; NEG vs 0d1b55c on gui/analog.py: 3 failed). analog_seen only from a done read of the same bus key with the field said; a changed key keeps no guard in self._usb; the OR uses the read just made. MINOR (pre-existing since stage 5, not 7p): open() (shell.html:1022, each panel open) and _spawn_checked's look (analog.py:1021) also rebuild self._usb from the census and drop the read's guard (probe: Check on guard=True goggles gives row 'guard', open() then 'installed' without usb_off; no reach/DUML on that path). 7p's Status "the action path looks ... the guard again" is inaccurate: it looks USB only.
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -1103,3 +1104,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
 - 14.12 stage 7o (D13-D17): most turns went into D13's "in memory" marker (tracing analog_cli power_fields through analog_menu.tgd_status to tg_coexist's TG_STATE lines) and five ~2 min stage_check runs; cheaper: a one-line table in the lane file of which TG_STATE field means "analog process in memory", and stage_check accepting a list of explained removed-assert lines so a re-run after a Status-only edit is not needed.
 - 14.12 review 7o: most turns went into tracing where the guard flag of a Check lives (self._usb vs the read) and how test Worlds are built; cheaper: a lane-file line naming which panel fields a second `_look_usb()` resets.
 - 14.12 fix 7p: few turns; the reviewer's failing tests named the exact lines and fix, so the cost was the ~100 s stage_check; cheaper: nothing beyond stage_check accepting already-explained removed-assert lines.
+- 14.12 review 7p: most turns went into finding every other `_look_usb()` caller that resets the guard (open, _spawn_checked, the Update wait); cheaper: the guard kept in one place (the read) instead of copied into self._usb.
