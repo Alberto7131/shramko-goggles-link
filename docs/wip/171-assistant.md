@@ -168,6 +168,36 @@ Merge of train-171 (24f5e55, step 9): `tests/test_analog_wiring.py` (semantic co
   stage_check --run: "pytest on the touched files (exit 1): 2 failed, 2653 passed, 4 skipped in 223.14s"; the 2 are
   the train's `test_first_screen_models.py` [de] [pt-BR] of step 9 (that file alone: 2 failed, 22 passed);
   "files outside the lane: 0"; "removed assert/raises lines ...: 11" as in step 9.
+- [ ] 11. Goggles-safety adversary round 3 of origin/train-171..1277d33: HOLD, 1 major.
+  M3 `shramko_goggles_link.py:2094` main(): the gate is skipped whenever `--selfcheck` is in argv, but the N3 modes
+  (`--experimental-n3-report/-check/-adb/-sweep/-stream`) and `--restore-usb` are dispatched before `--selfcheck`
+  (2100-2113) and `check_argv` accepts the pair. `--cli --selfcheck --experimental-n3-adb` opens the N3's DUML port and
+  switches its USB gadget while DJI Assistant 2 runs, no question; as admin `--selfcheck --restore-usb` changes the
+  goggles' driver in-process. Failing test (not committed, fails by design; the fixer copies it into `tests/`):
+  `U:/Temp/goggles-video/intake/1314/test_assistant_selfcheck_modes.py`: "6 failed, 1 passed" on 1277d33 (all six
+  flags at the "ran while DJI Assistant 2 runs" assert; selfcheck alone passes). Positive control (gate skipped only
+  when none of those six flags is present, then `git checkout`): it plus the 5 Assistant test files and
+  `test_bridge_launcher.py`: 71 passed. Fix: skip the gate only when selfcheck is the mode that runs (no N3 flag,
+  no `--restore-usb`), or refuse `--selfcheck` next to another mode in `check_argv`.
+  Minor (lead decides, class "contact after the last check"): `goggles_end_state()` (console `_run_end`, adb reads
+  after a non-Assistant error or a run with trouble) and the stop hook / deadman do not check for Assistant; one
+  `winpnp.dji_assistant_processes()` check before the end-state reads would close the first.
+  Minor (owner decides, as step 7): the "never end" rule keys on `DJI Assistant 2.exe`; the 13.12 rig itself
+  (`updating`) has only `DJIBrowser.exe` + `DJIService.exe`, so with a hidden DJIBrowser window two yeses end it.
+  Not verified: the real process tree of DJI Assistant 2 (no Assistant here). `_processes()` returns [] when the
+  snapshot fails (fail-open; the analog panel's own gate fails closed on an exception).
+  Checked, no hole: no `_terminate` outside `close_dji_assistant`, whose only callers are `assistant_gate` and
+  `HomeApi.close_assistant`; bridge engine: `factory` checks before every open, reconnects and F1 restarts included,
+  `ask_model_first`/`run_probe` follow `bridge_path`'s gate; Goggles 3/Integra e3t: gate tops every
+  `reach_service_mode` round; the window: `Session.run_session` gate before `_analog_gate()`, `main` gate with
+  `ask=None`; the analog panel: `_gate()` fails closed, `_default_reach` maps AssistantOpen to `dji_assistant`; no
+  default Yes (console `[y/N]`, EOF, redirected I/O, window focus on No, Escape/backdrop/second question = No,
+  `end_background is True`). Coexist kept: the only removed non-test lines naming analog/lock are the regenerated
+  shell.html i18n block, the `transport_factory` signature and the old `close_assistant` docstring line;
+  `take_analog_lock()`, `_analog_gate()`, `_analog_run_live()` unchanged against origin/train-171.
+  stage_check --run (1277d33 plus this status edit): "pytest on the touched files (exit 1): 2 failed, 2653 passed,
+  4 skipped in 203.69s"; the 2 are the train's `test_first_screen_models.py` [de] [pt-BR] of step 9 (that file alone:
+  2 failed, 22 passed); "files outside the lane: 0"; "removed assert/raises lines ...: 11" as in step 9.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -195,3 +225,4 @@ gone (#342's second yes)? If not, remove `_terminate` and tell the person to end
 - 13.12 adversary: most turns went to tracing every path that opens the goggles (main, bridge_path, the engine's reconnect, selfcheck, the window) by reading code; an agent-map row "every place that opens the goggles' USB or adb" would have cut about 5 turns.
 - 13.12 adversary round 2: most turns went to checking the M1 patch outside the lane (a git-archive copy gave 17 false errors from tests that `git show` an old commit, so a temporary worktree was needed); a lead tool "apply patch P on ref R in a throwaway worktree and run tests T" would save about 3 turns.
 - 14.12 worker (merge + M1 + minors): most turns went to naming the 2 failures behind stage_check's "2 failed" (it prints only the summary and 60 of 131 files; a scratch wrapper to get the list, and a slip that ran pytest with no file list); a stage_check that prints the FAILED lines (-rf) would have saved about 5 turns and a 3-minute run.
+- 14.12 adversary round 3: most turns went to tracing main()'s dispatch order against the gate's `--selfcheck` exemption and every window/analog/bridge entry by reading code; an agent-map table "mode flag -> dispatch line -> first goggles contact" would have cut about 4 turns.
