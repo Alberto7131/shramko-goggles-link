@@ -40,7 +40,8 @@ def test_the_console_copies_say_the_same_way_out():
            'goggles and start again.' in t['after_try']
     assert 'Switch the goggles off and on, then press Check my goggles in Analog FPV in the program window and start ' \
            'again.' in t['power_cycle']
-    assert 'open Analog FPV in the program window, press Remove' in t['keep']
+    # 172 item 2 follow-up (lead 38): the console's Keep refusal names --pause-analog, never "press Remove"
+    assert sl.PAUSE_ANALOG_FLAG in t['keep'] and 'Remove' not in t['keep']
     for text in t.values():
         assert 'first, then start again' not in text and 'open Analog FPV and press Check my goggles' not in text
 

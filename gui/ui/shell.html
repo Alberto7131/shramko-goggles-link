@@ -836,6 +836,18 @@
 
   // ---- item 1: Report a problem from any screen: the report opens with this screen and the last error filled in
   ggl.on('session_end', p => { if (p && p.clean === false && (p.text_en || p.text)) lastError = p.text_en || p.text; });
+  // 172 item 1: goggles with Analog FPV (Permanent) this PC's panel never saw: the session ended at P1 (clean, code
+  // 'analog_pause'). The same question as analogPause; Continue = home.pause_analog(true), which starts that session
+  // again with the yes; Cancel = home.pause_analog(false), nothing starts.
+  ggl.on('session_end', p => {
+    if (!p || p.code !== 'analog_pause') return;
+    askUser('shell.pause_analog_title', 'py.stream.analog_pause', 'shell.pause_analog_yes', 'shell.pause_analog_no')
+      .then(yes => ggl.ready.then(api => api.home.pause_analog(yes === true)).then(c => {
+        if (yes !== true) barMsg(ggl.t('shell.pause_analog_left'));
+        else if (!c || c.ok === false) barMsg((c && c.error && c.error.text) || ggl.t('shell.pause_analog_left'));
+      }))
+      .catch(err => barMsg(ggl.t('shell.could_not_start_error', {error: err && err.message || err})));
+  });
   ggl.report = function(){
     const ctx = {screen: labels[screenNow] || screenNow, error: lastError};
     ggl.go('report');

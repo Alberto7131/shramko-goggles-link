@@ -88,6 +88,11 @@ ANALOG_PAUSE_TEXT = ("These goggles have Analog FPV (Permanent). The PC screen p
 ANALOG_PAUSE_CODE = 'analog_pause'
 PAUSE_KINDS = ('picture', 'web360', 'play360')     # the Goggles 3 PC screen sessions (the launcher's coexist path C)
 PAUSE_YES_S = 120.0     # the person's yes holds for the next start within this time, and for that one start only
+# 172 item 1: goggles with Analog FPV (Permanent) this PC's panel never saw (put on by another PC: no Keep fact) pass the
+# gate; deploy asks P1 through WindowHooks.ask_pause, which says no (nobody was asked) and marks the end
+# ANALOG_PAUSE_CODE. That end is the person's choice point, not a failure: clean, P1 text (never the console's P1_win
+# words with --cli), the page asks P1 on session_end and Continue (home.pause_analog(True)) runs the same start again.
+PAUSE_ANALOG_FLAG = '--pause-analog'   # shramko_goggles_link.PAUSE_ANALOG_FLAG: the console's yes; the window asks itself
 
 
 def _analog_gate(bus=None, pause_ok=False):
@@ -356,6 +361,8 @@ class Events:
         self._gen = 0                # +1 per new step: a delayed check belongs to the step it was armed for
         self._closed = False         # the session ended (Session._ended / _stop): no status of it reaches the window
         self.end_code = None         # a code for the window on session_end / the end status (C1 consent refusal)
+        self.answered = False        # 172 item 1: run_session gave its answer (ok) to the page for this start
+        self.pause_refused = False   # 172 item 1: P1 said no before that answer: run_session's answer asks P1
         bridge = kind == BRIDGE_KIND
         self._steps = BRIDGE_STEPS if bridge else STEPS
         self._hints = BRIDGE_STEP_HINT if bridge else STEP_HINT
@@ -744,13 +751,21 @@ class Session(js.Session):
         self.stops = 0               # how many times the S1 sequence ran (tests; one per session)
         self._closing = False         # FA2-2a: the program is ending; run_session starts nothing from here
         self._pause_yes = None        # 172: monotonic time of the person's yes to P1 (allow_pause), for one start
+        self._pause_redo = None       # 172 item 1: (kind, options) of a start that ended at P1 (ANALOG_PAUSE_CODE)
 
     def allow_pause(self, yes):
         """gui/home.py pause_analog: the person's answer in the window's P1 question. True: the next run_session (the
-        next start, within PAUSE_YES_S) carries the yes; it is used or dropped by that one start. Else: dropped."""
+        next start, within PAUSE_YES_S) carries the yes; it is used or dropped by that one start. Else: dropped.
+        172 item 1: after a session that ended at P1 (session_end code ANALOG_PAUSE_CODE) the yes also starts that
+        same session again (same kind and options) and answers its run_session result with armed and restarted.
+        Any answer forgets that session; the next run_session forgets it too."""
         with self._lock:
             self._pause_yes = time.monotonic() if yes is True else None
-            return js.ok(armed=self._pause_yes is not None)
+            redo, self._pause_redo = self._pause_redo, None
+            armed = self._pause_yes is not None
+        if not (armed and redo):
+            return js.ok(armed=armed)
+        return dict(self.run_session(*redo), armed=True, restarted=True)
 
     def _take_pause_yes(self, kind):
         """Under self._lock: the yes for this start (a PC screen kind, given within PAUSE_YES_S); always used up."""
@@ -787,7 +802,13 @@ class Session(js.Session):
         opts = [str(o) for o in (options or [])]
         if any(o in ('--gui', '--cli') for o in opts):
             return js.fail('refused', '--gui and --cli are not session options: nothing was started')
+        if any(o == PAUSE_ANALOG_FLAG or o.startswith(PAUSE_ANALOG_FLAG + '=') for o in opts):
+            with self._lock:
+                self._pause_yes = self._pause_redo = None
+            return js.fail('refused', '%s is not a session option (the window asks before it pauses Analog FPV): '
+                                      'nothing was started' % PAUSE_ANALOG_FLAG)
         with self._lock:
+            self._pause_redo = None                   # 172 item 1: a new start forgets the one that ended at P1
             pause_ok = self._take_pause_yes(kind)     # 172: one start, whatever answers it
             if self._closing:
                 return js.fail('closing', shown(CLOSING_TEXT))
@@ -825,6 +846,11 @@ class Session(js.Session):
         while waited < self._start_wait_s and not events.checked.is_set() and not done.is_set():
             events.checked.wait(0.05)
             waited += 0.05
+        with self._lock:                 # 172 item 1: an end at P1 from here is the page's session_end question
+            events.answered = True
+            pause_refused = events.pause_refused
+        if pause_refused:                # it ended at P1 before this answer: the answer asks it (shell.html analogPause)
+            return js.fail(ANALOG_PAUSE_CODE, shown(ANALOG_PAUSE_TEXT))
         if done.is_set() and not events.checked.is_set():
             code, text = self._end or (1, '')
             return js.fail('refused', shown(text or NOT_STARTED_TEXT))
@@ -913,6 +939,8 @@ class Session(js.Session):
         if ev is not None:
             ev.close()                                  # nothing of this session follows its end (review 28 R1)
         extra = end_extra(ev, out)
+        if extra.get('code') == ANALOG_PAUSE_CODE:      # 172 item 1: the person pressed Stop: no P1 question after it
+            extra = {}
         self._emit('session_end', dict({'kind': kind, 'reason': str(reason), 'clean': clean, **shown_pair(out)}, **extra))
         # 'ended' (not 'idle'): the result stays on Home until the next Start (home.IDLE_STATES; G8 A, lead 26)
         self._emit('status', dict({'state': 'ended' if clean else 'error', 'kind': None, **shown_pair(out)}, **extra))
@@ -938,18 +966,32 @@ class Session(js.Session):
             self._ended(kind, code, text, events)
 
     def _ended(self, kind, code, text, events=None):
+        # 172 item 1: P1 said no (WindowHooks.ask_pause: nobody was asked) and the launcher refused P1_win: the person's
+        # choice point, so a clean end with the P1 text; the page asks P1 (code) and Continue runs this start again
+        pause = kind in PAUSE_KINDS and getattr(events, 'end_code', None) == ANALOG_PAUSE_CODE
+        if pause:
+            code, text = 0, ANALOG_PAUSE_TEXT
+        asked_by_answer = False
         with self._lock:
             self._end = (code, text)
             # a stop that gave up (STOP_LATE: clean_stop returned while this thread ran on) left the end to us
             stopping = self._stop_evt is not None and not self._stop_evt.is_set()
             if not stopping and self._thread is threading.current_thread():
                 self._thread = None
+            if pause and not stopping:
+                # the start answers (or answered) ok: checks passed, or the page has its answer: session_end asks P1
+                if getattr(events, 'answered', True) or events.checked.is_set():
+                    self._pause_redo = (kind, list(self.last_options))
+                else:                    # run_session still waits: its answer asks P1 (no restart kept here)
+                    events.pause_refused = asked_by_answer = True
         if not stopping:                 # ended by itself (an error, --once, Back) or after a stop that gave up
             if events is not None:
                 events.close()           # its pending 5-s check never follows this end (review 28 R1)
             clean = not code
             out = text or (ENDED_TEXT if clean else PROBLEM_TEXT)
             extra = end_extra(events, out)
+            if asked_by_answer:          # one question: run_session's answer carries the code, not this event
+                extra = {}
             self._emit('session_end', dict({'kind': kind, 'reason': 'ended', 'clean': clean, **shown_pair(out)}, **extra))
             self._emit('status', dict({'state': 'ended' if clean else 'error', 'kind': None, **shown_pair(out)}, **extra))
 
@@ -1067,7 +1109,10 @@ class WindowHooks:
             self.core._log('window answer to P1 %r: yes (Continue pressed in the window before this start)'
                            % (str(prompt)[:80],))
             return True
-        self.core._log('window answer to P1 %r: no (not asked before this start)' % (str(prompt)[:80],))
+        self.core._log('window answer to P1 %r: no (not asked before this start; the window asks it now)'
+                       % (str(prompt)[:80],))
+        if getattr(self.events, 'kind', None) in PAUSE_KINDS:   # 172 item 1: only a start a yes can carry
+            self.events.end_code = ANALOG_PAUSE_CODE   # Session._ended turns this end into the P1 question
         return False
     # review minor 2: nobody was asked, so the refusal is P1_win (the window cannot pause it yet; --cli --pause-analog),
     # not P1_no ("was left running"); tg_coexist.handover reads this mark

@@ -109,27 +109,38 @@ Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 aga
       `_absorb` takes ours words from a verb's read-back, a restored end/remove without them drops 'older_ours'.
       i18n `analog.row.older_ours`, `analog.code.not_ours` in en + fr hu pl ru tr uk zh-Hans (my drafts).
       The panel has no `resume` verb (VERBS): nothing to gate there. Test tests/test_analog_older_ours_172.py (27).
-- [ ] Item 1 (P1_win in the window = main case: Keep put on by another laptop). Design worked out, not coded: in
-      gui/stream.py `WindowHooks.ask_pause` without consent also sets `self.events.end_code = ANALOG_PAUSE_CODE`; in
-      `Session._ended`, when `events.end_code == ANALOG_PAUSE_CODE`: end text = ANALOG_PAUSE_TEXT (never the P1_win
-      --cli text; `end_extra` already turns end_code into the session_end/status `code`), consider clean=True (no red
-      Problem pill, no lastError), and remember `self._pause_redo = (kind, list(self.last_options))` (cleared at the top
-      of every run_session). `Session.allow_pause(True)` with a redo: arm the yes, release the lock, then
-      `run_session(*redo)` and return `dict(result, armed=True, restarted=True)` (the second start's ask_pause answers
-      True through events.pause_ok); without a redo: arm only (the run_session-refusal path, page calls again()). shell.html:
-      a second `ggl.on('session_end', p => ...)` next to the one at ~line 838: `p.code === 'analog_pause'` -> askUser
-      (same keys as analogPause) -> `api.home.pause_analog(yes === true)`; Cancel -> `barMsg(ggl.t('shell.pause_analog_left'))`;
-      a failed restart -> barMsg(c.error.text). Also refuse `--pause-analog` inside window session options in
-      run_session (the window asks itself). Test (lead): fake core with no Keep fact whose run() calls ask_pause and
-      returns (1, tg_coexist.TEXTS['P1_win']) when it says no -> session_end code analog_pause, text without "--cli" ->
-      HomeApi.pause_analog(True) restarts with the same kind/options -> second ask_pause True. Docs in jsapi
-      HomeApi.pause_analog to mention the restart.
-- [ ] Item 2 (console): allowed file shramko_goggles_link.py, gate check only. Plan: `analog_gate(bus=None,
-      pause_ok=False)` -> `analog.pc_screen_gate(bus, pause_ok=True)` when pause_ok else the old call; a small
-      `start_gate(argv)` (bus from --goggles, pause_ok = PAUSE_ANALOG_FLAG in argv) used at the call site ~line 2181
-      ("review 7f: the PC screen never starts beside analog"). Test start_gate with a panel-state.json Keep fact
-      (ACTIVE None, `ar.default_base` and `ar.journal_live` patched as in test_the_console_gate_never_sees_a_window_yes):
-      with the flag None, without 'keep'; try_up/power-cycle still refuse. Never run the launcher.
+- [x] Item 1 (P1_win in the window = main case: Keep put on by another laptop), worker 172-b, branch fix/172-b.
+      gui/stream.py: `WindowHooks.ask_pause` without the yes marks `events.end_code = ANALOG_PAUSE_CODE` (only kinds
+      PAUSE_KINDS); `Session._ended` turns that end into clean=True, text ANALOG_PAUSE_TEXT (never P1_win/--cli), no
+      'error' status, session_end/status `code` 'analog_pause', and keeps `_pause_redo = (kind, last_options)` when the
+      start answered ok (checks passed or the page has its answer); an end before that answer is answered by
+      run_session itself as fail('analog_pause') (one question, no code on session_end, page analogPause + again()).
+      `allow_pause(True)` with a redo arms the yes and runs `run_session(*redo)` -> its result + armed, restarted;
+      Cancel, any new run_session and a Stop (`_stop` drops the code) forget it. run_session refuses `--pause-analog`
+      (and `--pause-analog=`) in window options and drops an armed yes. shell.html: second `ggl.on('session_end')`
+      next to the lastError one: code 'analog_pause' -> askUser (analogPause's keys) -> `api.home.pause_analog(yes ===
+      true)`; Cancel -> barMsg(shell.pause_analog_left); failed restart -> barMsg(c.error.text). No new i18n key.
+      jsapi: EVENTS session_end documents `code`; HomeApi.pause_analog documents the restart.
+      Test tests/test_gui_p1_restart_172b.py (13, fake core: P1 no -> (1, TEXTS['P1_win'])): NEG on ef25559 13 failed
+      = NEG OK (on d38bfaf 12 failed / 1 passed: the uninstall kind keeps today's end, true before too).
+- [x] Item 2 (console), worker 172-b: shramko_goggles_link.py `analog_gate(bus=None, pause_ok=False)` (only a True
+      yes -> `pc_screen_gate(bus, pause_ok=True)`) and `start_gate(argv)` (bus from --goggles, yes = PAUSE_ANALOG_FLAG
+      in argv), used at the review 7f call site in main(). Console 'keep' text without the flag unchanged.
+      Test tests/test_console_pause_gate_172b.py (4, panel-state.json Keep fact, ACTIVE None): flag -> None, no flag ->
+      'keep', try_up -> after_try, power-cycle -> power_cycle, unreadable -> analog_busy. NEG on ef25559 4 failed = OK.
+      Run (one command): tests/test_stream*, test_gui_* (incl. contract, keep_screen_172, p1_restart_172b),
+      test_analog_wiring*, the new console test, test_analog_keep_per_goggles, test_goggles3_hand_over,
+      test_bridge_goggles2: 1116 passed, 6 skipped. Gates not run (lead).
+      Follow-up (lead 38): console ANALOG_GATE_TEXTS['keep'] (no flag) now names the way forward ("run the same
+      command again with --pause-analog: Analog FPV pauses until you switch the goggles off, then comes back by
+      itself"), no Remove; after_try/power_cycle texts unchanged. Test test_the_keep_refusal_names_the_way_forward_not_
+      remove (5 in the file pass); NEG on ef25559 1 failed = OK. tests/test_analog_texts_1412b.py pinned the old console
+      words: its keep line now checks the flag and no Remove (10 passed with the new file). Still saying "PC screen does not work / press Remove"
+      (not changed): gui/stream.py ANALOG_KEEP_TEXT = py.stream.analog_keep (en + 14 language files, pinned by
+      tests/test_analog_texts_1412b.py), now reached only by non-PC-screen kinds (bridge, uninstall, restore_usb,
+      n3_report) because PAUSE_KINDS answer analog_pause; gui/analog.py: none found (grep "press Remove", "does not
+      work with it yet", analog_keep); shell.html analog.keep_fw "press Remove here first" is the firmware-update
+      advice, correct as is; docs/releases/1.7.1.md lines 45, 49 describe 1.7.1 (history).
 - [x] Item 6 (e3t Goggles 3 by charger boot shown as other_dji). Only gui/analog.py (no goggles_usb / device_profiles
       change). `usb_census` -> new field `asks` (`_asks_model`): the only vendor-2CA3 device on USB, name e3t-*, not
       g3/tinkerglass, and in stock mode exactly device_profiles.asks_model (winpnp.dji_devices layout); in ADB mode the
@@ -185,3 +196,8 @@ For the lead (decisions, not done here):
   no probe) after reading for the first design. Cheaper: the analog lead's CLI answer before the item is written, and
   a map row "analog panel: usb_census/usb_facts -> _reach_chosen -> identity -> _read_goggles -> _spawn_checked ->
   _finished; tests World in tests/test_analog_read.py, fake CLI in tests/test_analog_runner.py".
+- 172 worker b (items 1, 2): most turns went to reading the session start/end paths in stream.py and one timing
+  fix (a fake core ends before run_session answers: decide by checks-passed, not by who takes the lock first).
+  Cheaper: the Status design already named every function; a map row for the session end path would save two reads.
+- 172 worker b follow-up: one extra turn because test_analog_texts_1412b pinned the old console words; grep tests for
+  the exact old sentence before changing a user text.
