@@ -715,9 +715,13 @@ def _processes(fail_closed=False):
     return []
 
 
+ERROR_NO_MORE_FILES = 18       # Process32NextW's "the list has ended"; any other failure cuts the list short
+
+
 def _snapshot():
     """One read of the process list: [(pid, exe name)], or None when Windows gives no snapshot or no first entry (a
-    list without a single program is not true: this one runs)."""
+    list without a single program is not true: this one runs), or when the walk fails before Windows says the list
+    has ended (lead decision A4: a list cut short may miss DJI Assistant 2, so it is not a list)."""
     class PROCESSENTRY32W(C.Structure):
         _fields_ = [('dwSize', W.DWORD), ('cntUsage', W.DWORD), ('th32ProcessID', W.DWORD),
                     ('th32DefaultHeapID', C.c_void_p), ('th32ModuleID', W.DWORD), ('cntThreads', W.DWORD),
@@ -741,8 +745,9 @@ def _snapshot():
     while ok:
         out.append((int(pe.th32ProcessID), pe.szExeFile))
         ok = k32.Process32NextW(snap, C.byref(pe))
+    error = C.get_last_error()                  # of the failed Process32NextW (use_last_error), before CloseHandle
     k32.CloseHandle(snap)
-    return out
+    return out if error == ERROR_NO_MORE_FILES else None
 
 
 def _process_path(pid):

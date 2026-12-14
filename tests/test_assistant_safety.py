@@ -448,18 +448,21 @@ UNKNOWN = 'Could not check whether DJI Assistant 2 is running. Close it if it is
 
 def kernel32(monkeypatch, *plan):
     """Windows as winpnp's process list sees it: each CreateToolhelp32Snapshot takes the next item of `plan`: None =
-    Windows gives no snapshot, a list of (pid, exe) = a snapshot of those programs. The real check runs on it; no
-    program of this PC is read."""
+    Windows gives no snapshot, a list of (pid, exe) = a snapshot of those programs, ended by Windows' "no more"
+    (ERROR_NO_MORE_FILES, 18); dict(rows=[...], error=N) = a walk of those programs that then fails with error N. The
+    real check runs on it; no program of this PC is read."""
     import ctypes
     import winpnp
-    left, rows, tries = list(plan), [], []
+    left, rows, tries, error = list(plan), [], [], [0]
 
     def snapshot(flags, pid):
         tries.append(flags)
         item = left.pop(0) if left else None
         if item is None:
             return winpnp.INVALID_HANDLE
-        rows[:] = list(item)
+        cut = isinstance(item, dict)
+        rows[:] = list(item['rows'] if cut else item)
+        error[0] = item['error'] if cut else 18
         return 1000 + len(tries)
 
     def walk(handle, ref):
@@ -471,6 +474,7 @@ def kernel32(monkeypatch, *plan):
                                 CloseHandle=lambda h: True, OpenProcess=lambda *a: 0,
                                 QueryFullProcessImageNameW=lambda *a: False)
     monkeypatch.setattr(ctypes, 'WinDLL', lambda name, use_last_error=False: k32, raising=False)
+    monkeypatch.setattr(ctypes, 'get_last_error', lambda: error[0], raising=False)
     monkeypatch.setattr(winpnp, 'dji_assistant_processes', REAL_ASSISTANT_PROCESSES)
     return tries
 
@@ -489,6 +493,26 @@ def test_a_process_list_that_fails_once_is_read_again(pc, monkeypatch):
     import winpnp
     tries = kernel32(monkeypatch, None, [(4, 'System'), (11, 'DJIBrowser.exe')])
     assert winpnp.dji_assistant_processes() == [(11, 'DJIBrowser.exe', '')] and len(tries) == 2
+
+
+def test_a_process_list_cut_short_is_read_once_more_then_unknown(pc, monkeypatch):
+    """Lead decision A4 (adversary round 4, R4-2): Process32NextW fails with an error other than ERROR_NO_MORE_FILES
+    (18) before the list ends, so DJI Assistant 2 further down was never seen. Before A4: [] ("nothing runs")."""
+    import winpnp
+    cut = dict(rows=[(4, 'System')], error=31)              # ERROR_GEN_FAILURE half way
+    tries = kernel32(monkeypatch, cut, dict(cut))
+    with pytest.raises(Exception) as e:
+        winpnp.dji_assistant_processes()
+    assert type(e.value) is winpnp.AssistantUnknown and len(tries) == 2
+    tries = kernel32(monkeypatch, cut, [(4, 'System'), (9, 'DJI Assistant 2.exe')])
+    assert winpnp.dji_assistant_processes() == [(9, 'DJI Assistant 2.exe', '')] and len(tries) == 2
+    tries = kernel32(monkeypatch, [(4, 'System')])           # Windows' "no more" (18): the list is whole
+    assert winpnp.dji_assistant_processes() == [] and len(tries) == 1
+    kernel32(monkeypatch, cut, dict(cut))
+    ask = answers()
+    with pytest.raises(app.AssistantOpen) as e:             # the console: nothing asked, nothing sent
+        app.assistant_gate(ask)
+    assert str(e.value) == UNKNOWN and ask.asked == [] and pc.events == []
 
 
 def test_the_console_touches_nothing_when_the_process_list_cannot_be_read(pc, monkeypatch, goggles):

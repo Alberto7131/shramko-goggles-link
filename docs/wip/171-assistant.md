@@ -38,6 +38,15 @@ A2 The "never ended by us" protection covers every process that can show the DJI
 
 A3 The end-of-run read-only adb reads with no Assistant check after an Assistant appeared mid-run: known minor, for 1.7.2. Write it under "Known for 1.7.2" in the lane file.
 
+## Lead decisions 14.12 (3)
+
+Copied word for word from the lead's decisions 14.12 (wave 2f), section "Assistant, lane 171-assistant (after fix 10,
+origin 1246e64)":
+
+A4 Round-4 minor R4-2: in orchestrator/winpnp.py _snapshot, a Process32NextW failure other than ERROR_NO_MORE_FILES (18) makes the list unknown (return None), so the retry and then AssistantUnknown apply. Test with the fake kernel32.
+
+A5 The start gate (dji_assistant_processes and every caller that decides "Assistant is open") also refuses when DJI Assistant 2.exe or DJIBrowser.exe runs from any folder, by name over every process (the safe side: it only refuses a start). The refusal text names the program file name, never its folder.
+
 ## Status
 
 - [x] 1. Merge PR #342 head 11067c0 (`git merge --no-ff pr-342`, commit 02c0d75); conflicts: `shramko_goggles_link.py`
@@ -303,6 +312,15 @@ A3 The end-of-run read-only adb reads with no Assistant check after an Assistant
   R4-2 (minor) not changed: lead decides. Not live-verified (fakes only; real folder layout unknown, G8 lead).
   stage_check --run (base 1277d33): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
   the base: 0", "pytest on the touched files (exit 0): 1671 passed, 3 skipped in 138.89s", "STAGE OK".
+- [x] 18. A4 (R4-2, base 1246e64). `winpnp._snapshot`: after the walk, `ctypes.get_last_error()` of the failed
+  `Process32NextW` (read before CloseHandle); anything but ERROR_NO_MORE_FILES (18) returns None, so `_processes`
+  reads once more and then raises AssistantUnknown (A1 path). Test helper `kernel32()` in
+  `tests/test_assistant_safety.py`: a plain list now ends with error 18, `dict(rows, error)` cuts the walk (no assert
+  changed). New test `test_a_process_list_cut_short_is_read_once_more_then_unknown` (cut twice: AssistantUnknown;
+  cut then whole: read again; error 18: whole list; console gate: UNKNOWN text, nothing asked). NEG OK against 1246e64
+  (`winpnp.py`; 1 failed). `tests/test_assistant_safety.py`: 48 passed. Not live-verified (fake kernel32 only).
+  stage_check --run (base 1246e64): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
+  the base: 0", "pytest on the touched files (exit 0): 226 passed in 19.88s", "STAGE OK".
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
