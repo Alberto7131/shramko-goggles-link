@@ -26,7 +26,9 @@ def test_d20_guard_row_whatever_the_read_state(state):
     row = an.choose_row(_facts(state))
     assert row['row'] == 'guard' and row['primary'] == 'usb_off', (state, row)
     assert not set(row['actions']) & set(NEVER), (state, row)
-    assert row['actions'] == (['remove'] if state in ar.INSTALLED_STATES else []), (state, row)
+    # Remove stays for an installed analog and for firmware_changed (DJI updated the firmware after Keep; review 2j)
+    want = ['remove'] if state in ar.INSTALLED_STATES or state == 'firmware_changed' else []
+    assert row['actions'] == want, (state, row)
 
 
 def test_d20_not_installed_on_guard_goggles_offers_no_start_or_install():

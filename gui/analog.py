@@ -424,10 +424,11 @@ def choose_row(f):
     if f.get('unfinished'):
         return row('unfinished', 'remove', verb=f.get('unfinished'))
     # D20: tinkerglass' guard makes the row 'guard' whatever the read's state (not_installed, leftovers, firmware_changed,
-    # unknown firmware, no channel); USB off, plus Remove only when the analog is installed; never start, install,
-    # update or boot_switch
+    # unknown firmware, no channel); USB off, plus Remove only when the analog is installed (firmware_changed counts:
+    # DJI updated the firmware after Keep, the analog's files are still there and Remove is the way out); never start,
+    # install, update or boot_switch
     if f.get('guard') or (state in INSTALLED and r.get('usb_at_power_on')):
-        return row('guard', 'usb_off', ['remove'] if state in INSTALLED else [])
+        return row('guard', 'usb_off', ['remove'] if state in INSTALLED or state == 'firmware_changed' else [])
     if state == 'firmware_changed':
         return row('firmware_changed', 'remove')
     if not f.get('channel_present'):
