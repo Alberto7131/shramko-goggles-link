@@ -537,6 +537,21 @@ def tune_before_goggles(options):
     return [a for a in options if a != '--tune-full']
 
 
+# #22 (owner 13.12): names people try for an option this launcher never had, with the one to use instead.
+# `--display N` is the sender's own name for the monitor (`eyepiece_pc.py`, adapter 0's output); the launcher's
+# name is `--monitor <n|name>` (since 1.4.0: it also takes a monitor name and carries the right adapter).
+# Without this, `--display 1` was refused as "unknown option", which did not say where to look.
+WRONG_NAMES = {'--display': '--monitor <n|name>'}
+
+
+def wrong_name(unknown):
+    """`(name, the option to use instead)` for a name of WRONG_NAMES (in both `--name value` and `--name=value`
+    forms), else None."""
+    name = unknown.partition('=')[0]
+    instead = WRONG_NAMES.get(name)
+    return (name, instead) if instead else None
+
+
 def check_argv(argv):
     """Return the first argument this launcher does not know, or None."""
     bridge = BRIDGE_FLAG in argv
@@ -2075,6 +2090,10 @@ def main(argv=None, hooks=None):
         say(usage())
         if unknown == PROBE_FLAG_ARG and BRIDGE_FLAG in argv:
             raise SystemExit('--bridge-probe cannot be combined with --restore-usb or --selfcheck: '
+                             'nothing was started')
+        pair = wrong_name(unknown)       # #22: the name says which option to use instead
+        if pair:
+            raise SystemExit(f'{pair[0]} is not an option of this launcher: use {pair[1]} instead: '
                              'nothing was started')
         raise SystemExit(f'unknown option {unknown!r}: nothing was started')
     if '--help' in argv or '-h' in argv:
