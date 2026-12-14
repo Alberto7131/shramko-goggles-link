@@ -831,11 +831,20 @@ def _post_wm_close(pids):
     return sum(1 for hwnd in _windows_of(pids) if u32.PostMessageW(hwnd, 0x0010, 0, 0))     # WM_CLOSE
 
 
+ASSISTANT_FOLDER_PREFIX = 'dji assistant 2'
+
+
 def in_assistant_folder(path):
-    """Lead decision A6 (14.12.2026): True only when the folder of `path` was read and is the DJI Assistant 2 folder. The
-    file name does not count ('DJI Assistant 2.exe' in a temp folder is not the Assistant's); an unreadable one ('') is
-    never in it."""
-    return bool(path) and 'assistant' in ntpath.dirname(str(path).replace('/', '\\')).lower()
+    """Lead decision A6 (14.12.2026): True only when the folder of `path` was read and lies in the DJI Assistant 2
+    folder: one folder of the path starts with 'DJI Assistant 2' (any edition, e.g. 'DJI Assistant 2 For Mavic').
+    The text 'assistant' elsewhere does not count (a user named so, 'VoiceAssistant', 'Assistant-backup'): this decides
+    what gets closed or ended, so it must not match too much (dji_assistant_processes keeps its broad match: it only
+    refuses a start). The file name does not count ('DJI Assistant 2.exe' in a temp folder is not the Assistant's);
+    an unreadable one ('') is never in it."""
+    if not path:
+        return False
+    folders = ntpath.dirname(str(path).replace('/', '\\')).split('\\')
+    return any(f.strip().lower().startswith(ASSISTANT_FOLDER_PREFIX) for f in folders)
 
 
 def _terminate(pid):

@@ -642,6 +642,12 @@ def test_djiservice_alone_still_needs_two_yeses(pc):
 
 REAL_TERMINATE = _winpnp._terminate
 ASSISTANT_DIR = 'C:\\Program Files\\DJI Assistant 2\\'
+# stage 14 finding: folders that only say "assistant" somewhere are not the DJI Assistant 2 folder
+ONLY_SAY_ASSISTANT = [
+    'C:\\Users\\assistant\\AppData\\Local\\Temp\\DJIService.exe',     # a Windows user named "assistant"
+    'C:\\Tools\\VoiceAssistant\\DJIService.exe',
+    'D:\\Assistant-backup\\x\\DJIBrowser.exe',
+    'D:\\Assistant-backup\\x\\DJIService.exe']
 
 
 def terminate_k32(monkeypatch, path, opens=True, query_ok=True):
@@ -674,7 +680,8 @@ def test_terminate_opens_with_query_right_and_ends_only_the_assistants_djiservic
     (ASSISTANT_DIR + 'DJI Assistant 2.exe', True),            # the Assistant's own window program: never ended
     (ASSISTANT_DIR + 'DJIBrowser.exe', True),
     ('C:\\Temp\\DJI Assistant 2\\notepad.exe', True),         # a pid reused by another program
-    ('', False)])                                             # folder not readable
+    ('', False),                                              # folder not readable
+    *[(p, True) for p in ONLY_SAY_ASSISTANT]])                # "assistant" in the path, not the Assistant folder
 def test_terminate_ends_nothing_else(monkeypatch, path, query_ok):
     calls = terminate_k32(monkeypatch, path, query_ok=query_ok)
     assert REAL_TERMINATE(12) is False
@@ -700,6 +707,37 @@ def test_the_close_button_goes_only_to_programs_of_the_assistant_folder(pc, monk
     assert winpnp.close_dji_assistant() == 'window'
     assert sent == [[11, 15]]
     assert winpnp.program_names(rows) == ('DJI Assistant 2.exe', 'DJIBrowser.exe', 'DJIService.exe')
+
+
+@pytest.mark.parametrize('path', ONLY_SAY_ASSISTANT)
+def test_a_folder_that_only_says_assistant_gets_no_close_button_and_nothing_ended(pc, monkeypatch, path):
+    """'assistant' anywhere in the path refuses a start (dji_assistant_processes), but closing and ending need the
+    DJI Assistant 2 folder itself: no WM_CLOSE after the first yes, no TerminateProcess after the second."""
+    import ntpath
+    import winpnp
+    rows = [(21, ntpath.basename(path), path)]
+    sent, ended = [], []
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: rows)
+    monkeypatch.setattr(winpnp, 'dji_named_processes', lambda: [(p, n) for p, n, _x in rows])
+    monkeypatch.setattr(winpnp, '_post_wm_close', lambda pids: sent.append(sorted(pids)) or 0)
+    monkeypatch.setattr(winpnp, '_terminate', lambda pid: ended.append(pid) or True)
+    assert winpnp.close_dji_assistant() in ('window', 'background')
+    assert winpnp.close_dji_assistant(end_background=True) in ('window', 'background')
+    assert sent == [] and ended == []
+
+
+@pytest.mark.parametrize('path, inside', [
+    (ASSISTANT_DIR + 'DJIService.exe', True),
+    ('C:/Program Files/DJI Assistant 2/DJIService.exe', True),
+    ('C:\\Program Files (x86)\\DJI Product\\DJI Assistant 2 For Mavic\\DJIService.exe', True),     # an edition
+    ('C:\\Program Files\\dji assistant 2 (Consumer Drones Series)\\bin\\DJIService.exe', True),   # a subfolder
+    ('C:\\Temp\\DJI Assistant 2.exe', False),                                  # the file name does not count
+    ('DJIService.exe', False),
+    ('', False),
+    (None, False),
+    *[(p, False) for p in ONLY_SAY_ASSISTANT]])
+def test_in_assistant_folder_needs_a_folder_named_dji_assistant_2(path, inside):
+    assert _winpnp.in_assistant_folder(path) is inside
 
 
 def test_djiservice_of_an_unreadable_or_other_folder_is_not_ended_and_still_refuses(pc, monkeypatch):
