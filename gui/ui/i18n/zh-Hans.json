@@ -264,6 +264,7 @@
  "py.texts.assistant_open": "DJI Assistant 2 正在运行，因此本程序不会操作眼镜。\n  如果它正在更新固件，请先等更新完成：中断更新可能导致眼镜无法使用。\n  然后关闭 DJI Assistant 2，再重新开始。",
  "py.texts.assistant_stays": "DJI Assistant 2 仍在运行，程序没有强行关闭它，因此不会操作眼镜。\n  请查看它的窗口（它可能在询问或正在更新），自行关闭后重新开始。",
  "py.texts.assistant_background": "DJI Assistant 2 的窗口已关闭，但它的某个程序仍在运行。",
+ "py.texts.assistant_not_ended": "DJI Assistant 2 的窗口已关闭，但它的某个程序仍在运行：Windows 不允许本程序结束它，因此本程序不会操作眼镜。\n  请重启电脑后重新开始。",
  "shell.assistant_title": "DJI Assistant 2 正在运行",
  "shell.assistant_body": "它会独占眼镜。如果它正在更新固件，请不要关闭：等更新完成。中断更新可能导致眼镜无法使用。",
  "shell.assistant_close": "关闭 DJI Assistant 2",
