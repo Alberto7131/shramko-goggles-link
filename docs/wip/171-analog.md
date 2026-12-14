@@ -740,6 +740,31 @@ Lead decisions after wave 2b (13.12 evening; read first):
   choose_row, WRITES_ALLOWED, BUILTIN_COPY, a2_rows): 230 passed, 0 skipped. stage_check --base origin/train-171 --run:
   385 test files (the whole lane diff, as in 7i); still in its pytest phase after 20 min when this stage ended, NO
   result (its list phase printed only the removed-assert list of earlier stages). Commit 00d2617 = the fix.
+- [ ] 7l. Re-review of the 7j findings on f938a7f..440fe12: HOLD. Fixed and checked in the code: the blocker (facts keyed
+  by bus_key of Goggles3-/e3t-<SN>, `changed` on a key change, try/install refused on an unknown key), majors 2-3
+  (_fact_snapshot/_restore_facts on refused or needs_risk Try/Install), major 4 (a Check only sets Keep; flips of
+  test_analog_adversary_7f.py:34 and test_analog_read.py:323 confirmed, each replaced by a stronger assert), major 5
+  (D1 allowlist + boundaries, built-in = serial-2 bytes, serial-1 fixture); every removed 7k assert has an equal or
+  stronger one. Open: (1) BLOCKER tests/test_analog_keep_per_goggles.py:127 (new `sl.main(['--cli', '--goggles', A])`)
+  leaves os.environ SHRAMKO_GOGGLES set (launcher :1981 writes it, nothing restores it): in one process
+  test_device_profiles.py turns red (pick_device x2, two_goggles3_need_a_choice); `pytest test_analog_keep_per_goggles.py
+  test_device_profiles.py`: 3 failed here, 25 passed on f938a7f; fix: `monkeypatch.setenv('SHRAMKO_GOGGLES', '')` at the
+  test's start (records the undo), then the launcher may overwrite it. (2) MAJOR gui/analog.py `_keep(None, True)`
+  (via `_note_keep` of a Check with an unknown key) sets the PC-wide `keep`, and since 7k nothing clears it (old `_keep`
+  cleared it on any keyed clear); the guard layout REV_0540 has no bus name (trd.G3_TG), so Permanent without usb-off ->
+  Check -> keep=True forever; also a restored Remove with stock_now true under an unknown key sets try_up
+  (`stock` forced False -> `_power_cycle(None, True)`). Probe (scratch): G3_TG check on_at_power_on, restored Remove
+  stock_now, power cycle to G3, Check, restored Remove on the known key -> pc_screen_gate(A) == 'keep' for good; the G8
+  guard path line expects the PC screen after Remove. Lead decides the way out (e.g. a restored Remove/End with
+  stock_now under an unknown key clears the PC-wide flags and sets none). (3) MAJOR texts py.stream.analog_after_try /
+  analog_power_cycle (8 locales, stream.py:74-79, launcher :2556) still say "press Check my goggles, then start again",
+  which since 7k never opens the gate. (4) minor: analog.writes.backup without the path (D1 vs BANNED
+  test_analog_panel.py:38-39, lead decides); D3 pin test missing; ruff 3 errors in 3 test files, all present at f938a7f.
+  stage_check --base origin/train-171 --run: 385 files, "5 failed, 6084 passed, 65 skipped in 2286.04s", STAGE FLAGGED
+  (outside lane: the built-in .json/.sig per D1, 3 test_gui files of earlier stages; 48 removed asserts, 7k's checked).
+  The 5: the 3 above + test_first_screen_models.py::test_first_screen_keys_never_name_goggles_3_alone[de|pt-BR], red on
+  origin/train-171 too (train, not lane). Skips: 9 for missing ffmpeg (SHRAMKO_FFMPEG not set here; not verified), none
+  for goggles-bridge/needs_upstream/moderngl in the 3 chunks that finished. Not live-verified (no goggles).
 - [ ] 8. G8 Temporary on 01.00.1600
 - [ ] 9. G8 Permanent: install, power-off survival, remove, nothing left
 - [ ] 10. G8 guard path; Keep gate (a)-(c) of the power-cut line met, or empty permanent allowlist
@@ -799,3 +824,4 @@ Lead decisions after wave 2b (13.12 evening; read first):
   Check-clears asserts, D1 fixtures) and one discovery that BANNED forbids paths in panel texts after the locale edit;
   cheaper: the lead decision naming the pinning tests (BANNED, test_analog_read:323) and the way-out row up front.
 - 13.12 re-review 7h: most turns went into the waits (two 150 s pytest runs) and a second NEG run with --tb=line to see that 3 of 6 failures were KeyError/AttributeError; cheaper: neg_control printing one reason line per failed test, and stage_check taking SHRAMKO_GOGGLES_BRIDGE and printing skip reasons.
+- 14.12 re-review 7l: most turns went into the whole-suite stage_check (385 files, 38 min, summary only, no FAILED names) and a 4-chunk rerun with -rfEs to name the 5 failures; cheaper: stage_check printing the FAILED/SKIPPED lines, and a base such as f938a7f for a fix round.
