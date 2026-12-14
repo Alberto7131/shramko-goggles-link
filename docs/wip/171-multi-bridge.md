@@ -23,14 +23,15 @@ Report: `U:/Temp/goggles-video/g8-171/multi/171-multi-bridge-report.md`.
 - The choice: `goggles_choice(argv)` = `--goggles` value, else `winpnp.SELECT['bus_name']`, else `SHRAMKO_GOGGLES`.
 
 ## Status
-- [x] Step 1: chosen-device opener + check, tests `tests/test_bridge_chosen_device.py` (20), NEG OK on b4197d3
-- [ ] Step 2: panel lane requests for shramko_goggles_link.py (read `C:/dev/ggl-wt/171-multi-panel/docs/wip/171-multi-panel.md` at the end)
+- [x] Step 1 (75d2ef0): chosen-device opener + check, tests `tests/test_bridge_chosen_device.py` (20), NEG OK on b4197d3 (20 failed); tests/test_bridge_*.py + test_goggles3_hand_over.py 466 passed, ruff clean
+- [x] Step 2: panel lane requests for shramko_goggles_link.py: `C:/dev/ggl-wt/171-multi-panel/docs/wip/171-multi-panel.md` did not exist at the end of this worker (14.12): no request taken. A later worker reads it again.
 
 ## Requests to other lanes / the lead
-- none yet
+- Lead (docs, after G8 live): docs/FAQ.md:75 and docs/STATUS.md:195 say the bridge path needs "only one DJI device on USB"; with this lane it needs one only when no device is chosen (--goggles / the selected row).
 
 ## Not verified
 - Live: the Integra's MI_04 libusb0 node reporting `e3t-<SN>` as a string through upstream's backend, and the Goggles 3
   stock-mode MI_04 answering string requests in time (no live run in this lane; the lead's G8).
 
 ## Cost notes
+- 14.12 worker 1: most turns went to reading the D5 code, upstream ControlUsb and the old grep test that banned string reads; the brief naming upstream usb_transport.py ~130-155 and tests/test_bridge_one_device.py grep pin up front would have saved ~3 turns.
