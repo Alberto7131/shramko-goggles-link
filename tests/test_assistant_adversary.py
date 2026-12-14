@@ -309,3 +309,64 @@ def test_two_clicks_in_the_window_never_end_djiservice_next_to_another_dji_progr
     for r in (first, second):                                     # the window's "End it" dialog is never offered
         assert not r['ok'] and r['error']['code'] in ('assistant_window', 'assistant_kept')
     assert r4_pc.ended == [] and set(r4_pc.procs) == {11, 12}
+
+
+# ---- lead decision A5 (14.12.2026, wave 2f) --------------------------------------------------------------------------
+# The start gate (dji_assistant_processes and every caller of it) also refuses while DJI Assistant 2.exe or
+# DJIBrowser.exe runs from ANY folder, by name (a false positive only refuses a start). Before A5 a DJIBrowser.exe
+# outside an "assistant" folder was not seen: the goggles were opened while it could show the Assistant window. The
+# refusal names the program's file name, never its folder. Fakes only: no process of this PC is listed or ended.
+
+A5_MAIN_ELSEWHERE = ('DJI Assistant 2.exe', 'D:\\Portable\\DJI Assistant 2 For FPV\\DJI Assistant 2.exe')
+
+
+def a5_names_the_file_not_the_folder(text, program):
+    return program[0] in text and program[1] not in text and '\\' not in text and 'Portable' not in text
+
+
+@pytest.mark.parametrize('program', [R4_BROWSER_ELSEWHERE, A5_MAIN_ELSEWHERE], ids=['browser', 'main'])
+def test_the_console_gate_refuses_a_window_program_from_any_folder_and_names_its_file(r4_pc, monkeypatch, program):
+    r4_pc.procs[7] = program
+    assert [p[:2] for p in winpnp.dji_assistant_processes()] == [(7, program[0])]
+    said = []
+    monkeypatch.setattr(sl, 'say', lambda text='': said.append(text))
+    for name in ('keys_stop', 'set_phase', 'feedback_end', '_run_end'):
+        monkeypatch.setattr(sl, name, lambda *a, **k: None)
+    ask = r4_answers(False)
+    monkeypatch.setattr(sl, 'main', lambda: sl.assistant_gate(ask))
+    assert sl.run() == sl.ASSISTANT_OPEN_RC                       # before A5: no refusal for a DJIBrowser.exe elsewhere
+    assert len(ask.asked) == 1 and r4_pc.ended == [] and set(r4_pc.procs) == {7}
+    shown = '\n'.join(said)
+    assert sl.ASSISTANT_OPEN_TEXT in shown and a5_names_the_file_not_the_folder(shown, program)
+    with pytest.raises(sl.AssistantOpen) as e:                    # nobody to ask: the same refusal, the same names
+        sl.assistant_gate(None)
+    assert str(e.value) == sl.ASSISTANT_OPEN_TEXT and e.value.programs == (program[0],)
+
+
+def test_the_window_and_the_bridge_refuse_a_djibrowser_from_any_folder(r4_pc):
+    from gui import stream
+    r4_pc.procs[7] = R4_BROWSER_ELSEWHERE
+
+    class Core:
+        def launcher(self):
+            return sl
+    started = []
+    session = stream.Session(Core(), emit=lambda n, p: started.append(n))
+    r = session.run_session('picture', [])
+    assert r['ok'] is False and r['error']['code'] == 'assistant_open' and 'firmware' in r['error']['text']
+    assert a5_names_the_file_not_the_folder(r['error']['text'], R4_BROWSER_ELSEWHERE)
+    assert not session.busy() and started == []
+    dev = dict(bus_name='e3t', instance_id='USB\\VID_2CA3&PID_0020\\SIM', port='Port_#0003.Hub_#0002', code=None,
+               verdict='not_zv902', layout={4: 'ff/43/01'}, nodes=[{'id': 'SIM-MI04', 'mi': 4}])
+    up = types.SimpleNamespace(usb=types.SimpleNamespace(UsbTransportError=OSError))
+    factory = bridge.transport_factory(up, 'e3t', 'Port_#0003.Hub_#0002', None, pnp=lambda *a: [dev],
+                                       open_inner=lambda dll: pytest.fail('opened'))
+    with pytest.raises(bridge.AssistantRefused):
+        factory('x.dll')
+    assert r4_pc.ended == []
+
+
+def test_a_djiservicecore_elsewhere_alone_still_does_not_stop_a_start(r4_pc):
+    """A5 names DJI Assistant 2.exe and DJIBrowser.exe only: DJIServiceCore.exe of another folder stays as before."""
+    r4_pc.procs[7] = R4_CORE_ELSEWHERE
+    assert winpnp.dji_assistant_processes() == [] and sl.assistant_gate(None) is None

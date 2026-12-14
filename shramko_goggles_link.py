@@ -1034,7 +1034,12 @@ class Fatal(Exception):
 
 
 class AssistantOpen(Fatal):
-    """DJI Assistant 2 runs: this program does not touch the goggles. The message says what to do."""
+    """DJI Assistant 2 runs: this program does not touch the goggles. The message says what to do. `programs`: the
+    file names (never folders) of the programs seen, shown under the message (lead decision A5)."""
+
+    def __init__(self, text, programs=()):
+        super().__init__(text)
+        self.programs = tuple(programs)
 
 
 class AssistantUnchecked(AssistantOpen):
@@ -1049,6 +1054,15 @@ ASSISTANT_OPEN_TEXT = ('DJI Assistant 2 is open, so this program does not touch 
                        '  If it is updating firmware, let the update finish first: cutting it off can leave the '
                        'goggles unusable.\n'
                        '  Then close DJI Assistant 2 and start again.')
+ASSISTANT_PROGRAMS_LINE = '  Running now: %s'     # lead decision A5: file names only, never a folder
+
+
+def assistant_refusal(e):
+    """An AssistantOpen as the console shows it: its message, then the file names of the programs seen."""
+    names = getattr(e, 'programs', ())
+    return '%s\n%s' % (e, ASSISTANT_PROGRAMS_LINE % ', '.join(names)) if names else str(e)
+
+
 ASSISTANT_CLOSE_QUESTION = ('\nDJI Assistant 2 is open. It keeps the goggles to itself.\n'
                             '  If it is updating firmware right now, answer N and wait until it has finished:\n'
                             '  cutting an update off can leave the goggles unusable.\n'
@@ -1110,7 +1124,7 @@ def assistant_gate(ask=None):
             return
         log_only('DJI Assistant 2 is running: %s' % ', '.join(p[1] for p in procs))
         if ask is None or not ask(ASSISTANT_CLOSE_QUESTION):
-            raise AssistantOpen(ASSISTANT_OPEN_TEXT)
+            raise AssistantOpen(ASSISTANT_OPEN_TEXT, winpnp.program_names(procs))
         state = winpnp.close_dji_assistant()
         stays = ASSISTANT_STAYS_TEXT             # a window, or Assistant's own program, is left: nothing was forced
         if state == 'background':
@@ -3230,7 +3244,7 @@ def run():
             say('\nProblem: %s' % e.code)
     except AssistantOpen as e:
         code = ASSISTANT_OPEN_RC
-        say('\n%s' % e)
+        say('\n%s' % assistant_refusal(e))
     except Fatal as e:
         code = 1
         say('\nProblem: %s' % e)

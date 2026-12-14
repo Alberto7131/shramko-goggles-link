@@ -757,7 +757,8 @@ class Session(js.Session):
             except winpnp.AssistantUnknown:        # lead decision A1: unknown is handled as open; no question to close
                 return js.fail('assistant_unknown', shown(texts.ASSISTANT_OPEN_TEXT))
             if running:                            # every kind talks to the goggles; the page asks the person
-                return js.fail('assistant_open', shown(texts.ASSISTANT_OPEN_TEXT))
+                names = ', '.join(winpnp.program_names(running))      # A5: file names only, no new i18n key
+                return js.fail('assistant_open', '%s\n  (%s)' % (shown(texts.ASSISTANT_OPEN_TEXT), names))
             gate = _analog_gate()          # 1.7.1 lead item 1: never while the Analog FPV panel uses the goggles
             if gate is not None:
                 return js.fail('analog_busy', shown(ANALOG_AFTER_TRY_TEXT if gate == 'after_try' else ANALOG_BUSY_TEXT))

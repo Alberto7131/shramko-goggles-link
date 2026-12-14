@@ -321,6 +321,30 @@ A5 The start gate (dji_assistant_processes and every caller that decides "Assist
   (`winpnp.py`; 1 failed). `tests/test_assistant_safety.py`: 48 passed. Not live-verified (fake kernel32 only).
   stage_check --run (base 1246e64): "files outside the lane: 0", "removed assert/raises lines in tests that existed at
   the base: 0", "pytest on the touched files (exit 0): 226 passed in 19.88s", "STAGE OK".
+- [x] 19. A5 (base 9e5c571). `winpnp.dji_assistant_processes()` keeps DJI Assistant 2.exe and DJIBrowser.exe
+  (ASSISTANT_WINDOW_PROGRAMS) from any folder by name; DJIService/DJIServiceCore keep the folder rule. Every caller
+  refuses through it (console `assistant_gate`, every `reach_service_mode` round, `--check` INFO line, window start
+  in `gui/stream.py`, bridge `transport_factory` before each (re)open, the Analog panel `gui/analog.py`). Naming:
+  `winpnp.program_names(procs)` (file names via `ntpath.basename`, once each, never a folder);
+  `AssistantOpen(text, programs=())` keeps `str(e)` unchanged (pins `str(e.value) == ASSISTANT_OPEN_TEXT` hold);
+  console `run()` prints `assistant_refusal(e)` = the text plus "  Running now: DJIBrowser.exe"; the window start adds
+  "\n  (DJIBrowser.exe)" under the shown text (no new i18n key). Not named (they only refuse, text unchanged; lead
+  decides): the bridge's mid-run ASSISTANT_RUNS_TEXT, the Analog panel's 'dji_assistant' state, the `--check` INFO
+  line. Side effect: after the person's yes, `close_dji_assistant` also presses the close button (WM_CLOSE, never a
+  force) of a DJIBrowser.exe of another folder; it is never ended ('window'). Tests (`tests/test_assistant_adversary.py`,
+  A5 section): console run() + gate for DJIBrowser elsewhere and DJI Assistant 2.exe elsewhere (refused, named by file,
+  no folder, nothing ended), window + bridge for DJIBrowser elsewhere, twin: DJIServiceCore elsewhere alone does not
+  stop a start. NEG OK against 9e5c571 (`winpnp.py`, `shramko_goggles_link.py`, `gui/stream.py`; 3 failed, the twin
+  passes). Assistant test files: 76 passed; ruff clean. Not live-verified (fakes only; real folder layout unknown, G8).
+  stage_check --run (base 1246e64; `def run` and `__init__` select 3724 tests): "files outside the lane: 0", "removed
+  assert/raises lines in tests that existed at the base: 0", "pytest on the touched files (exit 1): 2 failed, 3695
+  passed, 27 skipped in 881.68s (0:14:41)", "STAGE FLAGGED". The 2 failures (named by a rerun with -rf):
+  `tests/test_gui_spec_lane_modules.py::test_every_gui_module_is_a_hidden_import` and `::test_every_module_the_gui_
+  imports_is_in_the_build`: "not in hiddenimports: gui._ed25519, gui.analog, gui.analog_channel, gui.analog_runner"
+  (the analog modules of the train merge; the .spec is not a lane file). Red on the base too: the same 2 fail with
+  `winpnp.py`, `shramko_goggles_link.py`, `gui/stream.py` of 1246e64 in place. Request to the lead: the spec's
+  hiddenimports (analog lane / train). The 27 skip reasons were not printed (-rf replaced -rs in the rerun): lead
+  decides whether to read them in the train run.
 
 Not verified:
 - Windows CI under the new 2700 s gate limit: lead decides (the lane push runs CI on `lane/171-assistant`; a PR run
@@ -364,3 +388,4 @@ only after two yeses; DJIBrowser and DJI Assistant 2.exe never, DJIServiceCore n
 - 14.12 worker A1-A3: most turns went to finding a test seam for A1 (Session has no run(), LauncherCore does; an AST pin of close_dji_assistant's callers forbade moving the gate body) and to two 2-minute stage_check waits; an agent-map row "window session runner: LauncherCore.run(options, events)" and a note in the lane file of pins on caller names would have saved about 4 turns.
 - 14.12 adversary round 4: most turns went to re-tracing every goggles entry (main, rounds, bridge, window, analog) to confirm A1 and to placing the failing test (a new test file is outside the lane list); a lane-file list "A1/A2 entry points with file:line" kept by the fixer and a named intake test file for adversaries would save about 4 turns.
 - 14.12 fixer R4-1: few turns; the most went to keeping tests off this PC's real process list once close_dji_assistant reads every process (which fakes the conftest and the rigs set) and to the 2-minute stage_check; a conftest note "fake every new process-list reader here" in the lane file would save a turn.
+- 14.12 worker A4-A5: most turns went to finding which refusal texts are pinned by `str(e) ==` (so the program names went into an exception attribute, not the message) and to reading run()'s tail to test it; a lane-file list "refusal texts and the tests that pin them exactly" would save about 3 turns.

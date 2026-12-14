@@ -12,6 +12,7 @@ C:\\Windows\\INF\\winusb.inf, which is part of Windows.
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
 import ctypes as C
+import ntpath
 import os
 import subprocess
 import sys
@@ -768,14 +769,27 @@ def _process_path(pid):
 
 def dji_assistant_processes():
     """[(pid, name, path)] of running DJI Assistant 2 programs (any edition). AssistantUnknown when the process list
-    cannot be read: the caller sends nothing to the goggles and ends nothing."""
+    cannot be read: the caller sends nothing to the goggles and ends nothing.
+    Lead decision A5 (14.12.2026): DJI Assistant 2.exe and DJIBrowser.exe (they can show the Assistant window) count
+    from ANY folder, by name; a false positive only refuses a start. DJIService.exe / DJIServiceCore.exe count only
+    when their folder says "assistant" or cannot be read."""
     out = []
     for pid, name in _processes(fail_closed=True):
         if name.lower() in DJI_PROCESS_NAMES:
             path = _process_path(pid)
-            if name.lower() == 'dji assistant 2.exe' or 'assistant' in path.lower() or not path:
+            if name.lower() in ASSISTANT_WINDOW_PROGRAMS or 'assistant' in path.lower() or not path:
                 out.append((pid, name, path))
     return out
+
+
+def program_names(procs):
+    """The file names of `procs` ([(pid, name, ...)]), once each, for a text the person sees: never their folder
+    (lead decision A5; a folder may hold the user's name)."""
+    names = {}
+    for p in procs:
+        name = ntpath.basename(str(p[1]))
+        names.setdefault(name.lower(), name)
+    return tuple(names[k] for k in sorted(names))
 
 
 def dji_named_processes():
