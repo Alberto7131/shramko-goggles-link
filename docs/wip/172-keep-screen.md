@@ -135,7 +135,7 @@ Left for the next worker, in the lead's order (8, 1, 2, 6), then gates G1-G6 aga
       command again with --pause-analog: Analog FPV pauses until you switch the goggles off, then comes back by
       itself"), no Remove; after_try/power_cycle texts unchanged. Test test_the_keep_refusal_names_the_way_forward_not_
       remove (5 in the file pass); NEG on ef25559 1 failed = OK. tests/test_analog_texts_1412b.py pinned the old console
-      words: its keep line now checks the flag and no Remove (15 passed with the new file). Still saying "PC screen does not work / press Remove"
+      words: its keep line now checks the flag and no Remove (10 passed with the new file). Still saying "PC screen does not work / press Remove"
       (not changed): gui/stream.py ANALOG_KEEP_TEXT = py.stream.analog_keep (en + 14 language files, pinned by
       tests/test_analog_texts_1412b.py), now reached only by non-PC-screen kinds (bridge, uninstall, restore_usb,
       n3_report) because PAUSE_KINDS answer analog_pause; gui/analog.py: none found (grep "press Remove", "does not
@@ -169,3 +169,5 @@ For the lead (decisions, not done here):
 - 172 worker b (items 1, 2): most turns went to reading the session start/end paths in stream.py and one timing
   fix (a fake core ends before run_session answers: decide by checks-passed, not by who takes the lock first).
   Cheaper: the Status design already named every function; a map row for the session end path would save two reads.
+- 172 worker b follow-up: one extra turn because test_analog_texts_1412b pinned the old console words; grep tests for
+  the exact old sentence before changing a user text.
