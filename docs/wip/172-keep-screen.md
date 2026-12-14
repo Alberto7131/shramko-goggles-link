@@ -201,3 +201,4 @@ For the lead (decisions, not done here):
   Cheaper: the Status design already named every function; a map row for the session end path would save two reads.
 - 172 worker b follow-up: one extra turn because test_analog_texts_1412b pinned the old console words; grep tests for
   the exact old sentence before changing a user text.
+- docs worker: the 1.7.1 diffs were 54 KB (read by slice); a community test failed until tools/community/build_feed.py regenerated gui/ui/community/snapshot.json after CONTRIBUTORS.md edits; run it right after editing.
