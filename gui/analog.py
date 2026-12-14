@@ -423,8 +423,11 @@ def choose_row(f):
         return row('foreign')
     if f.get('unfinished'):
         return row('unfinished', 'remove', verb=f.get('unfinished'))
-    if state in INSTALLED and (r.get('usb_at_power_on') or f.get('guard')):
-        return row('guard', 'usb_off', ['remove'])
+    # D20: tinkerglass' guard makes the row 'guard' whatever the read's state (not_installed, leftovers, firmware_changed,
+    # unknown firmware, no channel); USB off, plus Remove only when the analog is installed; never start, install,
+    # update or boot_switch
+    if f.get('guard') or (state in INSTALLED and r.get('usb_at_power_on')):
+        return row('guard', 'usb_off', ['remove'] if state in INSTALLED else [])
     if state == 'firmware_changed':
         return row('firmware_changed', 'remove')
     if not f.get('channel_present'):
