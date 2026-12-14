@@ -229,11 +229,23 @@ def test_the_stock_receivers_log_line_asks_for_a_key_picture():
     assert len(calls) == 1 and len(stats['goggles_log']) == 2
 
 
+def test_the_receivers_decoder_error_line_asks_for_a_key_picture():
+    """DJI's decoder reported an error (the receiver's cb_error): the receiver counts it and goes on, with no
+    `dropped`, no wait for a keyframe and no EP_NEEDKEY. Its log line is all the sender gets."""
+    calls = []
+    stats = _stats(calls)
+    _read([_log('hwdec: first frame'), _log('hwdec: decoder error event 3 (desc 0x7b8c0010)'),
+           _log('hwdec: decoder opened')], stats)
+    assert len(calls) == 1 and len(stats['goggles_log']) == 3
+    assert e.GOGGLES_NEED_KEY_LINES == ('waiting for next keyframe', 'hwdec: decoder error event')
+
+
 def test_without_the_native_helper_nothing_is_asked():
     stats = _stats([])
     del stats['on_goggles_drop']                             # an ffmpeg pipeline: no one to ask
-    _read([_frame(0), _frame(5), _log('decode queue overflow -> waiting for next keyframe')], stats)
-    assert stats['dropped'] == 5
+    _read([_frame(0), _frame(5), _log('decode queue overflow -> waiting for next keyframe'),
+           _log('hwdec: decoder error event 1 (desc 0x0)')], stats)
+    assert stats['dropped'] == 5 and len(stats['goggles_log']) == 2
 
 
 def test_a_native_session_wires_the_requests(monkeypatch, tmp_path):

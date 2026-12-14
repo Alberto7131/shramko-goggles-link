@@ -2089,6 +2089,13 @@ class OpentrackForwarder:
             self.sock.sendto(pkt, self.addr)
 
 
+# Lines of the receiver's log (EP_LOG) after which the goggles need a key picture and the stock receiver (natartos
+# f51ba1d) asks for none itself: its decode queue overflowed and it waits for the next keyframe, or DJI's decoder
+# reported an error (hwdec.c, cb_error: counted and, the first 19 times after the decoder opens, logged; nothing
+# else happens there: no `dropped`, no wait for a keyframe, and the pictures after it go on from that state).
+GOGGLES_NEED_KEY_LINES = ('waiting for next keyframe', 'hwdec: decoder error event')
+
+
 def reader_loop(sock, stats, opentrack, stop, on_log):
     rd = ep.Reader()
     sock.settimeout(0.5)
@@ -2161,7 +2168,8 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
             elif mtype == ep.EP_LOG:
                 line = payload.decode('utf-8', 'replace').rstrip()
                 stats['goggles_log'].append(line)
-                if 'waiting for next keyframe' in line and stats.get('on_goggles_drop') is not None:
+                if (stats.get('on_goggles_drop') is not None
+                        and any(text in line for text in GOGGLES_NEED_KEY_LINES)):
                     stats['on_goggles_drop']()          # the stock receiver says so only in its log
                 del stats['goggles_log'][:-200]
                 if on_log:

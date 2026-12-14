@@ -86,6 +86,7 @@ A native session has no key picture every second: on a still screen each one was
 - its own late drop and the end of a pause, and EP_NEEDKEY, as before;
 - a rise of the receiver's `dropped` counter in EP_FRAME;
 - the stock receiver's log line `waiting for next keyframe`;
+- the receiver's log line `hwdec: decoder error event`: DJI's decoder reported an error. The receiver only counts it and logs the first 19 after the decoder opens; it does not raise `dropped` or wait for a key picture, so without this request a damaged picture could stay until the next key picture by time;
 - no shown picture (EP_FRAME) for 0.3 s while pictures go out. After a break in the sending (a pause, a new helper, a wait for a key picture) the 0.3 s count from the first picture that goes out again: the goggles had nothing to show in the break, and asking then put a second key picture right behind the one that ended it.
 
 At most one request a second (`native_sender.KeyRequests`): at the start the receiver says `waiting for next keyframe` several times in a row, and four large key pictures one after another made the pictures behind them late. `--keyframe-seconds` and `--keyframe-interval` do not apply to the native path (the log says so for `--keyframe-interval`).
