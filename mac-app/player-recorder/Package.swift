@@ -20,10 +20,17 @@ let package = Package(
     name: "GogglesLinkPlayback",
     platforms: [.macOS(.v14)],
     products: [
+        // MAC264-C: the player library (decoder, display queue, run gates) and its command.
+        .library(name: "GogglesLinkPlayer", targets: ["GogglesLinkPlayer"]),
+        .executable(name: "gl-player", targets: ["gl-player"]),
         // The importable library product; there is no executable target.
         .library(name: "GogglesLinkPlayback", targets: ["GogglesLinkPlayback"]),
     ],
     targets: [
+        // MAC264-C, kept ahead of A's targets so a sibling registration at the end merges cleanly.
+        .target(name: "GogglesLinkPlayer", dependencies: ["GogglesLinkPlayback"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .executableTarget(name: "gl-player", dependencies: ["GogglesLinkPlayer", "GogglesLinkPlayback"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .testTarget(name: "PlayerTests", dependencies: ["GogglesLinkPlayer", "GogglesLinkPlayback"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
         .target(
             name: "GogglesLinkPlayback",
             swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
