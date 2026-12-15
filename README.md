@@ -97,7 +97,7 @@ A double-click opens a window with our icon. Home shows only what you can use no
 
 ## What 1.7.2 changes
 
-Full list: [release notes](docs/releases/1.7.2.md). Live check: pending.
+Full list: [release notes](docs/releases/1.7.2.md). Live check: DJI Goggles 3, firmware 01.00.1600.
 
 - **PC screen with Analog FPV kept.** The window asks once to pause Analog FPV until the goggles are switched off, then starts the PC screen. This also works when Analog FPV was kept from another PC. Console: `--cli --pause-analog`.
 - **No dead end after a failed restore.** Every text that asks for Check shows the Check button. A restore is sent only while the goggles still need it. Stop analog ends a Try another window left running.

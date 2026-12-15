@@ -17,7 +17,7 @@ Updated for version 1.7.2. Version 1.7.2 asks once to pause Analog FPV until the
 
 ## What 1.7.2 changes
 
-Full list: [release notes](releases/1.7.2.md). Live check: pending.
+Full list: [release notes](releases/1.7.2.md). Live check: DJI Goggles 3, firmware 01.00.1600.
 
 - **PC screen with Analog FPV kept:** the window asks once to pause Analog FPV until the goggles are switched off, then starts the PC screen. Also when Analog FPV was kept from another PC. Console: `--cli --pause-analog`. A Try that is still up and goggles not power-cycled after a pause are still refused.
 - **No dead end after a failed restore:** every text that asks for Check shows the Check button; Retry restore checks first; a restore is sent only while the goggles still need it.
