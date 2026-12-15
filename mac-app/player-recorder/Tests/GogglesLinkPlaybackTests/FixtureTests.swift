@@ -1,10 +1,11 @@
 // Goggles Link for Mac (AGPL-3.0-or-later), built on Shramko Goggles Link.
 //
 // Supplementary offline controls: the seven supplied synthetic H.264 vectors,
-// used when present (XCTSkip in a clean checkout without them). Every rate used
-// here is declared by this test, not assumed from a device. These tests cross-
-// check the library against real encoder output; the synthetic suites are the
-// primary, clean-checkout-usable evidence.
+// bundled as SwiftPM test resources (`Bundle.module`, see Package.swift) so they
+// always run — a missing or unreadable vector fails these tests, it never skips
+// them. Every rate used here is declared by this test, not assumed from a
+// device. These tests cross-check the library against real encoder output; the
+// synthetic suites are the primary, clean-checkout-usable evidence.
 import CoreMedia
 import Foundation
 import XCTest

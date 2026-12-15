@@ -212,6 +212,14 @@ Command Line Tools environment used for offline verification supported direct
 library compilation with `swiftc`. SwiftPM could not locate XCTest on that
 host. The supplementary test runs used a scratch harness and real CoreMedia.
 
+The seven encoder-output vectors cross-checked by `FixtureTests` are tracked
+in `Tests/GogglesLinkPlaybackTests/Fixtures/` and bundled as SwiftPM resources
+(`.copy("Fixtures")`, loaded via `Bundle.module`); their provenance, identities
+and reproducibility limits are documented in that directory's `README.md`.
+There is no environment variable and no checkout-relative path: on a clean
+checkout `swift test` runs all 125 tests, and a missing or unreadable vector
+fails the fixture tests instead of skipping them.
+
 ## Limitations and reconsideration triggers
 
 - Full-modulus frame_num losses are undetectable by design (see above).

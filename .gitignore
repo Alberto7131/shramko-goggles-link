@@ -16,6 +16,10 @@ macos-native/sgl-capture
 windows-native/sgl-capture-win.exe
 *.h264
 *.mp4
+# The seven supplied encoder-output vectors bundled as SwiftPM test resources
+# (mac-app/player-recorder/Tests/GogglesLinkPlaybackTests/Fixtures/) are tracked
+# test inputs, not build output.
+!mac-app/player-recorder/Tests/GogglesLinkPlaybackTests/Fixtures/*.h264
 
 # icon contact sheet, rebuilt by packaging/icon/make_icon.py
 packaging/icon/sizes-preview.png

@@ -30,6 +30,11 @@ let package = Package(
         .testTarget(
             name: "GogglesLinkPlaybackTests",
             dependencies: ["GogglesLinkPlayback"],
+            // The seven supplied encoder-output vectors are tracked in
+            // Tests/GogglesLinkPlaybackTests/Fixtures and bundled byte-for-byte
+            // with `.copy` (no processing), so the fixture tests always run and
+            // never skip: they load through Bundle.module in TestSupport.swift.
+            resources: [.copy("Fixtures")],
             swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
     ]
 )

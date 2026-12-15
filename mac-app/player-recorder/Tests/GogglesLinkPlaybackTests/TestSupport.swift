@@ -2,8 +2,10 @@
 //
 // Test-only fixture generation for MAC264-A: deterministic, hand-built Annex-B byte
 // streams with no encoder, no media binaries and no network. Everything here is
-// usable in a clean checkout; the supplied fixture files are supplementary inputs
-// loaded through `fixtureURL` and skipped when absent.
+// usable in a clean checkout: the seven supplied encoder-output vectors are tracked
+// in this target's `Fixtures/` directory, bundled as SwiftPM resources and loaded
+// through `fixtureURL`/`fixtureData` from `Bundle.module`. A fixture that cannot be
+// read fails the test — nothing here skips.
 import CoreMedia
 import Foundation
 import XCTest
@@ -309,24 +311,41 @@ enum TestStreams {
         return out
     }
 
-    // MARK: supplied fixtures (supplementary, skipped when absent)
+    // MARK: supplied fixtures (bundled SwiftPM resources)
 
-    /// The supplied fixture directory: $GL_FIXTURE_DIR, or inputs/fixtures relative
-    /// to this source file in the job checkout. nil when neither exists.
-    static func fixtureURL(_ name: String) -> URL? {
-        if let env = ProcessInfo.processInfo.environment["GL_FIXTURE_DIR"] {
-            let url = URL(fileURLWithPath: env).appendingPathComponent(name)
-            return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    /// A bundled fixture could not be read. This is a test failure, never a
+    /// skip: the seven vectors are tracked in this target's `Fixtures/`
+    /// directory and bundled by Package.swift, so an absent or unreadable file
+    /// is a packaging defect the run must surface.
+    enum FixtureError: Error, CustomStringConvertible {
+        case missing(String)
+        case unreadable(String, Error)
+
+        var description: String {
+            switch self {
+            case .missing(let name):
+                return "bundled fixture \(name) missing from the test bundle"
+            case .unreadable(let name, let error):
+                return "bundled fixture \(name) unreadable: \(error)"
+            }
         }
-        var directory = URL(fileURLWithPath: #filePath)
-        for _ in 0..<7 { directory.deleteLastPathComponent() }
-        let url = directory.appendingPathComponent("inputs/fixtures/\(name)")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    /// The bundled fixture's URL in `Bundle.module` (`.copy("Fixtures")` in
+    /// Package.swift). nil only when the resource is absent from the bundle.
+    static func fixtureURL(_ name: String) -> URL? {
+        Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Fixtures")
+    }
+
+    /// The bytes of a bundled fixture. A missing or unreadable file throws
+    /// `FixtureError`, which fails the calling test; nothing here skips.
     static func fixtureData(_ name: String) throws -> Data {
-        guard let url = fixtureURL(name) else { throw XCTSkip("fixture \(name) not present") }
-        return try Data(contentsOf: url)
+        guard let url = fixtureURL(name) else { throw FixtureError.missing(name) }
+        do {
+            return try Data(contentsOf: url)
+        } catch {
+            throw FixtureError.unreadable(name, error)
+        }
     }
 }
 
