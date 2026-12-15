@@ -14,7 +14,7 @@ enum SystemProbes {
     /// or sent. Whether it is a Goggles 3 is decided later by the backend.
     static func djiDeviceOnUSB() -> Bool {
         guard let matching = IOServiceMatching("IOUSBHostDevice") else { return false }
-        (matching as NSMutableDictionary)["idVendor"] = djiVendorID
+        (matching as NSMutableDictionary)["IOPropertyMatch"] = ["idVendor": djiVendorID]
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
             return false
