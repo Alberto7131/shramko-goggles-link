@@ -119,7 +119,10 @@ def test_the_built_in_english_has_no_banned_words_and_says_the_two_rules():
     assert bad == {}
     assert 'off and on' in EN['analog.state.restored'] and 'off and on' in EN['analog.try_undo']
     assert 'firmware update' in EN['analog.state.installed'] and 'firmware update' in EN['analog.row.installed']
-    assert 'Never fly' in EN['analog.before1'] and 'never fly' in EN['analog.help_prompt']
+    # owner 15.12.2026 (1.7.3): flying with it is fine; no "bench only" / "never fly" in the panel, in any language
+    for k in ('analog.before1', 'analog.help_prompt', 'analog.try_consent', 'analog.disclaimer', 'analog.chip',
+              'analog.chip_none', 'analog.use_fallback'):
+        assert not re.search(r'never fly|bench|props off', EN[k], re.I), (k, EN[k])
     assert 'https:' not in EN['analog.help_prompt']
 
 
@@ -210,7 +213,7 @@ def test_in_the_window_each_a2_row_shows_its_text_and_at_most_its_one_primary_bu
         if not an.choose_row(c['facts'])['params'] and c['row'] not in ('goggles3', 'internet_once', 'unfinished'):
             assert got['row'] == EN['analog.row.' + c['row']], (c['name'], got)
         assert got['cards'] == (c['row'] in ('ready', 'ready_older')), (c['name'], got)
-        assert got['chip'] == 'v0.5.1-alpha · alpha · bench only', got
+        assert got['chip'] == 'v0.5.1-alpha · alpha', got
         not_g3 = c['row'] in ('none', 'two', 'other_goggles', 'other_dji', 'chosen_not_g3', 'chosen_gone', 'adb_other',
                               'no_goggles3')
         assert got['limits'] == (0 if not_g3 else 6), (c['name'], got)  # the six limits lines of the channel
