@@ -168,7 +168,9 @@
       $('home-device').textContent = p.device || p.model || (d && (d.model || d.bus_name)) || p.text || ggl.t('home.ready');
       // U5: a Goggles 2 (risk box) gets the instruction and the Goggles screen, no Start here. S1 (u161-ux): an
       // Integra (risk false) starts here; Virtual Flight is a short "before Start" line, not a refusal.
-      const bridge = p.path === 'bridge', boxed = bridge && p.risk !== false;
+      // 172-n3: an N3 (path 'n3') is boxed like a Goggles 2 — no Home Start, a line and the Goggles screen,
+      // where its experimental picture (goggles.n3_stream) and the readiness report live.
+      const bridge = p.path === 'bridge', boxed = (bridge && p.risk !== false) || p.path === 'n3';
       // u161-ux S2 item 4: the "before Start" steps of the detected model (Goggles 3 too), from home.listing_payload
       const hint = boxed ? (p.text || '') : (p.before || '');
       $('home-hint-text').textContent = hint;

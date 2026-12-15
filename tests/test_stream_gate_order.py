@@ -22,7 +22,9 @@ def _session(monkeypatch, assistant, gate='after_try'):
             raise winpnp.AssistantUnknown('test')
         return [(4242, 'DJI Assistant 2.exe', 'C:/x/DJI Assistant 2.exe')] if assistant == 'open' else []
     monkeypatch.setattr(winpnp, 'dji_assistant_processes', listing)
-    monkeypatch.setattr(stream, '_analog_gate', lambda bus=None: asked.append(bus) or gate)
+    # 172-c m3: run_session asks the gate again with the yes before the P1 question (a yes passes only Keep)
+    monkeypatch.setattr(stream, '_analog_gate', lambda bus=None, pause_ok=False: (
+        None if pause_ok and gate == 'keep' else gate) if pause_ok else (asked.append(bus) or gate))
     started = []
     s = stream.Session(Core(), emit=lambda n, p: started.append(n))
     return s, asked, started
@@ -42,7 +44,8 @@ def test_assistant_refuses_first_and_the_analog_gate_is_never_asked(monkeypatch,
 def test_with_no_assistant_the_analog_gate_refuses_for_this_bus(monkeypatch, gate):
     s, asked, started = _session(monkeypatch, 'none', gate)
     r = s.run_session('picture', ['--goggles', 'usb:1-2'])
-    assert r['ok'] is False and r['error']['code'] == 'analog_busy', r
+    want = 'analog_pause' if gate == 'keep' else 'analog_busy'      # 172-keep-screen: Keep asks P1, nothing starts
+    assert r['ok'] is False and r['error']['code'] == want, r
     assert asked == ['usb:1-2']
     assert not s.busy() and started == []
 

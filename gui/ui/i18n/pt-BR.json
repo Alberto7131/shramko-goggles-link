@@ -331,7 +331,6 @@
  "py.home.lang_unknown": "Este idioma não está nesta versão.",
  "py.home.log_folder_failed": "A pasta de logs não pôde ser aberta: {error}",
  "py.home.nogoggles": "Conecte seus óculos DJI a este PC com um cabo USB e ligue-os. Funciona com {supported}; {experimental} é experimental.",
- "py.home.n3": "{name} encontrado. Este programa ainda não consegue mostrar uma imagem nele. Nada foi enviado a ele.",
  "py.home.e3t": "Goggles DJI conectados ({name}): Goggles 3 ou Goggles Integra; o nome USB deles não diz qual. O Iniciar pergunta primeiro o modelo.",
  "py.home.e3t_nodriver": "Goggles DJI encontrados ({name}): Goggles 3 ou Goggles Integra; o nome USB deles não diz qual. O Windows não tem um driver USB funcionando para eles, então o modelo não pode ser lido; nada foi enviado a eles. Goggles 3 da DJI que foram ligados ao carregar podem aparecer assim: ligue-os com o botão de energia e conecte de novo. O Goggles Integra precisa do driver USB do DJI Assistant 2.",
  "py.home.joiner": " e ",
@@ -679,7 +678,6 @@
  "analog.row.ready": "O analógico não está nestes Goggles agora. Escolha uma opção abaixo.",
  "analog.row.running": "Em execução até você desligar os Goggles.",
  "analog.row.running_older": "Imagem ligada. Fechar esta janela a interrompe e restaura os Goggles.",
- "analog.row.installed": "Instalado: ANALOG {version}. A tela do PC não funciona enquanto ele estiver instalado. Para usar a tela do PC de novo, e antes de qualquer atualização de firmware da DJI: pressione Remover aqui e depois desligue e ligue os Goggles.",
  "analog.row.update": "Instalado: ANALOG {old}. Uma versão mais nova está pronta: {new}. {headline}",
  "analog.row.unfinished": "A última instalação não terminou. Remover coloca de volta os arquivos de inicialização a partir da cópia salva.",
  "analog.row.unfinished_remove": "A última remoção não terminou. Remover coloca de volta os arquivos de inicialização a partir da cópia salva.",
@@ -770,6 +768,5 @@
  "analog.report.saw_no": "Analog FPV: não vi a imagem do meu drone.",
  "py.stream.analog_busy": "O painel Analog FPV está usando os Goggles. Comece de novo quando ele terminar.",
  "py.stream.analog_after_try": "O Analog FPV ainda pode estar rodando nos Goggles. Desligue e ligue os Goggles (ou pressione Encerrar no Analog FPV), pressione Verificar meus Goggles e comece de novo.",
- "py.stream.analog_keep": "O Analog FPV (Manter) está instalado em Goggles usados com este PC. A tela do PC ainda não funciona com ele: conecte esses Goggles, abra o Analog FPV, pressione Remover e depois desligue e ligue os Goggles.",
  "py.stream.analog_power_cycle": "O Analog FPV ainda pode estar rodando nos Goggles até que sejam desligados. Desligue e ligue os Goggles, pressione Verificar meus Goggles e comece de novo."
 }

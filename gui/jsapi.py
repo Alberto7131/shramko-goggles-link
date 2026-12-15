@@ -45,7 +45,8 @@ EVENTS = {
     'goggles_log': "{'line': str}  (on_goggles_log)",
     'health':      "{'temp_c': float|None, 'battery_pct': int|None, 'state': 'ok'|'warn'|'stop'|'unknown', 'why': str}",
     'report_offer': "{'trigger': 'error'|'trouble'|'unclean', 'text': str}  (where the console prints OFFER_*)",
-    'session_end': "{'kind': str, 'reason': str, 'clean': bool, 'text': str}",
+    'session_end': "{'kind': str, 'reason': str, 'clean': bool, 'text': str, 'code': str (only when set: C1 consent "
+                   "refusal, 'analog_pause' = ask P1, Continue = home.pause_analog(True) restarts that start)}",
     # u164-q Q2 (lead 33): once per 360 session when its page keeps drawing slowly (gui/stream.Events.slow_draw_line)
     'notice':      "{'kind': str, 'id': 'slow_draw'|'slow_refresh'|'nvenc_driver'|'mode_change'|'game_load'|'processor'|"
                    "'encoder_stall'|'nvenc_old_card', 'n': int, 'gpu': str|None, 'text': str}  (English text; "
@@ -63,7 +64,7 @@ EVENTS = {
                    "its start passed ('' = Auto); chain = the picture stays on the screen's GPU or is copied",
 }
 
-SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report')
+SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report', 'n3_stream')
 STOP_REASONS = ('button', 'window', 'exception', 'signal', 'exit', 'ended')
 WEB360_TARGETS = ('deovr', 'youtube')          # or an http(s) address, as `--web360=<address>`
 REPORT_TRIGGERS = ('user', 'error', 'trouble', 'unclean')   # = orchestrator/feedback.TRIGGERS
@@ -136,6 +137,16 @@ class HomeApi:
         """The person's yes in the window's DJI Assistant 2 question (asked when a start answers 'assistant_open').
         False: only press its close button; True (a second yes): also end a program of it that has no window.
         ok(closed=True) | fail('assistant_background' | 'assistant_not_ended' | 'assistant_window' | 'busy', text)."""
+        raise NotImplementedError
+
+    def pause_analog(self, consent):
+        """172-keep-screen: the person's answer in the window's P1 question (asked when a start answers 'analog_pause':
+        Analog FPV (Keep) on the goggles; the text is orchestrator/tg_coexist.py TEXTS['P1']). True (Continue): the
+        next start of a PC screen session carries the yes, for that one start (gui/stream.py Session.allow_pause; the
+        launcher's coexist path pauses Analog FPV until the next power-off). Anything else (Cancel): no yes is kept.
+        ok(armed=bool). 172 item 1: asked also on a session_end with code 'analog_pause' (goggles with Analog FPV
+        Permanent this PC's panel never saw: the session ended at P1); then True starts that same session again (same
+        kind and options) and answers run_session's result plus armed=True, restarted=True; Cancel forgets it."""
         raise NotImplementedError
 
     def environment(self):
@@ -230,6 +241,12 @@ class GogglesApi:
     def n3_report(self, risk_ack):
         """N3 readiness report (read-only). fail('risk_not_accepted') unless risk_ack; else
         Session.run_session('n3_report', ['--experimental-n3-report'])."""
+        raise NotImplementedError
+
+    def n3_stream(self, risk_ack):
+        """Experimental N3 picture. fail('risk_not_accepted') unless risk_ack is True; else
+        Session.run_session('n3_stream', ['--experimental-n3-stream']). The launcher refuses unless the one DJI
+        device on USB is an N3 by name; Stop brings the DJI screen back (n3_video's finally, n3_restore_stock)."""
         raise NotImplementedError
 
 

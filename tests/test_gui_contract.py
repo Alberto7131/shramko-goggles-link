@@ -20,10 +20,11 @@ PLANNED = {
              'set_settings': '(self, values)', 'about': '(self)', 'uninstall': '(self)',
              'restore_usb': '(self)', 'open_logs': '(self)',
              'quality_plan': '(self, preset)',                                     # u161-quality B1 item 1 (lead 28)
-             'close_assistant': '(self, end_background)'},                         # 13.12: only after the person's yes
+             'close_assistant': '(self, end_background)',                          # 13.12: only after the person's yes
+             'pause_analog': '(self, consent)'},                                   # 172-keep-screen: the yes to P1
     'goggles': {'devices': '(self)', 'select': '(self, bus_name)', 'watch_web360': '(self, target, fov)',
                 'play360': '(self, path)', 'pose': '(self)', 'start_bridge': '(self, risk_ack)',
-                'n3_report': '(self, risk_ack)'},
+                'n3_report': '(self, risk_ack)', 'n3_stream': '(self, risk_ack)'},   # 172-n3
     'report': {'build': '(self, trigger)', 'toggle': '(self, group)', 'set_note': '(self, text, contact)',
                'preview': '(self)', 'send': '(self)'},
     'sim': {'links': '(self)', 'open': '(self, kind)', 'state': '(self)'},          # lane D (lead 25)

@@ -137,7 +137,8 @@ def test_console_pc_screen_refuses_while_the_panel_gate_is_closed(real_launcher,
         raise RuntimeError('reached service mode')
 
     monkeypatch.setattr(sl, 'reach_service_mode', reached)
-    for facts, words in (({an.KEEP_FACTS: [an.bus_key(A)]}, 'press Remove'),
+    # 172 item 2 follow-up (lead 38): the console's Keep text names --pause-analog, no Remove (it was pinned here)
+    for facts, words in (({an.KEEP_FACTS: [an.bus_key(A)]}, sl.PAUSE_ANALOG_FLAG),
                          ({an.POWER_CYCLE_FACTS: [an.bus_key(A)]}, 'Switch the goggles off and on')):
         (tmp_path / an.PANEL_STATE).write_text(json.dumps(facts), encoding='utf-8')
         for argv in (['--cli'], ['--cli', '--goggles', A]):     # D2: no --goggles = unknown key; A's own key

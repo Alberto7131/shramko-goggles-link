@@ -18,7 +18,8 @@ def test_7r_replug_of_the_same_goggles_after_usb_mode_off_asks_the_guard_again(t
     w.nodes = []
     assert w.api.open()['row']['row'] != 'guard'
     w.nodes = nodes_of(A)
-    assert w.api.open()['row']['row'] == 'guard'      # D19: until a new Check, the read's guard stays in the row
+    # 172-c M1: the read from before the replug was dropped when the goggles left USB: Check first, never Start
+    assert w.api.open()['row']['row'] == 'goggles3'
     asked = []
     w.api._guard = lambda: asked.append(1) or w.guard
     r = w.api.check()

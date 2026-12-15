@@ -15,6 +15,7 @@ The analog lock (rule L) is shared with the analog package's command line (`anal
 `owner`; their takeover parses `analog <token> <token>, pid <P>, ` from its first 90 characters.
 """
 import datetime
+import json
 import os
 import re
 import sys
@@ -91,7 +92,7 @@ TEXTS = {
     'B1_on': 'Analog FPV is on (searching or waiting for a channel). ' + O4,
     'B1_o4': "Analog FPV is chosen in the goggles' menu. " + O4,
     'B2': 'The goggles are still starting Analog FPV. Wait one minute, then start again. ' + SAME,
-    'B2b': 'The goggles are still starting. Wait one minute, then start again. ' + SAME,
+    'B2b': 'The goggles are still starting. Wait up to three minutes, then start again. ' + SAME,
     'B3': ('Analog FPV is installed, but this program cannot tell its state. Open the Analog FPV panel (Status, Boot '
            'off or Remove), or switch the goggles off and on, then start again. ' + SAME),
     'B4': 'Analog FPV did not pause when asked, so the PC screen did not start. Switch the goggles off and on.',
@@ -301,9 +302,38 @@ def tg_status_ram(adb, st):
         out = adb.shell(TGD_STATUS, timeout=15)
     except Exception:  # noqa: BLE001 - doubt
         out = ''
-    m = re.search(r'\bram\s*[=:]\s*(true|false|yes|no|1|0)\b', out or '', re.I)
-    RULE_R['ram'] = None if m is None else m.group(1).lower() in ('true', 'yes', '1')
+    RULE_R['ram'] = status_ram(out)
     return RULE_R['ram']
+
+
+def _status_json(text):
+    """The JSON object of a `tgd status` answer: the outermost {...}, else the last line that parses as one."""
+    i, j = text.find('{'), text.rfind('}')
+    cands = [text[i:j + 1]] if 0 <= i < j else []
+    cands += [ln.strip() for ln in reversed(text.splitlines()) if ln.strip().startswith('{')]
+    for c in cands:
+        try:
+            obj = json.loads(c)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            return obj
+    return None
+
+
+def status_ram(out):
+    """Field `ram` of a `tgd status` answer: True/False, None = doubt. tgd prints one JSON object (01.00.1600,
+    13.12.2026: `"ram": false`, live 14.12.2026: the old key=value regex read None there, so every start was B3);
+    only a real bool counts, and `"ok": false` is doubt. Text without any `{` keeps the old key=value form."""
+    text = out or ''
+    if '{' in text:
+        obj = _status_json(text)
+        if obj is None or obj.get('ok') is False:
+            return None
+        ram = obj.get('ram')
+        return ram if isinstance(ram, bool) else None
+    m = re.search(r'\bram\s*[=:]\s*(true|false|yes|no|1|0)\b', text, re.I)
+    return None if m is None else m.group(1).lower() in ('true', 'yes', '1')
 
 
 def decide(st, wd_sha, ram=None):

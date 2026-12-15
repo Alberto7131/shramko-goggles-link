@@ -11,6 +11,8 @@ stock_now and nothing in memory, and (D14, 14.12 (3), with D13's coexist gate at
 key that reads stock and nothing in memory.
 No goggles, no adb, no network: the stage-5 World of tests/test_analog_read.py.
 """
+import time
+
 import test_analog_read as trd
 import test_analog_runner as tr
 from gui import analog as an
@@ -171,9 +173,14 @@ def test_an_end_under_the_unknown_key_with_nothing_in_memory_clears_its_keep_and
     # a panel-state.json of an older build: try_up without a key, and an End that did not restore (Retry sends end)
     w.api._save(keep=True, try_up=True, not_restored=True, restore_verb='end')
     w.fp.state = 'temporary_until_power_off'
+    w.fp.script['status'] = {'final': tr.final('status', 'temporary_until_power_off', label='gl-20261214-1', needs_power_cycle=True)}   # ours by label (172-c round 2)
     w.api.check()
     w.fp.script['end'] = {'final': tr.final('end', 'not_installed', stock_now=True, needs_power_cycle=False)}
     assert w.api.retry_restore()['ok']
+    t0 = time.monotonic()
+    while 'end' not in w.fp.verbs and time.monotonic() - t0 < 10:      # the gate's status saw our Temporary; the read-back sees stock
+        time.sleep(0.001)
+    w.fp.script['status'] = {'final': tr.final('status', 'not_installed', stock_now=True, needs_power_cycle=False)}
     w.wait_state('restored')
     assert 'end' in w.fp.verbs
     assert w.api._saved.get('keep') is False and w.api._saved.get('try_up') is False and not _cycle_unknown(w)

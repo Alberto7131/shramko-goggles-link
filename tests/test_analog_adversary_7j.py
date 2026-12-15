@@ -99,7 +99,13 @@ def test_d2_a_refused_install_on_goggles_b_keeps_the_keep_of_goggles_a(tmp_path)
 def test_d2_a_restored_remove_on_goggles_b_keeps_the_keep_of_goggles_a(tmp_path):
     w = _keep_on_a(tmp_path)
     _check_b_stock(w)
-    assert w.api.remove()['ok']                     # the panel accepts Remove on stock goggles B
+    # 172-c M1: Remove goes only when the write gate's fresh status needs it (stock B: refused, nothing sent);
+    # B has our leftovers by the press, so a Remove runs on B and restores
+    w.fp.script['status'] = {'final': tr.final('status', 'leftovers', label='gl-20261214-1', needs_power_cycle=True)}
+    w.fp.script['remove'] = {'final': tr.final('remove', 'not_installed', stock_now=True, needs_power_cycle=False),
+                             'polls': 40}
+    assert w.api.remove()['ok']                     # the panel accepts Remove on goggles B
+    w.fp.script['status'] = {'final': tr.final('status', 'not_installed', stock_now=True, needs_power_cycle=False)}
     w.wait_state('removed', 'restored', 'error', 'idle')
     assert w.fp.verbs.count('remove') == 1
     assert w.api.pc_screen_gate() is not None       # A still has Permanent

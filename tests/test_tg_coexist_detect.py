@@ -13,6 +13,8 @@ import tg_coexist as tc
 UP = 400.0
 UI_START = int((UP - 300) * 100)        # T3's UI 300 s old
 SL, SV, VI = 777, 888, 2               # inodes: session.lock, service.lock, /vendor
+# `tgd status` as tgd prints it: one JSON object (issue 172; trimmed from the 13.12.2026 answer of a Permanent)
+REAL_STATUS = '{"ok":true,"installed":true,"ram":false,"armed":true,"disabled":false,"attempts":0}\n'
 
 
 def flock(ino, pid=500):
@@ -48,7 +50,7 @@ def base(**over):
 class Shell:
     """Records every command; answers `tgd status`."""
 
-    def __init__(self, status='ram=false'):
+    def __init__(self, status=REAL_STATUS):
         self.calls, self.status = [], status
 
     def shell(self, cmd, timeout=60):
@@ -63,7 +65,7 @@ def _fresh_rule_r():
     tc.RULE_R.update(asked=False, ram=None)
 
 
-def run(text, wd_sha='a' * 64, status='ram=false'):
+def run(text, wd_sha='a' * 64, status=REAL_STATUS):
     st = tc.parse_tg_state(text)
     sh = Shell(status)
     return tc.decide(st, wd_sha, ram=lambda: tc.tg_status_ram(sh, st)), sh, st
@@ -336,7 +338,7 @@ from fake_adb import FakeAdb  # noqa: E402
 WD = 'a' * 64
 
 
-def fake(text, status='ram=false'):
+def fake(text, status=REAL_STATUS):
     return FakeAdb(handlers=[(r'^D=/data/tinkerglass;', lambda m: text), (r'tgd status', lambda m: status)])
 
 

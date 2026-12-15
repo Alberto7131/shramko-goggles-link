@@ -29,7 +29,6 @@ NOGOGGLES_TEMPLATE = ('Connect your DJI goggles to this PC with a USB cable and 
 import shramko_goggles_link  # noqa: E402,F401 - puts orchestrator/ on sys.path
 import device_profiles  # noqa: E402,I001
 NOGOGGLES_TEXT = device_profiles.supported_sentence(NOGOGGLES_TEMPLATE)   # English, models from PROFILES
-N3_TEXT = '{name} found. This program cannot show a picture on it yet. Nothing was sent to it.'
 READY_TEXT = '%s connected.'
 TWO_TEXT = 'Two or more goggles are connected: choose one on the Goggles screen.'
 # U5 (lead 26, G8 B: the Integra showed as "e3t connected." and Start failed with the console's refusal): a device the
@@ -52,6 +51,15 @@ E3T_NODRIVER_TEXT = ('DJI goggles found ({name}): a Goggles 3 or a Goggles Integ
                      'Windows has no working USB driver for them, so their model cannot be read; nothing was sent to '
                      'them. DJI Goggles 3 that were switched on by charging can show like this: switch them on with the '
                      'power button and connect them again. A Goggles Integra needs the USB driver of DJI Assistant 2.')
+# 172-n3 (Andrey 14.12: "В программе я вижу только Google 3 и Integra… Почему там нету упоминаний, что N3 тоже
+# работает?"). An N3 (code zv300) is its own Home state: never the Goggles-3 "ready + Start" path (the launcher
+# refuses zv300 for the receiver anyway, but Home must not look like it would stream to it). It gets a truthful
+# line and the way to the Goggles screen, where the experimental N3 picture (gui/goggles.n3_stream) lives.
+N3_DEVICE = 'DJI Goggles N3'
+N3_CODE = 'zv300'
+N3_HOME_TEXT = ('DJI Goggles N3 found. N3 support is experimental and community-tested on some firmware. Open '
+                'the Goggles screen to try the experimental N3 picture.')
+N3_SCREEN = 'goggles'
 # u161-ux S2 item 4: only the steps that really matter, per detected model (gui/texts.py, diag-a.md section 9)
 from gui.texts import BEFORE_START_BRIDGE as BEFORE_START_VF  # noqa: E402
 from gui.texts import BEFORE_START_G3  # noqa: E402
@@ -84,10 +92,10 @@ def goggles_on_usb(bus_name=None):
     layout = {n['mi']: winpnp.iface_tag(n) for n in nodes if n.get('mi') is not None}
     code, verdict = device_profiles.classify_usb(bus, layout) if (bus or layout) else (None, 'unknown')
     route = device_profiles.dispatch(code, verdict, experimental=True)
-    if route == 'refused' and code in device_profiles.PROFILES and device_profiles.PROFILES[code].support == 'no':
-        # a known model this program cannot use (N3): no Start, no steps, nothing is sent to it
-        # 4th item 'found': a device is on USB (Home hides "Looking for them...", DeviceWatch keeps the Goggles 2 marks)
-        return 'nogoggles', i18n.tr('py.home.n3', N3_TEXT, name=device_profiles.PROFILES[code].name), None, 'found'
+    if code == N3_CODE:
+        # 172-n3, the one N3 path (it replaces 1.7.1's 'nogoggles'/'found' N3 line; zv300 is the only support='no'
+        # profile, and dispatch still refuses it before any packet): never the Goggles-3 Start, its own 'n3' path
+        return 'ready', i18n.tr('py.home.n3', N3_HOME_TEXT), N3_DEVICE, 'n3', {'risk': True}
     if route == 'bridge' and code is None and bus.lower() == device_profiles.E3T_NAME \
             and layout == device_profiles.SHARED_LAYOUT:
         e3t = e3t_on_usb(nodes)
@@ -924,6 +932,21 @@ class HomeApi(js.HomeApi):
         if state == 'kept':                     # lead decision A2: no "End it" dialog; its window is gone: no "look"
             return js.fail('assistant_kept', texts.localize(texts.ASSISTANT_OPEN_TEXT))
         return js.fail('assistant_window', texts.localize(texts.ASSISTANT_STAYS_TEXT))
+
+    def pause_analog(self, consent):
+        """Only from the window's P1 question (shell.html analogPause): Continue = True, Cancel = False. Logged; the
+        yes holds for one start (gui/stream.py Session.allow_pause)."""
+        yes = consent is True
+        try:
+            import shramko_goggles_link as sl   # puts orchestrator/ on sys.path
+            sl.log_only('window: P1 (pause Analog FPV until the goggles are switched off and on): %s'
+                        % ('Continue pressed, for the next start only' if yes else 'Cancel'))
+        except Exception:  # noqa: BLE001 - the log is a record, never a reason not to answer
+            pass
+        allow = getattr(self._session, 'allow_pause', None)
+        if not callable(allow):
+            return js.ok(armed=False)
+        return allow(yes)
 
     def open_logs(self):
         try:

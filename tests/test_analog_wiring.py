@@ -68,7 +68,8 @@ def test_pc_screen_gate_of_a_real_panel_during_a_run(tmp_path, monkeypatch):
     w.wait_state('installed')
     assert an.pc_screen_gate() == 'keep'             # 7b blocker: after Keep the PC screen waits for a remove
     r = stream.Session(core=None).run_session('picture', [])
-    assert r['ok'] is False and r['error']['code'] == 'analog_busy' and 'Remove' in r['error']['text']
+    # 172-keep-screen: the P1 question (Continue / Cancel in the page), not the Remove text; nothing starts
+    assert r['ok'] is False and r['error']['code'] == 'analog_pause' and 'Remove' not in r['error']['text']
 
 
 def test_slot_owner_is_set_before_the_pc_screen_is_asked():
