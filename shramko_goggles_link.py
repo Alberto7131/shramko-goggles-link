@@ -761,27 +761,40 @@ def windows_release():
     return product + (', %s' % release if release else '') + (', build %s' % build if build else '')
 
 
+def program_text():
+    """The program name and version, as the --version text gives it. One source for --selfcheck and the log."""
+    return 'Shramko Goggles Link %s%s' % (__version__, ' (single file)' if getattr(sys, 'frozen', False) else '')
+
+
+def windows_text():
+    """windows_release(), or platform.platform() and the reason when the registry cannot be read. One source for
+    --selfcheck and the log, so both name the same Windows."""
+    try:
+        return windows_release()
+    except Exception as e:  # noqa: BLE001 - any registry trouble is one line, never a FAIL
+        return '%s (could not be read: %s)' % (platform.platform(), e)
+
+
+def graphics_text():
+    """The graphics adapters by name, or why they could not be read. One source for --selfcheck and the log."""
+    try:
+        import winpnp
+        return '; '.join(winpnp.display_adapters()) or 'none reported'
+    except Exception as e:  # noqa: BLE001
+        return 'could not be read: %s' % e
+
+
 def environment_info_lines():
     """The lines of --selfcheck that a tester copies into a report by hand today (issue #57): the program version,
     the Windows version and build, and the graphics adapters by name (a laptop usually reports two). Read-only, PC
     side only, nothing is sent to the goggles and no new dependency. Every line is INFO: a read that fails says so
     in place of the value, and never turns into FAIL or stops the check."""
-    lines = ['program: Shramko Goggles Link %s%s'
-             % (__version__, ' (single file)' if getattr(sys, 'frozen', False) else '')]
+    lines = ['program: %s' % program_text()]
     if os.name != 'nt':
         # #57 asks for Windows first; elsewhere the standard library still names the system.
         lines.append('system: %s' % platform.platform())
         return lines
-    try:
-        lines.append('Windows: %s' % windows_release())
-    except Exception as e:  # noqa: BLE001 - any registry trouble is one INFO line, never a FAIL
-        lines.append('Windows: %s (could not be read: %s)' % (platform.platform(), e))
-    try:
-        import winpnp
-        lines.append('Graphics: %s' % ('; '.join(winpnp.display_adapters()) or 'none reported'))
-    except Exception as e:  # noqa: BLE001
-        lines.append('Graphics: could not be read: %s' % e)
-    return lines
+    return lines + ['Windows: %s' % windows_text(), 'Graphics: %s' % graphics_text()]
 
 
 def selfcheck(bridge=False):
@@ -1894,14 +1907,16 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
 
 
 def environment_report():
-    lines = ['Shramko Goggles Link %s%s' % (__version__, ' (single file)' if getattr(sys, 'frozen', False) else ''),
-             'Windows: %s' % platform.platform(),
+    # #57: the program, Windows and Graphics lines come from the same functions as --selfcheck, so the log and
+    # the selfcheck name the same Windows (platform.platform() alone does not give the edition or 23H2).
+    lines = [program_text(),
+             'Windows: %s' % (windows_text() if os.name == 'nt' else platform.platform()),
              'Processor: %s (%s logical cores)' % (platform.processor(), os.cpu_count())]
     if os.name == 'nt':
+        lines.append('Graphics: %s' % graphics_text())
         try:
             import goggles_usb
             import winpnp
-            lines.append('Graphics: %s' % '; '.join(winpnp.display_adapters()))
             lines.append('DJI USB libraries: %s' % (', '.join(goggles_usb.libusb0_dlls()) or 'none'))
             try:
                 running = ', '.join(n for _p, n, _x in winpnp.dji_assistant_processes()) or 'no'

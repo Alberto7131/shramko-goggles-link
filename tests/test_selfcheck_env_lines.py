@@ -140,3 +140,34 @@ def test_selfcheck_prints_them_as_info_and_keeps_its_verdict(monkeypatch, capsys
     assert lines[0] == version                   # ahead of the checks, where a tester copies it from
     assert rc == 0 and lines[-1] == 'selfcheck: PASS'
     assert not any(t.startswith('FAIL') for t in lines)
+
+
+def test_the_log_names_the_same_windows_as_selfcheck(monkeypatch):
+    """The review on #319: environment_report() (the log) reads the program, Windows and Graphics lines from the
+    same functions as --selfcheck, so a Windows 11 PC is not "Windows-10-10.0.22631" in one and "Windows 11" in
+    the other. The USB probe after them is stopped here: no test reads this PC's real USB bus."""
+    import goggles_usb
+    as_windows(monkeypatch)
+
+    def stop():
+        raise RuntimeError('stopped by the test')
+
+    monkeypatch.setattr(goggles_usb, 'libusb0_dlls', stop)
+    report = sl.environment_report().splitlines()
+    info = sl.environment_info_lines()
+    assert report[0] == 'Shramko Goggles Link %s' % sl.__version__
+    assert value_of(report, 'Windows') == value_of(info, 'Windows') == 'Windows 11 Pro, 23H2, build 22631'
+    assert value_of(report, 'Graphics') == value_of(info, 'Graphics')
+    assert any(t.startswith('environment probe failed') for t in report)    # the rest of the probe, as before
+
+
+def test_the_log_keeps_its_windows_line_when_the_registry_refuses(monkeypatch):
+    import goggles_usb
+    as_windows(monkeypatch, fail='access is denied')
+    monkeypatch.setattr(goggles_usb, 'libusb0_dlls', lambda: [])
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: [])
+    monkeypatch.setattr(winpnp, 'usb_nodes', lambda: [])
+    monkeypatch.setattr(winpnp, 'known_goggles', lambda: [])
+    report = sl.environment_report().splitlines()
+    assert 'could not be read' in value_of(report, 'Windows')
+    assert value_of(report, 'Graphics') == 'NVIDIA GeForce RTX 3050 Laptop GPU; Intel(R) UHD Graphics'
