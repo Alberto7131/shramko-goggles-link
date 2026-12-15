@@ -18,6 +18,8 @@ bash build.sh
 
 Живой видеопуть для DJI Goggles **N3** (`swdec → ION NV12 → VIDEO0`, reverse-режим для `adb reverse`, автор koderkolyok, патч 0002) собирается **отдельно** и в общий приёмник не входит: `N3=1 bash build.sh` кладёт только `eyepiece_bridge` в [dist-n3/](patches-n3/README.md) (SHA-256 `b298f831cd203aa6daa395a63eaf4b6a45602c54f0b00b8322e5a6f2299550cc`). Этот бинарник бандлит установщик, но пушит на очки только `--experimental-n3-stream`; обычная установка Goggles 3 его не трогает, поэтому `dist/` остаётся чистым v1.6.7. Подробности и сборка N3-моста: [patches-n3/README.md](patches-n3/README.md).
 
+Синхронизация дисплея (genlock) для Goggles 3 — тоже **отдельная** сборка: `GENLOCK=1 bash build.sh` кладёт только `eyepiece_bridge` в `dist-genlock/` (в репозиторий не коммитится, установщик его не берёт). Даже в этой сборке она выключена, пока мост не запущен с `EYEPIECE_GENLOCK=1`. Подробности: [patches-genlock/README.md](patches-genlock/README.md).
+
 Авторы и лицензии: [../THIRD_PARTY.md](../THIRD_PARTY.md), [../NOTICE](../NOTICE). Соответствующий исходный код по AGPL-3.0 — закреплённый коммит natartos плюс эти патчи. `build.sh` сам берёт чистую копию коммита, применяет патчи по порядку имён и собирает. Переменная `SRC=` берёт ваше дерево как есть, без патчей.
 
 ## Установка
