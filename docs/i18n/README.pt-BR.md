@@ -64,7 +64,7 @@ Os óculos DJI não têm entrada HDMI, então normalmente não é possível exib
 | **DJI Goggles 3** | **Verificado** | imagem, head tracking, vídeo 360 |
 | DJI Goggles Integra | **Suportado** (1.6.1) | Testamos o instalador no nosso Integra; sem head tracking; abra *More > DJI Virtual Flight* nos óculos primeiro |
 | DJI Goggles 2 | Experimental | Na interface, a transmissão só pode ser iniciada pela tela Goggles após marcar a caixa de seleção para confirmar que você está ciente dos riscos (ou `--experimental-bridge`); não testamos esse modelo com a versão publicada. Identificamos o firmware 01.13.00.00, sem confirmação de compatibilidade com outras versões |
-| DJI Goggles N3 | Não suportado | apenas pesquisa |
+| DJI Goggles N3 | Experimental (1.7.2+) | na janela, depois de aceitar o aviso; testadores da comunidade obtiveram imagem em alguns firmwares, não verificado por nós (não temos N3) |
 | Android NDK r26+ | Apenas para compilar | apenas se você compilar o receptor para os óculos a partir do código-fonte (veja Quick start) |
 
 ## A janela exibe "Waiting for the goggles"
