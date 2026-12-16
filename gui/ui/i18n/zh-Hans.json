@@ -330,6 +330,7 @@
  "about.contributors": "贡献者：{names}",
  "about.could_not_open_the_download_page": "无法打开下载页面。",
  "about.loading": "正在加载",
+ "about.ai_agent_line": "想添加功能？用你自己的 AI 助手来帮忙。",
  "py.community.no_browser": "无法打开浏览器。请手动访问 {url}。",
  "py.goggles.busy": "已有会话正在运行，请先停止。",
  "py.goggles.choose": "USB 上连接了多个 DJI 设备。请先在表格中点击要使用的 Goggles 2 / Integra，然后再点击按钮。未启动任何会话。",

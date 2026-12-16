@@ -309,6 +309,7 @@
  "about.contributors": "Kontributor: {names}",
  "about.could_not_open_the_download_page": "Tidak dapat membuka halaman unduhan.",
  "about.loading": "Memuat",
+ "about.ai_agent_line": "Ingin menambahkan fitur? Bantu diri Anda dengan agen AI Anda sendiri.",
  "py.community.no_browser": "Tidak dapat membuka browser. Buka {url} sendiri.",
  "py.goggles.busy": "Sesi sudah berjalan. Hentikan dulu.",
  "py.goggles.choose": "Beberapa perangkat DJI terhubung via USB. Klik Goggles 2 / Integra di tabel terlebih dahulu, lalu tekan tombolnya lagi. Tidak ada yang dimulai.",

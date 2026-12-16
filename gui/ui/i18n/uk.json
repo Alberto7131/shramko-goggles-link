@@ -330,6 +330,7 @@
  "about.contributors": "Учасники: {names}",
  "about.could_not_open_the_download_page": "Не вдалося відкрити сторінку завантаження.",
  "about.loading": "Завантаження",
+ "about.ai_agent_line": "Хочете додати функцію? Допоможіть собі власним AI-агентом.",
  "py.community.no_browser": "Не вдалося відкрити браузер. Відкрий {url} сам.",
  "py.goggles.busy": "Сеанс уже йде. Спершу зупини його.",
  "py.goggles.choose": "На USB кілька пристроїв DJI. Спершу натисни в таблиці на Goggles 2 / Integra, потім знову на кнопку. Нічого не запущено.",

@@ -309,6 +309,7 @@
  "about.contributors": "Contribuidores: {names}",
  "about.could_not_open_the_download_page": "Não foi possível abrir a página de download.",
  "about.loading": "Carregando",
+ "about.ai_agent_line": "Quer adicionar um recurso? Ajude-se com o seu próprio agente de IA.",
  "py.community.no_browser": "Não foi possível abrir o navegador. Abra {url} você mesmo.",
  "py.goggles.busy": "Uma sessão já está rodando. Pare-a primeiro.",
  "py.goggles.choose": "Vários dispositivos DJI estão no USB. Clique no Goggles 2 / Integra na tabela primeiro, depois pressione o botão de novo. Nada foi iniciado.",
