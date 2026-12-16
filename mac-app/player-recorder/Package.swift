@@ -20,8 +20,10 @@ let package = Package(
     name: "GogglesLinkPlayback",
     platforms: [.macOS(.v14)],
     products: [
-        // The importable library product; there is no executable target.
+        // The importable library products and the gl-record executable.
         .library(name: "GogglesLinkPlayback", targets: ["GogglesLinkPlayback"]),
+        .library(name: "GogglesLinkRecorder", targets: ["GogglesLinkRecorder"]),
+        .executable(name: "gl-record", targets: ["gl-record"]),
     ],
     targets: [
         .target(
@@ -36,5 +38,8 @@ let package = Package(
             // never skip: they load through Bundle.module in TestSupport.swift.
             resources: [.copy("Fixtures")],
             swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .target(name: "GogglesLinkRecorder", dependencies: ["GogglesLinkPlayback"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .executableTarget(name: "gl-record", dependencies: ["GogglesLinkPlayback", "GogglesLinkRecorder"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .testTarget(name: "RecorderTests", dependencies: ["GogglesLinkPlayback", "GogglesLinkRecorder"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
     ]
 )

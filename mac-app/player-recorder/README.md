@@ -1,18 +1,18 @@
 # GogglesLinkPlayback
 
-A standalone macOS receive-direction library for issue #264 (work order
-MAC264-A), adapted from the R7 candidate (PR #327, reference only). A caller
+The receive library for issue #264 was adapted from PR #327. A caller
 supplies arbitrary Annex-B H.264 chunks, an explicit rational rate and an
 optional exact duration limit; the library returns supported **compressed
 CoreMedia samples in stream order** plus precise input, selection and
 discontinuity outcomes.
 
-There is deliberately **no player, writer, decoder, transport, queue, publisher
-or recovery policy** in this package: parsing, sample ownership and the explicit
-clock are the bounded deliverable.
+The receive library handles parsing, sample ownership and the explicit clock.
+The package also provides the `GogglesLinkRecorder` library and the
+`gl-record` executable. See [Native H.264 recording](RECORDER.md) for usage
+and recording behavior.
 
-- macOS 14+, swift-tools 5.10, strict concurrency diagnostics on both targets.
-- Library product `GogglesLinkPlayback` and one test target only. No executable.
+- macOS 14+, Swift tools 5.10, strict concurrency diagnostics.
+- Separate XCTest targets cover the receive library and recorder.
 - AGPL-3.0-or-later, built on Shramko Goggles Link.
 
 ## Public usage
