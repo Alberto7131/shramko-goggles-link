@@ -32,6 +32,11 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
       (fixed in 204a6db), 1 only from the temp worktree's name containing "tests" (test_web360_lat walk filter)
 - [x] gates `--only G1,G2,G5,G6,LINKS` on 204a6db: 5 run, 0 failed, exit 0; G6 notice: ci.yml is an
       agent-steering file, needs the lead's sign-off (`U:/Temp/goggles-video/main-pc/gates-train-180-204a6db.log`)
-- [ ] full pytest after on 204a6db (`U:/Temp/goggles-video/main-pc/pytest-train-180-204a6db.log`)
+- [x] full pytest after on 204a6db: 1 failed, 7687 passed, 140 skipped, 48 min
+      (`U:/Temp/goggles-video/main-pc/pytest-train-180-204a6db.log`). The one left:
+      `test_web360_fixd9_player_error.py::test_page_that_stops_answering_said_once`, a 16 s wait on a headless
+      browser page at the loaded end of the run; alone it passed 3 of 3 (33-35 s each): timing under load, not state
+      of this PC. Not verified: Linux and macOS CI with the new fixture (LOCALAPPDATA/APPDATA set on every OS).
 
 ## Cost notes
+- 17.12 lane 180-train-tests: most turns went to waiting on two 45-min full pytest runs in 3-min polls (the 92-100 % web360 browser tail takes ~20 min) and to a temp worktree whose name held "tests" (a walk filter in test_web360_lat); cheaper: one full run after all merges instead of before and after, the before count from the last nightly log, and a worktree name without "tests".
