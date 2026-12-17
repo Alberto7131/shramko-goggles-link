@@ -140,6 +140,23 @@ def test_the_english_dialog_names_only_what_the_repo_already_advises():
     assert len([k for k in I18N.glob('*.json')]) == 14
 
 
+def window(tmp_path, monkeypatch, png=None):
+    """The real shell.html in headless Edge (the harness of test_gui_180_fund) with u180_reconnect_fake_api.js."""
+    import test_gui_180_fund as f180
+    if not Path(f180.EDGE).exists():
+        pytest.skip('Edge not on this PC')
+    monkeypatch.setattr(f180, 'FAKE', Path(__file__).resolve().parent / 'u180_reconnect_fake_api.js')
+    return f180.edge(tmp_path, None, shot='reconnect' if png else None, png=png)
+
+
+def test_in_the_window_the_stop_asks_try_again_and_try_again_starts(tmp_path, monkeypatch):
+    out = window(tmp_path, monkeypatch)
+    en = json.loads((I18N / 'en.json').read_text(encoding='utf-8'))
+    assert out['asked'] is True and out['title'] == en['shell.reconnect_title'] and out['body'] == en['shell.reconnect_body']
+    assert out['yes'] == 'Try again' and out['no'] == en['shell.close']
+    assert 'home.start' in out['after'] and out['closed'] is True
+
+
 @pytest.fixture
 def console(monkeypatch):
     """run() with main() replaced: `ends` = what each main() call does; the end steps do nothing."""
@@ -168,9 +185,11 @@ def console(monkeypatch):
     return go
 
 
-def test_console_r_and_enter_starts_again_after_the_stop(console):
+def test_console_r_and_enter_starts_again_after_the_stop(console, monkeypatch):
+    monkeypatch.setattr(sl, 'HELD_GUARD', {'guard': None, 'again': False}, raising=False)
     code, calls, asked = console([sl.Fatal(sl.LINK_DROP_TEXT % 5), None], ['r'])
     assert calls == ['main', 'main'] and code == 0 and asked == ['\n' + sl.RETRY_PROMPT]
+    assert sl.HELD_GUARD['again'] is True
 
 
 def test_console_enter_alone_ends_as_before(console):
@@ -187,6 +206,9 @@ def test_a_second_main_in_this_process_keeps_the_one_copy_guard(monkeypatch):
     took = []
     fake = types.SimpleNamespace(acquire=lambda log=None: took.append(1) or object())
     monkeypatch.setitem(sys.modules, 'instance_guard', fake)
-    monkeypatch.setattr(sl, 'HELD_GUARD', {'guard': None}, raising=False)
+    monkeypatch.setattr(sl, 'HELD_GUARD', {'guard': None, 'again': False}, raising=False)
     first = sl.take_instance_guard([])
-    assert sl.take_instance_guard([]) is first and took == [1]
+    assert sl.take_instance_guard([]) is not first and took == [1, 1]     # a plain second main(): asked again
+    sl.HELD_GUARD['again'] = True                                          # run()'s Try again
+    kept = sl.HELD_GUARD['guard']
+    assert sl.take_instance_guard([]) is kept and took == [1, 1]

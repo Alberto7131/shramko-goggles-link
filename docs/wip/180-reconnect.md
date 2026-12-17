@@ -1,0 +1,56 @@
+# 180-reconnect: B-001, reconnects after short connections (1.8.0)
+
+Branch `wip/180-reconnect` from `train-180` `e6ea3f6`, worktree `C:/dev/ggl-wt/180-reconnect`. Not pushed. No goggles,
+no launcher or bridge run, nothing written to any goggles.
+
+## Bug
+
+B-001, 10 reports, latest 17.12 on 1.7.3: Goggles 3 fw 01.00.1600, RTX 5060, ddagrab + NVENC 100 fps. The picture is
+confirmed, 10-26 s later the receiver logs `push_frame vop#0: -1001`, the goggles leave ADB and show their home screen,
+the program reconnects again and again, on every start.
+
+## Where the loop is
+
+- `shramko_goggles_link.py` `stream_rounds()`: `except eyepiece_pc.GogglesLost` -> pause -> next round
+  (`reach_service_mode` -> `deploy` -> `eyepiece_pc.run`). Console and window run the same function (the window through
+  `Hooks.stream`, `gui/stream.py`), so one change covers both.
+- At `e6ea3f6` this loop was already bounded for this case: I1 (1.7.0) counts connections under `LINK_DROP_S` = 120 s,
+  hints at the 2nd, stops after the 5th at the start of the next round, after `reach_service_mode` (ADB up, so
+  `stop_once` reaches the goggles). What it lacked: a fixed 3 s pause, no "try again", nothing in the report.
+- Not changed, open: `reach_service_mode()` re-sends the service-mode command (0x64) every ~2 s with no count while the
+  goggles stay in their stock USB mode (`ok = g.enable(...)`, then `time.sleep(2.0)`, loop). t2-s-report finding 3: on
+  one fw 1600 unit 0x64 needed 7 and 3 tries. If service mode never sticks, this is a loop without a limit and without a
+  hint. Bounding it touches every caller (uninstall, scan report, Analog FPV), so it is left to the lead.
+
+## What changed
+
+- `RECONNECT_PAUSES_S = (3, 10, 20, 30)`: pause before the 1st..4th reconnect after short connections in a row. The 1st
+  is 1.7.0's 3 s, so a single drop reconnects as before (same lines, same wait). The reasons are in the comment above the
+  constant; an estimate, not a measurement. `LINK_DROP_MAX` stays 5. From the 2nd in a row the console says
+  `Connecting again in N s (short connections in a row: K of 5).`
+- The stop: unchanged text `LINK_DROP_TEXT` (all 14 languages had it). The window's end carries code `reconnect_limit`
+  (`gui/stream.py end_extra`); `shell.html` asks a dialog: title, what happened, the I1 advice (USB port on the PC itself,
+  another USB-C cable, power cycle), "Then press Try again", "If it repeats, send us a report with Report a problem";
+  buttons Try again (the bar's Start, same settings) and Close. Console: `run()` offers `R` + Enter after that stop
+  only (`ask_retry`), main() runs again; `take_instance_guard` keeps the guard this process holds (`HELD_GUARD`).
+- Report: `report_build` adds `reconnects`, `reconnectsInRow`, `reconnectLastCode` to the technical facts (group 2) when
+  the run reconnected. The code is the receiver's last `dispout ... -NNNN` code of that connection, else the connection's
+  cause in plain lower-case words; anything else (paths, adb ids) is dropped.
+- The advice names only what the repo already says (I1's texts). No fps, bitrate or encoder advice: docs give none for
+  this drop (t2-s-report excludes them, E2 and E3).
+
+## Hypothesis on -1001 (not verified)
+
+docs/wip/t2-s-report.md Q1: `push_frame vop#0: -1001` is printed by our receiver (`dispout.c`) when DJI's
+`duss_hal_display_push_frame` says the display queue (6) is full; the frame is dropped, nothing else happens, and the
+same burst shows in healthy runs. E2 there excludes -1001 as the cause, E3 excludes stream load, bitrate and fps (drops
+also without a stream). So -1001 is most likely a symptom near the drop, not its cause; the open causes are H1-H4 there
+(another program on the DJI interfaces, USB resets on the host, fw 1600 leaving service mode, our hooked dji_glasses on
+1600). A higher queue load at 100 fps (hwdec.c comment "bursts at 100 fps", 171-native #310: `--fps 100` on a 60 Hz
+screen gives -1001 lines) is possible but has no evidence as the trigger; defaults were not changed.
+
+## Checks
+
+See the cost notes and the commit messages for the numbers printed by the runs.
+
+## Cost notes

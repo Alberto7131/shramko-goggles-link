@@ -23,7 +23,6 @@ AGPL-3.0-or-later.
 import math
 import os
 import platform
-import re
 import subprocess
 import sys
 import time
@@ -1942,7 +1941,7 @@ UNINSTALL_WAIT_S = 600    # Q6: --uninstall waits at most 10 min for the other c
 BUSY_MODES = ('--restore-usb', '--selfcheck', '--scan-report')
 
 
-HELD_GUARD = {'guard': None}      # the one-copy guard this process holds (kept for its lifetime, as before)
+HELD_GUARD = {'guard': None, 'again': False}   # the one-copy guard this process holds; again = run()'s Try again
 
 
 def take_instance_guard(argv):
@@ -1957,7 +1956,7 @@ def take_instance_guard(argv):
     mode = next((m for m in BUSY_MODES if m in argv), None)
     if mode is None and '--uninstall' in argv:
         mode = '--uninstall'
-    if HELD_GUARD.get('guard') is not None:     # B-001: run()'s "try again" calls main() once more in this process
+    if HELD_GUARD['again'] and HELD_GUARD['guard'] is not None:   # B-001: run()'s "try again", same process
         return HELD_GUARD['guard']
     guard = instance_guard.acquire(log=log_only)
     if guard is not None:
@@ -2544,7 +2543,7 @@ RETRY_PROMPT = 'Press R and then Enter to try again, or only Enter to go on: '
 # run(): the stop of LINK_DROP_TEXT is the one end the console offers to start again (the goggles were stopped first)
 LINK_DROP_STOP_PART = 'kept ending soon after the start, so this program stopped'
 # the receiver's own error lines ("dispout: push_frame vop#0: -1001"): only the code goes to the report
-DISPOUT_CODE = re.compile(r'dispout\S*:.*?(-\d{1,6})\b')
+DISPOUT_CODE = r'dispout\S*:.*?(-\d{1,6})\b'     # a pattern: this module imports re lazily (test_analog_runner)
 # what the report file says about this run's reconnects (feedback group 2, technical; no names, no paths)
 RECONNECT = {'count': 0, 'in_row': 0, 'last_code': None}
 
@@ -2598,7 +2597,8 @@ def watch_screen(args, seen):
     def on_goggles_log(line):
         if SCREEN_HELD_LINE in line:
             seen['held'] = True
-        code = DISPOUT_CODE.search(line or '')
+        import re
+        code = re.search(DISPOUT_CODE, line or '')
         if code:
             seen['code'] = code.group(1)       # 1.8.0 B-001: the last error code of this connection, for the report
         if base_log is not None:
@@ -2637,6 +2637,7 @@ def drop_code(seen, err):
     """B-001: the code the report keeps for a lost connection: the receiver's last error code of that connection
     ('-1001'), else the connection's own cause in plain words ('connection closed'); never a path, name or number of
     the PC. None when neither is plain."""
+    import re
     code = seen.get('code')
     if code:
         return code
@@ -3457,6 +3458,7 @@ def run():
         code = _run_main()
         if not isinstance(code, Fatal) or not ask_retry(code):
             break
+        HELD_GUARD['again'] = True       # the next main() keeps the guard this process took
         say('\nStarting again...')
     code = 1 if isinstance(code, Fatal) else code
     # R20-S1: main() returned, so the goggles are stopped. A second Ctrl+C from here never escapes run(), and
