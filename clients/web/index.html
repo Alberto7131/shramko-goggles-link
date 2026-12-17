@@ -5,8 +5,8 @@
   A thin, dependency-free page: the iPhone's Safari plays the HLS playlist the PC is
   serving (serve.py --stream ...) natively, so there is no player library to load and,
   above all, no connection to the goggles. The phone only ever talks to the PC over the
-  local network. Open it as http://<the-PC>:8080/ ; add ?src=other.m3u8 to play a
-  different playlist path.
+  local network. Open it as http://<the-PC>:8080/ ; add ?src=/stream/other.m3u8 to play a
+  different playlist path on the same PC (a playlist on any other host is refused).
 
   Two things the issue asks for live here:
     * "waiting for a key picture" is shown until the first SPS + IDR is decoded and the
@@ -36,8 +36,19 @@
   var video = document.getElementById("v");
   var waiting = document.getElementById("waiting");
 
-  // The one and only source: the HLS playlist the PC serves. Never the goggles.
-  var src = new URLSearchParams(location.search).get("src") || "/stream/live.m3u8";
+  // The one and only source: the HLS playlist the PC serves. Never the goggles, and
+  // never another host: ?src= is accepted only when it resolves to this page's origin.
+  function sameOriginSource(raw, here) {
+    var u;
+    try { u = new URL(raw || "/stream/live.m3u8", here); } catch (e) { return null; }
+    if (u.origin !== new URL(here).origin) { return null; }
+    return u.pathname + u.search;
+  }
+  var src = sameOriginSource(new URLSearchParams(location.search).get("src"), location.href);
+  if (src === null) {
+    waiting.textContent = "refused: ?src= must be a playlist on this PC (e.g. ?src=/stream/live.m3u8)";
+    return;
+  }
   video.src = src;
 
   // Show "waiting for a key picture" until the first frame is really on screen.

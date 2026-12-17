@@ -3,8 +3,8 @@
 the iPhone the viewer page and the HLS stream the PC is sharing.
 
 This is deliberately NOT #280 (the PC-side liveview receive-and-share). It only serves
-two things over the local network, and it never opens a USB connection or talks to the
-goggles (issue #284 "Safety"):
+two things, and it never opens a USB connection or talks to the goggles (issue #284
+"Safety"):
 
   * ``/``            -> ``index.html`` from this folder, the thin viewer the iPhone opens.
   * ``/stream/<f>``  -> a file from the ``--stream`` directory, the HLS folder (the
@@ -17,18 +17,27 @@ playback when the playlist and the segments come back with the MPEG-TS media typ
 from the suffix table and on a plain Windows/Python install serves ``.m3u8`` as
 ``application/octet-stream``, which Safari refuses. The map below pins those types.
 
+Who can reach it. By default the server listens on ``127.0.0.1`` only, so nothing outside
+this PC sees the stream. A phone on the Wi-Fi can reach it only after the person running
+it asks for that with ``--lan``; then the stream is visible to EVERY device on the same
+local network, and the server says so when it starts. It sends no
+``Access-Control-Allow-Origin`` header: the viewer page comes from the same address as the
+stream, so other web pages open in a browser on that network cannot read the stream.
+
 Run it on the PC, next to the folder ffmpeg is writing::
 
-    python clients/web/serve.py --stream <folder-with-live.m3u8>
+    python clients/web/serve.py --stream <folder-with-live.m3u8> --lan
 
-then open ``http://<the-PC's-LAN-address>:8080/`` in Safari on the iPhone. The viewer
-plays ``/stream/live.m3u8``; pass ``?src=`` to play a different playlist path.
+then open the ``http://<LAN address>:8080/`` it prints in Safari on the iPhone. The viewer
+plays ``/stream/live.m3u8``; pass ``?src=`` to play a different playlist path on the same
+server (the page refuses a playlist from any other host).
 """
 from __future__ import annotations
 
 import argparse
 import http.server
 import os
+import socket
 import urllib.parse
 
 # The media types Safari needs to accept an HLS playlist and its segments. Everything
@@ -46,6 +55,10 @@ _MIME = {
 
 _DEFAULT_STREAM_PATH = "/stream/live.m3u8"
 
+# Loopback by default; every interface only behind --lan (an explicit act of the person).
+LOCAL_HOST = "127.0.0.1"
+LAN_HOST = "0.0.0.0"  # noqa: S104 (bound only when the person passes --lan)
+
 
 def _mime_for(path: str) -> str:
     return _MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
@@ -58,6 +71,36 @@ def _safe_join(root: str, *parts: str) -> str | None:
     if full != root_n and not full.startswith(root_n + os.sep):
         return None
     return full
+
+
+def lan_addresses() -> list[str]:
+    """The PC's IPv4 addresses a phone on the same network can open (no loopback).
+
+    The first one is the address of the default route: a UDP ``connect`` only picks the
+    outgoing interface, it sends no packet. The host name's addresses follow, so a PC on
+    both cable and Wi-Fi lists both. Empty when the PC has no network.
+    """
+    found: list[str] = []
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))  # TEST-NET-1: never routed, nothing is sent
+        found.append(probe.getsockname()[0])
+    except OSError:
+        pass
+    finally:
+        probe.close()
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except OSError:
+        infos = []
+    for info in infos:
+        found.append(info[4][0])
+    out: list[str] = []
+    for addr in found:
+        if addr.startswith("127.") or addr == LAN_HOST or addr in out:
+            continue
+        out.append(addr)
+    return out
 
 
 def _handler_class(stream_dir: str, web_root: str):
@@ -98,7 +141,8 @@ def _handler_class(stream_dir: str, web_root: str):
             # window of segments; the segments themselves are immutable per name.
             self.send_header("Cache-Control", "no-cache" if path.endswith(".m3u8") else "public, max-age=3600")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            # No Access-Control-Allow-Origin: the page and the stream share one origin,
+            # and a wildcard would let any page in a browser on the network read it.
             self.end_headers()
             self.wfile.write(body)
 
@@ -108,31 +152,51 @@ def _handler_class(stream_dir: str, web_root: str):
     return ViewerHandler
 
 
-def make_server(stream_dir: str, web_root: str, host: str = "127.0.0.1", port: int = 0):
-    """Return a non-running ``HTTPServer`` for the viewer + the HLS folder.
+def make_server(stream_dir: str, web_root: str, host: str = LOCAL_HOST, port: int = 0):
+    """Return a non-running ``ThreadingHTTPServer`` for the viewer + the HLS folder.
 
-    ``port=0`` lets the OS pick a free port (the tests use this); the real port is then
-    ``server.server_address[1]``. Call ``serve_forever()`` on it from a thread to run it.
+    Threaded because Safari asks for the playlist and several segments at once, and one
+    stalled client must not hold the others. ``port=0`` lets the OS pick a free port (the
+    tests use this); the real port is then ``server.server_address[1]``. Call
+    ``serve_forever()`` on it from a thread to run it.
     """
-    return http.server.HTTPServer((host, port), _handler_class(stream_dir, web_root))
+    return http.server.ThreadingHTTPServer((host, port), _handler_class(stream_dir, web_root))
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description="Serve the #284 network viewer and its HLS stream folder.")
     ap.add_argument("--stream", required=True, help="the folder holding live.m3u8 and its segments")
-    ap.add_argument("--host", default="0.0.0.0", help="bind address (default 0.0.0.0 so the iPhone can reach it)")
+    ap.add_argument(
+        "--lan",
+        action="store_true",
+        help="let other devices on the local network (the phone) open it; without this "
+        "the server listens on 127.0.0.1 only. The stream is then visible to the whole network.",
+    )
     ap.add_argument("--port", type=int, default=8080, help="port (default 8080)")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     stream_dir = os.path.abspath(args.stream)
     if not os.path.isfile(os.path.join(stream_dir, "live.m3u8")):
         print(f"warning: no live.m3u8 in {stream_dir} yet - start ffmpeg first; the viewer will wait.")
 
-    httpd = make_server(stream_dir, here, args.host, args.port)
-    bound_host, bound_port = httpd.server_address[0], httpd.server_address[1]
-    print(f"Serving the viewer on http://{bound_host}:{bound_port}/  (stream at /stream/live.m3u8).")
-    print("Open that address in Safari on a phone on the same Wi-Fi. Ctrl+C to stop.")
+    host = LAN_HOST if args.lan else LOCAL_HOST
+    httpd = make_server(stream_dir, here, host, args.port)
+    port = httpd.server_address[1]
+    if args.lan:
+        addrs = lan_addresses()
+        print("WARNING: --lan is on. Every device on this local network can open the viewer and watch")
+        print("the stream until you stop the server. Use it only on a network you trust.")
+        if addrs:
+            for addr in addrs:
+                print(f"Open http://{addr}:{port}/ in Safari on a phone on the same Wi-Fi.")
+        else:
+            print(f"No network address found; on the phone open http://<this PC's IPv4 from ipconfig>:{port}/")
+    else:
+        print(f"Serving the viewer on http://{LOCAL_HOST}:{port}/ for this PC only "
+              f"(stream at {_DEFAULT_STREAM_PATH}).")
+        print("A phone cannot reach this address; run again with --lan to share it on the local network.")
+    print("Ctrl+C to stop.")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
