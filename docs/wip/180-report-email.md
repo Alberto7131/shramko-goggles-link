@@ -37,7 +37,8 @@ R/S keys and the self-check are untouched.
 - [x] NEG on 76b8cf4: NEG OK, 63 failed / 4 passed on the old files (`neg.log`)
 - [x] snapshots `U:/Temp/goggles-video/180/report-email/report-email-empty-1100x900.png`, `report-email-filled-1100x900.png`
       (script `shots_180_email.py` in the lane's scratchpad, through `edge()` of the test)
-- [ ] gates `--only G1,G2,G5,G6,LINKS`
+- [x] gates `--only G1,G2,G5,G6,LINKS`: 5 run, 0 failed, exit 0 (`gates.log`)
+- Not run: the whole suite and other `tests/test_gui*.py` (lead's milestone run)
 
 ## For the lead (not done here)
 
