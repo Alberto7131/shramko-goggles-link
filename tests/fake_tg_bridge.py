@@ -157,8 +157,9 @@ class FakeControlPipe:
     """core.link on control 1, in memory: Hello -> Welcome, Launch, Status, ReadFile."""
 
     def __init__(self, launch_code=0, files=None, tgd='{"battery":{"soc":64,"charging":false,"temp_c10":310}}',
-                 junk_first=False):
+                 junk_first=False, apps=()):
         self.launch_code, self.files, self.tgd = launch_code, dict(files or {}), tgd
+        self.apps = list(apps)       # (entry, pid) of Status.apps; pid 0: not running
         self.out = []
         self.requests = []
         self.closed = False
@@ -193,8 +194,10 @@ class FakeControlPipe:
                         resp.string(3, 'no app entry pcdisplay')
                 elif 3 in r:
                     self.requests.append(('status',))
-                    resp.message(5, tg.Msg().string(1, '0.9.0-test').string(2, 'boot').boolean(3, True)
-                                 .string(5, self.tgd))
+                    st = tg.Msg().string(1, '0.9.0-test').string(2, 'boot').boolean(3, True)
+                    for entry, pid in self.apps:
+                        st.message(4, tg.Msg().string(1, entry).string(2, entry).uint(3, pid))
+                    resp.message(5, st.string(5, self.tgd))
                 elif 6 in r:
                     rf = tg.fields(tg.last(r, 6, b''))
                     path = tg.text(rf, 1)

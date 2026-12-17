@@ -2434,6 +2434,7 @@ def tinkerglass_rounds(argv, args, eyepiece_pc):
     args.health_probe = tinkerglass_mode.Health(log=say)    # contract 2 over the control link
     waiting_since = said_at = None
     first = True
+    starts = left = 0       # review 39: Launches in a row with no picture (m2); ends with no word from status (m1)
     try:
         while True:
             park_if_deadman_stopping()
@@ -2448,6 +2449,7 @@ def tinkerglass_rounds(argv, args, eyepiece_pc):
                 except OSError as e:          # the named goggles are not in that mode, or they just left
                     found, why = False, str(e)
             if not found:
+                starts = left = 0          # the goggles left USB: whatever comes next is a new start
                 now = time.monotonic()
                 if waiting_since is None:
                     waiting_since = now
@@ -2470,6 +2472,7 @@ def tinkerglass_rounds(argv, args, eyepiece_pc):
             say('tinkerglass is running on the goggles. Starting PC Display...')
             set_phase('stream')
             deadman.reset_stats_progress()
+            goggles_link.new_round()
             try:
                 eyepiece_pc.run(args, log=lambda text='': say(text, mark=not deadman.in_picture_retry()))
                 return
@@ -2480,12 +2483,32 @@ def tinkerglass_rounds(argv, args, eyepiece_pc):
                     say()
                     say(tinkerglass_mode.BACK_TEXT)
                     return
+                if goggles_link.bridge_info() is not None:   # the picture was up: did the person leave it? (m1)
+                    starts = 0
+                    state = goggles_link.bridge_state()
+                    log_only('tinkerglass: after the end, status says PC Display is %s' % (state or 'unknown'))
+                    if state == 'gone':          # it ended on the goggles with the cable in: Back, its line lost
+                        say()
+                        say(tinkerglass_mode.LEFT_TEXT)
+                        return
+                    if state is None and tinkerglass_mode.present(log=log_only):
+                        left += 1                # no answer, goggles still on USB: maybe Back; a limit, not a guess
+                    else:
+                        left = 0
+                    if left >= tinkerglass_mode.LEFT_MAX:
+                        say()
+                        say(tinkerglass_mode.LEFT_MAX_TEXT % left)
+                        return
+                elif goggles_link.launch_sent():  # a Launch went out and no picture came (m2)
+                    starts += 1
                 say()
                 say('The connection to PC Display on the goggles ended (%s).' % e)
                 if 'not running' in str(e) or 'did not answer' in str(e):
                     say(tinkerglass_mode.NOT_RUNNING_HINT)
                 if '--once' in argv or getattr(args, 'latprobe', 0):
                     return
+                if starts >= tinkerglass_mode.START_MAX:   # no 4th Launch; main()'s finally ends as after Ctrl+C
+                    raise Fatal(tinkerglass_mode.START_MAX_TEXT % (starts, e)) from None
                 say('Leave this window open: the picture comes back by itself when the goggles are there again.')
                 time.sleep(3)
             except eyepiece_pc.PictureStopped as e:

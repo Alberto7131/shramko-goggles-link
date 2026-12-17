@@ -2175,6 +2175,22 @@ def _parsed(parse, payload):
 
 
 def reader_loop(sock, stats, opentrack, stop, on_log):
+    """Reads the receiver until the connection ends. However it ends (a record that cannot be read included:
+    tg_wire.ProtoError, EP v1's size check), a connection that ended by itself is marked lost and the session
+    stops, so the sender never goes on blind (review 39 m4)."""
+    try:
+        _read_receiver(sock, stats, opentrack, stop, on_log)
+    except (ValueError, TypeError) as e:
+        if on_log:
+            on_log('this program could not read what the receiver sent (%s); the connection ends' % e)
+    finally:
+        # only a connection that ended by itself is lost; the sender stopping us (restart, end) is not
+        if not stop.is_set():
+            stats['lost'] = True
+        stop.set()
+
+
+def _read_receiver(sock, stats, opentrack, stop, on_log):
     rd = sock.reader() if callable(getattr(sock, 'reader', None)) else ep.Reader()
     sock.settimeout(0.5)
     while not stop.is_set():
@@ -2252,10 +2268,6 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
                 del stats['goggles_log'][:-200]
                 if on_log:
                     on_log(line)
-    # only a connection that ended by itself is lost; the sender stopping us (restart, end) is not
-    if not stop.is_set():
-        stats['lost'] = True
-    stop.set()
 
 
 def stats_tail(stats, w):

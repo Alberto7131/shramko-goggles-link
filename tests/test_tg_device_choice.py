@@ -137,7 +137,7 @@ def test_pyusb_takes_the_named_one(monkeypatch):
     a, b = _dev(1, 4), _dev(2, 9)
     names = {id(a): 'DJI Goggles 3-AAA', id(b): 'DJI Goggles 3-BBB'}
     monkeypatch.setattr(tg_usb, '_product', lambda dev: names[id(dev)])
-    monkeypatch.setenv('SHRAMKO_GOGGLES', 'Goggles 3-BBB')
+    monkeypatch.setenv('SHRAMKO_GOGGLES', 'DJI Goggles 3-BBB')     # the whole name (review 39 m3)
     assert tg_usb.choose('linux', devices=[a, b]).key == ('usb', 2, 9)
 
 

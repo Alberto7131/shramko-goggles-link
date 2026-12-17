@@ -44,6 +44,21 @@ NOTICE = ("tinkerglass mode: this run does not use the goggles' service mode and
           "own receiver, which is not used now). Works on firmware 01.00.1600 only; tinkerglass, installed from\n"
           "its web app, stays on the goggles until you remove it there.")
 BACK_TEXT = 'PC Display was closed on the goggles (Back). The goggles show their own screen again.'
+# review 39 (adversary of #397) m1: the Back line of the bridge's log can be lost, so the end is also read from
+# tinkerglass' status (control 1): PC Display no longer runs while the goggles stay on USB = it ended on the goggles
+LEFT_TEXT = ('PC Display is no longer running on the goggles (closed with Back, or it stopped there). This program\n'
+             '  does not start it again over the goggles\' own screen: run this program again to stream.')
+# no answer from the control link after such an end: that many ends in a row with the goggles still on USB, then stop
+LEFT_MAX = 2
+LEFT_MAX_TEXT = ('PC Display ended on the goggles %d times in a row and the goggles did not say why. This program\n'
+                 '  stops here, so PC Display does not come back over the goggles\' own screen. Run it again to '
+                 'stream.')
+# m2: Launches in a row that did not bring the picture up (FAILED, TIMEOUT, NO_UI, no answer on the video
+# interface); as SCREEN_HELD_MAX on the Eyepiece path. The goggles leaving USB, or a picture, start the count again.
+START_MAX = 3
+START_MAX_TEXT = ('PC Display did not start on the goggles %d times in a row (last: %s).\n'
+                  '  This program stops asking the goggles to start it. Start PC Display once from the goggles\' menu '
+                  'or the\n  tinkerglass web app to see what it says, then run this program again.')
 
 
 def wanted(argv):

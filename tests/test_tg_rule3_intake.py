@@ -97,7 +97,7 @@ def _fake_pyusb(monkeypatch, devices):
     monkeypatch.setitem(sys.modules, 'goggles_usb', SimpleNamespace(libusb1_backend=lambda: None))
 
 
-@pytest.mark.parametrize('name', ['', 'Goggles', 'DJI Goggles Integra'])
+@pytest.mark.parametrize('name', ['', 'DJI Goggles 3', 'DJI Goggles Integra'])   # whole names (review 39 m3)
 def test_pyusb_never_reads_a_device_outside_tinkerglass_mode(monkeypatch, name):
     if name:
         monkeypatch.setenv('SHRAMKO_GOGGLES', name)

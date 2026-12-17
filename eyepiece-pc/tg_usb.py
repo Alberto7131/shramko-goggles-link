@@ -447,13 +447,19 @@ def _pyusb_candidates():
     return [d for d in devs if getattr(d, 'bcdDevice', None) == MODE_BCD]
 
 
+def _named(dev, want):
+    """--goggles <name> names this device: its whole product string (any case), or its place on the bus
+    `<bus>-<address>` as TwoTinkerglass lists it. Never a part of a name (review 39 m3)."""
+    return want.lower() == _product(dev).strip().lower() or want == '%s-%s' % (dev.bus, dev.address)
+
+
 def _choose_pyusb(devices):
     want = _wanted()
     if want:
-        devices = [d for d in devices if want.lower() in _product(d).lower()]
+        devices = [d for d in devices if _named(d, want)]
         if not devices:
             raise NotInTinkerglassMode('the chosen goggles (%s) are not on USB in tinkerglass mode' % want)
-    elif len(devices) > 1:
+    if len(devices) > 1:            # two and no name, or two with the same name: never a guess (rule 3)
         raise TwoTinkerglass('%s at %s-%s' % (_product(d) or '2CA3:0020', d.bus, d.address) for d in devices)
     if not devices:
         raise NotInTinkerglassMode('no goggles in tinkerglass\' USB mode on USB')

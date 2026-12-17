@@ -64,9 +64,52 @@ Before the merge:
 - `Launch ... replace=True` may end a PC Display bridge that the tinkerglass web app's panel started.
 - No heat pause in this mode (the Goggles 3 has no `/sys/class/thermal`), only the battery pause; the probe reads up to 24 x 12 KiB of the blackbox log over control 1 each time.
 - No deadman in this mode: when the window is killed, the goggles end the `-1` bridge after about 5 s of silence (the author's claim, not checked).
-- `tg_wire.ProtoError` from a bad record is not caught in `reader_loop` (that ends its thread). The session then sees no more frames.
+- ~~`tg_wire.ProtoError` from a bad record is not caught in `reader_loop`~~: fixed after review 39 (m4 below).
 - The window refuses the mode late: `Fatal(WINDOW_TEXT)` comes after the instance guard, the DJI Assistant gate, the analog lock and the tuning.
+
+## Review 39: adversary of #397 at 16f3a9ef (verdict clean, 7 minor)
+
+Report: vault `01 - Projects/Shramko Goggles Link/lead-reports/review-39/adversary-397.md`. The lead asked for m1-m5 before the merge; m6 and m7 are only listed here.
+
+- [x] m1, a lost Back line relaunched PC Display. After a session that was up ends without the Back line, the launcher asks tinkerglass' status once (`goggles_link.bridge_state()`, one GetStatus on control 1, 2 s).
+  - `pcdisplay` with pid 0: PC Display ended on the goggles with the cable in. The run ends with `tinkerglass_mode.LEFT_TEXT` and no new Launch.
+  - pid other than 0: the app still runs and the video link was lost, so it comes back as before.
+  - No answer while the goggles are still on USB (`present()`): the run ends after `LEFT_MAX` = 2 such ends in a row (`LEFT_MAX_TEXT`). A pulled cable is not counted.
+  - Trade-off: an end that came from the PC side (our Quit in `TgLink.close()` reaches a live bridge after a USB error) also reads as pid 0. The run then stops instead of reconnecting. That is the safe side.
+- [x] m2, endless Launch repeats. A round where a Launch went out (`goggles_link.launch_sent()`, set only after the control-1 hello was answered) and no picture came counts. After `START_MAX` = 3 in a row, `Fatal(START_MAX_TEXT)` with the last reason. A picture, or the goggles leaving USB, resets the count. Waiting for the mods (the hello not answered) is not counted.
+- [x] m3, `--goggles` on Linux/macOS. `tg_usb._named()` matches the whole product string (any case) or `<bus>-<address>` as the TwoTinkerglass list shows it. Two matches raise TwoTinkerglass with the list. The old tests that used a part of the name now use the whole name (`test_tg_device_choice`, `test_tg_rule3_intake`). The text is in `docs/TINKERGLASS.md`.
+- [x] m4, ProtoError in `reader_loop`. The loop body is now `_read_receiver()`. `reader_loop` catches ValueError/TypeError with one log line, and its `finally` sets `lost` (when the sender did not stop it) and `stop`. The session's own `finally` closes the link. This also covers EP v1's size ValueError.
+- [x] m5, TypeError after the handshake. `open_tinkerglass` closes the video interface in a `finally` unless a TgLink was returned. `_handshake` refuses an Info whose numbers are not varints (permanent TinkerglassError), so there is no TypeError at all.
+- [ ] m6, not touched: the protoc cross-check (`tests/test_tg_wire.py:51-173`) is always skipped in CI (`.github/workflows/ci.yml:63` installs no grpcio-tools). So the field numbers of Launch.replace and ReadFile.offset are not checked in CI.
+- [ ] m7, not touched:
+  - (a) `--tinkerglass` with `--restore-usb` or `--experimental-n3-*` is dropped silently, not refused like A1 (`shramko_goggles_link.py:2188`).
+  - (b) on Windows the descriptor read opens every interface, control 0 of the web app included, and a busy control 0 gives a false "close the PC Display panel" hint (`tg_usb.py:504-518`).
+  - (c) TG_PIPE_TCP works in the release build too, with one printed line (`tg_usb.py:547-560`).
+
+Tests: `tests/test_tg_adversary_397.py` (17), plus a `apps` option in `tests/fake_tg_bridge.FakeControlPipe`.
+
+Runs:
+
+- The PR set (the 9 files above plus the new one): 88 passed, 6 skipped.
+- All `test_tg_*` and `test_tinkerglass_*`: 357 passed, 6 skipped, 4 failed. The 4 failures are `test_tg_coexist_lock_main`, and they fail on 16f3a9ef too (neg_control on the 5 source files: NEG OK, the same 4 failed).
+- The reader_loop users (`test_latency_stats`, `test_native_key_pictures`, `test_web360_lat`, `test_web360_pump`, `test_web360_wiring`): 61 passed.
+- Gates G1, G2, G5, G6, LINKS: 5 run, 0 failed.
+
+NEG against 16f3a9ef (`shramko_goggles_link.py`, `goggles_link.py`, `tg_usb.py`, `eyepiece_pc.py`, `tinkerglass_mode.py`): NEG OK, 16 of 17 failed. The one that passes is the guard `test_m4_a_stop_by_the_sender_is_not_lost`. Each fix fails there by its behaviour:
+
+- m1: a second Launch after status said pid 0, and no stop at the limit.
+- m2: DID NOT RAISE Fatal.
+- m3: DID NOT RAISE NotInTinkerglassMode or TwoTinkerglass.
+- m4: ProtoError escapes the thread.
+- m5: a TypeError, and the pipe is left open.
+
+Not verified, because there are no goggles and running on hardware is not allowed:
+
+- whether the real Status lists PC Display under the entry `pcdisplay`. If it does not, the answer is None and the limit applies.
+- how fast the bridge's pid goes to 0 after Back.
+- whether a Quit write to an exited bridge fails on USB.
 
 ## Cost notes
 
 - Most turns: reading the PR files for the safety check and fitting the eyepiece_pc and launcher edits to main. The worst loss was a PR opened on the wrong branch: `git ls-remote origin intake/pr-155` before the push, and a push that is not piped into `tail`, would have stopped it.
+- Review 39 fixes (m1-m5): most turns went into finding how a session really ends: QUIT in `TgLink.close()`, the internal loop of `run()`, and what Status carries. A line in `docs/agent-map.md` on "how a tinkerglass session ends and who closes what" would have saved about 4 reads. The first NEG showed AttributeErrors on new constants, not the behaviour. Writing the test before it reads new constants saves a rerun.

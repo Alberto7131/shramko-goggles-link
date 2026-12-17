@@ -59,11 +59,16 @@ says how to go on. An adb enable would switch that mode off, and the two receive
 
 One device: the mode uses the one goggles in tinkerglass' USB mode on USB, or the one `--goggles <name>` names
 (Goggles 3 and Integra share 2CA3:0020 and one USB serial, so nothing is taken because it fits). With two of them
-and no name it stops with one line and opens nothing. Every interface it opens (control 1, video) belongs to that
+and no name, or two that answer to the name, it stops with one line that lists them and opens nothing. On Linux and
+macOS the name is the whole USB product string (any case) or `<bus>-<address>` as that line shows it, never a part
+of a name. Every interface it opens (control 1, video) belongs to that
 device; on Windows an interface counts only when its PnP parent is that device's node.
 
-On the goggles: **Back** ends PC Display (the program then ends too), **OK** recenters head tracking. On the PC:
-close the window or press Ctrl+C. Head tracking goes to opentrack on UDP 4242 as before.
+On the goggles: **Back** ends PC Display (the program then ends too), **OK** recenters head tracking. The program
+knows Back from the bridge's last log line, and when that line is lost, from tinkerglass' status (PC Display no
+longer runs while the goggles stay on USB); with no answer there it stops after the second such end in a row. It
+never starts PC Display again over the goggles' own screen. Launches that do not bring the picture up stop the
+program after the third in a row. On the PC: close the window or press Ctrl+C. Head tracking goes to opentrack on UDP 4242 as before.
 
 The sender alone: `python eyepiece-pc/eyepiece_pc.py --transport tinkerglass --headtrack` (the default stays
 `--transport eyepiece`).

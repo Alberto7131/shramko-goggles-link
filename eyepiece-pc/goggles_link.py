@@ -47,7 +47,8 @@ class TinkerglassError(OSError):
         return self.args[0] if self.args else ''
 
 
-_STATE = {'back': False, 'info': None, 'welcome': None, 'device': None}
+_STATE = {'back': False, 'info': None, 'welcome': None, 'device': None, 'launched': False}
+STATE_S = 2.0                     # bridge_state(): the Status request after a session
 
 
 def back_pressed():
@@ -58,6 +59,36 @@ def back_pressed():
 def bridge_info():
     """The Info of the last tinkerglass bridge (version, panel size, decoder, capabilities) or None."""
     return _STATE['info']
+
+
+def launch_sent():
+    """True when the last open_tinkerglass() sent a Launch (the hello on control 1 was answered)."""
+    return _STATE['launched']
+
+
+def new_round():
+    """The launcher's round starts: bridge_info() and launch_sent() then tell what this round's start did."""
+    _STATE['info'], _STATE['launched'] = None, False
+
+
+def bridge_state(client=None, timeout_s=STATE_S):
+    """What tinkerglass' status (control 1) says of PC Display after a session ended (review 39 m1):
+    'gone' - the control link answers and PC Display's app runs no more (it ended on the goggles: Back, or it stopped);
+    'running' - it still runs (the video link was lost, not the app);
+    None - no answer (cable, power, tinkerglass stopped), no status on this server, or no PC Display entry.
+    Sends one GetStatus (read-only); never raises."""
+    try:
+        c = client or control()
+        caps = (c.welcome or {}).get('capabilities') or []
+        if c.welcome is not None and caps and 'status' not in caps:
+            return None
+        st = c.status(timeout_s=timeout_s)
+    except Exception:  # noqa: BLE001 - no answer is an answer here
+        return None
+    for app in st.get('apps') or ():
+        if app.get('entry') == BRIDGE_ENTRY:
+            return 'running' if app.get('pid') else 'gone'
+    return None
 
 
 def perf_us():
@@ -147,8 +178,10 @@ class ControlClient:
                         raise
 
     def launch(self, entry, args=(), replace=True, ready_timeout_ms=LAUNCH_READY_MS):
-        r = self.request(lambda rid: tg.launch_frame(rid, entry, list(args), replace, ready_timeout_ms),
-                         timeout_s=ready_timeout_ms / 1000.0 + 6.0)
+        def frame(rid):
+            _STATE['launched'] = True        # the hello was answered: this Launch goes out now (review 39 m2)
+            return tg.launch_frame(rid, entry, list(args), replace, ready_timeout_ms)
+        r = self.request(frame, timeout_s=ready_timeout_ms / 1000.0 + 6.0)
         if r['code'] not in (tg.CODE_OK, tg.CODE_ALREADY_RUNNING):
             why = LAUNCH_TEXT.get(r['code_name'], 'the goggles refused to start PC Display')
             raise TinkerglassError('%s (%s%s)' % (why, r['code_name'], ': ' + r['message'] if r['message'] else ''),
@@ -156,8 +189,8 @@ class ControlClient:
         body = r['body'][1] if r['body'] and r['body'][0] == 'launch' else {'pid': 0, 'ready': False}
         return dict(body, code=r['code_name'])
 
-    def status(self):
-        r = self.request(tg.status_frame)
+    def status(self, timeout_s=REQUEST_S):
+        r = self.request(tg.status_frame, timeout_s=timeout_s)
         if r['code'] != tg.CODE_OK or not r['body'] or r['body'][0] != 'status':
             raise TinkerglassError('status failed (%s)' % (r['message'] or r['code_name']))
         return r['body'][1]
@@ -329,6 +362,9 @@ class TgLink:
         self.pipe.close()
 
 
+INFO_NUMBERS = ('version', 'fb_w', 'fb_h', 'decoder', 'headtrack', 'flags')   # varints in an Info
+
+
 def _handshake(pipe, codec, log):
     """Ping (opens the bridge's session) -> Info (protocol 4) -> Configure -> acknowledgement.
     Returns (info, bytes read past the acknowledgement)."""
@@ -349,6 +385,9 @@ def _handshake(pipe, codec, log):
             kind, d = tg.decode(env)
             if kind == 'info' and info is None:
                 info = d
+                if not all(isinstance(d[k], int) for k in INFO_NUMBERS):    # review 39 m5: never a TypeError
+                    raise TinkerglassError('the PC Display bridge sent an Info this program cannot read: update '
+                                           'tinkerglass from its web app', permanent=True)
                 if d['version'] != tg.EP_VERSION:
                     raise TinkerglassError('the PC Display bridge on the goggles speaks protocol %d, this program %d: '
                                            'update tinkerglass from its web app' % (d['version'], tg.EP_VERSION),
@@ -372,7 +411,7 @@ def open_tinkerglass(log=print, codec=tg.CODEC_H264):
 
     TG_PIPE_TCP=127.0.0.1:port connects to a bridge on this PC instead (host tests: `pcdisplay_bridge -p`); any
     other host is refused for good."""
-    _STATE['back'], _STATE['info'] = False, None
+    _STATE['back'], _STATE['info'], _STATE['launched'] = False, None, False
     try:
         tcp = tg_usb.tcp_override()
     except tg_usb.TcpRefused as e:
@@ -394,13 +433,15 @@ def open_tinkerglass(log=print, codec=tg.CODEC_H264):
                 % (r.get('pid') or '?', '' if r.get('ready') else ', not reported ready'))
         except tg_usb.TwoTinkerglass as e:      # one device only: never a guess, and a retry cannot change it
             raise TinkerglassError(str(e), permanent=True) from None
+    link = None
     try:
         info, pending = _handshake(pipe, codec, log)
-    except Exception:
-        pipe.close()
-        raise
-    _STATE['info'] = info
-    log('tinkerglass: bridge protocol v%d, panel %dx%d, %s decoder, capabilities 0x%x'
-        % (info['version'], info['fb_w'], info['fb_h'],
-           {0: 'no', 1: 'software', 2: 'hardware'}.get(info['decoder'], '?'), info['flags']))
-    return TgLink(pipe, info, pending)
+        log('tinkerglass: bridge protocol v%d, panel %dx%d, %s decoder, capabilities 0x%x'
+            % (info['version'], info['fb_w'], info['fb_h'],
+               {0: 'no', 1: 'software', 2: 'hardware'}.get(info['decoder'], '?'), info['flags']))
+        link = TgLink(pipe, info, pending)
+        _STATE['info'] = info
+        return link
+    finally:
+        if link is None:                 # review 39 m5: whatever failed, the video interface is not left open
+            pipe.close()
