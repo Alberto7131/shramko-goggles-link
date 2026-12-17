@@ -8,9 +8,14 @@ One thing differs from the console: the console records `sys.argv[1:]` (its own 
 `--gui`, so the report is built with the options of the session that ran (Session.last_options), passed to
 report_build() as its explicit `argv` (lane A's launcher hook; `sys.argv` is never touched).
 """
+import json
+import os
+import re
+import tempfile
 import threading
 
 import gui.jsapi as js
+from gui import i18n
 from gui.i18n import tr
 
 ISSUES = 'https://github.com/AndriiShramko/shramko-goggles-link/issues'
@@ -20,6 +25,68 @@ OFFER_TEXT = {
     'unclean': 'The last run did not end cleanly. You can send a report about it; nothing is sent unless you press Send.',
 }
 
+# 1.8.0 (owner 17.12): the e-mail of Report a problem is required, so the project can write back when the problem is
+# fixed, and for nothing else (the text beside the field says so). A simple check of the form only, no DNS and no
+# lookup; screens/report.html has the same pattern (tests check that both agree). The address reaches the site with
+# group 5 ticked by the field itself (feedback.Report.set_note): the site keeps `contact` only with group 5.
+CONTACT_MAX = 200            # = feedback.CONTACT_MAX and the field's maxlength
+CONTACT_RE = re.compile(r'(?!\.)(?!.*\.\.)(?!.*@\.)[^\s@<>()\[\]\\,;:"]+@[^\s@<>()\[\]\\,;:"]+\.[^\s@<>()\[\]\\,;:".]{2,}')
+# Kept beside settings.json (the program's settings folder, %APPDATA%\ShramkoGogglesLink on Windows) in a file of its
+# own: settings.json is read by the stats and the autotune, this file only by this module. Never in the logs folder
+# (%LOCALAPPDATA%), never in a log line, never in the self-check.
+CONTACT_FILE = 'report-contact.json'
+CONTACT_ABOUT = ('Your e-mail from Report a problem. The program fills it in your next report. '
+                 'Clear the field in the window to delete this file.')
+
+
+def contact_ok(value):
+    """True for one address of a plausible form (name@domain.tld), at most CONTACT_MAX characters, no spaces."""
+    return isinstance(value, str) and 0 < len(value) <= CONTACT_MAX and bool(CONTACT_RE.fullmatch(value))
+
+
+def contact_path(base=None):
+    return i18n.settings_path(base).with_name(CONTACT_FILE)
+
+
+def load_contact(base=None):
+    """The kept address, or '' (none, unreadable or not an address). Never raises."""
+    try:
+        data = json.loads(contact_path(base).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return ''
+    value = data.get('contact') if isinstance(data, dict) else None
+    return value if contact_ok(value) else ''
+
+
+def save_contact(value, base=None):
+    """Keep a valid address for the next report; '' deletes the kept one. True when done; False instead of raising."""
+    path = contact_path(base)
+    if not value:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return False
+        return True
+    if not contact_ok(value):
+        return False
+    tmp = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=path.name + '.', suffix='.tmp', dir=str(path.parent))
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump({'about': CONTACT_ABOUT, 'contact': value}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+
 
 def _launcher():
     import shramko_goggles_link as sl
@@ -27,10 +94,11 @@ def _launcher():
 
 
 class ReportApi(js.ReportApi):
-    def __init__(self, session, emit, launcher=None):
+    def __init__(self, session, emit, launcher=None, settings_base=None):
         self._session = session
         self._emit = emit
         self._sl = launcher
+        self._base = settings_base          # None = the program's settings folder (tests: a temp folder)
         self._rep = None
         self._unclean_offered = False
         self._lock = threading.Lock()
@@ -70,7 +138,13 @@ class ReportApi(js.ReportApi):
         data = path.read_bytes()
         import feedback
         return js.ok(ticked=sorted(rep.ticked), groups=dict(feedback.GROUPS), preview=data.decode('utf-8'),
-                     sha256=feedback.sha256(data), path=str(path), summary=rep.console_lines())
+                     sha256=feedback.sha256(data), path=str(path), summary=rep.console_lines(),
+                     contact_ok=self._contact_ready(rep))
+
+    @staticmethod
+    def _contact_ready(rep):
+        """Send's condition: a valid address in the report and group 5 (the site's consent to keep it) ticked."""
+        return contact_ok(rep.contact) and 5 in rep.ticked
 
     # -- the contract ---------------------------------------------------------------------------------------
     def build(self, trigger):
@@ -80,7 +154,7 @@ class ReportApi(js.ReportApi):
             with self._lock:
                 self._rep = self._build_with(trigger)
                 self._mark_built(self._rep)
-                return self._state()
+                return dict(self._state(), contact=load_contact(self._base))   # the field's value of the last report
         except Exception as e:  # noqa: BLE001 - the window shows text, never a trace
             return js.fail('build_failed', tr('py.report.build_failed', 'The report could not be prepared ({error}).', error=type(e).__name__))
 
@@ -101,7 +175,10 @@ class ReportApi(js.ReportApi):
         with self._lock:
             if self._rep is None:
                 return js.fail('no_report', tr('py.report.open_first', 'Open the report first.'))
-            self._rep.set_note(str(text or ''), str(contact or ''))
+            contact = str(contact or '').strip()
+            if not contact:
+                save_contact('', self._base)        # an emptied field forgets the kept address at once
+            self._rep.set_note(str(text or ''), contact)
             return self._state()
 
     def preview(self):
@@ -118,6 +195,9 @@ class ReportApi(js.ReportApi):
             rep = self._rep
             if rep is None or not rep.last_path:
                 return js.fail('no_report', tr('py.report.open_first', 'Open the report first.'))
+            if not self._contact_ready(rep):
+                return js.fail('no_contact', tr('py.report.no_contact', 'Write your e-mail first: we use it only to tell you when this problem is fixed.'))
+            save_contact(rep.contact, self._base)   # the next report starts with it (a failed write sends anyway)
             try:
                 res = self._sl_mod().report_send(rep)
             except Exception as e:  # noqa: BLE001

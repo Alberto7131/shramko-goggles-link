@@ -260,7 +260,8 @@ class ReportApi:
 
     def build(self, trigger):
         """Build a feedback.Report for `trigger` (REPORT_TRIGGERS) via the launcher's report_build().
-        ok(ticked=[int], groups={n: title}, preview=str, sha256=str)."""
+        ok(ticked=[int], groups={n: title}, preview=str, sha256=str, contact_ok=bool, contact=str); `contact` = the
+        e-mail kept from the last report (1.8.0: the field is required; '' when none is kept)."""
         raise NotImplementedError
 
     def toggle(self, group):
@@ -268,7 +269,8 @@ class ReportApi:
         raise NotImplementedError
 
     def set_note(self, text, contact):
-        """Note and e-mail (group 5). ok(ticked=..., preview=..., sha256=...)."""
+        """Note and e-mail (group 5, ticked by the field). ok(ticked=..., preview=..., sha256=..., contact_ok=bool);
+        an empty `contact` deletes the kept e-mail."""
         raise NotImplementedError
 
     def preview(self):
@@ -277,7 +279,8 @@ class ReportApi:
 
     def send(self):
         """The one consent: send exactly the last preview (launcher report_send / feedback.send; queued when offline).
-        ok(sent=bool, queued=bool, id=str|None, text=str) | fail(...)."""
+        ok(sent=bool, queued=bool, id=str|None, text=str) | fail(...); fail('no_contact') without a valid e-mail
+        with group 5 (1.8.0); a valid one is kept for the next report."""
         raise NotImplementedError
 
 
