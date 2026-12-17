@@ -326,6 +326,7 @@
  "about.contributors": "Contributors: {names}",
  "about.could_not_open_the_download_page": "Could not open the download page.",
  "about.loading": "Loading",
+ "about.ai_agent_line": "Want to add a feature? Help with your own AI agent.",
  "py.community.no_browser": "Could not open the browser. Open {url} yourself.",
  "py.goggles.busy": "A session is already running. Stop it first.",
  "py.goggles.choose": "Several DJI devices are on USB. Click the Goggles 2 / Integra in the table first, then press the button again. Nothing was started.",

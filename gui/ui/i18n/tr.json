@@ -341,6 +341,7 @@
  "about.contributors": "Katkıda bulunanlar: {names}",
  "about.could_not_open_the_download_page": "İndirme sayfası açılamadı.",
  "about.loading": "Yükleniyor",
+ "about.ai_agent_line": "Özellik eklemek istiyor musunuz? Kendi yapay zekâ aracınızla yardım edin.",
  "py.community.no_browser": "Tarayıcı açılamadı. Şu adresi kendiniz açın: {url}",
  "py.goggles.busy": "Bir oturum zaten çalışıyor. Önce onu durdurun.",
  "py.goggles.choose": "USB üzerinden birden fazla DJI aygıtı bağlı. Önce tablodan Goggles 2 veya Integra’yı seçin, ardından düğmeye yeniden basın. İşlem başlatılmadı.",

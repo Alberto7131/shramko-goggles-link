@@ -309,6 +309,7 @@
  "about.contributors": "Přispěvatelé: {names}",
  "about.could_not_open_the_download_page": "Stránku ke stažení se nepodařilo otevřít.",
  "about.loading": "Načítám",
+ "about.ai_agent_line": "Chceš přidat funkci? Pomoz si svým vlastním AI agentem.",
  "py.community.no_browser": "Prohlížeč se nepodařilo otevřít. Otevřete {url} sami.",
  "py.goggles.busy": "Relace už běží. Nejprve ji zastavte.",
  "py.goggles.choose": "Na USB je několik zařízení DJI. Nejprve klikněte v tabulce na Goggles 2 / Integra a pak znovu stiskněte tlačítko. Nic nebylo spuštěno.",

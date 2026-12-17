@@ -309,6 +309,7 @@
  "about.contributors": "Contributors: {names}",
  "about.could_not_open_the_download_page": "Kon de downloadpagina niet openen.",
  "about.loading": "Laden",
+ "about.ai_agent_line": "Wil je een functie toevoegen? Help jezelf met je eigen AI-agent.",
  "py.community.no_browser": "Kon de browser niet openen. Open {url} zelf.",
  "py.goggles.busy": "Er draait al een sessie. Stop hem eerst.",
  "py.goggles.choose": "Er zitten meerdere DJI-apparaten op USB. Klik eerst op de Goggles 2 / Integra in de tabel en druk dan nogmaals op de knop. Er is niets gestart.",
