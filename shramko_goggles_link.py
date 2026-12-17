@@ -2771,6 +2771,19 @@ UNCLEAN_LINE = {'unclean': 'The last run did not end cleanly.', 'trouble': 'The 
 UNCLEAN_TAIL = ' Press R now to see what a report about it would contain; nothing is sent unless you press S.'
 OFFER_KEYS = 'Keys: 1-5 tick or untick a group, N add a note or an e-mail, S send, Enter close.'
 KEYS_EARLY = 'Keys: 1-4 tick or untick a group, S send, R show it again. The program goes on meanwhile.'
+# 1.8.0 (owner 17.12): the e-mail is required for S, as for the window's Send; the kept one (feedback.load_contact,
+# report-contact.json beside settings.json) is filled in at R. Console lines never name the address (a prompt of
+# input() goes through the Tee into the run log).
+CONTACT_GIVEN = 'E-mail: given (group 5). We use it only to tell you when this problem is fixed.'
+CONTACT_MISSING = 'E-mail: required. S sends nothing without a valid e-mail in group 5.'
+CONTACT_NEEDED = ('Not sent: the report needs your e-mail (name@example.com) in group 5. Press N to write it; '
+                  'we use it only to tell you when this problem is fixed.')
+CONTACT_NEEDED_EARLY = ('Not sent: the report needs your e-mail and none is kept on this PC yet. Write it once with N '
+                        'in a report the program offers after a run, or in the window (Report a problem); '
+                        'it is kept for your next report.')
+CONTACT_PROMPT = 'E-mail (required): '
+CONTACT_PROMPT_KEPT = 'E-mail (required; Enter keeps the one you gave before, - deletes it): '
+CONTACT_DELETED = 'The kept e-mail is deleted from this PC.'
 REPORT_URL = ''          # '' = feedback.ENDPOINT; tests set a local address
 FB = {'phase': 'setup', 'state': None, 'prev': None, 'keys': None, 'sampler': None, 'samples': [], 'report': None,
       'play360': False, 'receiver_left': False, 'stop_unfinished': False, 'stop_open': False, 'adb': None,
@@ -2907,8 +2920,50 @@ def report_show(rep, keys=OFFER_KEYS):
         _console(line)
     _console('The exact text is in this file (it opens now): %s' % path)
     _console('S sends exactly this file, SHA-256 %s' % feedback.sha256(path.read_bytes()))
+    _console(CONTACT_GIVEN if feedback.ready_contact(path.read_bytes()) else CONTACT_MISSING)
     _console(keys)
     _open_file(path)
+
+
+def report_with_kept_contact(rep):
+    """R in the console: the e-mail kept from the last report is filled in (group 5 with it), as in the window."""
+    import feedback
+    kept = feedback.load_contact()
+    if kept and not rep.contact:
+        rep.set_note(rep.note, kept)
+    return rep
+
+
+def ask_contact(rep):
+    """N in the console: the purpose line, then the e-mail. With one given before, Enter keeps it and `-` deletes the
+    kept one (an empty answer never deletes it silently). Returns the e-mail for Report.set_note."""
+    import feedback
+    _console(feedback.CONTACT_WHY)
+    before = rep.contact or feedback.load_contact()
+    if not before:
+        return input(CONTACT_PROMPT).strip()
+    typed = input(CONTACT_PROMPT_KEPT).strip()
+    if typed == '-':
+        feedback.save_contact('')
+        _console(CONTACT_DELETED)
+        return ''
+    return typed or before
+
+
+def console_send(rep, early=False):
+    """S in the console: only a body with a valid e-mail in group 5 goes (else one line, nothing sent); that e-mail is
+    kept for the next report. True when report_send() ran."""
+    import feedback
+    try:
+        contact = feedback.ready_contact(Path(rep.last_path).read_bytes())
+    except OSError:
+        contact = ''
+    if not contact:
+        _console(CONTACT_NEEDED_EARLY if early else CONTACT_NEEDED)
+        return False
+    feedback.save_contact(contact)
+    report_send(rep)
+    return True
 
 
 def report_send(rep):
@@ -2932,15 +2987,15 @@ def on_key(ch):
     rep = FB['report']
     if c == 'r':
         prev = FB['prev']
-        rep = FB['report'] = (report_build(prev[0], prev[1], 'previous run') if prev
-                              else report_build('user', LOG['path'], 'running'))
+        rep = FB['report'] = report_with_kept_contact(report_build(prev[0], prev[1], 'previous run') if prev
+                                                      else report_build('user', LOG['path'], 'running'))
         report_show(rep, KEYS_EARLY)
     elif rep is not None and c in '1234':
         rep.toggle(int(c))
         report_show(rep, KEYS_EARLY)
     elif rep is not None and c == 's' and rep.last_path:
-        report_send(rep)
-        FB['report'] = None
+        if console_send(rep, early=True):
+            FB['report'] = None
 
 
 def feedback_start():
@@ -3112,19 +3167,18 @@ def report_offer(trigger, line, exit_class):
             return True
         try:
             if c == 'r':
-                rep = rep or report_build(trigger, LOG['path'], exit_class)
+                rep = rep or report_with_kept_contact(report_build(trigger, LOG['path'], exit_class))
                 report_show(rep)
             elif rep is not None and c in '12345':
                 rep.toggle(int(c))
                 report_show(rep)
             elif rep is not None and c == 'n':
                 note = input('Note (one line, Enter to skip): ')
-                contact = input('E-mail for an answer (Enter to skip): ')
-                rep.set_note(note, contact)
+                rep.set_note(note, ask_contact(rep))
                 report_show(rep)
             elif rep is not None and c == 's' and rep.last_path:
-                report_send(rep)
-                return True
+                if console_send(rep):
+                    return True
         except (EOFError, KeyboardInterrupt):
             return True
         except Exception as e:  # noqa: BLE001

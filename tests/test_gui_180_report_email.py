@@ -19,6 +19,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -102,10 +103,10 @@ def test_anything_else_is_refused(value):
 
 
 def test_the_window_checks_the_same_pattern_and_the_same_length():
-    assert rp.CONTACT_MAX == feedback.CONTACT_MAX == 200
+    assert feedback.CONTACT_MAX == 200 and rp.contact_ok is not None
     js = scripts(REPORT_HTML)
     m = re.search(r"const EMAIL = /\^(.*?)\$/;", js)
-    assert m and m.group(1) == rp.CONTACT_RE.pattern, (m and m.group(1), rp.CONTACT_RE.pattern)
+    assert m and m.group(1) == feedback.CONTACT_RE.pattern, (m and m.group(1), feedback.CONTACT_RE.pattern)
     assert 'c.length <= 200 && EMAIL.test(c)' in js
     page = REPORT_HTML.read_text(encoding='utf-8')
     assert re.search(r'<input type="text" id="rp-contact" maxlength="200" inputmode="email" autocomplete="email"', page)
@@ -171,7 +172,7 @@ def test_the_address_is_kept_beside_the_settings_and_filled_in_the_next_report(e
     assert not _kept_file().exists()                          # typing keeps nothing; Send does
     assert a.send()['sent']
     f = _kept_file()
-    assert f.parent == i18n.settings_path().parent and f.name == rp.CONTACT_FILE
+    assert f.parent == i18n.settings_path().parent and f.name == feedback.CONTACT_FILE
     assert json.loads(f.read_text(encoding='utf-8'))['contact'] == ADDR
     settings = i18n.settings_path()
     assert not settings.exists() or ADDR not in settings.read_text(encoding='utf-8')
@@ -259,11 +260,176 @@ def test_only_the_report_window_reads_the_kept_file():
         text = p.read_text(encoding='utf-8', errors='replace')
         if 'report-contact' in text or 'load_contact' in text or 'CONTACT_FILE' in text:
             users.append(rel)
-    assert users == ['gui/report.py'], users
+    assert sorted(users) == ['gui/report.py', 'orchestrator/feedback.py', 'shramko_goggles_link.py'], users
     src = (ROOT / 'gui' / 'report.py').read_text(encoding='utf-8')
     assert 'log_only(' in src and src.count('log_only(') == 1                    # the one `report: built at` line
     built = src.split('def _mark_built', 1)[1].split('\n    def ', 1)[0]
     assert 'contact' not in built
+    lines = [v for k, v in vars(sl).items() if k.startswith('CONTACT_') and isinstance(v, str)]
+    assert len(lines) == 7 and not [t for t in lines if '%' in t or '{' in t]       # no console line names it
+
+
+# ---- a refused send: the file to attach to a (public) GitHub issue carries <email> ----------------------------------
+
+def test_window_refused_send_saves_the_issue_file_without_the_address(env):
+    a = env(code=400)
+    a.build('user')
+    st = a.set_note('Problem: it froze', ADDR)
+    r = a.send()
+    assert r['ok'] and r['status'] == 'refused' and r['path'] != st['path'], r
+    saved = Path(r['path']).read_text(encoding='utf-8')
+    assert ADDR not in saved and '"contact": "<email>"' in saved and r['path'] in r['text']
+    assert json.loads(saved)['note'] == json.loads(Path(st['path']).read_text(encoding='utf-8'))['note']
+    assert env.site.bodies == [Path(st['path']).read_bytes()]          # what went is the preview, address included
+
+
+def test_a_hand_edited_file_that_is_no_report_is_masked_too(tmp_path):
+    p = tmp_path / 'report-20261217-120000-1.txt'
+    p.write_text('my notes, write to ' + ADDR + '\n', encoding='utf-8')
+    res = feedback.send(p, release='1.8.0', url='http://127.0.0.1:9/api/app-report')
+    assert res.status == 'refused' and ADDR not in Path(res.path).read_text(encoding='utf-8')
+    assert '<email>' in Path(res.path).read_text(encoding='utf-8') and res.path in res.text
+
+
+# ---- the console's R / N / S: the same order as the window -----------------------------------------------------------
+
+@pytest.fixture
+def con(monkeypatch, tmp_path):
+    """The launcher's console report (report_offer after a run, on_key before a stream) on the real feedback.py,
+    a local fake site, scripted keys and input() answers; console lines, prompts and the run log recorded."""
+    import builtins
+    import io
+    import types
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'local'))
+    log = tmp_path / 'local' / 'ShramkoGogglesLink' / 'logs' / 'run-20261217-120000.log'
+    log.parent.mkdir(parents=True)
+    log.write_text(LOG_TEXT, encoding='utf-8')
+    fh = open(log, 'a', encoding='utf-8')
+    console = io.StringIO()
+    monkeypatch.setattr(sl, 'FB', {'phase': 'setup', 'state': None, 'prev': None, 'keys': None, 'sampler': None,
+                                   'samples': [], 'report': None, 'play360': False})
+    monkeypatch.setitem(sl.LOG, 'path', log)
+    monkeypatch.setitem(sl.LOG, 'fh', fh)
+    monkeypatch.setitem(sl.LOG, 'console', console)
+    e = types.SimpleNamespace(log=log, console=console, keys=[], answers=[], prompts=[], opened=[], sites=[])
+
+    def say(text='', mark=True):
+        fh.write(str(text) + '\n')
+        fh.flush()
+
+    def ask(prompt=''):
+        e.prompts.append(prompt)
+        fh.write(prompt)                 # the Tee: a prompt of input() reaches the run log
+        return e.answers.pop(0)
+    monkeypatch.setattr(sl, 'say', say)
+    monkeypatch.setattr(sl, '_open_file', e.opened.append)
+    monkeypatch.setattr(builtins, 'input', ask)
+    monkeypatch.setattr(sl, '_offer_key', lambda: e.keys.pop(0) if e.keys else '\r')
+    monkeypatch.setattr(sys, 'argv', ['shramko_goggles_link.py'])
+
+    def site(code=201):
+        s = Site(code)
+        e.sites.append(s)
+        monkeypatch.setattr(sl, 'REPORT_URL', s.url)
+        return s
+    e.site = site
+    e.text = lambda: console.getvalue()
+    e.logged = lambda: (fh.flush(), log.read_text(encoding='utf-8'))[1]
+    yield e
+    fh.close()
+    for s in e.sites:
+        s.close()
+
+
+def _kept():
+    return feedback.load_contact()
+
+
+def test_console_s_without_an_address_sends_nothing_and_says_why(con):
+    s = con.site()
+    con.keys[:] = ['r', 's', '\r']
+    assert sl.report_offer('user', 'offer', 'stopped')
+    assert s.bodies == [] and sl.CONTACT_NEEDED in con.text() and sl.CONTACT_MISSING in con.text()
+    assert json.loads(Path(con.opened[0]).read_text(encoding='utf-8'))['groups'] == [1, 2, 3]
+
+
+def test_console_n_asks_with_the_purpose_and_s_sends_it_with_group_5(con):
+    s = con.site()
+    con.keys[:] = ['r', 'n', 's']
+    con.answers[:] = ['it froze', ADDR]
+    assert sl.report_offer('user', 'offer', 'stopped')
+    body = json.loads(s.bodies[0])
+    assert body['contact'] == ADDR and 5 in body['groups'] and _kept() == ADDR
+    assert con.prompts == ['Note (one line, Enter to skip): ', sl.CONTACT_PROMPT]
+    assert feedback.CONTACT_WHY in con.text() and sl.CONTACT_GIVEN in con.text()
+    assert EN['report.email_why'].startswith(feedback.CONTACT_WHY.rstrip('.'))   # the window's sentence
+    assert ADDR not in con.text() and ADDR not in con.logged()
+
+
+def test_console_r_fills_the_kept_address_and_s_sends_it(con):
+    feedback.save_contact(ADDR)
+    s = con.site()
+    con.keys[:] = ['r', 's']
+    assert sl.report_offer('user', 'offer', 'stopped')
+    first = json.loads(Path(con.opened[0]).read_text(encoding='utf-8'))
+    assert first['contact'] == ADDR and first['groups'] == [1, 2, 3, 5]
+    assert json.loads(s.bodies[0])['contact'] == ADDR and con.prompts == []
+    assert ADDR not in con.logged()
+
+
+def test_console_enter_keeps_the_kept_address(con):
+    feedback.save_contact(ADDR)
+    s = con.site()
+    con.keys[:] = ['r', 'n', 's']
+    con.answers[:] = ['', '']
+    assert sl.report_offer('user', 'offer', 'stopped')
+    assert con.prompts[-1] == sl.CONTACT_PROMPT_KEPT and ADDR not in ''.join(con.prompts)
+    assert json.loads(s.bodies[0])['contact'] == ADDR and _kept() == ADDR
+
+
+def test_console_dash_deletes_the_kept_address_and_then_s_refuses(con):
+    feedback.save_contact(ADDR)
+    s = con.site()
+    con.keys[:] = ['r', 'n', 's', '\r']
+    con.answers[:] = ['', '-']
+    assert sl.report_offer('user', 'offer', 'stopped')
+    assert _kept() == '' and not feedback.contact_path().exists()
+    assert sl.CONTACT_DELETED in con.text() and sl.CONTACT_NEEDED in con.text() and s.bodies == []
+
+
+@pytest.mark.parametrize('typed,sent', [('new@example.org', 'new@example.org'), ('pilot@example', None)])
+def test_console_a_new_address_replaces_it_a_bad_one_sends_nothing(con, typed, sent):
+    feedback.save_contact(ADDR)
+    s = con.site()
+    con.keys[:] = ['r', 'n', 's', '\r']
+    con.answers[:] = ['', typed]
+    sl.report_offer('user', 'offer', 'stopped')
+    if sent:
+        assert json.loads(s.bodies[0])['contact'] == sent and _kept() == sent
+    else:
+        assert s.bodies == [] and sl.CONTACT_NEEDED in con.text() and _kept() == ADDR
+
+
+def test_console_early_keys_need_a_kept_address(con):
+    s = con.site()
+    sl.on_key('r')
+    sl.on_key('s')
+    assert s.bodies == [] and sl.CONTACT_NEEDED_EARLY in con.text() and sl.FB['report'] is not None
+    feedback.save_contact(ADDR)
+    sl.on_key('r')
+    sl.on_key('s')
+    assert len(s.bodies) == 1 and json.loads(s.bodies[0])['contact'] == ADDR and sl.FB['report'] is None
+
+
+def test_console_refused_send_points_at_a_file_without_the_address(con):
+    feedback.save_contact(ADDR)
+    con.site(code=400)
+    con.keys[:] = ['r', 's']
+    sl.report_offer('user', 'offer', 'stopped')
+    m = re.search(r'It is saved here: (.+)', con.text())
+    assert m, con.text()
+    saved = Path(m.group(1).strip()).read_text(encoding='utf-8')
+    assert ADDR not in saved and '"contact": "<email>"' in saved and ADDR not in con.logged()
 
 
 # ---- texts ----------------------------------------------------------------------------------------------------------

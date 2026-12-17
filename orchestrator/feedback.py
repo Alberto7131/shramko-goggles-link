@@ -569,6 +569,104 @@ def default_message(b: Bundle) -> str:
     return 'report from the program'
 
 
+# ---------------------------------------------------------------- the e-mail (1.8.0, owner 17.12)
+# Required for a report the person sends (the window's Send and the console's S; not the automatic ones): the project
+# writes back only to say that the reported problem is fixed. A simple check of the form, no DNS and no lookup;
+# gui/ui/screens/report.html has the same pattern. Kept for the next report in report-contact.json beside the
+# program's settings.json (a file of its own: the stats and the autotune read settings.json); never in the logs
+# folder, a log line or the self-check. A file the person is told to attach to a GitHub issue carries `<email>`.
+CONTACT_RE = re.compile(r'(?!\.)(?!.*\.\.)(?!.*@\.)[^\s@<>()\[\]\\,;:"]+@[^\s@<>()\[\]\\,;:"]+\.[^\s@<>()\[\]\\,;:".]{2,}')
+CONTACT_FILE = 'report-contact.json'
+CONTACT_ABOUT = ('Your e-mail from Report a problem. The program fills it in your next report. '
+                 'Clear the field in the window (or answer - in the console) to delete this file.')
+CONTACT_WHY = ('We write to this address only to tell you when what you reported is fixed, and for nothing else. '
+               'It is never shown in public. The program keeps it on this PC for your next report.')
+CONTACT_MASK = '<email>'
+
+
+def contact_ok(value) -> bool:
+    """One address of a plausible form (name@domain.tld), at most CONTACT_MAX characters, no spaces."""
+    return isinstance(value, str) and 0 < len(value) <= CONTACT_MAX and bool(CONTACT_RE.fullmatch(value))
+
+
+def contact_path(settings_file=None) -> Path:
+    """report-contact.json beside `settings_file`, by default beside the program's settings.json
+    (eyepiece-pc/settings.py: %APPDATA%\\ShramkoGogglesLink on Windows)."""
+    if settings_file is None:
+        import settings
+        settings_file = settings.settings_path()
+    return Path(settings_file).with_name(CONTACT_FILE)
+
+
+def load_contact(settings_file=None) -> str:
+    """The kept address, or '' (none, unreadable or not an address). Never raises."""
+    try:
+        data = json.loads(contact_path(settings_file).read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return ''
+    value = data.get('contact') if isinstance(data, dict) else None
+    return value if contact_ok(value) else ''
+
+
+def save_contact(value, settings_file=None) -> bool:
+    """Keep a valid address for the next report; '' deletes the kept one. True when done; False instead of raising."""
+    try:
+        path = contact_path(settings_file)
+        if not value:
+            path.unlink(missing_ok=True)
+            return True
+        if not contact_ok(value):
+            return False
+        _atomic_write(path, (json.dumps({'about': CONTACT_ABOUT, 'contact': value}, ensure_ascii=False, indent=1)
+                             + '\n').encode('utf-8'))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def ready_contact(data: bytes) -> str:
+    """The address a report body carries when it may be sent by the person: valid and group 5 ticked (the site keeps
+    `contact` only with group 5). '' otherwise."""
+    try:
+        body = json.loads(data.decode('utf-8'))
+        contact, groups = body.get('contact'), body.get('groups') or []
+    except Exception:  # noqa: BLE001
+        return ''
+    return contact if contact_ok(contact) and 5 in groups else ''
+
+
+def issue_bytes(data: bytes) -> bytes:
+    """The report as it may go into a public GitHub issue: the e-mail becomes `<email>` (any other address too)."""
+    try:
+        body = json.loads(data.decode('utf-8'))
+        if not isinstance(body, dict):
+            raise ValueError('not a report body')
+        if body.get('contact'):
+            body['contact'] = CONTACT_MASK
+        text = render_body(body).decode('utf-8')
+    except Exception:  # noqa: BLE001
+        text = data.decode('utf-8', 'replace')
+    return _EMAIL.sub(CONTACT_MASK, text).encode('utf-8')
+
+
+def _for_issue(res):
+    """A send that ends refused or in error tells the person to attach the saved file to a GitHub issue (public):
+    that file is a copy with `<email>`, next to the preview (which stays the bytes that were sent)."""
+    if res.status not in ('refused', 'error') or not res.path:
+        return res
+    src = Path(res.path)
+    try:
+        dst = src.with_name(src.stem + '-for-issue' + src.suffix)
+        _atomic_write(dst, issue_bytes(src.read_bytes()))
+        res.path = str(dst)
+    except Exception:  # noqa: BLE001 - no copy: the file itself loses the address
+        try:
+            _atomic_write(src, issue_bytes(src.read_bytes()))
+        except Exception:  # noqa: BLE001
+            pass
+    return res
+
+
 # ---------------------------------------------------------------- report body, preview, consent
 
 class Report:
@@ -842,9 +940,9 @@ def send(preview_path, *, release: str, url: str = ENDPOINT, test: bool = False,
         if not isinstance(body, dict) or body.get('page') != PAGE or len(data) > BODY_MAX:
             raise ValueError('not a report body')
     except Exception:
-        return SendResult('refused', path=str(preview_path))
-    return send_bytes(data, release=release, url=url, test=test, base=base, deadline_s=deadline_s, log=log,
-                      path=str(preview_path))
+        return _for_issue(SendResult('refused', path=str(preview_path)))
+    return _for_issue(send_bytes(data, release=release, url=url, test=test, base=base, deadline_s=deadline_s, log=log,
+                                 path=str(preview_path)))
 
 
 def queue_flush(*, release: str, url: str = ENDPOINT, base: Path | None = None, deadline_s: float = FLUSH_TIMEOUT_S,

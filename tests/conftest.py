@@ -231,6 +231,29 @@ def _window_language_is_english(monkeypatch, tmp_path):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _report_contact_in_tmp(monkeypatch, tmp_path):
+    """180-report-email: the e-mail kept for the next report (feedback.contact_path, beside settings.json) is, in a
+    test, beside the same temp settings file as the window's (above), never the owner's; a test that sets %APPDATA%
+    itself keeps its own folder."""
+    try:
+        import feedback
+    except Exception:  # noqa: BLE001 - a run without orchestrator/ on the path
+        yield
+        return
+    real, real_env = getattr(feedback, 'contact_path', None), os.environ.get('APPDATA')
+    if real is None:                     # a feedback.py without the kept e-mail (negative controls on older code)
+        yield
+        return
+
+    def contact_path(settings_file=None):
+        if settings_file is None and os.environ.get('APPDATA') == real_env:
+            settings_file = tmp_path / 'ggl-settings' / 'settings.json'
+        return real(settings_file)
+    monkeypatch.setattr(feedback, 'contact_path', contact_path)
+    yield
+
+
 @pytest.fixture
 def program_settings_file(tmp_path, monkeypatch):
     """The program's settings file (eyepiece-pc/settings.py) inside tmp_path on every OS; returns where it must be:

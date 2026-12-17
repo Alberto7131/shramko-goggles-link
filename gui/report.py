@@ -8,10 +8,6 @@ One thing differs from the console: the console records `sys.argv[1:]` (its own 
 `--gui`, so the report is built with the options of the session that ran (Session.last_options), passed to
 report_build() as its explicit `argv` (lane A's launcher hook; `sys.argv` is never touched).
 """
-import json
-import os
-import re
-import tempfile
 import threading
 
 import gui.jsapi as js
@@ -26,66 +22,35 @@ OFFER_TEXT = {
 }
 
 # 1.8.0 (owner 17.12): the e-mail of Report a problem is required, so the project can write back when the problem is
-# fixed, and for nothing else (the text beside the field says so). A simple check of the form only, no DNS and no
-# lookup; screens/report.html has the same pattern (tests check that both agree). The address reaches the site with
-# group 5 ticked by the field itself (feedback.Report.set_note): the site keeps `contact` only with group 5.
-CONTACT_MAX = 200            # = feedback.CONTACT_MAX and the field's maxlength
-CONTACT_RE = re.compile(r'(?!\.)(?!.*\.\.)(?!.*@\.)[^\s@<>()\[\]\\,;:"]+@[^\s@<>()\[\]\\,;:"]+\.[^\s@<>()\[\]\\,;:".]{2,}')
-# Kept beside settings.json (the program's settings folder, %APPDATA%\ShramkoGogglesLink on Windows) in a file of its
-# own: settings.json is read by the stats and the autotune, this file only by this module. Never in the logs folder
-# (%LOCALAPPDATA%), never in a log line, never in the self-check.
-CONTACT_FILE = 'report-contact.json'
-CONTACT_ABOUT = ('Your e-mail from Report a problem. The program fills it in your next report. '
-                 'Clear the field in the window to delete this file.')
+# fixed, and for nothing else (the text beside the field says so). The check, the kept file and the issue copy are
+# feedback.py's (the console's R/S use the same); screens/report.html has the same pattern (tests check both agree).
+# The address reaches the site with group 5 ticked by the field itself (feedback.Report.set_note): the site keeps
+# `contact` only with group 5. Kept beside settings.json (i18n.settings_path: the program's settings folder).
+
+
+def _fb():
+    try:
+        import feedback
+    except ImportError:
+        _launcher()                         # puts orchestrator/ on sys.path
+        import feedback
+    return feedback
 
 
 def contact_ok(value):
-    """True for one address of a plausible form (name@domain.tld), at most CONTACT_MAX characters, no spaces."""
-    return isinstance(value, str) and 0 < len(value) <= CONTACT_MAX and bool(CONTACT_RE.fullmatch(value))
+    return _fb().contact_ok(value)
 
 
 def contact_path(base=None):
-    return i18n.settings_path(base).with_name(CONTACT_FILE)
+    return _fb().contact_path(i18n.settings_path(base))
 
 
 def load_contact(base=None):
-    """The kept address, or '' (none, unreadable or not an address). Never raises."""
-    try:
-        data = json.loads(contact_path(base).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return ''
-    value = data.get('contact') if isinstance(data, dict) else None
-    return value if contact_ok(value) else ''
+    return _fb().load_contact(i18n.settings_path(base))
 
 
 def save_contact(value, base=None):
-    """Keep a valid address for the next report; '' deletes the kept one. True when done; False instead of raising."""
-    path = contact_path(base)
-    if not value:
-        try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
-        except OSError:
-            return False
-        return True
-    if not contact_ok(value):
-        return False
-    tmp = None
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix=path.name + '.', suffix='.tmp', dir=str(path.parent))
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            json.dump({'about': CONTACT_ABOUT, 'contact': value}, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, path)
-        return True
-    except OSError:
-        if tmp:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-        return False
+    return _fb().save_contact(value, i18n.settings_path(base))
 
 
 def _launcher():
@@ -195,9 +160,13 @@ class ReportApi(js.ReportApi):
             rep = self._rep
             if rep is None or not rep.last_path:
                 return js.fail('no_report', tr('py.report.open_first', 'Open the report first.'))
-            if not self._contact_ready(rep):
+            try:
+                contact = _fb().ready_contact(rep.last_path.read_bytes())   # what Send would send, not the form
+            except OSError:
+                contact = ''
+            if not (contact and self._contact_ready(rep)):
                 return js.fail('no_contact', tr('py.report.no_contact', 'Write your e-mail first: we use it only to tell you when this problem is fixed.'))
-            save_contact(rep.contact, self._base)   # the next report starts with it (a failed write sends anyway)
+            save_contact(contact, self._base)       # the next report starts with it (a failed write sends anyway)
             try:
                 res = self._sl_mod().report_send(rep)
             except Exception as e:  # noqa: BLE001

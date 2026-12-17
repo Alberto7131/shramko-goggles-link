@@ -40,6 +40,28 @@ R/S keys and the self-check are untouched.
 - [x] gates `--only G1,G2,G5,G6,LINKS`: 5 run, 0 failed, exit 0 (`gates.log`)
 - Not run: the whole suite and other `tests/test_gui*.py` (lead's milestone run)
 
+## Step 2 (lead, after the window was accepted)
+
+6. Refused / error send: `feedback.send()` -> `_for_issue()` writes `<preview>-for-issue.txt` (`issue_bytes`: contact
+   `<email>`, any other address `<email>`) and the result's path and text point at it; the preview stays the bytes
+   that went. Window and console both.
+7. Console R/N/S in the window's order: check, kept file and purpose sentence moved to `orchestrator/feedback.py`
+   (`CONTACT_RE`, `contact_ok`, `contact_path`, `load_contact`, `save_contact`, `ready_contact`, `CONTACT_WHY`);
+   `gui/report.py` delegates. Launcher: `report_with_kept_contact()` at R (offer and early keys),
+   `ask_contact()` at N (purpose line; Enter keeps the earlier one, `-` deletes the kept file, never silently),
+   `console_send()` at S (valid e-mail in group 5 from the file bytes, else one line; kept at S);
+   `report_show()` prints `CONTACT_GIVEN` / `CONTACT_MISSING`. No console line or prompt names the address.
+   Early keys (before a stream) have no N (no input() in the key thread, ADV-19 B1): S works with a kept e-mail,
+   without one says where to write it (`CONTACT_NEEDED_EARLY`).
+8. `tests/conftest.py`: autouse `_report_contact_in_tmp` (the kept file of a test is under tmp_path, never the owner's).
+
+- [x] 11 new tests (2 issue file, 9 console) in `tests/test_gui_180_report_email.py`; `tests/test_feedback_offer.py`
+      two sends now with a kept e-mail
+- [x] new + affected (feedback*, report*, end_state, gui report/i18n/ui_rules/u161/contract/fund): 428 passed, rc 0 (`tests-2.log`)
+- [x] NEG on 563cf0c (step 1 head), the 35 tests of `-k "console or refused or hand_edited"`: NEG OK, 11 failed
+      (all step-2 tests) / 24 passed (`neg-2.log`); NEG on 76b8cf4 whole file: NEG OK (`neg-all.log`)
+- [ ] gates
+
 ## For the lead (not done here)
 
 - Legal basis: a required address cannot rest on consent (RODO art. 7(4): the report is conditional on it). The
