@@ -23,7 +23,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           persist-credentials: false
       - name: nv-codec-headers n12.1.14.0 at its commit
@@ -40,7 +40,7 @@ jobs:
           powershell -ExecutionPolicy Bypass -File windows-native\build.ps1 -Headers "$env:RUNNER_TEMP\nvch\include\ffnvcodec" -Out out\sgl-capture-win-nvenc.exe
           Get-ChildItem out\*.exe | ForEach-Object { "{0}  {1}  {2}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Length, $_.Name } | Tee-Object out\SHA256SUMS.txt
           "source commit $env:GITHUB_SHA" | Add-Content out\SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: sgl-capture-win-${{ github.sha }}
           path: out/
