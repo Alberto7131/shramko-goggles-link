@@ -1802,6 +1802,11 @@ class AnalogApi:
                 self._runner.request_stop()
         elif kind == 'still_working':
             self._still_working = True
+            if self._emit is not None:      # issue #302 item 1: push the "Still working" status like every other run
+                try:                        # status, so the drawer shows it through the `analog` event, no polling
+                    self._emit('analog', self.snapshot())
+                except Exception:  # noqa: BLE001 - a broken window never stops a run
+                    pass
         elif kind == 'finished' and run.verb != 'status':
             self._finished(run)
 

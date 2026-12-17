@@ -108,7 +108,7 @@ def view(doc=None, problem=None, source='online'):
 
 
 class World:
-    def __init__(self, tmp_path, nodes=G3, adb=None, script=None, guard=False, chan=None):
+    def __init__(self, tmp_path, nodes=G3, adb=None, script=None, guard=False, chan=None, emit=None, runner_kw=None):
         self.tmp = tmp_path
         self.nodes = list(nodes)
         self.adb = adb or FakeAdb()
@@ -117,7 +117,7 @@ class World:
         self.guard = guard
         self.alive = set()
         self.reached = []
-        self.runner, self.fp, _ev = tr._fake_runner(tmp_path, script)
+        self.runner, self.fp, _ev = tr._fake_runner(tmp_path, script, **(runner_kw or {}))
         self.pk = FakePackages(tmp_path)
         self.cli_adb = tr._args(tmp_path)['adb']
         self.chan = chan or view()
@@ -126,7 +126,7 @@ class World:
             guard=lambda: self.guard, assistant=lambda: list(self.assistant), adb_path=tmp_path / 'adb.exe',
             adb_factory=lambda p: self.adb, adb_version=lambda p: kit.ADB, reach=self.reached.append,
             session_busy=lambda: self.busy, pid_alive=lambda pid: pid in self.alive,
-            cli_adb=lambda p, v: self.cli_adb, slot=an.UsbSlot())
+            cli_adb=lambda p, v: self.cli_adb, slot=an.UsbSlot(), emit=emit)
 
     def wait_state(self, *states, timeout=10):
         t0 = time.monotonic()

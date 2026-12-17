@@ -62,6 +62,11 @@ EVENTS = {
                    "encoder_preset = the words the sender passes to the encoder (eyepiece_pc.encoder_words, review 29 "
                    "M1: 'p1 ull', 'veryfast low_delay_brc'), never the plan's raw words; preset on the bridge = the chip "
                    "its start passed ('' = Auto); chain = the picture stays on the screen's GPU or is copied",
+    # lane 171-analog (issue #302 item 1): the Analog FPV panel's own status, pushed while a run is under way, so the
+    # drawer needs no analog.status() polling (gui/analog.py AnalogApi._set/_progress/_on_event through host's Bus)
+    'analog':      "the panel snapshot {'state': str, 'still_working': bool, 'step': dict|None, 'last_code': str|None, "
+                   "'last': dict|None, 'row': dict, 'news': dict|None, 'read': dict, 'goggles': str|None} "
+                   "(gui/analog.py AnalogApi.snapshot; the drawer renders it with ggl.on('analog', …))",
 }
 
 SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report', 'n3_stream')
