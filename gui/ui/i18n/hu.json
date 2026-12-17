@@ -603,7 +603,7 @@
  "shell.building_title": "Most készül",
  "shell.building_lead": "Még nincs kész, és nem része annak, amit ez a verzió támogat. Minden tételnél ott áll, hol tart; határidő nincs.",
  "shell.building_vista_t": "Vista / Air Unit kép a Goggles 3-ban — DJI FPV Goggles V1-en és Macen keresztül (kísérleti)",
- "shell.building_vista": "Közösségi projekt, készítője EklavyaSehrawat (vista-goggles-relay, AGPL-3.0); ennek a programnak a vevőjét használja. Ez nem közvetlen rádió a Goggles 3-ba, és nem Goggles 2-höz vagy Integrához készül. Tesztelőket és közreműködőket keresünk.",
+ "shell.building_vista": "Közösségi projekt, készítője EklavyaSehrawat (vista-goggles-relay, AGPL-3.0); ennek a programnak a vevőjét használja. Ez nem közvetlen rádió a Goggles 3-ba, és nem Goggles 2-höz vagy Integrához készül. Tesztelőket és közreműködőket keresünk. Nem ellenőrizve élő Goggles-eszközön: a sajátunkon nem futtattuk.",
  "shell.building_vista_btn": "A vista-goggles-relay megnyitása a GitHubon",
  "shell.building_recv_t": "Kép a szemüvegből PC-re vagy telefonra — fejlesztés alatt",
  "shell.building_recv": "Ebben a programban még semmi nem fogad képet a szemüvegből. Amit tudunk, és a terv: a GitHub-bejegyzésben. Közreműködőket keresünk.",
