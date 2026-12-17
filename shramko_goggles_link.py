@@ -2185,6 +2185,8 @@ def main(argv=None, hooks=None):
     mixed = [a for a in argv if BRIDGE_FLAG in argv and a.partition('=')[0] in NOT_WITH_BRIDGE]
     if mixed:                            # int pr73: the 360 player / 360 site are not on the Goggles 2 path
         raise SystemExit(f'{mixed[0].partition("=")[0]} cannot be combined with {BRIDGE_FLAG}: nothing was started')
+    if TINKERGLASS_FLAG in argv and BRIDGE_FLAG in argv:   # intake #155: two receivers, never both in one run
+        raise SystemExit(f'{TINKERGLASS_FLAG} cannot be combined with {BRIDGE_FLAG}: nothing was started')
     options = stream_options(argv)       # a missing value stops here, before anything is started
     probe = latprobe_options(argv, options)   # contract 14: a wrong probe value stops here too
 
@@ -2283,10 +2285,11 @@ def main(argv=None, hooks=None):
         except Exception:  # noqa: BLE001
             pass
     log_only(environment_report())
-    import tinkerglass_mode
-    tg_mode = tinkerglass_mode.wanted(argv)   # only --tinkerglass, never chosen automatically (docs/TINKERGLASS.md)
-    if tg_mode and hooks is not None:
-        raise Fatal(tinkerglass_mode.WINDOW_TEXT)   # the window's own stream steps are not wired to this mode yet
+    tg_mode = tinkerglass_wanted(argv)   # only --tinkerglass, never chosen automatically (docs/TINKERGLASS.md)
+    if tg_mode:
+        import tinkerglass_mode          # with the flag only: without it no tinkerglass code is imported
+        if hooks is not None:
+            raise Fatal(tinkerglass_mode.WINDOW_TEXT)   # the window's own stream steps are not wired to this mode yet
     log_only('receiver: %s' % ('tinkerglass PC Display' if tg_mode else 'Eyepiece (this program\'s own)'))
     if tg_mode:
         say(tinkerglass_mode.NOTICE)
@@ -2354,7 +2357,7 @@ def main(argv=None, hooks=None):
         sampler_start()                  # d1.3: foreground sampler with the stream, memory only
         say()
         say('READY: the goggles are showing your screen (%d frames on their display so far).' % stats['shown'])
-        if args.transport == 'tinkerglass':
+        if tg_mode:
             say(tinkerglass_mode.READY_STOP)
         else:
             say(READY_STOP_BUTTONS if BUTTONS_FLAG in argv else READY_STOP)
@@ -2400,6 +2403,15 @@ def main(argv=None, hooks=None):
             sim_cap_stop(log_only, state['sim_cap'])
         # web360: the browser never outlives the program (a fatal error, --once or Back after a lost connection)
         eyepiece_pc.web360_stop(args)
+
+
+def tinkerglass_wanted(argv):
+    """True only for an explicit --tinkerglass (tinkerglass_mode.wanted: never next to an Eyepiece-path tool).
+    Without the flag tinkerglass_mode, goggles_link and tg_usb are not imported, so no tinkerglass USB is opened."""
+    if TINKERGLASS_FLAG not in argv:
+        return False
+    import tinkerglass_mode
+    return tinkerglass_mode.wanted(argv)
 
 
 def tinkerglass_rounds(argv, args, eyepiece_pc):

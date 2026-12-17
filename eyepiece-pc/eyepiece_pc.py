@@ -37,7 +37,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'orchestrator'))
 import ep_protocol as ep  # noqa: E402
-import goggles_link  # noqa: E402  (EP v1 or the tinkerglass PC Display bridge, docs/TINKERGLASS.md)
+# --transport: the receiver in the goggles. goggles_link (tinkerglass, with tg_usb and tg_wire) is imported only
+# for 'tinkerglass' (connect_goggles): without --tinkerglass no tinkerglass code is loaded and no USB is opened
+TRANSPORTS = ('eyepiece', 'tinkerglass')      # = goggles_link.TRANSPORTS (tests/test_tinkerglass_flag_off.py)
 from annexb import SIZE_FORMAT, AccessUnitSplitter, PtsClock, SizeLines, is_idr, nal_types, strip_filler  # noqa: E402
 from flvdemux import FlvDemuxer, NativeDemuxer  # noqa: E402
 import native_sender  # noqa: E402
@@ -168,6 +170,7 @@ def connect_goggles(args):
     goggles' USB video interface (goggles_link.TgLink, which looks like the socket and takes the same
     calls)."""
     if getattr(args, 'transport', 'eyepiece') == 'tinkerglass':   # only when asked for: never chosen automatically
+        import goggles_link           # here only: the Eyepiece path never loads the tinkerglass code
         try:
             link = goggles_link.open_tinkerglass(log=link_log(args))
         except goggles_link.TinkerglassError as e:
@@ -4084,7 +4087,7 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description='Stream the PC screen into DJI Goggles 3 (Eyepiece).')
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=ep.EP_PORT)
-    p.add_argument('--transport', choices=goggles_link.TRANSPORTS, default='eyepiece',
+    p.add_argument('--transport', choices=TRANSPORTS, default='eyepiece',
                    help='receiver in the goggles: eyepiece (the Eyepiece bridge this program installs, TCP '
                         '--host:--port through adb forward; the default), tinkerglass (the PC Display mod of '
                         'tinkerglass over its USB video interface, firmware 01.00.1600 only: no adb, nothing '
