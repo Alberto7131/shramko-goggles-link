@@ -876,9 +876,14 @@
   });
   // 1.8.0 B-001: the connection kept ending soon after the start and the program stopped (code 'reconnect_limit',
   // the goggles were stopped first). The dialog says what to try; Try again = the bar's Start with the same settings.
+  // review-39 F1: 'service_mode_limit' = the same stop when the goggles were on USB but did not go into service mode
+  // in time: its own reason and advice (no cable), the same Try again.
+  const afterStop = {reconnect_limit: ['shell.reconnect_title', 'shell.reconnect_body'],
+                     service_mode_limit: ['shell.service_mode_title', 'shell.service_mode_body']};
   ggl.on('session_end', p => {
-    if (!p || p.code !== 'reconnect_limit') return;
-    askUser('shell.reconnect_title', 'shell.reconnect_body', 'shell.reconnect_retry', 'shell.close', 'play')
+    const words = p && Object.prototype.hasOwnProperty.call(afterStop, p.code) ? afterStop[p.code] : null;
+    if (!words) return;
+    askUser(words[0], words[1], 'shell.reconnect_retry', 'shell.close', 'play')
       .then(yes => yes === true ? ggl.start($('bar-run')) : null)
       .then(r => { if (r && r.ok === false) barMsg((r.error && r.error.text) || ggl.t('shell.could_not_start')); })
       .catch(err => barMsg(ggl.t('shell.could_not_start_error', {error: err && err.message || err})));
