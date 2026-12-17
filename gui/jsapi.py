@@ -218,9 +218,10 @@ class GogglesApi:
         """Remember the device for the next session (= --goggles <bus_name>). ok(bus_name=...) | fail('unknown')."""
         raise NotImplementedError
 
-    def watch_web360(self, target, fov):
+    def watch_web360(self, target, fov, drag=None):
         """Watch DeoVR 360 / YouTube 360 / an address: one click. target in WEB360_TARGETS or an http(s) address;
-        fov in degrees or None (default of the sender). -> Session.run_session('web360', ['--web360=<target>',
+        fov in degrees or None. Optional drag = signed [horizontal, vertical] gains for a URL.
+        -> Session.run_session('web360', ['--web360=<target>',
         ...]) and, for deovr, one GET to DEOVR_COUNT_PATH (not followed, failure ignored)."""
         raise NotImplementedError
 
