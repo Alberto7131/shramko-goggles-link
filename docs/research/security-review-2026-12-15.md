@@ -1,6 +1,6 @@
 # Security review — what Shramko Goggles Link does to DJI Goggles 3
 
-Issue #59. Date: 2026-12-15. Reviewer: Qwen 4 (local, uncensored), running in Herdr on the maintainer's
+Issue #59. Date: 2026-12-15. Reviewer: Qwen 4 (local model), running on the maintainer's
 PC. **Read-only review: the code was read, no command was run on any device** — no goggles, no drone, no
 PC driver change. Every claim below cites the file and line it comes from on `main` (56f03da5).
 
@@ -216,4 +216,4 @@ the firmware files are never touched (the deploy path writes only `/vendor/natar
 Read-only review of `main` at 56f03da5 on 2026-12-15: `SECURITY.md`, `orchestrator/deploy_goggles3.py`,
 `orchestrator/winpnp.py`, `orchestrator/update_notice.py`, `orchestrator/feedback.py`,
 `shramko_goggles_link.py`, `goggles-mods/dist/natartos_watchdog.sh`, `goggles-mods/dist/inject.sh`.
-No command was run on any device. Agent: Qwen 4 (Qwen4-35B-A3B, local, uncensored), Herdr PC.
+No command was run on any device. Agent: Qwen 4 (Qwen4-35B-A3B, local model).
