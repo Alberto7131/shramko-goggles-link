@@ -244,6 +244,36 @@ def _window_language_is_english(monkeypatch, tmp_path):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _report_contact_in_tmp(monkeypatch, tmp_path, _program_data_in_tmp):
+    """180-report-email: the e-mail kept for the next report (feedback.contact_path, beside settings.json) is, in a
+    test, beside the same temp settings file as the window's (above), never the owner's; a test that sets %APPDATA%
+    itself keeps its own folder.
+
+    Train 180 (lead 39): kept beside `_program_data_in_tmp`, not folded into it. That fixture's empty %APPDATA%
+    already keeps the console's file off the owner's folder on Windows, but (1) on macOS and Linux
+    settings.settings_dir() does not read %APPDATA% (~/Library/Application Support, $XDG_CONFIG_HOME or ~/.config),
+    and (2) the console (feedback.contact_path -> settings.settings_path) and the window (i18n.settings_path, sent to
+    tmp_path/ggl-settings above) must see one file, as they do in the program. It asks for `_program_data_in_tmp`,
+    so the %APPDATA% it remembers is always that per-test folder, whatever order pytest sets autouse fixtures up in."""
+    try:
+        import feedback
+    except Exception:  # noqa: BLE001 - a run without orchestrator/ on the path
+        yield
+        return
+    real, real_env = getattr(feedback, 'contact_path', None), os.environ.get('APPDATA')
+    if real is None:                     # a feedback.py without the kept e-mail (negative controls on older code)
+        yield
+        return
+
+    def contact_path(settings_file=None):
+        if settings_file is None and os.environ.get('APPDATA') == real_env:
+            settings_file = tmp_path / 'ggl-settings' / 'settings.json'
+        return real(settings_file)
+    monkeypatch.setattr(feedback, 'contact_path', contact_path)
+    yield
+
+
 @pytest.fixture
 def program_settings_file(tmp_path, monkeypatch):
     """The program's settings file (eyepiece-pc/settings.py) inside tmp_path on every OS; returns where it must be:
