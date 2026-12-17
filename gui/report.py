@@ -165,7 +165,7 @@ class ReportApi(js.ReportApi):
             except OSError:
                 contact = ''
             if not (contact and self._contact_ready(rep)):
-                return js.fail('no_contact', tr('py.report.no_contact', 'Write your e-mail first: we use it only to tell you when this problem is fixed.'))
+                return js.fail('no_contact', tr('py.report.no_contact', 'Write your e-mail first: we use it only to answer you about this report and its fix.'))
             save_contact(contact, self._base)       # the next report starts with it (a failed write sends anyway)
             try:
                 res = self._sl_mod().report_send(rep)

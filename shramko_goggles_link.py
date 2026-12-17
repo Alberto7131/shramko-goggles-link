@@ -2833,10 +2833,10 @@ KEYS_EARLY = 'Keys: 1-4 tick or untick a group, S send, R show it again. The pro
 # 1.8.0 (owner 17.12): the e-mail is required for S, as for the window's Send; the kept one (feedback.load_contact,
 # report-contact.json beside settings.json) is filled in at R. Console lines never name the address (a prompt of
 # input() goes through the Tee into the run log).
-CONTACT_GIVEN = 'E-mail: given (group 5). We use it only to tell you when this problem is fixed.'
+CONTACT_GIVEN = 'E-mail: given (group 5). We use it only to answer you about this report and its fix.'
 CONTACT_MISSING = 'E-mail: required. S sends nothing without a valid e-mail in group 5.'
 CONTACT_NEEDED = ('Not sent: the report needs your e-mail (name@example.com) in group 5. Press N to write it; '
-                  'we use it only to tell you when this problem is fixed.')
+                  'we use it only to answer you about this report and its fix.')
 CONTACT_NEEDED_EARLY = ('Not sent: the report needs your e-mail and none is kept on this PC yet. Write it once with N '
                         'in a report the program offers after a run, or in the window (Report a problem); '
                         'it is kept for your next report.')

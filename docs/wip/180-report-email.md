@@ -67,6 +67,11 @@ R/S keys and the self-check are untouched.
 - Legal basis: a required address cannot rest on consent (RODO art. 7(4): the report is conditional on it). The
   field names the purpose; the privacy text/FAQ should name the basis as handling the person's own report
   (art. 6(1)(b)/(f)) and the retention of app reports on the site (not named anywhere the window links to).
+  Done on train-180 (owner 17.12, "the contact is not deleted, not after a year either"): the field (14 languages),
+  `py.report.no_contact`, the console's N line (`feedback.CONTACT_WHY`), `CONTACT_GIVEN`/`CONTACT_NEEDED`, README and
+  FAQ say: only to answer about this report and its fix; kept while Goggles Link is developed; deleted when the
+  person asks, at zmei116@gmail.com (the site's safety page, part "app-report", and its FAQ); basis 6(1)(b)/(f) in
+  README/FAQ. Test `test_the_address_is_kept_until_the_person_asks_and_every_text_says_where_to_ask`.
 - A refused send's text (feedback.SendResult, shared with the console) says "attach the saved file to an issue": that
   file holds the address. Not changed (console text, all languages of the console).
 - Native Mac app (`mac-app/`) and the console R/S flow: the e-mail stays optional there.

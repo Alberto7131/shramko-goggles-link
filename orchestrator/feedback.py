@@ -571,7 +571,7 @@ def default_message(b: Bundle) -> str:
 
 # ---------------------------------------------------------------- the e-mail (1.8.0, owner 17.12)
 # Required for a report the person sends (the window's Send and the console's S; not the automatic ones): the project
-# writes back only to say that the reported problem is fixed. A simple check of the form, no DNS and no lookup;
+# writes back only about that report and its fix. A simple check of the form, no DNS and no lookup;
 # gui/ui/screens/report.html has the same pattern. Kept for the next report in report-contact.json beside the
 # program's settings.json (a file of its own: the stats and the autotune read settings.json); never in the logs
 # folder, a log line or the self-check. A file the person is told to attach to a GitHub issue carries `<email>`.
@@ -579,8 +579,13 @@ CONTACT_RE = re.compile(r'(?!\.)(?!.*\.\.)(?!.*@\.)[^\s@<>()\[\]\\,;:"]+@[^\s@<>
 CONTACT_FILE = 'report-contact.json'
 CONTACT_ABOUT = ('Your e-mail from Report a problem. The program fills it in your next report. '
                  'Clear the field in the window (or answer - in the console) to delete this file.')
-CONTACT_WHY = ('We write to this address only to tell you when what you reported is fixed, and for nothing else. '
-               'It is never shown in public. The program keeps it on this PC for your next report.')
+# Owner 17.12: the address is kept while Goggles Link is developed and deleted only when the person asks (GDPR art.
+# 6(1)(b)/(f), not consent); the way to ask is the site's privacy text (drony-bydgoszcz.flyreelstudio.eu, the
+# Goggles Link safety page, "app-report"): write to zmei116@gmail.com. No promise of deleting it after the fix.
+CONTACT_WHY = ('We use this address only to answer you about this report and to tell you when it is fixed, and for '
+               'nothing else. It is never shown in public. We keep it while Shramko Goggles Link is developed and '
+               'delete it when you ask: write to zmei116@gmail.com. The program keeps it on this PC for your next '
+               'report.')
 CONTACT_MASK = '<email>'
 
 

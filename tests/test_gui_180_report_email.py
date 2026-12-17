@@ -452,11 +452,30 @@ def test_every_language_says_what_the_address_is_for(path):
 
 def test_the_english_names_the_purpose_and_nothing_else():
     why = EN['report.email_why']
-    assert 'only to tell you when what you reported is fixed' in why and 'nothing else' in why
-    assert 'never shown in public' in why and 'clear the field to delete it' in why
+    assert 'only to answer you about this report and to tell you when it is fixed' in why and 'nothing else' in why
+    assert 'never shown in public' in why and 'clear the field to delete it from this PC' in why
     assert EN['report.email_label'] == 'Your e-mail (required)'
     page = REPORT_HTML.read_text(encoding='utf-8')
     assert '>%s</span>' % EN['report.email_why'] in page and 'Contact (optional)' not in page
+
+
+ERASE_TO = 'zmei116@gmail.com'      # the address for a request to delete, as in the site's privacy text (owner 17.12)
+
+
+def test_the_address_is_kept_until_the_person_asks_and_every_text_says_where_to_ask():
+    """Owner 17.12: a reporter's address is not deleted after the fix, nor after a year; it is kept while Goggles Link
+    is developed and deleted when the person asks. Every language of the window and the console's N line say where to
+    ask; none names a time limit."""
+    why = EN['report.email_why']
+    assert 'while Shramko Goggles Link is developed' in why and 'delete it when you ask: write to %s' % ERASE_TO in why
+    assert ERASE_TO in feedback.CONTACT_WHY and why.startswith(feedback.CONTACT_WHY.rstrip('.'))
+    for path in LANGS:
+        table = _table(path)
+        text = table['report.email_why']
+        assert ERASE_TO in text and 'Shramko Goggles Link' in text, path.name
+        assert not re.search(r'\d', text.replace(ERASE_TO, '')), (path.name, text)   # no "12 months", no "365 days"
+    for line in (feedback.CONTACT_WHY, sl.CONTACT_GIVEN, sl.CONTACT_NEEDED, EN['py.report.no_contact']):
+        assert 'when this problem is fixed' not in line and not re.search(r'(?i)\b(month|year|days?)\b', line), line
 
 
 # ---- the window: headless Edge -------------------------------------------------------------------------------------
