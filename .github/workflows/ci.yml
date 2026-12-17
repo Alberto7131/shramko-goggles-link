@@ -134,8 +134,11 @@ jobs:
   # A pull request runs its own copy of this file, but changes to .github/workflows in someone else's pull request are
   # cut out when it is taken in, so a pull request cannot weaken this check for itself. Merge commits are not checked:
   # they are people's GitHub merges of main into their branch.
+  # Pull requests from forks only (lead 39, 17.12.2026): a branch of this repository is pushed only by the maintainer's
+  # agents (nobody else has write access), and a release pull request carries commits already taken in; the head
+  # repository of a pull request is set by GitHub, a fork cannot pass itself off as this repository.
   dco:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

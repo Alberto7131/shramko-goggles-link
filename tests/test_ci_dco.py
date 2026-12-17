@@ -44,10 +44,11 @@ def _script(text):
     return '\n'.join(body).rstrip() + '\n'
 
 
-def test_the_job_runs_on_pull_requests_only_and_reads_only():
+def test_the_job_runs_on_pull_requests_from_forks_only_and_reads_only():
     job = _job(_ci(), 'dco')
     assert job, 'ci.yml has no dco job'
-    assert job[0].strip() == "if: github.event_name == 'pull_request'"
+    assert job[0].strip() == ("if: github.event_name == 'pull_request' && "
+                              "github.event.pull_request.head.repo.full_name != github.repository")
     perms = [ln.strip() for ln in job[job.index('    permissions:') + 1:] if ln.startswith('      ')][:1]
     assert perms == ['contents: read'] and not any('write' in ln for ln in job)
     uses = [ln.split('uses:', 1)[1].split('#')[0].strip() for ln in job if 'uses:' in ln]
