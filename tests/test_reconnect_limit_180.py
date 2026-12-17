@@ -115,7 +115,8 @@ def test_the_page_asks_try_again_with_the_bar_start():
     html = SHELL.read_text(encoding='utf-8')
     i = html.index("p.code !== 'reconnect_limit'")
     block = html[i:i + 600]
-    assert "askUser('shell.reconnect_title', 'shell.reconnect_body', 'shell.reconnect_retry', 'shell.close')" in block
+    assert ("askUser('shell.reconnect_title', 'shell.reconnect_body', 'shell.reconnect_retry', 'shell.close', 'play')"
+            in block)
     assert "ggl.start($('bar-run'))" in block
     embedded = json.loads(re.search(r'id="i18n-en">(.*?)</script>', html, re.S).group(1))
     assert embedded == json.loads((I18N / 'en.json').read_text(encoding='utf-8'))
@@ -127,13 +128,17 @@ def test_every_language_has_the_dialog_with_its_own_words(path):
     for k in ('shell.reconnect_title', 'shell.reconnect_body', 'shell.reconnect_retry', 'shell.close'):
         assert d.get(k, '').strip(), k
     body = d['shell.reconnect_body']
-    assert d['py.texts.link_drop_hint'] in body and d['shell.reconnect_retry'] in body
+    hint, end = d['py.texts.link_drop_hint'], '。' if path.stem == 'zh-Hans' else '. '
+    first, advice = hint[:hint.index(end) + len(end)].strip(), hint[hint.index(end) + len(end):].strip()
+    assert advice in body and first not in body          # the coordinator: no second "keeps ending" sentence
+    assert d['shell.reconnect_retry'] in body
     assert d['shell.report_a_problem'] in body and '{' not in body
 
 
 def test_the_english_dialog_names_only_what_the_repo_already_advises():
     en = json.loads((I18N / 'en.json').read_text(encoding='utf-8'))
     body = en['shell.reconnect_body']
+    assert 'keeps ending soon after the start' not in body
     for words in ('USB port on the PC itself', 'another USB-C cable', 'off and on', '"Try again"', '"Report a problem"'):
         assert words in body
     assert 'because' not in body and 'fps' not in body.lower() and 'bitrate' not in body.lower()
@@ -154,6 +159,7 @@ def test_in_the_window_the_stop_asks_try_again_and_try_again_starts(tmp_path, mo
     en = json.loads((I18N / 'en.json').read_text(encoding='utf-8'))
     assert out['asked'] is True and out['title'] == en['shell.reconnect_title'] and out['body'] == en['shell.reconnect_body']
     assert out['yes'] == 'Try again' and out['no'] == en['shell.close']
+    assert out['yesIcon'] == 'icons.svg#play'             # as the card's Start again, not Stop's square
     assert 'home.start' in out['after'] and out['closed'] is True
 
 

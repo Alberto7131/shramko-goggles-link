@@ -49,6 +49,7 @@
     out.asked = !$('ask').hidden;
     out.title = $('ask-title').textContent; out.body = $('ask-body').textContent;
     out.yes = $('ask-yes-label').textContent; out.no = $('ask-no-label').textContent;
+    out.yesIcon = $('ask-yes').querySelector('use').getAttribute('href');
     $('ask-yes').click(); await wait(600);
     out.after = calls.slice(before);
     out.closed = $('ask').hidden;

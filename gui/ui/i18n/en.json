@@ -819,6 +819,6 @@
  "py.stream.analog_pause": "These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' menu until you switch the goggles off and on. Continue?",
  "py.stream.analog_pause_end": "These goggles have Analog FPV (Permanent). It was left running, so the PC screen did not start.",
  "shell.reconnect_title": "The connection to the goggles kept ending",
- "shell.reconnect_body": "The picture started, then the connection ended soon after, several times in a row, so the program stopped. The connection to the goggles keeps ending soon after the start. Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
+ "shell.reconnect_body": "The picture started, then the connection ended soon after, several times in a row, so the program stopped. Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
  "shell.reconnect_retry": "Try again"
 }

@@ -1718,6 +1718,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         # review 21 m1: once dead-man fired (only a --web360 session sets it) no adb query and no service-mode
         # switch; the thread waits for dead-man's exit. Without --web360 STOPPING is never set: a no-op.
         park_if_deadman_stopping()
+        check_reach_deadline()  # 1.8.0 B-001: only stream_rounds' reconnect sets one; every other caller: a no-op
         assistant_gate()       # no question in a round: it may have been opened after the start, to update the goggles
         if tinkerglass_guard.present(log=log_only):  # read-only; before every adb query and DUML packet of this round
             log_only('tinkerglass guard: the goggles are in its USB mode; nothing was sent and nothing installed')
@@ -2546,6 +2547,23 @@ LINK_DROP_STOP_PART = 'kept ending soon after the start, so this program stopped
 DISPOUT_CODE = r'dispout\S*:.*?(-\d{1,6})\b'     # a pattern: this module imports re lazily (test_analog_runner)
 # what the report file says about this run's reconnects (feedback group 2, technical; no names, no paths)
 RECONNECT = {'count': 0, 'in_row': 0, 'last_code': None}
+# B-001 (lead): after a stream the goggles may stay on their home screen (stock USB mode) and reach_service_mode sent
+# 0x64 for ever. stream_rounds sets this deadline (deploy_goggles3.REACH_AGAIN_S) around the reach of a round after a
+# stream; reach_service_mode checks it at the top of each of its rounds. None = no limit (every other caller).
+REACH_DEADLINE = {'at': None}
+SERVICE_MODE_TIMEOUT_CODE = 'service_mode_timeout'     # the report's last code for such a round, never -1001
+SERVICE_MODE_TIMEOUT_LINE = 'The goggles did not come back to service mode within %d s.'
+
+
+class ServiceModeTimeout(Fatal):
+    """B-001: the reach of a reconnect round passed REACH_DEADLINE; stream_rounds counts it as a short connection."""
+
+
+def check_reach_deadline():
+    """reach_service_mode's top of each round: raises ServiceModeTimeout once a deadline is set and passed."""
+    at = REACH_DEADLINE.get('at')
+    if at is not None and time.monotonic() >= at:
+        raise ServiceModeTimeout(SERVICE_MODE_TIMEOUT_LINE % round(REACH_DEADLINE.get('s') or 0))
 
 
 def stamp(what):
@@ -2653,6 +2671,22 @@ def reconnect_facts():
             'reconnectLastCode': RECONNECT.get('last_code') or ''}
 
 
+def deploy_limit_s():
+    """B-001: deploy_goggles3.REACH_AGAIN_S (the reasons are next to WD_FINISH_S there)."""
+    import deploy_goggles3
+    return deploy_goggles3.REACH_AGAIN_S
+
+
+def reach_within(adb, rounds, bridge_kw, limit_s):
+    """reach_service_mode as before; with `limit_s` (a round after a stream) it ends with ServiceModeTimeout past that.
+    The deadline never outlives this call, so no other caller of reach_service_mode ever sees it."""
+    REACH_DEADLINE.update(at=None if limit_s is None else time.monotonic() + limit_s, s=limit_s)
+    try:
+        reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
+    finally:
+        REACH_DEADLINE.update(at=None, s=None)
+
+
 def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     """Deploy and stream until the user quits; redeploys after the goggles come back. `hooks` (the program
     window's, see Hooks) takes the park points; None = the console."""
@@ -2672,11 +2706,32 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     bridge_kw = {'bridge_run': True} if bridge_run_of(argv) else {}
     ask = pause_ask(argv, hooks)         # 171 coexist C2b: P1; None = deploy refuses B5 on an Analog FPV session
     ask_kw = {'ask': ask} if ask is not None else {}
+    streamed = False                     # B-001: a stream ran in this run; later reaches get REACH_AGAIN_S
     while True:
         park()                           # review 21 m1: no new round after dead-man fired (only --web360 sets it)
         rounds += 1
         set_phase('setup')               # d1.3: R previews the log; a key never marks during setup
-        reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
+        try:
+            reach_within(adb, rounds, bridge_kw, deploy_limit_s() if streamed else None)
+        except ServiceModeTimeout as e:  # B-001: counted like a short connection, the same limit and dialog
+            dropped = min(dropped + 1, LINK_DROP_MAX)
+            RECONNECT.update(in_row=dropped, last_code=SERVICE_MODE_TIMEOUT_CODE)
+            stamp('service mode did not come back')
+            say(str(e))
+            if dropped >= LINK_DROP_MAX:
+                log_only('short connections in a row: %d; last code: %s; stop' % (dropped, SERVICE_MODE_TIMEOUT_CODE))
+                raise Fatal(LINK_DROP_TEXT % dropped) from None
+            if dropped >= LINK_DROP_HINT_AT and not hinted:
+                hinted = True
+                say(LINK_DROP_HINT)
+            pause = reconnect_pause(dropped)
+            RECONNECT['count'] += 1
+            log_only('reconnect %d (short connections in a row: %d, last code: %s), pause %d s'
+                     % (RECONNECT['count'], dropped, SERVICE_MODE_TIMEOUT_CODE, pause))
+            if dropped >= 2:
+                say(RECONNECT_WAIT_LINE % (pause, dropped, LINK_DROP_MAX))
+            time.sleep(pause)
+            continue
         if dropped >= LINK_DROP_MAX:     # I1: ADB is up again here, so main()'s stop_once reaches the goggles
             log_only('short connections in a row: %d; no new install' % dropped)
             raise Fatal(LINK_DROP_TEXT % dropped)
@@ -2746,6 +2801,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                 say((getattr(notices, 'BACK_STOPPED', '') or BACK_STOPPED_TEXT).rstrip())
                 return                                   # main()'s finally: stop_once() does the checked stop
             seconds = time.monotonic() - started
+            streamed = True
             stamp('the connection ended after %.1f s' % seconds)
             say()
             say('The connection to the goggles ended (%s).' % e)
