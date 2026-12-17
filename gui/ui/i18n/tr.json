@@ -460,6 +460,7 @@
  "py.texts.link_drop_hint": "Gözlükle bağlantı başlangıçtan kısa süre sonra sürekli kopuyor. Kabloyu bilgisayarın kendisindeki bir USB bağlantı noktasına takın (hub veya ön panel değil), başka bir USB-C kablo deneyin ve gözlüğü kapatıp açın.",
  "py.texts.link_drop_stop": "Gözlükle bağlantı her seferinde başlangıçtan kısa süre sonra koptu, bu yüzden program durdu (art arda kez: {n}).\n  Kabloyu bilgisayarın kendisindeki bir USB bağlantı noktasına takın (hub veya ön panel değil), başka bir USB-C kablo deneyin,\n  gözlüğü kapatıp açın, ardından bu programı yeniden çalıştırın.",
  "py.texts.link_drop_last": "Bu pencereyi açık bırakın: gözlük geri geldiğinde program üzerindeki alıcıyı durdurur ve kapanır. Görüntüyü yeniden başlatmaz.",
+ "py.texts.service_mode_stop": "Gözlük USB'de görünüyor ama {n} sn içinde servis moduna geçmedi, bu yüzden program durdu.\n  Gözlüğü kapatıp açın, ardından bu programı yeniden çalıştırın.",
  "py.texts.silent_block": "SELinux: gözlük tek yazmadan hemen sonra yanıt vermeyi bıraktı, bu yüzden bu bilgisayar onu kontrol edemedi; başka hiçbir şey yazılmadı. Gözlük yeniden başlayana kadar permissive kalabilir: gözlüğü kapatıp açın.",
  "py.texts.adb_lost_setup": "ADB kurulum sırasında gözlüğü kaybetti ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses yükleyiciyle başlamadı",
@@ -830,5 +831,7 @@
  "py.stream.analog_pause_end": "Bu gözlükte Analog FPV (Kalıcı) var. Çalışır durumda bırakıldı, bu yüzden bilgisayar ekranı başlamadı.",
  "shell.reconnect_title": "Gözlükle bağlantı sürekli kesildi",
  "shell.reconnect_body": "Görüntü başladı, ardından bağlantı kısa süre sonra kesildi, art arda birkaç kez, bu yüzden program durdu. Kabloyu bilgisayarın kendisindeki bir USB bağlantı noktasına takın (hub veya ön panel değil), başka bir USB-C kablo deneyin ve gözlüğü kapatıp açın. Ardından \"Yeniden dene\" düğmesine basın. Tekrarlarsa \"Sorun bildir\" ile bize bir rapor gönderin.",
- "shell.reconnect_retry": "Yeniden dene"
+ "shell.reconnect_retry": "Yeniden dene",
+ "shell.service_mode_title": "Gözlük servis moduna geçmedi",
+ "shell.service_mode_body": "Gözlük USB'de görünüyordu ama 90 sn içinde servis moduna geçmedi, bu yüzden program durdu. Gözlüğü kapatıp açın. Ardından \"Yeniden dene\" düğmesine basın. Tekrarlarsa \"Sorun bildir\" ile bize bir rapor gönderin."
 }

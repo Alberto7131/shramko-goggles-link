@@ -460,6 +460,7 @@
  "py.texts.link_drop_hint": "Połączenie z goglami ciągle kończy się krótko po starcie. Podłącz kabel do portu USB w samym komputerze (nie do huba ani panelu przedniego), spróbuj innego kabla USB-C, wyłącz i włącz gogle.",
  "py.texts.link_drop_stop": "Połączenie z goglami raz za razem kończyło się krótko po starcie, więc program się zatrzymał (razy z rzędu: {n}).\n  Podłącz kabel do portu USB w samym komputerze (nie do huba ani panelu przedniego), spróbuj innego kabla USB-C,\n  wyłącz i włącz gogle, a potem uruchom ten program jeszcze raz.",
  "py.texts.link_drop_last": "Zostaw to okno otwarte: gdy gogle wrócą, program zatrzyma na nich odbiornik i zakończy działanie. Obrazu nie uruchomi ponownie.",
+ "py.texts.service_mode_stop": "Gogle są podłączone przez USB, ale nie przeszły w tryb serwisowy w ciągu {n} s, więc program się zatrzymał.\n  Wyłącz i włącz gogle, a potem uruchom ten program jeszcze raz.",
  "py.texts.silent_block": "SELinux: gogle przestały odpowiadać zaraz po jedynym zapisie, więc ten komputer nie mógł go sprawdzić; nic więcej nie zostało zapisane. Tryb permissive może zostać do restartu gogli: wyłącz i włącz gogle.",
  "py.texts.adb_lost_setup": "adb stracił gogle podczas instalacji ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses nie uruchomił się z loaderem",
@@ -830,5 +831,7 @@
  "py.stream.analog_pause_end": "Te gogle mają Analog FPV (na stałe). Pozostał włączony, więc ekran PC się nie uruchomił.",
  "shell.reconnect_title": "Połączenie z goglami ciągle się zrywało",
  "shell.reconnect_body": "Obraz się uruchamiał, a potem połączenie wkrótce się zrywało, kilka razy z rzędu, więc program się zatrzymał. Podłącz kabel do portu USB w samym komputerze (nie do huba ani panelu przedniego), spróbuj innego kabla USB-C, wyłącz i włącz gogle. Następnie naciśnij „Spróbuj ponownie”. Jeśli się powtórzy, wyślij nam raport przyciskiem „Zgłoś problem”.",
- "shell.reconnect_retry": "Spróbuj ponownie"
+ "shell.reconnect_retry": "Spróbuj ponownie",
+ "shell.service_mode_title": "Gogle nie przeszły w tryb serwisowy",
+ "shell.service_mode_body": "Gogle były podłączone przez USB, ale nie przeszły w tryb serwisowy w ciągu 90 s, więc program się zatrzymał. Wyłącz i włącz gogle. Następnie naciśnij „Spróbuj ponownie”. Jeśli się powtórzy, wyślij nam raport przyciskiem „Zgłoś problem”."
 }

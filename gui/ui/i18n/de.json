@@ -438,6 +438,7 @@
  "py.texts.link_drop_hint": "Die Verbindung zu den Goggles endet immer gleich nach dem Start steil wieder. Stecke das Kabel in einen USB-Anschluss des PCs selbst (nicht einen Hub oder das Frontpanel), probiere ein anderes USB-C-Kabel und schalte die Goggles aus und wieder ein.",
  "py.texts.link_drop_stop": "Die Verbindung zu den Goggles endete immer wieder gleich nach dem Start, daher stoppte dieses Programm (Male in Folge: {n}).\n  Stecke das Kabel in einen USB-Anschluss des PCs selbst (nicht einen Hub oder das Frontpanel), probiere ein anderes USB-C-Kabel,\n  schalte die Goggles aus und wieder ein, und führe dieses Programm dann erneut aus.",
  "py.texts.link_drop_last": "Lass dieses Fenster offen: Wenn die Goggles wieder da sind, stoppt dieses Programm den Empfänger auf ihnen und beendet sich. Es startet das Bild nicht erneut.",
+ "py.texts.service_mode_stop": "Die Goggles sind per USB verbunden, wechselten aber nicht innerhalb von {n} s in den Service-Modus, daher stoppte dieses Programm.\n  Schalte die Goggles aus und wieder ein, und führe dieses Programm dann erneut aus.",
  "py.texts.silent_block": "SELinux: Die Goggles hörten auf zu antworten direkt nach dem einen Schreiben, daher konnte dieser PC es nicht prüfen; es wurde nichts weiter geschrieben. Es kann permissiv bleiben, bis die Goggles neu starten: schalte die Goggles aus und wieder ein.",
  "py.texts.adb_lost_setup": "adb verlor die Goggles während des Einrichtens ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses kam mit dem Loader nicht hoch",
@@ -807,5 +808,7 @@
  "py.stream.analog_power_cycle": "Analog-FPV läuft vielleicht noch auf den Goggles, bis sie ausgeschaltet werden. Schalte die Goggles aus und wieder ein, drücke dann Meine Goggles prüfen und starte erneut.",
  "shell.reconnect_title": "Die Verbindung zu den Goggles brach immer wieder ab",
  "shell.reconnect_body": "Das Bild startete, dann brach die Verbindung kurz darauf ab, mehrmals hintereinander, deshalb hat das Programm angehalten. Stecke das Kabel in einen USB-Anschluss des PCs selbst (nicht einen Hub oder das Frontpanel), probiere ein anderes USB-C-Kabel und schalte die Goggles aus und wieder ein. Drücke dann „Erneut versuchen“. Wenn es wieder passiert, sende uns einen Bericht über „Problem melden“.",
- "shell.reconnect_retry": "Erneut versuchen"
+ "shell.reconnect_retry": "Erneut versuchen",
+ "shell.service_mode_title": "Die Goggles wechselten nicht in den Service-Modus",
+ "shell.service_mode_body": "Die Goggles waren per USB verbunden, wechselten aber nicht innerhalb von 90 s in den Service-Modus, deshalb hat das Programm angehalten. Schalte die Goggles aus und wieder ein. Drücke dann „Erneut versuchen“. Wenn es wieder passiert, sende uns einen Bericht über „Problem melden“."
 }

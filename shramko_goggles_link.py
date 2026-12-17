@@ -1725,8 +1725,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         # review 21 m1: once dead-man fired (only a --web360 session sets it) no adb query and no service-mode
         # switch; the thread waits for dead-man's exit. Without --web360 STOPPING is never set: a no-op.
         park_if_deadman_stopping()
-        check_reach_deadline()  # 1.8.0 B-001: only stream_rounds' reconnect sets one; every other caller: a no-op
-        assistant_gate()       # no question in a round: it may have been opened after the start, to update the goggles
+        assistant_gate()      # no question in a round: it may have been opened after the start, to update the goggles
         if tinkerglass_guard.present(log=log_only):  # read-only; before every adb query and DUML packet of this round
             log_only('tinkerglass guard: the goggles are in its USB mode; nothing was sent and nothing installed')
             raise Fatal(tinkerglass_guard.GUARD_TEXT)
@@ -1756,6 +1755,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 wait = AbsentWait(winpnp, first and not seen)
             if wait is not None:
                 wait.tick()
+            reach_clock(False)         # review-39 F1: gone from USB: no limit, no count (1.7.3's wait)
             adb_since = silent_since = None
             unsettled = 0
             time.sleep(1.0)
@@ -1875,6 +1875,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         if not info.get('handshake_ok'):
             # On USB but silent. Seen live: goggles that are switched off while the cable is in sit in
             # a charging mode that still shows all the USB interfaces - and answers nothing.
+            reach_clock(False)         # review-39 F1: switched off and only charging is not B-001's hang
             now = time.monotonic()
             if silent_since is None:
                 silent_since = now
@@ -1898,6 +1899,9 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             time.sleep(2.0)
             continue
         silent_since = None
+        # 1.8.0 B-001 / review-39 F1: on USB, answering, still not in service mode; only stream_rounds' reconnect sets a
+        # limit, so for every other caller this is a no-op. Never a service-mode command past the limit.
+        reach_clock(True)
         model = info.get('model') or ('DJI goggles (%s)' % info.get('device_id'))
         if info.get('firmware'):
             RUN_SEEN['firmware'] = info['firmware']      # I5: the report file has it (the line below)
@@ -2694,22 +2698,41 @@ DISPOUT_CODE = r'dispout\S*:.*?(-\d{1,6})\b'     # a pattern: this module import
 # what the report file says about this run's reconnects (feedback group 2, technical; no names, no paths)
 RECONNECT = {'count': 0, 'in_row': 0, 'last_code': None}
 # B-001 (lead): after a stream the goggles may stay on their home screen (stock USB mode) and reach_service_mode sent
-# 0x64 for ever. stream_rounds sets this deadline (deploy_goggles3.REACH_AGAIN_S) around the reach of a round after a
-# stream; reach_service_mode checks it at the top of each of its rounds. None = no limit (every other caller).
-REACH_DEADLINE = {'at': None}
+# 0x64 for ever. stream_rounds sets the limit 's' (deploy_goggles3.REACH_AGAIN_S) around the reach of a round after a
+# stream; None = no limit (every other caller, and the stop round after LINK_DROP_LAST).
+# review-39 F1 (lead): the clock runs only while the goggles are on USB and answer but stay out of service mode (that
+# is B-001's hang): reach_clock() starts it at the first service-mode command of such a stretch ('at') and checks it
+# before every later one. Goggles gone from USB, or on USB but silent (switched off, only charging), stop the clock:
+# the wait is 1.7.3's, without a limit and without a count; when they answer again the clock starts from the beginning.
+REACH_DEADLINE = {'at': None, 's': None}
 SERVICE_MODE_TIMEOUT_CODE = 'service_mode_timeout'     # the report's last code for such a round, never -1001
-SERVICE_MODE_TIMEOUT_LINE = 'The goggles did not come back to service mode within %d s.'
+SERVICE_MODE_TIMEOUT_LINE = 'The goggles are on USB but did not go into service mode within %d s.'
+# the stop when the last of LINK_DROP_MAX problems in a row was such a round: what happened and what helps (no cable)
+SERVICE_MODE_STOP_TEXT = ('The goggles are on USB but did not go into service mode within %d s, so this program '
+                          'stopped.\n  Switch the goggles off and on, then run this program again.')
+SERVICE_MODE_STOP_PART = 'did not go into service mode within'     # run() and the window: this stop offers Try again
 
 
 class ServiceModeTimeout(Fatal):
-    """B-001: the reach of a reconnect round passed REACH_DEADLINE; stream_rounds counts it as a short connection."""
+    """B-001: the goggles answered on USB for REACH_DEADLINE's limit without going into service mode; stream_rounds
+    counts it with the short connections."""
 
 
-def check_reach_deadline():
-    """reach_service_mode's top of each round: raises ServiceModeTimeout once a deadline is set and passed."""
+def reach_clock(on_usb):
+    """review-39 F1: reach_service_mode's clock of REACH_DEADLINE. on_usb=True (the goggles answer on USB and the round
+    is about to send the service-mode command): starts the clock, or raises ServiceModeTimeout once it has run out.
+    on_usb=False (gone from USB, or silent): the clock stops; it starts again from zero. No limit set: a no-op."""
+    s = REACH_DEADLINE.get('s')
+    if s is None:
+        return
+    if not on_usb:
+        REACH_DEADLINE['at'] = None
+        return
     at = REACH_DEADLINE.get('at')
-    if at is not None and time.monotonic() >= at:
-        raise ServiceModeTimeout(SERVICE_MODE_TIMEOUT_LINE % round(REACH_DEADLINE.get('s') or 0))
+    if at is None:
+        REACH_DEADLINE['at'] = time.monotonic() + s
+    elif time.monotonic() >= at:
+        raise ServiceModeTimeout(SERVICE_MODE_TIMEOUT_LINE % round(s))
 
 
 def stamp(what):
@@ -2824,9 +2847,10 @@ def deploy_limit_s():
 
 
 def reach_within(adb, rounds, bridge_kw, limit_s):
-    """reach_service_mode as before; with `limit_s` (a round after a stream) it ends with ServiceModeTimeout past that.
-    The deadline never outlives this call, so no other caller of reach_service_mode ever sees it."""
-    REACH_DEADLINE.update(at=None if limit_s is None else time.monotonic() + limit_s, s=limit_s)
+    """reach_service_mode as before; with `limit_s` (a round after a stream) it ends with ServiceModeTimeout once the
+    goggles answered that long on USB without going into service mode (reach_clock). The limit never outlives this
+    call, so no other caller of reach_service_mode ever sees it."""
+    REACH_DEADLINE.update(at=None, s=limit_s)
     try:
         reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
     finally:
@@ -2857,19 +2881,19 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
         park()                           # review 21 m1: no new round after dead-man fired (only --web360 sets it)
         rounds += 1
         set_phase('setup')               # d1.3: R previews the log; a key never marks during setup
+        # review-39 F1: the round after LINK_DROP_LAST only reaches the goggles for the stop it promised (I1): no limit,
+        # as in 1.7.3, so main()'s stop_once finds them over ADB whenever they come back
+        limit = deploy_limit_s() if streamed and dropped < LINK_DROP_MAX else None
         try:
-            reach_within(adb, rounds, bridge_kw, deploy_limit_s() if streamed else None)
-        except ServiceModeTimeout as e:  # B-001: counted like a short connection, the same limit and dialog
+            reach_within(adb, rounds, bridge_kw, limit)
+        except ServiceModeTimeout as e:  # B-001: counted with the short connections: the same pauses, limit, dialog
             dropped = min(dropped + 1, LINK_DROP_MAX)
             RECONNECT.update(in_row=dropped, last_code=SERVICE_MODE_TIMEOUT_CODE)
             stamp('service mode did not come back')
             say(str(e))
-            if dropped >= LINK_DROP_MAX:
+            if dropped >= LINK_DROP_MAX:     # F1: its own words; no "kept ending soon after the start", no cable
                 log_only('short connections in a row: %d; last code: %s; stop' % (dropped, SERVICE_MODE_TIMEOUT_CODE))
-                raise Fatal(LINK_DROP_TEXT % dropped) from None
-            if dropped >= LINK_DROP_HINT_AT and not hinted:
-                hinted = True
-                say(LINK_DROP_HINT)
+                raise Fatal(SERVICE_MODE_STOP_TEXT % round(limit)) from None
             pause = reconnect_pause(dropped)
             RECONNECT['count'] += 1
             log_only('reconnect %d (short connections in a row: %d, last code: %s), pause %d s'
@@ -3698,9 +3722,9 @@ def n3_video():
 
 
 def ask_retry(e):
-    """B-001: after the stop of LINK_DROP_TEXT (main() returned, so its finally stopped the goggles) a person at this
-    console may start again with R + Enter. Any other end, a redirected console, Ctrl+C or EOF: False."""
-    if LINK_DROP_STOP_PART not in str(e) or not _console_read():
+    """B-001: after the stop of LINK_DROP_TEXT or SERVICE_MODE_STOP_TEXT (main() returned, its finally ran the stop) a
+    person at this console may start again with R + Enter. Any other end, a redirected console, Ctrl+C or EOF: False."""
+    if not any(part in str(e) for part in (LINK_DROP_STOP_PART, SERVICE_MODE_STOP_PART)) or not _console_read():
         return False
     try:
         keys_stop()                      # d1.3: the key thread ends before any input()

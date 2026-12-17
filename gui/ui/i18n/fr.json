@@ -445,6 +445,7 @@
  "py.texts.link_drop_hint": "La connexion aux lunettes s'arrête sans cesse peu après le démarrage. Branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade), essayez un autre câble USB-C, et éteignez puis rallumez les lunettes.",
  "py.texts.link_drop_stop": "La connexion aux lunettes s'est arrêtée chaque fois peu après le démarrage, donc ce programme s'est arrêté (fois de suite : {n}).\n  Branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade), essayez un autre câble USB-C,\n  éteignez et rallumez les lunettes, puis relancez ce programme.",
  "py.texts.link_drop_last": "Laissez cette fenêtre ouverte : quand les lunettes reviennent, ce programme arrête le récepteur sur elles et se termine. Il ne relance pas l'image.",
+ "py.texts.service_mode_stop": "Les lunettes sont branchées en USB mais ne sont pas passées en mode service en {n} s, donc ce programme s'est arrêté.\n  Éteignez et rallumez les lunettes, puis relancez ce programme.",
  "py.texts.silent_block": "SELinux : les lunettes ont cessé de répondre juste après l'unique écriture, donc ce PC n'a pas pu la vérifier ; rien d'autre n'a été écrit. Le mode permissive peut rester jusqu'au redémarrage des lunettes : éteignez et rallumez les lunettes.",
  "py.texts.adb_lost_setup": "adb a perdu les lunettes pendant l'installation ({where}) : {words}",
  "py.texts.loader_failed": "dji_glasses n'a pas démarré avec le chargeur",
@@ -830,5 +831,7 @@
  "shell.assistant_end": "L'arrêter",
  "shell.reconnect_title": "La connexion aux lunettes s’interrompait sans cesse",
  "shell.reconnect_body": "L’image a démarré, puis la connexion s’est interrompue peu après, plusieurs fois de suite, le programme s’est donc arrêté. Branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade), essayez un autre câble USB-C, et éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème ».",
- "shell.reconnect_retry": "Réessayer"
+ "shell.reconnect_retry": "Réessayer",
+ "shell.service_mode_title": "Les lunettes ne sont pas passées en mode service",
+ "shell.service_mode_body": "Les lunettes étaient branchées en USB, mais ne sont pas passées en mode service en 90 s, le programme s’est donc arrêté. Éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème »."
 }

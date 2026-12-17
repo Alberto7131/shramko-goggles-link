@@ -438,6 +438,7 @@
  "py.texts.link_drop_hint": "De verbinding met de Goggles blijft snel na de start eindigen. Stop de kabel in een USB-poort van de pc zelf (geen hub of voorpaneel), probeer een andere USB-C-kabel, en zet de Goggles uit en weer aan.",
  "py.texts.link_drop_stop": "De verbinding met de Goggles bleef snel na de start eindigen, dus dit programma stopte (keren op rij: {n}).\n  Stop de kabel in een USB-poort van de pc zelf (geen hub of voorpaneel), probeer een andere USB-C-kabel,\n  zet de Goggles uit en weer aan, en voer dit programma opnieuw uit.",
  "py.texts.link_drop_last": "Laat dit venster open: wanneer de Goggles terug zijn, stopt dit programma de ontvanger erop en eindigt het. Het start het beeld niet opnieuw.",
+ "py.texts.service_mode_stop": "De Goggles zijn via USB verbonden maar gingen niet binnen {n} s naar de servicemodus, dus dit programma stopte.\n  Zet de Goggles uit en weer aan, en voer dit programma opnieuw uit.",
  "py.texts.silent_block": "SELinux: de Goggles stopten met antwoorden direct na de ene schrijfactie, dus deze pc kon het niet controleren; er is niets meer geschreven. Het kan permissief blijven tot de Goggles herstarten: zet de Goggles uit en weer aan.",
  "py.texts.adb_lost_setup": "adb verloor de Goggles tijdens het instellen ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses kwam niet op met de loader",
@@ -807,5 +808,7 @@
  "py.stream.analog_power_cycle": "Analog FPV draait misschien nog op de Goggles tot ze worden uitgezet. Zet de Goggles uit en weer aan, druk dan op Controleer mijn Goggles en start opnieuw.",
  "shell.reconnect_title": "De verbinding met de Goggles viel steeds weg",
  "shell.reconnect_body": "Het beeld startte, daarna viel de verbinding kort daarna weg, meerdere keren achter elkaar, dus het programma is gestopt. Stop de kabel in een USB-poort van de pc zelf (geen hub of voorpaneel), probeer een andere USB-C-kabel, en zet de Goggles uit en weer aan. Druk daarna op ‘Opnieuw proberen’. Gebeurt het opnieuw, stuur ons dan een rapport met ‘Meld een probleem’.",
- "shell.reconnect_retry": "Opnieuw proberen"
+ "shell.reconnect_retry": "Opnieuw proberen",
+ "shell.service_mode_title": "De Goggles gingen niet naar de servicemodus",
+ "shell.service_mode_body": "De Goggles waren via USB verbonden, maar gingen niet binnen 90 s naar de servicemodus, dus het programma is gestopt. Zet de Goggles uit en weer aan. Druk daarna op ‘Opnieuw proberen’. Gebeurt het opnieuw, stuur ons dan een rapport met ‘Meld een probleem’."
 }

@@ -2,8 +2,8 @@
 reach_service_mode re-sent the service-mode command (0x64) every ~2 s for ever. In stream_rounds the reach of a round
 after a stream now ends after deploy_goggles3.REACH_AGAIN_S; that round counts as a short connection (report code
 service_mode_timeout, never -1001), with the same pauses, limit and Try again dialog. The first start and every other
-caller wait as before. Fakes only (the rig of test_screen_held / test_link_drops): no goggles, no adb, no USB."""
-import sys
+caller wait as before. review-39 F1 (when the clock runs, the stop round, the words): tests/test_reconnect_clock_180.py.
+Fakes only (the rig of test_screen_held / test_link_drops): no goggles, no adb, no USB."""
 import types
 
 import pytest
@@ -41,23 +41,24 @@ def rounds(counted, monkeypatch):  # noqa: F811
 
 def home_screen(first, clock):
     """The first reach finds the goggles; every later one meets goggles on their home screen: 0x64 every 2 s, ADB
-    never holds (reach_service_mode's own round, its deadline check at the top)."""
+    never holds (reach_service_mode's clock before each command; the real one: tests/test_reconnect_clock_180.py)."""
     if first:
         return
     while True:
-        sl.check_reach_deadline()
+        sl.reach_clock(True)
         clock[0] += 2
 
 
 def test_after_a_stream_the_reach_ends_and_each_one_counts_up_to_the_stop(rounds):
     r = rounds(15, reach=home_screen)
-    assert isinstance(r.end, sl.Fatal) and str(r.end) == sl.LINK_DROP_TEXT % 5
+    # review-39 F1: the stop names what happened (not "kept ending soon after the start") and no cable hint
+    assert isinstance(r.end, sl.Fatal) and str(r.end) == sl.SERVICE_MODE_STOP_TEXT % deploy_goggles3.REACH_AGAIN_S
     assert r.deploys == 1                               # no install after the stream: the goggles never came back
     took = [d for first, d, _ in r.reaches if not first]
     assert len(took) == 4 and all(deploy_goggles3.REACH_AGAIN_S <= d < deploy_goggles3.REACH_AGAIN_S + 2 for d in took)
     assert r.pauses == [3, 10, 20, 30]
     assert sl.SERVICE_MODE_TIMEOUT_LINE % deploy_goggles3.REACH_AGAIN_S in r.said
-    assert r.said.count(sl.LINK_DROP_HINT) == 1
+    assert sl.LINK_DROP_HINT not in r.said
 
 
 def test_the_report_names_the_timeout_not_the_receivers_code(rounds):
@@ -67,21 +68,10 @@ def test_the_report_names_the_timeout_not_the_receivers_code(rounds):
     assert sl.SERVICE_MODE_TIMEOUT_CODE == 'service_mode_timeout' != '-1001'
 
 
-def test_the_end_is_the_same_try_again_dialog(rounds):
+def test_the_end_is_the_same_try_again_dialog_with_its_own_words(rounds):
     from gui import stream as gs
     r = rounds(15, reach=home_screen)
-    assert gs.end_extra(types.SimpleNamespace(end_code=None), str(r.end)) == {'code': gs.RECONNECT_LIMIT_CODE}
-
-
-def test_the_stop_round_after_five_short_streams_does_not_wait_for_ever(rounds):
-    def back_four_times(first, clock):
-        if first or len([1 for f, _, _ in reaches_seen if not f]) < 4:
-            reaches_seen.append((first, 0, None))
-            return
-        home_screen(False, clock)
-    reaches_seen = []
-    r = rounds(*[15] * 5, reach=back_four_times)
-    assert isinstance(r.end, sl.Fatal) and str(r.end) == sl.LINK_DROP_TEXT % 5 and r.deploys == 5
+    assert gs.end_extra(types.SimpleNamespace(end_code=None), str(r.end)) == {'code': gs.SERVICE_MODE_LIMIT_CODE}
 
 
 def test_the_first_start_waits_as_before(rounds):
@@ -96,19 +86,7 @@ def test_the_first_start_waits_as_before(rounds):
 
 def test_the_deadline_never_outlives_the_reconnect(rounds):
     rounds(15, reach=home_screen)
-    assert sl.REACH_DEADLINE['at'] is None
-
-
-def test_the_real_reach_service_mode_checks_the_deadline_before_any_usb(monkeypatch):
-    class Untouched(types.ModuleType):
-        def __getattr__(self, name):
-            raise AssertionError('USB touched: %s.%s' % (self.__name__, name))
-    for name in ('winpnp', 'goggles_usb', 'tinkerglass_guard', 'hand_over'):
-        monkeypatch.setitem(sys.modules, name, Untouched(name))
-    monkeypatch.setattr(sl, 'assistant_gate', lambda: (_ for _ in ()).throw(AssertionError('a round began')))
-    monkeypatch.setattr(sl, 'REACH_DEADLINE', {'at': sl.time.monotonic() - 1, 's': 90}, raising=False)
-    with pytest.raises(sl.ServiceModeTimeout):
-        sl.reach_service_mode(object())
+    assert sl.REACH_DEADLINE['at'] is None and sl.REACH_DEADLINE['s'] is None
 
 
 def test_the_limit_is_three_clean_stop_waits():

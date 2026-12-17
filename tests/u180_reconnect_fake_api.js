@@ -38,9 +38,10 @@
   const $ = id => document.getElementById(id);
   function end(){
     const text = window.END || '';
-    ggl.emit('session_end', {kind: 'screen', reason: 'ended', clean: false, text: text, text_en: text,
-                             code: 'reconnect_limit'});
-    ggl.emit('status', {state: 'error', kind: null, text: text, text_en: text, code: 'reconnect_limit'});
+    // review-39 F1: the harness' FUND slot carries another end code ({code: 'service_mode_limit'}); default as before
+    const code = (window.FUND && window.FUND.code) || 'reconnect_limit';
+    ggl.emit('session_end', {kind: 'screen', reason: 'ended', clean: false, text: text, text_en: text, code: code});
+    ggl.emit('status', {state: 'error', kind: null, text: text, text_en: text, code: code});
   }
   async function run(){
     const out = {};

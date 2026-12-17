@@ -460,6 +460,7 @@
  "py.texts.link_drop_hint": "与眼镜的连接总是在启动后不久就断开。请把线插到电脑本身的 USB 接口上（不要用集线器或前面板），换一根 USB-C 线试试，并关闭再打开眼镜。",
  "py.texts.link_drop_stop": "与眼镜的连接每次都在启动后不久断开，因此本程序已停止（连续次数：{n}）。\n  请把线插到电脑本身的 USB 接口上（不要用集线器或前面板），换一根 USB-C 线试试，\n  关闭再打开眼镜，然后再次运行本程序。",
  "py.texts.link_drop_last": "请保持此窗口打开：眼镜重新连接后，本程序会停止眼镜上的接收端并退出。它不会再次启动画面。",
+ "py.texts.service_mode_stop": "眼镜已连接 USB，但未在 {n} 秒内进入服务模式，因此本程序已停止。\n  请关闭再打开眼镜，然后再次运行本程序。",
  "py.texts.silent_block": "SELinux：唯一一次写入后眼镜立即停止响应，因此这台电脑无法检查它；没有再写入任何内容。在眼镜重启之前它可能保持 permissive：请关闭再打开眼镜。",
  "py.texts.adb_lost_setup": "adb 在安装过程中失去了眼镜（{where}）：{words}",
  "py.texts.loader_failed": "dji_glasses 没有随加载器启动",
@@ -830,5 +831,7 @@
  "py.stream.analog_pause_end": "这副眼镜装有 Analog FPV（永久）。它保持运行，因此电脑画面没有启动。",
  "shell.reconnect_title": "与眼镜的连接反复中断",
  "shell.reconnect_body": "画面已经开始，但连接很快就中断了，连续多次，所以程序已停止。请把线插到电脑本身的 USB 接口上（不要用集线器或前面板），换一根 USB-C 线试试，并关闭再打开眼镜。然后按“重试”。如果再次发生，请用“反馈问题”给我们发送报告。",
- "shell.reconnect_retry": "重试"
+ "shell.reconnect_retry": "重试",
+ "shell.service_mode_title": "眼镜未进入服务模式",
+ "shell.service_mode_body": "眼镜已连接 USB，但未在 90 秒内进入服务模式，所以程序已停止。请关闭再打开眼镜。然后按“重试”。如果再次发生，请用“反馈问题”给我们发送报告。"
 }

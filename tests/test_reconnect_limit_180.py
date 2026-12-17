@@ -113,10 +113,10 @@ def test_the_window_end_carries_the_try_again_code():
 
 def test_the_page_asks_try_again_with_the_bar_start():
     html = SHELL.read_text(encoding='utf-8')
-    i = html.index("p.code !== 'reconnect_limit'")
-    block = html[i:i + 600]
-    assert ("askUser('shell.reconnect_title', 'shell.reconnect_body', 'shell.reconnect_retry', 'shell.close', 'play')"
-            in block)
+    i = html.index("const afterStop = {reconnect_limit: ['shell.reconnect_title', 'shell.reconnect_body'],")
+    block = html[i:i + 900]
+    assert "service_mode_limit: ['shell.service_mode_title', 'shell.service_mode_body']}" in block   # review-39 F1
+    assert "askUser(words[0], words[1], 'shell.reconnect_retry', 'shell.close', 'play')" in block
     assert "ggl.start($('bar-run'))" in block
     embedded = json.loads(re.search(r'id="i18n-en">(.*?)</script>', html, re.S).group(1))
     assert embedded == json.loads((I18N / 'en.json').read_text(encoding='utf-8'))
@@ -145,13 +145,14 @@ def test_the_english_dialog_names_only_what_the_repo_already_advises():
     assert len([k for k in I18N.glob('*.json')]) == 14
 
 
-def window(tmp_path, monkeypatch, png=None):
-    """The real shell.html in headless Edge (the harness of test_gui_180_fund) with u180_reconnect_fake_api.js."""
+def window(tmp_path, monkeypatch, png=None, code=None):
+    """The real shell.html in headless Edge (the harness of test_gui_180_fund) with u180_reconnect_fake_api.js;
+    `code` = another end code (review-39 F1), carried in the harness' FUND slot."""
     import test_gui_180_fund as f180
     if not Path(f180.EDGE).exists():
         pytest.skip('Edge not on this PC')
     monkeypatch.setattr(f180, 'FAKE', Path(__file__).resolve().parent / 'u180_reconnect_fake_api.js')
-    return f180.edge(tmp_path, None, shot='reconnect' if png else None, png=png)
+    return f180.edge(tmp_path, {'code': code} if code else None, shot='reconnect' if png else None, png=png)
 
 
 def test_in_the_window_the_stop_asks_try_again_and_try_again_starts(tmp_path, monkeypatch):
