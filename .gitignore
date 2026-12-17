@@ -32,3 +32,5 @@ mac/mac-capture-*
 # Claude Code worktrees
 .claude/worktrees/
 tools/latprobe/runs/
+# GENLOCK=1 goggles-mods/build.sh
+goggles-mods/dist-genlock/

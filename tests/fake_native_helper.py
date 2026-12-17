@@ -12,6 +12,9 @@ On stderr, as the real helper: its start line ("sgl-capture-win: capture output 
 `--stats-ms MS` a STAT line every MS (busy = `--busy SHARE` of the time, default 0.05), and a RESULT line
 when it stops (not with `--no-result`). `--ignore-quit`: `quit` is logged and not obeyed. `--screen-quiet`: the
 STAT lines count no new desktop frame (screen=0, every picture a repeat), as with a display that is off.
+`--screen HZ`: the start line names the screen's refresh rate (", screen HZ Hz"), as the real helper's does.
+`--screen-now HZ --screen-now-at S`: S seconds after the start it says "screen now HZ Hz (was ... Hz)", as the real
+helper does when the screen's mode changes during the stream.
 """
 import struct
 import sys
@@ -40,6 +43,8 @@ def main():
     busy = opt('--busy', 0.05, float)
     ignore_quit = '--ignore-quit' in sys.argv
     quiet = '--screen-quiet' in sys.argv
+    screen = opt('--screen', None)
+    screen_now, screen_now_at = opt('--screen-now', None), opt('--screen-now-at', 1.0, float)
     state = {'budget': None, 'idr': True, 'quit': False, 'pose': None, 'written': 0}
     lock = threading.Lock()
     log = open(log_path, 'a', buffering=1)
@@ -70,11 +75,16 @@ def main():
     period = 1.0 / fps
     t_next = time.perf_counter()
     sys.stderr.write('sgl-capture-win: capture output 0 of Fake Adapter, 3840x2160 -> 1920x1080, fake, %d fps cap, '
-                     '40.0 Mbit/s, keyint %d, ref every %d\n' % (fps, keyint, ref_every))
+                     '40.0 Mbit/s, keyint %d, ref every %d%s\n'
+                     % (fps, keyint, ref_every, '' if screen is None else ', screen %d Hz' % screen))
     sys.stderr.flush()
     t_start = time.perf_counter()
     next_stat = t_start + stats_ms / 1000.0
     while True:
+        if screen_now is not None and time.perf_counter() - t_start >= screen_now_at:
+            sys.stderr.write('sgl-capture-win: screen now %d Hz (was %d Hz)\n' % (screen_now, screen or 0))
+            sys.stderr.flush()
+            screen_now = None
         if stats_ms and time.perf_counter() >= next_stat:
             t_us = int((time.perf_counter() - t_start) * 1e6)
             sys.stderr.write('STAT t=%d out=%d screen=%d repeats=%d skipped=0 busy=%d\n'

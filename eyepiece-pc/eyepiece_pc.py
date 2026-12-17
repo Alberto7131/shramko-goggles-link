@@ -302,6 +302,9 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
 #  - Intel: vpp_qsv, not scale_qsv: vpp_qsv has async_depth (default 4 = up to 4 frames held inside the
 #    VPP, the suspect of the recon's ~300 ms GPU-scale variant together with the hwdownload from the QSV
 #    surface); scale_qsv has no such option. Measured on the test laptop (Intel owns the screen).
+#    Colour (#199): out_color_matrix=bt709:out_range=limited converts to BT.709 limited, the same the copy
+#    chain's swscale is told to do (SWS_BT709 below). Measured on the Intel iGPU (2026-12-17): the default
+#    conversion is BT.709 full-range, and limited is the range of the picture 1.6.5 verified on the goggles.
 #  - NVIDIA and AMD: scale_d3d11 (FFmpeg 8+) straight into h264_nvenc / h264_amf, both take D3D11 nv12
 #    frames. Not `hwmap=derive_device=cuda,scale_cuda`: FFmpeg 7.1 cannot derive CUDA from D3D11 at all
 #    ("Failed to created derived device context: -40", ENOSYS, test laptop 2026-12-03). Built, not
@@ -314,7 +317,7 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
 #    path through the same one-line probe fallback. AMD with scale_d3d11 is not measured.
 #    The native sender (`--capture native`) scales with the D3D11 video processor instead.
 GPU_SCALE = {
-    'h264_qsv': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=%sw=%d:h=%d:format=nv12:async_depth=1',
+    'h264_qsv': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=%sw=%d:h=%d:format=nv12:async_depth=1:out_color_matrix=bt709:out_range=limited',
     'h264_nvenc': 'scale_d3d11=%swidth=%d:height=%d:format=nv12',
     'h264_amf': 'scale_d3d11=%swidth=%d:height=%d:format=nv12',
 }
@@ -322,8 +325,9 @@ GPU_SCALE = {
 
 # t2-a stage 4: the screen owner has no usable encoder (or the encoder is on the game's GPU): scale on the
 # owner, download only the 1080p nv12 picture (3 MB instead of 15-20 MB) and encode on the other adapter.
+# The intel chain converts to BT.709 limited (#199), like GPU_SCALE's h264_qsv.
 OWNER_SCALE = {
-    'intel': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d:format=nv12:async_depth=1,hwdownload,format=nv12',
+    'intel': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d:format=nv12:async_depth=1:out_color_matrix=bt709:out_range=limited,hwdownload,format=nv12',
     'nvidia': 'scale_d3d11=width=%d:height=%d:format=nv12,hwdownload,format=nv12',
     'amd': 'scale_d3d11=width=%d:height=%d:format=nv12,hwdownload,format=nv12',
 }
@@ -1624,17 +1628,14 @@ class FreshQueue:
     within 2 keyframe periods, counted both in time and in pictures (see need_restart), the pipeline
     is restarted (a running ffmpeg cannot be asked for an IDR). The native helper can be asked
     (on_need_idr): when a drop breaks the chain, and once more in that wait when the IDR the wait is
-    for is dropped as late itself.
+    for is dropped as late itself, and after that every ask_again_s while the wait lasts.
     """
 
     END = object()
 
     def __init__(self, fps, keyframe_s, clock=time.monotonic):
-        self.period = 1.0 / fps
-        self.limit = FRESH_PERIODS * self.period
+        self.keyframe_s = keyframe_s
         self.idr_wait_max = 2 * max(keyframe_s, 1)
-        # the encoder's GOP is counted in pictures (-g fps*keyframe_s, force_key_frames mod(n, period))
-        self.gop = max(1, round(fps * max(keyframe_s, 1)))
         self.clock = clock
         self.cond = threading.Condition()
         self.items = []
@@ -1650,6 +1651,11 @@ class FreshQueue:
         self.held = 0
         self.wait_held = False          # the current IDR wait was started by a pause
         self.asked_again = False        # the current IDR wait has asked the helper for a second IDR (see pick)
+        self.asked_at = None            # when the helper was last asked for the IDR of the current wait
+        # Native helper: while a wait lasts, ask it again this often (0 = never). Its stream has no key picture
+        # every second (#311), so a wait whose key pictures were all dropped as late ended only with the restart
+        # of the pipeline (need_restart) or the key picture by time
+        self.ask_again_s = 0.0
         self.last_put = clock()
         self.on_drop = None          # called for each dropped AU (native helper: credit accounting)
         self.on_need_idr = None      # called when a drop breaks the chain (native helper: ask for an IDR)
@@ -1657,6 +1663,17 @@ class FreshQueue:
         # freshest picture there is; dropping it only breaks the chain and costs a key picture (live on Goggles 3:
         # 11 late drops in 100 s, each followed by a key picture; 0 with this). Agreed in the review of #160.
         self.send_late_if_alone = False
+        self.set_fps(fps)
+
+    def set_fps(self, fps):
+        """The picture rate that "late" and the GOP count with. At the start; later only for the native helper,
+        when it names another refresh rate of its screen (its pictures are then that far apart, see
+        native_sender.fresh_fps)."""
+        with self.cond:
+            self.period = 1.0 / fps
+            self.limit = FRESH_PERIODS * self.period
+            # the encoder's GOP is counted in pictures (-g fps*keyframe_s, force_key_frames mod(n, period))
+            self.gop = max(1, round(fps * max(self.keyframe_s, 1)))
 
     def put(self, item, key, t=None, disposable=False):
         """disposable: a non-reference picture (nal_ref_idc 0); dropping it leaves the chain whole."""
@@ -1679,6 +1696,12 @@ class FreshQueue:
 
     def pick(self, now):
         """Return (item, key) to send now, or None; drops stale AUs on the way."""
+        if (self.need_idr and self.ask_again_s and self.on_need_idr is not None and self.asked_at is not None
+                and now - self.asked_at >= self.ask_again_s):
+            # no key picture has gone out since the helper was last asked: the ones it made were dropped as late
+            # too, or none came. A pause is not this wait: each of its ticks starts the time again (wait_for_key)
+            self.asked_at = now
+            self.on_need_idr()
         while self.items:
             entry = self.items[0]
             item, key, t = entry
@@ -1702,12 +1725,15 @@ class FreshQueue:
                     self.need_idr, self.idr_wait_since, self.idr_wait_puts = True, now, self.puts
                     self.asked_again = False
                     if self.on_need_idr is not None:
+                        self.asked_at = now
                         self.on_need_idr()
                 elif key and not self.asked_again and self.on_need_idr is not None:
                     # the IDR this wait is for came late with a newer picture behind it and is gone too. Nobody
-                    # asked for another, so nothing went out until the helper's next IDR by time. Once in a wait:
-                    # a sender that stays behind must not get an IDR for every one it throws away
+                    # asked for another, so nothing went out until the helper's next IDR by time. At once only
+                    # once in a wait: a sender that stays behind must not get an IDR for every one it throws
+                    # away (after that one every ask_again_s, at the top)
                     self.asked_again = True
+                    self.asked_at = now
                     self.on_need_idr()
                 continue
             if key:
@@ -1724,7 +1750,14 @@ class FreshQueue:
             self.idr_wait_puts = self.puts
             self.wait_held = held
             self.asked_again = False
+            self.asked_at = now
             self.need_idr = True
+
+    def asked(self, now):
+        """The caller has asked the helper for the IDR of the current wait itself (the session, when a pause ends):
+        ask_again_s count from this request."""
+        with self.cond:
+            self.asked_at = now
 
     def need_restart(self, now):
         """True when the IDR wait is a real stall: it has lasted 2 keyframe periods and either 2 GOPs of
@@ -2089,6 +2122,13 @@ class OpentrackForwarder:
             self.sock.sendto(pkt, self.addr)
 
 
+# Lines of the receiver's log (EP_LOG) after which the goggles need a key picture and the stock receiver (natartos
+# f51ba1d) asks for none itself: its decode queue overflowed and it waits for the next keyframe, or DJI's decoder
+# reported an error (hwdec.c, cb_error: counted and, the first 19 times after the decoder opens, logged; nothing
+# else happens there: no `dropped`, no wait for a keyframe, and the pictures after it go on from that state).
+GOGGLES_NEED_KEY_LINES = ('waiting for next keyframe', 'hwdec: decoder error event')
+
+
 def reader_loop(sock, stats, opentrack, stop, on_log):
     rd = ep.Reader()
     sock.settimeout(0.5)
@@ -2161,7 +2201,8 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
             elif mtype == ep.EP_LOG:
                 line = payload.decode('utf-8', 'replace').rstrip()
                 stats['goggles_log'].append(line)
-                if 'waiting for next keyframe' in line and stats.get('on_goggles_drop') is not None:
+                if (stats.get('on_goggles_drop') is not None
+                        and any(text in line for text in GOGGLES_NEED_KEY_LINES)):
                     stats['on_goggles_drop']()          # the stock receiver says so only in its log
                 del stats['goggles_log'][:-200]
                 if on_log:
@@ -2848,6 +2889,7 @@ def session(args, ffmpeg, capture, encoder, fps):
             flow.new_helper(control)
             q.on_drop = flow.on_dropped
             q.on_need_idr = control.idr
+            q.ask_again_s = native_sender.KEY_REQUEST_GAP_S
             q.send_late_if_alone = True
             stats['native_flow'] = flow
         threading.Thread(target=encoder_reader,
@@ -2868,17 +2910,22 @@ def session(args, ffmpeg, capture, encoder, fps):
             player.stop()
 
     def log_helper(lines, stopped=False):
-        """The native helper's own lines in the session log: its start line once for each start and, when it
-        has stopped, its RESULT line (or its last counters when it wrote none). After the dead-man stop no
-        line (fix D6)."""
+        """The native helper's own lines in the session log: its start line once for each start, its line about
+        a new refresh rate of the screen and, when it has stopped, its RESULT line (or its last counters when it
+        wrote none). After the dead-man stop no line (fix D6). Returns the refresh rate of its screen when the
+        helper has just named one (0 = not known), else None."""
         if lines is None or deadman_stopping():
-            return
+            return None
         started = lines.take_start()
         if started:
             args.on_stats(started)
+        screen = lines.take_screen()
+        if screen is not None and screen[1]:
+            args.on_stats(screen[1])         # "screen now N Hz (was M Hz)": the mode changed during the stream
         last = lines.stop_line() if stopped else None
         if last:
             args.on_stats(native_sender.LOG_PREFIX + last)
+        return None if screen is None else screen[0]
 
     def stop_pipeline(p, tail):
         stop_player()
@@ -3009,7 +3056,12 @@ def session(args, ffmpeg, capture, encoder, fps):
         while not stop.is_set():
             item = fq.get(0.5)
             park_if_stopping()           # fix D6: no restart reason, no line, no byte after dead-man
-            log_helper(holder.get('helper_lines'))
+            screen_hz = log_helper(holder.get('helper_lines'))
+            if screen_hz is not None and not native_pan:
+                # "late" counts with the rate the helper itself names: this session read the mode only once, before
+                # the helper started, and a game or the user can change it during the stream (not in pan mode,
+                # where the helper's screen rule is off)
+                fq.set_fps(native_sender.fresh_fps(fps, (0, 0, screen_hz)))
             if monitor is not None:
                 stats['health'] = monitor.health
             if idle is not None:
@@ -3032,6 +3084,7 @@ def session(args, ffmpeg, capture, encoder, fps):
             else:
                 if stats['paused'] and holder.get('control') is not None:
                     holder['control'].idr()      # native helper: the picture comes back at once, not at the next keyframe
+                    fq.asked(time.monotonic())   # the queue asks again a gap after this request, if it has to
                 stats['paused'], stats['pause_reason'] = False, None
             deadline = getattr(args, 'latprobe_deadline', None)
             if deadline is not None and time.monotonic() >= deadline:
@@ -4273,6 +4326,9 @@ def parse_args(argv=None):
         try:
             import world_screen
         except ImportError:
+            if getattr(sys, 'frozen', False):     # the packages do not bundle numpy/OpenCV: pip cannot help there
+                p.error('--world is not in this package yet: run eyepiece_pc.py from the sources '
+                        'with numpy and opencv-python')
             p.error('--world needs the Python packages numpy and opencv-python (pip install numpy opencv-python-headless)')
         args.world_screen = world_screen.WorldScreen(size=args.world_size, curve=args.world_curve,
                                                      predict_ms=args.world_predict_ms)
@@ -4284,11 +4340,15 @@ def parse_args(argv=None):
             # +5 dB, half the line error, 134 fps encode (several slices decode fine on the goggles).
             # FLV: each picture leaves when encoded instead of at the next AUD (pose -> AU p50 36 -> 21 ms).
             # only what was not given: an explicit value always wins, even one equal to the plain default
-            given = {a.split('=')[0] for a in (sys.argv[1:] if argv is None else argv)}
+            # argparse also takes a unique prefix (--mbi 40), so a token that starts the flag counts as giving it
+            given = [a.split('=')[0] for a in (sys.argv[1:] if argv is None else argv)
+                     if a.startswith('--') and len(a) > 2]
+            def _given(flag):
+                return any(flag.startswith(g) for g in given)
             args.encoder, args.fps = 'libx264', args.fps or 100
-            args.x264_threads = args.x264_threads if '--x264-threads' in given else 6
-            args.mbit = args.mbit if '--mbit' in given else 80
-            args.framing = args.framing if '--framing' in given else 'flv'
+            args.x264_threads = args.x264_threads if _given('--x264-threads') else 6
+            args.mbit = args.mbit if _given('--mbit') else 80
+            args.framing = args.framing if _given('--framing') else 'flv'
     # PR #160 intake m1, m2: the native helper's options, range-checked and refused without it, before any start
     if not 0 <= args.pacing <= native_sender.PACING_MAX:
         p.error('--pacing must be 0 to %d' % native_sender.PACING_MAX)

@@ -351,4 +351,22 @@ def test_update_needs_a_newer_keep_version(tmp_path):
     assert not r['ok'] and r['code'] == 'not_startable' and w.fp.verbs == ['status']
 
 
+# -- 7. the `analog` event is pushed while a run is under way (issue #302 item 1) ------------------------------------------
+def test_the_panel_pushes_the_analog_event_while_a_run_is_under_way(tmp_path):
+    """The drawer needs no analog.status() polling: every run status the panel reaches is pushed as the `analog`
+    event (gui/jsapi.EVENTS), including the runner's still_working status (gui/analog.py AnalogApi._on_event)."""
+    events = []
+    ticks = iter(range(0, 10 ** 6, 400))          # a fake clock: each runner poll advances it 400 s
+    w = tar.World(tmp_path, script={'install': {'polls': 8}}, emit=lambda name, payload: events.append((name, payload)),
+                  runner_kw={'clock': lambda: next(ticks)})
+    w.api.check()
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('installed')
+    analog = [p for name, p in events if name == 'analog']
+    assert analog, 'the panel pushed no analog event during the run'
+    # the run's own states went out as pushes, and the still_working status reached the window too
+    assert any(p.get('state') == 'writing' for p in analog)
+    assert any(p.get('still_working') is True for p in analog)
+
+
 # needs_channel / --channel: gone in 6b-1 (contract 1 has neither); tests/test_analog_release.py item 4

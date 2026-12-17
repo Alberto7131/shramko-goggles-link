@@ -163,6 +163,9 @@ def sc(monkeypatch, tmp_path):
         stdout='libx264' if cmd[0] == 'ff.exe' else 'Android Debug Bridge version 1.0.41\n'))
     monkeypatch.setattr(sl, 'absent_text', lambda chosen: 'ABSENT')
     monkeypatch.setattr(sl, 'play360_gl_ready', lambda timeout=None: 'GL OK')
+    # #57: --selfcheck opens with the environment lines (program version, Windows build, graphics adapters), which
+    # read the PC running the test; one fixed line here keeps the order below about the DJI device lines
+    monkeypatch.setattr(sl, 'environment_info_lines', lambda: ['program: test'])
     return rig
 
 
@@ -170,6 +173,8 @@ def lines(capsys, *a, **k):
     rc = sl.selfcheck(*a, **k)
     return rc, capsys.readouterr().out.splitlines()
 
+
+ENV = 1                                          # #57: environment lines printed by `sc` before the checks
 
 G2 = ('DJI device e3t', None)
 FOUND_G2 = 'FOUND  DJI device e3t on USB: this version works with DJI Goggles 3 only; nothing was sent to it'
@@ -179,7 +184,7 @@ FOUND_G2 = 'FOUND  DJI device e3t on USB: this version works with DJI Goggles 3 
 def test_noflag_selfcheck_goggles2_is_refused_as_in_c7a3d50(sc, capsys):
     sc['devs'] = [device(None, 'not_zv902')]
     rc, out = lines(capsys)
-    assert rc == 1 and out[5] == FOUND_G2 and out[-1] == 'selfcheck: UNSUPPORTED MODEL'
+    assert rc == 1 and out[ENV + 5] == FOUND_G2 and out[-1] == 'selfcheck: UNSUPPORTED MODEL'
     assert 'PASS' not in out[-1] and sc['opened'] == 0 and 'INFO  BRIDGE LINE' not in out
 
 

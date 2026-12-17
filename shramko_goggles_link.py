@@ -743,10 +743,66 @@ def show_start_notice():
 
 # ---------------------------------------------------------------------------------------------
 
+def windows_release():
+    """The Windows version and build the way a tester writes it in a report ("Windows 11 Pro, 23H2, build 22631").
+    Registry, read-only, standard library only. ProductName still reads "Windows 10" on many Windows 11 PCs, so the
+    build number decides the 10 / 11 name (Windows 11 starts at build 22000)."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Windows NT\CurrentVersion') as key:
+        def value(name):
+            try:
+                return str(winreg.QueryValueEx(key, name)[0]).strip()
+            except OSError:                  # this build does not carry the value: the others still do
+                return ''
+        product, build = value('ProductName') or 'Windows', value('CurrentBuild')
+        release = value('DisplayVersion') or value('ReleaseId')
+    if build.isdigit() and int(build) >= 22000:
+        product = product.replace('Windows 10', 'Windows 11')
+    return product + (', %s' % release if release else '') + (', build %s' % build if build else '')
+
+
+def program_text():
+    """The program name and version, as the --version text gives it. One source for --selfcheck and the log."""
+    return 'Shramko Goggles Link %s%s' % (__version__, ' (single file)' if getattr(sys, 'frozen', False) else '')
+
+
+def windows_text():
+    """windows_release(), or platform.platform() and the reason when the registry cannot be read. One source for
+    --selfcheck and the log, so both name the same Windows."""
+    try:
+        return windows_release()
+    except Exception as e:  # noqa: BLE001 - any registry trouble is one line, never a FAIL
+        return '%s (could not be read: %s)' % (platform.platform(), e)
+
+
+def graphics_text():
+    """The graphics adapters by name, or why they could not be read. One source for --selfcheck and the log."""
+    try:
+        import winpnp
+        return '; '.join(winpnp.display_adapters()) or 'none reported'
+    except Exception as e:  # noqa: BLE001
+        return 'could not be read: %s' % e
+
+
+def environment_info_lines():
+    """The lines of --selfcheck that a tester copies into a report by hand today (issue #57): the program version,
+    the Windows version and build, and the graphics adapters by name (a laptop usually reports two). Read-only, PC
+    side only, nothing is sent to the goggles and no new dependency. Every line is INFO: a read that fails says so
+    in place of the value, and never turns into FAIL or stops the check."""
+    lines = ['program: %s' % program_text()]
+    if os.name != 'nt':
+        # #57 asks for Windows first; elsewhere the standard library still names the system.
+        lines.append('system: %s' % platform.platform())
+        return lines
+    return lines + ['Windows: %s' % windows_text(), 'Graphics: %s' % graphics_text()]
+
+
 def selfcheck(bridge=False):
     """Print one PASS/FAIL line per prerequisite. Return 0 if all pass else 1. The Goggles 2 / Integra lines
     only with bridge=True (--experimental-bridge): without the flag the lines are those of 1.5.0 without PR #73."""
     ok, unsupported = True, False
+    for line in environment_info_lines():    # #57: what a tester had to type by hand; INFO only, `ok` untouched
+        print('INFO  %s' % ' '.join(line.split()))
     import eyepiece_pc
     import deploy_goggles3 as deploy
     import goggles_usb
@@ -1851,14 +1907,16 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
 
 
 def environment_report():
-    lines = ['Shramko Goggles Link %s%s' % (__version__, ' (single file)' if getattr(sys, 'frozen', False) else ''),
-             'Windows: %s' % platform.platform(),
+    # #57: the program, Windows and Graphics lines come from the same functions as --selfcheck, so the log and
+    # the selfcheck name the same Windows (platform.platform() alone does not give the edition or 23H2).
+    lines = [program_text(),
+             'Windows: %s' % (windows_text() if os.name == 'nt' else platform.platform()),
              'Processor: %s (%s logical cores)' % (platform.processor(), os.cpu_count())]
     if os.name == 'nt':
+        lines.append('Graphics: %s' % graphics_text())
         try:
             import goggles_usb
             import winpnp
-            lines.append('Graphics: %s' % '; '.join(winpnp.display_adapters()))
             lines.append('DJI USB libraries: %s' % (', '.join(goggles_usb.libusb0_dlls()) or 'none'))
             try:
                 running = ', '.join(n for _p, n, _x in winpnp.dji_assistant_processes()) or 'no'

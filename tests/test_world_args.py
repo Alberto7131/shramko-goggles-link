@@ -51,6 +51,18 @@ def test_mac_defaults_and_explicit_values_win(mac):
     assert (c.encoder, c.fps, c.x264_threads, c.mbit) == ('h264_videotoolbox', 50, 1, 40)
 
 
+def test_mac_defaults_respect_shortened_flags(mac):
+    a = eyepiece_pc.parse_args(['--world', '--mbi', '40', '--x264-t', '1', '--frami=annexb'])
+    assert (a.x264_threads, a.mbit, a.framing) == (1, 40, 'annexb')
+
+
+@pytest.mark.parametrize('frozen, text', [(False, 'pip install'), (True, 'not in this package')])
+def test_world_without_numpy_says_what_helps(mac, monkeypatch, capsys, frozen, text):
+    monkeypatch.setitem(sys.modules, 'world_screen', None)     # import world_screen -> ImportError
+    monkeypatch.setattr(sys, 'frozen', frozen, raising=False)
+    assert text in _refused(['--world'], capsys)
+
+
 def test_world_keeps_a_bare_match_display(mac):
     assert eyepiece_pc.parse_args(['--world', '--match-display']).match_display is True
     assert eyepiece_pc.parse_args(['--world']).match_display is False

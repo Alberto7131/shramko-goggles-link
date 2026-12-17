@@ -16,6 +16,7 @@ Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
 import os
 import re
+import struct
 import subprocess
 import sys
 import threading
@@ -51,9 +52,14 @@ PACING_MAX = 30                       # --pacing: access units in flight asked o
 REF_EVERY_MAX = 16                    # --ref-every: the helper accepts 1..16 (sgl-capture-win.cpp); 0 = auto
 # Key pictures, tuned in live runs on DJI Goggles 3 (2026-12-06; #195):
 # - No key picture every second: each one was a twitch in the goggles on a still screen. The helper makes one when
-#   the sender asks (its own late drop and the end of a pause, EP_NEEDKEY, a rise of the receiver's `dropped`
-#   counter, the stock receiver's log line "waiting for next keyframe", or KEY_SILENCE_S without a shown picture
-#   while pictures go out), at most one request in KEY_REQUEST_GAP_S, and one by time every NATIVE_KEY_SAFETY_MS.
+#   the sender asks, and one by time every NATIVE_KEY_SAFETY_MS. The sender asks for reasons of two kinds:
+#   - its own (a late drop that breaks the chain, the end of a pause): at once and straight to the helper
+#     (eyepiece_pc: FreshQueue.on_need_idr, the session), not through KeyRequests. In a wait for a key picture
+#     the queue asks once more at once when that key picture is dropped as late, then once in KEY_REQUEST_GAP_S
+#     while the wait lasts;
+#   - the goggles' (EP_NEEDKEY, a rise of the receiver's `dropped` counter, the stock receiver's log lines
+#     "waiting for next keyframe" and "hwdec: decoder error event", or KEY_SILENCE_S without a shown picture
+#     while pictures go out): through KeyRequests, at most one request in KEY_REQUEST_GAP_S.
 #   --keyframe-seconds / --keyframe-interval do not apply to the native path.
 # - The bytes a key picture may take (the helper's --key-bytes, NVENC with a one-picture VBV, where the ultra-low-
 #   latency tuning gives a key picture the bytes of one ordinary picture): 450 KB at 50 fps (key pictures of
@@ -107,7 +113,10 @@ def fresh_fps(fps, mode):
     The helper makes at most one picture per refresh of the screen (sgl-capture-win.cpp, the screen's refresh
     rate), so on a 60 Hz screen its pictures are 16.7 ms apart in a 100 fps stream too: counted with 10 ms
     periods, a picture behind a large key picture was late (live on Goggles 3: 11 late pictures in 100 s at
-    59 pictures a second, 0 with the screen's rate). A rate that is not known, or not below `fps`, changes nothing."""
+    59 pictures a second, 0 with the screen's rate). A rate that is not known, or not below `fps`, changes nothing.
+
+    The session reads the mode itself for the queue's first limit, and then takes the rate the helper names
+    (HelperLines.take_screen): in its start line, and again when the screen's mode changes during the stream."""
     hz = int(mode[2]) if mode and len(mode) > 2 and mode[2] else 0
     return hz if 20 <= hz < fps else fps
 
@@ -152,6 +161,8 @@ class KeyRequests:
         self.control, self.stats, self.clock = control, stats, clock
         self.last = None
         self.lock = threading.Lock()
+        self.sent_t = None              # when the last picture went out (after_send; the sender thread only)
+        self.run_t = None               # when pictures began to go out again after a break (see after_send)
 
     def __call__(self):
         control = self.control()
@@ -167,10 +178,20 @@ class KeyRequests:
         return True
 
     def after_send(self):
-        """A picture went out: ask for a key picture when the goggles have shown none for KEY_SILENCE_S (the reader
-        notes each EP_FRAME as stats['frame_t'], on this clock). Before their first one: nothing to judge."""
+        """A picture went out: ask for a key picture when the goggles have shown none for KEY_SILENCE_S while
+        pictures went out all that time (the reader notes each EP_FRAME as stats['frame_t'], on this clock). Before
+        their first one: nothing to judge.
+
+        After a break in the sending longer than KEY_SILENCE_S (a pause, a new helper, a wait for a key picture) the
+        time counts from the first picture that goes out again. The goggles had nothing to show in the break, so
+        their last shown picture was old for that reason alone, and the request it caused put a second key picture
+        right behind the one that ended the break."""
+        now = self.clock()
+        if self.sent_t is None or now - self.sent_t > KEY_SILENCE_S:
+            self.run_t = now
+        self.sent_t = now
         shown = self.stats.get('frame_t')
-        if shown is not None and self.clock() - shown > KEY_SILENCE_S:
+        if shown is not None and now - max(shown, self.run_t) > KEY_SILENCE_S:
             return self()
         return False
 
@@ -180,7 +201,8 @@ def red_knee(goggles, env=None):
 
     Off by default for every model. $SHRAMKO_NATIVE_RED_KNEE: unset, 'off', 'no' or '0' = none; 'on' = the model's
     entry in RED_KNEES (none for a model without one); 'K,C' with 0 < K < C <= 0.5 = those numbers. Anything else
-    is not passed on, so a typing mistake cannot stop a session."""
+    is not passed on, so a typing mistake cannot stop a session; that includes numbers the helper would read as
+    K = 0 or K = C (see _knee)."""
     return _knee(RED_KNEE_ENV, RED_KNEES, goggles, env)
 
 
@@ -198,7 +220,14 @@ def _knee(name, table, goggles, env):
         k, c = (float(v) for v in value.split(','))
     except ValueError:
         return ''
-    return '%g,%g' % (k, c) if 0 < k < c <= 0.5 else ''
+    if not 0 < k < c <= 0.5:
+        return ''
+    # The helper reads the text as two C floats and refuses K <= 0 and K >= C, which ends the session at its start.
+    # So the numbers are judged again as the helper will read them: '%g' writes 6 digits (0.29999999,0.3 goes out
+    # as 0.3,0.3), and a C float has no 1e-50
+    text = '%g,%g' % (k, c)
+    k, c = (struct.unpack('f', struct.pack('f', float(v)))[0] for v in text.split(','))
+    return text if 0 < k < c <= 0.5 else ''
 
 
 def native_command(helper, display, fps, mbit, keyframe_s, frames=0, width=1920, height=1080,
@@ -415,6 +444,8 @@ STATS_MS = 1000                       # the sender asks the helper for a STAT li
 QUIT_WAIT_S = 1.0                     # a helper told to quit gets this long for its RESULT line; then the kill
 _STAT_LINE = re.compile(rb'^STAT((?: [a-z_]+=\d+)+)$')
 _START_LINE = re.compile(r'capture output \d+ of ')
+_SCREEN_AT_START = re.compile(r', screen (\d+) Hz')                  # in the start line (a helper since #310)
+_SCREEN_NOW = re.compile(r'screen now (\d+) Hz \(was \d+ Hz\)')      # after a mode change during the stream
 
 
 class HelperLines:
@@ -425,6 +456,8 @@ class HelperLines:
     - The STAT lines (`--stats-ms`): counters since the helper started. `window()` turns them into what
       happened since the previous call. They do not go to the stderr tail, which is kept for error messages.
     - The RESULT line, which the helper writes when it is told to quit (`wait_result`, `stop_line`).
+    - The refresh rate of its screen, which decides how far apart its pictures are (`take_screen`): in the start
+      line, and in "screen now N Hz (was M Hz)" when the mode changed during the stream.
     """
 
     def __init__(self):
@@ -434,6 +467,8 @@ class HelperLines:
         self.got_result = threading.Event()
         self.stat = None                     # the newest STAT line: {name: int}
         self.base = None                     # the STAT line the previous window ended with
+        self.screen = None                   # the screen's refresh rate the helper named, until the session took it
+        self.screen_line = None              # its "screen now ..." line, for the session log
 
     def line(self, raw):
         """One stderr line (bytes). True: a STAT or RESULT line, taken here and not kept in the tail."""
@@ -454,8 +489,16 @@ class HelperLines:
             self.got_result.set()
             return True
         if _START_LINE.search(text):
+            m = _SCREEN_AT_START.search(text)
             with self.lock:
                 self.started = text
+                if m:
+                    self.screen, self.screen_line = int(m.group(1)), None
+            return False
+        m = _SCREEN_NOW.search(text)
+        if m:
+            with self.lock:
+                self.screen, self.screen_line = int(m.group(1)), text
         return False
 
     def take_start(self):
@@ -463,6 +506,17 @@ class HelperLines:
         with self.lock:
             text, self.started = self.started, None
         return text
+
+    def take_screen(self):
+        """(Hz, line) once after the helper named the refresh rate of its screen, None when it said nothing new.
+
+        `line` is its "screen now N Hz (was M Hz)" line for the session log, or None when the rate comes from
+        the start line (logged as that). 0 Hz: the rate is not known and the helper's screen rule is off. A helper
+        built before the rule names no rate."""
+        with self.lock:
+            hz, line = self.screen, self.screen_line
+            self.screen = self.screen_line = None
+        return None if hz is None else (hz, line)
 
     def window(self):
         """What the helper did since the previous call (the first call: since it started), or None when no

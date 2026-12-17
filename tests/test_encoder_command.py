@@ -87,7 +87,7 @@ def _assert_no_copy(cmd):
 def test_intel_owner_zero_copy():
     cmd = _gpu('h264_qsv')
     g = _assert_no_copy(cmd)
-    assert ',hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=1920:h=1080:format=nv12:async_depth=1[v]' in g, g
+    assert ',hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=1920:h=1080:format=nv12:async_depth=1:out_color_matrix=bt709:out_range=limited[v]' in g, g
     assert 'scale_qsv' not in g, 'scale_qsv has no async_depth (default 4 frames inside the VPP)'
     assert cmd[cmd.index('-async_depth') + 1] == '1' and cmd[cmd.index('-look_ahead') + 1] == '0'
     assert cmd[cmd.index('-low_delay_brc') + 1] == '1' and cmd[cmd.index('-low_power') + 1] == '1'
@@ -185,8 +185,8 @@ def test_owner_scale_downloads_only_1080p_nv12():
     cmd = _owner('intel')
     _assert_one_graph_no_demuxer(cmd)
     g = _graph(cmd)
-    assert g.endswith(',hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=1920:h=1080:format=nv12:async_depth=1,'
-                      'hwdownload,format=nv12[v]'), g
+    assert g.endswith(',hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=1920:h=1080:format=nv12:async_depth=1:'
+                      'out_color_matrix=bt709:out_range=limited,hwdownload,format=nv12[v]'), g
     assert g.index('vpp_qsv') < g.index('hwdownload') and g.count('hwdownload') == 1, g
     assert 'bgra' not in g and 'scale=' not in g and 'pad=' not in g, 'full-screen download or CPU scale: %r' % g
     assert cmd[cmd.index('-c:v') + 1] == 'h264_nvenc' and '-low_power' not in cmd

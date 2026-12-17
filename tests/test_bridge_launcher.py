@@ -186,20 +186,26 @@ def selfcheck_rig(monkeypatch, tmp_path):
     monkeypatch.setattr(sl, 'absent_text', lambda chosen: 'ABSENT')
     monkeypatch.setattr(bridge, 'selfcheck_lines', lambda d: ['INFO  BRIDGE LINE'])
     monkeypatch.setattr(sl, 'play360_gl_ready', lambda timeout=None: 'GL OK')   # 1.4.0: one INFO line, no child process here
+    # #57: the environment lines of --selfcheck read the registry and the graphics adapters of the PC running the
+    # test; one fixed line here keeps this file about the bridge lines (their own tests: test_selfcheck_env_lines.py)
+    monkeypatch.setattr(sl, 'environment_info_lines', lambda: ['program: test'])
     return dist
 
 
-OLD_LINES = ['PASS  ffmpeg: ff.exe (encoders: libx264)',
-             'PASS  adb: adb.exe (Android Debug Bridge version 1.0.41)',
-             'PASS  receiver files for the goggles: {dist}',
-             'INFO  OpenGL for the 360 player: GL OK',
-             'INFO  DJI device e3t (USB\\VID_2CA3&PID_0020\\SIM) port Port_#0003.Hub_#0002: interfaces '
-             'MI_04=ff/43/01 -> not Goggles 3',
-             # int pr73: train-3 t3-e line without the flag (c7a3d50); with the flag the bridge line replaces it
-             'FOUND  DJI device e3t on USB: this version works with DJI Goggles 3 only; nothing was sent to it',
-             'ABSENT',
-             'INFO  DJI USB libraries on this PC: none (not needed)',
-             'selfcheck: PASS']
+ENV_LINES = ['INFO  program: test']              # #57: ahead of the checks, faked by selfcheck_rig
+
+OLD_LINES = ENV_LINES + [
+    'PASS  ffmpeg: ff.exe (encoders: libx264)',
+    'PASS  adb: adb.exe (Android Debug Bridge version 1.0.41)',
+    'PASS  receiver files for the goggles: {dist}',
+    'INFO  OpenGL for the 360 player: GL OK',
+    'INFO  DJI device e3t (USB\\VID_2CA3&PID_0020\\SIM) port Port_#0003.Hub_#0002: interfaces '
+    'MI_04=ff/43/01 -> not Goggles 3',
+    # int pr73: train-3 t3-e line without the flag (c7a3d50); with the flag the bridge line replaces it
+    'FOUND  DJI device e3t on USB: this version works with DJI Goggles 3 only; nothing was sent to it',
+    'ABSENT',
+    'INFO  DJI USB libraries on this PC: none (not needed)',
+    'selfcheck: PASS']
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='the DJI device lines of --selfcheck are Windows only')
@@ -213,7 +219,7 @@ def test_selfcheck_without_the_flag_prints_the_old_lines(selfcheck_rig, capsys):
 def test_selfcheck_with_the_flag_adds_the_bridge_lines(selfcheck_rig, capsys):
     assert sl.selfcheck(bridge=True) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[5] == 'INFO  BRIDGE LINE' and len(out) == len(OLD_LINES)     # no FOUND line with the flag
+    assert out[len(ENV_LINES) + 5] == 'INFO  BRIDGE LINE' and len(out) == len(OLD_LINES)   # no FOUND line with the flag
     assert not any(ln.startswith('FOUND') for ln in out)
 
 
@@ -242,7 +248,7 @@ def test_frozen_selfcheck_with_the_flag_says_the_bundle_line_once(selfcheck_rig,
     assert line not in capsys.readouterr().out
     assert sl.selfcheck(bridge=True) == (0 if verdict == 'PASS' else 1)
     out = capsys.readouterr().out.splitlines()
-    assert out.count(line) == 1 and out[6] == line and len(out) == len(OLD_LINES) + 1   # int pr73: FOUND gone
+    assert out.count(line) == 1 and out[len(ENV_LINES) + 6] == line and len(out) == len(OLD_LINES) + 1   # int pr73: FOUND gone
 
 
 def test_main_passes_the_flag_to_selfcheck(main_rig, monkeypatch):

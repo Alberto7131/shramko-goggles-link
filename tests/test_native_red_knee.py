@@ -8,7 +8,11 @@ What the knee does in the goggles was read blind on one pair (windows-native/REA
 import ast
 import operator
 import re
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 import eyepiece_pc as ep_pc
 import native_sender as native
@@ -51,6 +55,44 @@ def test_it_is_off_unless_the_switch_turns_it_on():
     for bad in ('abc', '0.25', '1,2,3', '0.33,0.25', '0.25,0.25', '0.25,0.6', '-0.1,0.3', 'nan,0.3', 'inf,0.3',
                 '0.25;0.33'):
         assert native.red_knee('goggles3', env={env: bad}) == '', bad
+
+
+# The sender writes the numbers with '%g' and the helper reads that text as two C floats. What the helper would then
+# refuse (K <= 0, K >= C) ends the session at its start, so it is not passed on either.
+AS_THE_HELPER_READS_THEM = [
+    ('0.29999999,0.3', ''),                 # '%g' writes 0.3,0.3: K = C
+    ('0.3,0.30000001', ''),
+    ('0.4999999999,0.5', ''),               # 0.5,0.5
+    ('1e-50,0.3', ''),                      # a C float has no 1e-50: K = 0
+    ('1e-46,0.3', ''),
+    ('0.299999,0.3', '0.299999,0.3'),       # six digits apart: two different floats
+    ('1e-30,0.3', '1e-30,0.3'),
+    ('0.2,0.49999999', '0.2,0.5'),          # C rounds to 0.5, which the helper takes
+    ('0.15,0.29', '0.15,0.29'),
+]
+
+
+@pytest.mark.parametrize('text, want', AS_THE_HELPER_READS_THEM)
+def test_numbers_the_helper_would_read_as_k_0_or_k_c_are_not_passed_on(text, want):
+    assert native.red_knee('goggles3', env={native.RED_KNEE_ENV: text}) == want
+    assert native.blue_knee('goggles3', env={native.BLUE_KNEE_ENV: text}) == want
+
+
+def _built_helper():
+    return native.helper_path() if sys.platform == 'win32' else None
+
+
+@pytest.mark.skipif(not _built_helper(), reason='needs the built sgl-capture-win.exe')
+@pytest.mark.parametrize('text, want', AS_THE_HELPER_READS_THEM)
+def test_the_built_helper_takes_every_knee_the_sender_passes_on(text, want):
+    def check(option, value):
+        r = subprocess.run([_built_helper(), '--check-options', option, value], capture_output=True, timeout=30)
+        return r.returncode
+    for option in ('--red-knee', '--blue-knee'):
+        if want:
+            assert check(option, want) == 0, (option, want)
+        else:                               # the case is real: written with '%g' alone, the helper refuses it
+            assert check(option, '%g,%g' % tuple(float(v) for v in text.split(','))) == 2, (option, text)
 
 
 def test_only_a_measured_model_has_numbers_for_on():
