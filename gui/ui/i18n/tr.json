@@ -573,7 +573,7 @@
  "shell.building_title": "Şu an yapılıyor",
  "shell.building_lead": "Henüz bitmedi ve bu sürümün desteklediklerinin parçası değil. Her madde nerede olduğunu söylüyor; tarih yok.",
  "shell.building_vista_t": "Goggles 3'te Vista / Air Unit görüntüsü — DJI FPV Goggles V1 ve bir Mac üzerinden (deneysel)",
- "shell.building_vista": "EklavyaSehrawat'ın bir topluluk projesi (vista-goggles-relay, AGPL-3.0); bu programın alıcısını kullanır. Doğrudan Goggles 3'e radyo değildir, Goggles 2 veya Integra için de değildir. Test edenler ve katkıda bulunanlar aranıyor.",
+ "shell.building_vista": "EklavyaSehrawat'ın bir topluluk projesi (vista-goggles-relay, AGPL-3.0); bu programın alıcısını kullanır. Doğrudan Goggles 3'e radyo değildir, Goggles 2 veya Integra için de değildir. Test edenler ve katkıda bulunanlar aranıyor. Canlı cihazda doğrulanmadı: kendi Goggles'ımızda çalıştırmadık.",
  "shell.building_vista_btn": "vista-goggles-relay'i GitHub'da aç",
  "shell.building_recv_t": "Gözlükten bilgisayara veya telefona görüntü — geliştiriliyor",
  "shell.building_recv": "Bu programda henüz hiçbir şey gözlükten görüntü almıyor. Bilinenler ve plan GitHub başlığında. Katkıda bulunanlar aranıyor.",

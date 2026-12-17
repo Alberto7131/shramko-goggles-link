@@ -302,6 +302,9 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
 #  - Intel: vpp_qsv, not scale_qsv: vpp_qsv has async_depth (default 4 = up to 4 frames held inside the
 #    VPP, the suspect of the recon's ~300 ms GPU-scale variant together with the hwdownload from the QSV
 #    surface); scale_qsv has no such option. Measured on the test laptop (Intel owns the screen).
+#    Colour (#199): out_color_matrix=bt709:out_range=limited converts to BT.709 limited, the same the copy
+#    chain's swscale is told to do (SWS_BT709 below). Measured on the Intel iGPU (2026-12-17): the default
+#    conversion is BT.709 full-range, and limited is the range of the picture 1.6.5 verified on the goggles.
 #  - NVIDIA and AMD: scale_d3d11 (FFmpeg 8+) straight into h264_nvenc / h264_amf, both take D3D11 nv12
 #    frames. Not `hwmap=derive_device=cuda,scale_cuda`: FFmpeg 7.1 cannot derive CUDA from D3D11 at all
 #    ("Failed to created derived device context: -40", ENOSYS, test laptop 2026-12-03). Built, not
@@ -314,7 +317,7 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
 #    path through the same one-line probe fallback. AMD with scale_d3d11 is not measured.
 #    The native sender (`--capture native`) scales with the D3D11 video processor instead.
 GPU_SCALE = {
-    'h264_qsv': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=%sw=%d:h=%d:format=nv12:async_depth=1',
+    'h264_qsv': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=%sw=%d:h=%d:format=nv12:async_depth=1:out_color_matrix=bt709:out_range=limited',
     'h264_nvenc': 'scale_d3d11=%swidth=%d:height=%d:format=nv12',
     'h264_amf': 'scale_d3d11=%swidth=%d:height=%d:format=nv12',
 }
@@ -322,8 +325,9 @@ GPU_SCALE = {
 
 # t2-a stage 4: the screen owner has no usable encoder (or the encoder is on the game's GPU): scale on the
 # owner, download only the 1080p nv12 picture (3 MB instead of 15-20 MB) and encode on the other adapter.
+# The intel chain converts to BT.709 limited (#199), like GPU_SCALE's h264_qsv.
 OWNER_SCALE = {
-    'intel': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d:format=nv12:async_depth=1,hwdownload,format=nv12',
+    'intel': 'hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d:format=nv12:async_depth=1:out_color_matrix=bt709:out_range=limited,hwdownload,format=nv12',
     'nvidia': 'scale_d3d11=width=%d:height=%d:format=nv12,hwdownload,format=nv12',
     'amd': 'scale_d3d11=width=%d:height=%d:format=nv12,hwdownload,format=nv12',
 }

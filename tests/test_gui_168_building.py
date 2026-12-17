@@ -77,6 +77,7 @@ def test_the_list_is_in_build_it_with_us_only_and_labels_every_item_honestly():
                  'Vista / Air Unit picture on Goggles 3 — through DJI FPV Goggles V1 and a Mac (experimental)',
                  'A community project by EklavyaSehrawat', 'not radio straight into Goggles 3',
                  'not for Goggles 2 or Integra', 'Testers and contributors wanted.',
+                 'Not live-verified: we have not run it on our own goggles.',
                  'Stream from the goggles to a PC or phone — in development', 'Contributors wanted.',
                  'DJI Goggles N3 — not supported yet', 'Experimental: the community is testing it. No dates.',
                  'Which firmware, how to update or roll back', 'Analog FPV in DJI Goggles 3 — a sister project, alpha'):
@@ -182,6 +183,8 @@ def test_every_language_has_the_new_keys_with_the_honest_labels_and_not_the_old_
             assert must in title, (path.name, must)
         assert 'N3' in t['shell.building_n3_t'] and 'Goggles 3' in t['shell.building_analog_t'], path.name
     en = _table(UI / 'i18n' / 'en.json')
+    assert en['shell.building_vista'].endswith(
+        'Not live-verified: we have not run it on our own goggles.')   # #285: no text may say the relay works
     assert en['shell.building_n3'] == 'Experimental: the community is testing it. No dates.'
     assert en['shell.building_n3_btn'] == 'Which firmware, how to update or roll back'
     # the window's inline English table (the fallback that needs no file) carries them too, and not the old keys
@@ -189,6 +192,27 @@ def test_every_language_has_the_new_keys_with_the_honest_labels_and_not_the_old_
                                   SHELL.read_text(encoding='utf-8'), re.S).group(1))
     assert {k: inline.get(k) for k in NEW} == {k: en[k] for k in NEW}
     assert [k for k in GONE if k in inline] == []
+
+
+def test_the_vista_relay_texts_name_the_exact_path_the_limits_and_not_live_verified():
+    # #285: our own texts (the relay README itself is the author's repo) give the exact path and its limits, the
+    # safety rules and the licensing, and say plainly that the relay is not live-verified until it is checked
+    root = Path(__file__).resolve().parents[1]
+    eco = (root / 'docs' / 'ecosystem.md').read_text(encoding='utf-8')
+    for must in ('| Mac | Experimental; not live-verified (we have not run it on our own goggles) |',
+                 'Vista or DJI Air Unit, by radio, to **DJI FPV Goggles V1**',
+                 'Two USB cables, both to the Mac; there is no direct V1 to Goggles 3 cable. Not for Goggles 2 or',
+                 '| Windows | Not there yet: subtask R1', '| Linux | Not there yet: subtask R2',
+                 'Nothing writes to `/system`; no reboot, no `setprop`, no `setenforce`',
+                 'Address each device by its USB bus name, never by plugging order.',
+                 'Remove serial numbers and tokens from every log you post.',
+                 'the relay is AGPL-3.0 and reuses this program\'s receiver; this program is AGPL-3.0-or-later',
+                 'do not open issues or pull requests in the author\'s'):
+        assert must in eco, must
+    for rel in ('README.md', 'CONTRIBUTORS.md'):
+        text = (root / rel).read_text(encoding='utf-8')
+        assert 'not live-verified' in text.lower(), rel
+        assert 'we have not run it on our own goggles' in text, rel
 
 
 def test_the_new_strings_name_no_date_no_number_and_no_banned_phrase():

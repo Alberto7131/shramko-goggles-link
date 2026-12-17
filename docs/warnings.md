@@ -93,7 +93,7 @@ The test for owners, step by step: [n3-activation-test.md](n3-activation-test.md
 
 ## The installer and Windows SmartScreen
 
-- The installer is not code-signed, so SmartScreen may show a notice. Choose **More info, Run anyway**.
+- The installer is not code-signed, so SmartScreen may show a notice. Choose **More info, Run anyway**. Free signing does not fit this program, and a certificate costs €49 a year; it is a proposed goal of the [open fund](https://opencollective.com/shramko-goggles-link), see [Discussion #392](https://github.com/AndriiShramko/shramko-goggles-link/discussions/392).
 - Check the SHA-256 shown on the download page: `certutil -hashfile <installer>.exe SHA256`.
 - It is distributed only from the project's own site: <https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/>.
 

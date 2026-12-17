@@ -18,8 +18,44 @@ development*, *research*, *prototype*, *not supported yet*. Nothing is called "w
 | [Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link) | Analog 5.8 GHz FPV in DJI Goggles 3, software first | Goggles 3 | Alpha: on the bench, not for flying | [Start here: pick a task](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28) |
 | [ShramkoGSFPV](https://github.com/AndriiShramko/ShramkoGSFPV) ([play](https://gsfpv.flyreelstudio.eu/en/)) | Our free FPV drone simulator in the browser; fly it in your goggles with Shramko Goggles Link | Web | Released | [On GitHub](https://github.com/AndriiShramko/ShramkoGSFPV) |
 | [Goggles to a PC or phone](goggles-to-device/PLAN.md) | The goggles' picture on a PC or a phone; a first recorder script for Windows, not tried on goggles yet | Windows; Android and iPhone planned | Research | [#229](https://github.com/AndriiShramko/shramko-goggles-link/issues/229), [#280](https://github.com/AndriiShramko/shramko-goggles-link/issues/280) |
-| [vista-goggles-relay](https://github.com/EklavyaSehraway/vista-goggles-relay) (community project by EklavyaSehrawat) | Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac, using this program's receiver | Mac | Experimental | Its repository |
+| [vista-goggles-relay](https://github.com/EklavyaSehraway/vista-goggles-relay) (community project by EklavyaSehrawat) | Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac, using this program's receiver | Mac | Experimental; not live-verified (we have not run it on our own goggles) | Its repository; coordination in [#285](https://github.com/AndriiShramko/shramko-goggles-link/issues/285) |
 | [Discord: Shramko Team FPV Toolbox](https://discord.gg/rRDyyAXRv5) | One server for all these projects: ask, show your flight, meet pilots and builders | any | Open | Join the server |
+
+### Vista / Air Unit relay (#285): the exact path, its limits, safety, licensing
+
+[vista-goggles-relay](https://github.com/EklavyaSehraway/vista-goggles-relay) is an experimental community project by
+EklavyaSehrawat (the repository sits under the account EklavyaSehraway), licensed AGPL-3.0. It reuses this program's
+receiver for the Goggles 3 side; all credit for the relay goes to its author. **Not live-verified:** we have not run
+it on our own goggles, so nothing here claims how well it works.
+
+The path, exactly: Vista or DJI Air Unit, by radio, to **DJI FPV Goggles V1**, then by USB to **a Mac**, then by USB
+to **DJI Goggles 3**. The Goggles 3 do not receive the Vista / Air Unit radio; the V1 goggles do, and the Mac relays
+the picture. Two USB cables, both to the Mac; there is no direct V1 to Goggles 3 cable. Not for Goggles 2 or
+Goggles Integra.
+
+| Host | Relay |
+|---|---|
+| Mac | Experimental, the author's build; not live-verified by us |
+| Windows | Not there yet: subtask R1 in [#285](https://github.com/AndriiShramko/shramko-goggles-link/issues/285), in development |
+| Linux | Not there yet: subtask R2 in [#285](https://github.com/AndriiShramko/shramko-goggles-link/issues/285), in development |
+
+Work on the subtasks (R1 Windows port, R2 Linux port, R3 Mac polish, R4 docs in the relay's own README) goes to the
+author's repository once the author welcomes outside help, recorded in #285. Until then, comment in #285 with the
+subtask and your setup (OS, which goggles you have), and do not open issues or pull requests in the author's
+repository yet. That is why no person or pull request is named for a subtask here yet.
+
+Safety rules for every subtask (from #285; anything that changes what is sent to either pair of goggles goes through
+a separate goggles-safety review):
+
+- Nothing writes to `/system`; no reboot, no `setprop`, no `setenforce`.
+- No third-party prebuilt binaries on the goggles; test only with the program from the website or your own build
+  from source.
+- Never run a launcher or the relay just to see its options: read the code (`argparse`, `main()`).
+- Address each device by its USB bus name, never by plugging order.
+- "Works" is true only after a check on real goggles; otherwise write "not live-verified".
+- Remove serial numbers and tokens from every log you post.
+
+Licensing: the relay is AGPL-3.0 and reuses this program's receiver; this program is AGPL-3.0-or-later.
 
 ## What each platform can do
 
@@ -50,7 +86,7 @@ Two names, the same in every app, site page and README, translated with the app'
 | Windows program (`gui/ui/`) | Community tab with "Join us — no programming needed" (the feed's `join` list, English only); "Being built now" list (fixed HTML + `gui/community.py` `LINKS`); Analog panel | A section "Our projects for DJI goggles" in the Community tab, read from `ecosystem.json` published on `update-feed` (needs a release: `gui.community.validate()` drops unknown feed keys, so a separate file and a reader are needed: [AndriiShramko/shramko-goggles-link#288](https://github.com/AndriiShramko/shramko-goggles-link/issues/288)); "Being built now" becomes the projects with status in development / research / prototype; the Community tab's join block is titled "Build it with us" |
 | Mac app (`mac-app/`) | People sheet with a fixed "Join in" grid (`PeopleSheet.swift`), links as a fixed enum (`ProjectLink.swift`) | The same two sections: "Our projects for DJI goggles" from `ecosystem.json`, "Join in" renamed "Build it with us"; a new Mac build |
 | Phone apps (`ui/` of the mobile repository) | Tabs "Projects" (`#/projects`, title "Our projects for DJI goggles", cards from `ecosystem.json`) and "Build" (`#/build`, title "Build it with us", the four levels): prototype | Keep; the native apps read the published `ecosystem.json` instead of the bundled copy when online |
-| Site (`drony-bydgoszcz.flyreelstudio.eu`) | `GogglesFamily` row "three open-source tools" at the foot of the goggles and analog pages; analog teaser on the goggles page | A fourth card for the phone apps; the phone page `/en/dji-goggles/phone/`; the same two headings on the goggles, analog and phone pages |
+| Site (`drony-bydgoszcz.flyreelstudio.eu`) | `GogglesFamily` row "three open-source tools" at the foot of the goggles and analog pages; analog teaser on the goggles page | A fourth card for the phone apps; the phone page `/en/dji-goggles/phone/`; the same two headings on the goggles, analog and phone pages; an "Analog receiver" download button on the goggles download page (alpha, bench only, leading through the program's Analog FPV panel and the analog release list, not to the old v0.3.1; the app itself has no such button, [#301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301) was closed without merge): prepared, not live, in [docs/wip/305-analog-receiver-site.md](wip/305-analog-receiver-site.md) |
 | READMEs | Main: "Related open projects (the Shramko FPV family)", "Build it with us: the team"; mobile: "Part of one ecosystem", "Build it with us" | Main README's family list links this map; every repository of the family has both sections with these names |
 
 Rules for every place: one feature per screen; new things labelled honestly (prototype, research, experimental); the
