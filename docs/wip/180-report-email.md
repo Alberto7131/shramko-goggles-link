@@ -60,7 +60,7 @@ R/S keys and the self-check are untouched.
 - [x] new + affected (feedback*, report*, end_state, gui report/i18n/ui_rules/u161/contract/fund): 428 passed, rc 0 (`tests-2.log`)
 - [x] NEG on 563cf0c (step 1 head), the 35 tests of `-k "console or refused or hand_edited"`: NEG OK, 11 failed
       (all step-2 tests) / 24 passed (`neg-2.log`); NEG on 76b8cf4 whole file: NEG OK (`neg-all.log`)
-- [ ] gates
+- [x] gates `--only G1,G2,G5,G6,LINKS`: 5 run, 0 failed, exit 0 (`gates-2.log`)
 
 ## For the lead (not done here)
 
@@ -76,3 +76,5 @@ R/S keys and the self-check are untouched.
 - 180-report-email: most turns went to finding where contact/G5 travel (report.py -> feedback.Report -> site
   parse_app_report) and to the 14-language texts; a map line "report e-mail: gui/report.py -> feedback.Report.set_note
   -> site api/server.py parse_app_report g5" in docs/agent-map.md would have saved 4 greps.
+- step 2: the console flow (on_key / report_offer / report_show / feedback.send) took 3 reads; the first NEG errored in
+  the new conftest fixture on old feedback.py (fixed with getattr). A map line for the console report keys would help.
