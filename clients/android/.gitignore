@@ -1,0 +1,8 @@
+# Android build output and the per-machine SDK path (the root .gitignore already
+# covers build/ and dist/). Nothing in here is part of the viewer itself.
+.gradle/
+local.properties
+*.apk
+captures/
+# The Gradle wrapper jar is a binary: made locally by `gradle wrapper` (README), never committed.
+gradle/wrapper/gradle-wrapper.jar
