@@ -48,6 +48,19 @@ radio, research only; Integra nothing. Branch `wip/180-models` from `76b8cf4` (t
       `test_a_goggles3_plugged_in_normally_goes_the_goggles3_path_as_before` passes on the 76b8cf4 code too
       (neg_control "NEG BAD" = same behaviour, `same-as-76b8cf4.log`); new module 28 passed, 1 skipped; gates 5 run,
       0 failed, exit 0 (`gates2.log`).
+- [x] Review 39 F2 (lead 17.12), commit edd2d3c4: `validate()` reads every version entry, any `model`, first
+      (`_raw_versions`): the PERMANENT_SIGNERS rule (`_claims_permanent`) and the withdrawals (`_withdrawn_sha`,
+      new channel key `withdrawn`) come before the model filter; the sticky set (`_accept`) and `ChannelView.withdrawn`
+      take them; `installed_withdrawn` also answers when the firmware is listed only under an unread `model`. Entries
+      of another or unread model are still never offered or installed. Panel unchanged: such a firmware still gets
+      `fw_unknown` (with Remove) before `installed_withdrawn` in `_choose_row`.
+- [x] Review 39 F3: `test_install_on_the_ready_row_only_with_a_keep_card` (`gui/analog.py` ready row).
+- [x] Tests (`tests/test_gui_180_models.py`, 4 new, 27 cases). NEG, logs in `U:/Temp/goggles-video/180/models/f23/`:
+      withdrawal vs b3ce7045 NEG OK 6 failed; signer-before-filter vs b3ce7045 NEG OK 12 failed; never offered vs
+      76b8cf4 (before the filter; on b3ce7045 it passes, behaviour kept) NEG OK 7 failed; F3 vs a mutant commit
+      b0bceff7 (`acts = ['install'] + ['start'] + held`, on no branch) NEG OK 1 failed. Analog tests
+      (`test_analog*.py`, `test_gui*analog*.py`, `test_gui_180_models.py`): 649 passed, 4 skipped, exit 0; gates
+      `--only G1,G2,G5,G6,LINKS`: 5 run, 0 failed, exit 0.
 - Not done: Mac app (`mac-app/`, Swift; it does not use `gui/analog.py`) has no analog panel change here. Which
   property carries the N3 firmware number is not verified live (same rule as `deploy_goggles3.firmware_of`). A
   stock N3 / Goggles 2 (no adb) shows `model_unread`: nothing is sent to it to learn the model. If the analog lead's
@@ -64,3 +77,6 @@ analog panel, press Check, the row says the model and the read firmware, no Keep
   `anaRowText`); an agent-map line "model of non-G3 goggles: gui/analog.py model_of + usb_facts + _choose_row;
   row texts shell.html anaRowText" would have saved about five turns. Running the gates in the background while
   NEG swapped files made a second gates run necessary: run them after NEG, not beside it.
+- 17.12 F2/F3: about 15 turns; most went to reading the channel's validate / view / accept and the ready row to plan
+  the order. A NEG for "remove the condition" needs a mutant ref: one command builds it with `git commit-tree` (temp
+  index), a `--mutate` option in neg_control.py would make that one flag.
