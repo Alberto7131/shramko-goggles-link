@@ -4,3 +4,5 @@
 local.properties
 *.apk
 captures/
+# The Gradle wrapper jar is a binary: made locally by `gradle wrapper` (README), never committed.
+gradle/wrapper/gradle-wrapper.jar

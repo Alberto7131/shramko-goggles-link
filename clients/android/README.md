@@ -29,6 +29,9 @@ Android 7.0 (API 24) or newer.
 1. Open the `clients/android` folder in Android Studio and let it sync, or from a terminal
    in this folder run `gradlew.bat assembleDebug` (Windows) / `./gradlew assembleDebug`
    (Linux/macOS). The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
+   The repository keeps no binaries, so `gradle/wrapper/gradle-wrapper.jar` is not committed:
+   Android Studio does not need it; for the terminal, run `gradle wrapper --gradle-version 8.7`
+   once in this folder (any installed Gradle) to create it, then `gradlew` works as above.
 2. Install it on the phone (`adb install app-debug.apk`, or copy the APK across and open it).
 3. On the PC, share the stream (see `clients/web/README.md` for the ffmpeg test stream and
    the PC-side server), then in the app type the stream address — e.g.
