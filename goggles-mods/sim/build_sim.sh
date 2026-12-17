@@ -8,8 +8,8 @@
 # Part of Shramko Goggles Link (AGPL-3.0-or-later).
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SRC="${SRC:-/c/dev/_upstream/natartos}"
-NDKBIN="${NDKBIN:-/c/dev/_tools/android-ndk-r26d/toolchains/llvm/prebuilt/windows-x86_64/bin}"
+: "${SRC:?set SRC to a natartos checkout at f51ba1d}"
+: "${NDKBIN:?set NDKBIN to the NDK llvm bin dir}"
 OUT="${1:-$HERE/out}"
 mkdir -p "$OUT"
 CLANG="$NDKBIN/x86_64-linux-android28-clang"

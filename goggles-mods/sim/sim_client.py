@@ -98,7 +98,8 @@ def reader(sock, res, stop):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument('--host', default='127.0.0.1')
-    p.add_argument('--port', type=int, default=ep.EP_PORT)
+    p.add_argument('--port', type=int, required=True,
+                   help='port of the simulated bridge; never %d, the goggles port that adb forward maps to the PC' % ep.EP_PORT)
     p.add_argument('--fps', type=float, default=100.0, help='send rate (e.g. 100.3: a PC clock a bit fast)')
     p.add_argument('--seconds', type=float, default=15.0)
     p.add_argument('--bytes', type=int, default=30000, help='size of each access unit')
@@ -114,6 +115,8 @@ def main(argv=None):
                    help='tag pictures with the pose this much older than the newest (a slower PC pipeline)')
     p.add_argument('--dump', help='write poses, views and latches to this JSON file (window_check.py)')
     args = p.parse_args(argv)
+    if args.port == ep.EP_PORT:
+        p.error('port %d is the goggles port: this client must never reach real goggles' % ep.EP_PORT)
     sw, sh = (int(v) for v in args.stream.lower().split('x'))
     views = {}
 

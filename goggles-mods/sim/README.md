@@ -24,17 +24,17 @@ Decoder and display timing in `fake_hal.c`:
 SRC=<natartos tree> NDKBIN=<NDK llvm bin> bash goggles-mods/sim/build_sim.sh /tmp/sim
 
 # Linux / WSL2
-/tmp/sim/eyepiece_bridge_sim -W 2000 -l /tmp/sim.log &
-python3 goggles-mods/sim/sim_client.py --fps 100.3 --seconds 20
-python3 goggles-mods/sim/sim_client.py --fps 240 --ref-every 2 --pacing 3 --seconds 20
+/tmp/sim/eyepiece_bridge_sim -p 42450 -W 2000 -l /tmp/sim.log &
+python3 goggles-mods/sim/sim_client.py --port 42450 --fps 100.3 --seconds 20
+python3 goggles-mods/sim/sim_client.py --port 42450 --fps 240 --ref-every 2 --pacing 3 --seconds 20
 
 # -X window steering (stop the first bridge before)
-SIM_POSE=1 SIM_TRACE=/tmp/trace.txt /tmp/sim/eyepiece_bridge_sim -W 2000 -X 16 -l /tmp/sim.log &
-python3 goggles-mods/sim/sim_client.py --stream 2304x1296 --view-ppd 44 --dump /tmp/run.json
+SIM_POSE=1 SIM_TRACE=/tmp/trace.txt /tmp/sim/eyepiece_bridge_sim -p 42450 -W 2000 -X 16 -l /tmp/sim.log &
+python3 goggles-mods/sim/sim_client.py --port 42450 --stream 2304x1296 --view-ppd 44 --dump /tmp/run.json
 python3 goggles-mods/sim/window_check.py /tmp/trace.txt /tmp/run.json
 ```
 
-The access units from `sim_client.py` are not decodable pictures. Do not point it at real goggles unless the bridge runs with the null decoder (`-N`).
+The access units from `sim_client.py` are not decodable pictures. `--port` has no default and refuses 42420, the goggles' port that `adb forward` maps to the PC: the client is for the simulator only.
 
 ## Simulated results
 
