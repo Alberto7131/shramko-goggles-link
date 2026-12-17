@@ -23,8 +23,10 @@ let package = Package(
         // MAC264-C: the player library (decoder, display queue, run gates) and its command.
         .library(name: "GogglesLinkPlayer", targets: ["GogglesLinkPlayer"]),
         .executable(name: "gl-player", targets: ["gl-player"]),
-        // The importable library product; there is no executable target.
+        // The importable library products and the gl-record executable.
         .library(name: "GogglesLinkPlayback", targets: ["GogglesLinkPlayback"]),
+        .library(name: "GogglesLinkRecorder", targets: ["GogglesLinkRecorder"]),
+        .executable(name: "gl-record", targets: ["gl-record"]),
     ],
     targets: [
         // MAC264-C, kept ahead of A's targets so a sibling registration at the end merges cleanly.
@@ -43,5 +45,8 @@ let package = Package(
             // never skip: they load through Bundle.module in TestSupport.swift.
             resources: [.copy("Fixtures")],
             swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .target(name: "GogglesLinkRecorder", dependencies: ["GogglesLinkPlayback"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .executableTarget(name: "gl-record", dependencies: ["GogglesLinkPlayback", "GogglesLinkRecorder"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
+        .testTarget(name: "RecorderTests", dependencies: ["GogglesLinkPlayback", "GogglesLinkRecorder"], swiftSettings: [.unsafeFlags(["-strict-concurrency=complete"])]),
     ]
 )
