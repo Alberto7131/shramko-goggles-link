@@ -13,12 +13,25 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
 
 ## Status
 
-- [ ] full pytest before on 76b8cf4 (`U:/Temp/goggles-video/main-pc/pytest-train-180-76b8cf4.log`)
-- [x] 2 DCO job + `tests/test_ci_dco.py` (5 tests, run the step's script on a temp repo); CONTRIBUTING sentence
+- [x] full pytest before on 76b8cf4: 118 failed, 7360 passed, 130 skipped, 44 min
+      (`U:/Temp/goggles-video/main-pc/pytest-train-180-76b8cf4.log`); all in launcher/window session tests
+      (test_gui_clean_stop 21, exit_waits 11, launcher_passes_tuning 6, ...): the Keep gate from the owner's
+      panel-state.json
+- [x] 2 DCO job + `tests/test_ci_dco.py` (6 tests: job shape, run the step's script on a temp repo); NEG OK (6 failed
+      on 76b8cf4 ci.yml + CONTRIBUTING); CONTRIBUTING sentence (DCO was already there under "License of contributions")
+- [x] 2b lead's addition: `concurrency` (workflow + PR number or ref, cancel-in-progress) and `push` on main only in
+      ci.yml (own commit c9a1541: 96f9c8e was committed before the request, no amend)
 - [x] 4 plan note
-- [ ] merge origin/main (brings the selfcheck tests)
-- [ ] 1 conftest fixture, selfcheck stand-in
-- [ ] 3 merge #389
-- [ ] full pytest after, gates
+- [x] merge origin/main a908d8a (616bed8; brings #319 and its `tests/test_selfcheck_env_lines.py`)
+- [x] 1 conftest `_program_data_in_tmp` (per-test %LOCALAPPDATA%, %APPDATA% via tmp_path_factory.mktemp); NEG OK on
+      the 7 window session files (55 failed with the old conftest, 80 passed with the new); selfcheck stand-in whole
+      (OpenKeyEx, OSError for any other name, platform.platform pinned): 3 failed before, 10 passed after
+- [x] 3 merge #389 (b4f4a1b, author underspirit kept; conflict only in shell.html inline i18n-en, re-synced from
+      en.json); flag off by default (`--web360-drag` default None, window box unticked, Alt+M in the tab);
+      web360 + spec + contract + i18n tests: 835 passed, 3 failed: 2 from the fixture's folders inside tmp_path
+      (fixed in 204a6db), 1 only from the temp worktree's name containing "tests" (test_web360_lat walk filter)
+- [x] gates `--only G1,G2,G5,G6,LINKS` on 204a6db: 5 run, 0 failed, exit 0; G6 notice: ci.yml is an
+      agent-steering file, needs the lead's sign-off (`U:/Temp/goggles-video/main-pc/gates-train-180-204a6db.log`)
+- [ ] full pytest after on 204a6db (`U:/Temp/goggles-video/main-pc/pytest-train-180-204a6db.log`)
 
 ## Cost notes
