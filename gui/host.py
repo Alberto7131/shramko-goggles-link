@@ -647,6 +647,9 @@ def build(argv, guard=None, core=None):
     report = lane_handler('report', 'ReportApi', session, bus)
     sim = lane_handler('sim', 'SimApi', session, bus)                      # lane D: Simulator tab
     community = lane_handler('community', 'CommunityApi', session, bus)    # lane D: Community tab
+    use_argv = getattr(community, '_use_argv', None)    # lead 39 (F4): --no-update-check also stops the fund read
+    if use_argv is not None:
+        use_argv(list(argv))
     update = lane_handler('update', 'UpdateApi', session, bus)              # lane gui-andrey: update notice
     desktop = js.Desktop(home, goggles, report, session, version=version, sim=sim, community=community,
                          update=update, analog=analog_panel(bus))

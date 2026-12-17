@@ -47,8 +47,56 @@ def _table(path):
 
 
 def _api(tmp_path, fund_get=None, opener=None, **kw):
+    kw.setdefault('fund_on', lambda: True)       # the About statistics switch on, no --no-update-check (F4 below)
     return community.CommunityApi(None, None, get=lambda *a: b'', cache_dir=tmp_path, opener=opener,
                                   pilots_get=lambda *a: b'', fund_get=fund_get, **kw)
+
+
+# ---- lead 39 (F4): no read while the statistics switch is off or with --no-update-check ------------------------------
+
+def _settings(base, window):
+    base.mkdir(parents=True, exist_ok=True)
+    (base / 'settings.json').write_text(json.dumps({'schema': 1, 'window': window}), encoding='utf-8')
+    return base
+
+
+def test_the_fund_is_read_only_with_the_statistics_switch_on_and_without_no_update_check(tmp_path, monkeypatch):
+    monkeypatch.delenv('SHRAMKO_NO_UPDATE_CHECK', raising=False)
+    on, off, none = (_settings(tmp_path / n, w) for n, w in (('on', {'stats': True}), ('off', {'stats': False}),
+                                                               ('none', {'language': 'en'})))
+    assert community.fund_allowed([], on) is True
+    assert community.fund_allowed([], off) is False and community.fund_allowed([], none) is False   # off by default
+    assert community.fund_allowed(['--gui', '--no-update-check'], on) is False
+    monkeypatch.setenv('SHRAMKO_NO_UPDATE_CHECK', '1')
+    assert community.fund_allowed([], on) is False
+
+
+def test_the_api_asks_the_switch_and_the_window_options_before_the_one_read(tmp_path, monkeypatch):
+    monkeypatch.delenv('SHRAMKO_NO_UPDATE_CHECK', raising=False)
+    switch, seen = {'on': False}, []
+    monkeypatch.setattr(community, 'fund_allowed', lambda argv=(), base=None: switch['on'] and
+                        '--no-update-check' not in argv, raising=False)
+    api = community.CommunityApi(None, None, get=lambda *a: b'', cache_dir=tmp_path, pilots_get=lambda *a: b'',
+                                 fund_get=lambda *a: seen.append(a) or json.dumps(LIVE).encode())
+    nothing = {'ok': True, 'balance': None, 'pending': False}
+    assert api.fund() == nothing and seen == []                     # switch off: no GET
+    switch['on'] = True
+    api._use_argv(['--no-update-check'])
+    assert api.fund() == nothing and seen == []                     # the window started with --no-update-check
+    api._use_argv([])
+    assert api.fund()['balance'] == {'amount': 123456, 'currency': 'EUR'} and len(seen) == 1
+    switch['on'] = False
+    assert api.fund()['balance'] == {'amount': 123456, 'currency': 'EUR'} and len(seen) == 1   # once per run
+
+
+def test_the_window_passes_its_options_to_the_community_api(monkeypatch):
+    from gui import host
+    program = host.build(['--no-update-check'], core=object())
+    api = program.desktop.community
+    if isinstance(api, community.CommunityApi):
+        assert api._argv == ('--no-update-check',)
+    else:
+        pytest.skip('the Community API did not build here: %r' % type(api))
 
 
 # ---- the address: fixed in the code, the page passes none ----------------------------------------------------------
@@ -209,6 +257,11 @@ def test_the_fund_code_draws_text_only_and_asks_nothing_of_the_person():
     part = src.split('// ---- 1.8.0 (T17-13', 1)[1].split('// ---- discord', 1)[0]
     assert 'api.community.fund()' in part and 'api.community.support(btn.dataset.support)' in part
     assert 'textContent' in part
+    # lead 39 (F4): never at the window's start, only on Community or a Support button, once
+    assert 'function askFund(){ if (fundAsked) return; fundAsked = true; readFund(true); }' in part
+    assert "ggl.on('screen', id => { if (id === 'community') askFund(); });" in part
+    assert part.split('function openSupport(btn){', 1)[1].lstrip().startswith('askFund();')
+    assert re.findall(r'readFund\((?:true|false)\)', part) == ['readFund(false)', 'readFund(true)'], part
     for banned in ('innerHTML', 'insertAdjacentHTML', 'setInterval', 'alert(', 'confirm(', 'prompt(', 'Notification',
                    'window.open', 'location', 'fetch(', 'XMLHttpRequest', 'localStorage'):
         assert banned not in part, banned
@@ -276,7 +329,7 @@ def edge(tmp_path, fund, shot=None, png=None, size=(1280, 860)):
 
 
 # What the window asked of Python at its start before 1.8.0 (measured on train-180 b29d1f9 with this harness);
-# 1.8.0 adds exactly one call, community.fund (its one GET), and the Community feed is still read only on that screen.
+# lead 39 (F4): 1.8.0 adds none; community.fund is asked on the Community screen (or a Support button), like the feed.
 START_BEFORE = {'home.get_settings', 'home.status', 'update.state', 'goggles.devices'}
 
 
@@ -290,16 +343,16 @@ def test_in_the_window_a_valid_answer_shows_the_line_and_both_buttons_open_suppo
     out = edge(tmp_path, {'ok': True, 'balance': {'amount': 123456, 'currency': 'EUR'}, 'pending': False})
     en = _table(UI / 'i18n' / 'en.json')
     assert out['headerButton'] and out['communityButton'], out
+    assert out['headerLineAtStart']['hidden'] and out['headerLineAtStart']['text'] == '', out   # F4: not yet asked
     assert out['headerLine'] == {'hidden': False, 'text': en['shell.fund_line'].replace('{amount}', '€1,234.56'),
                                  'elements': 0}, out
     assert out['communityLine'] == {'hidden': False, 'text': en['community.fund_balance'].replace('{amount}', '€1,234.56'),
                                     'elements': 0}, out
     assert out['support'] == ['header', 'community'] and out['barMsg'] == '' and out['windowStayed'], out
     start = [c for c in out['start'] if not c.endswith('?')]
-    assert start.count('community.fund') == 1, start
-    assert set(start) == START_BEFORE | {'community.fund'}, start
-    assert not [c for c in start if c.startswith('community.') and c != 'community.fund'], start
-    assert out['after'].count('community.fund') == 0, out['after']   # the screen draws the value it has
+    assert set(start) == START_BEFORE, start                       # lead 39 (F4): the start asks nothing new
+    assert not [c for c in start if c.startswith('community.')], start
+    assert out['after'].count('community.fund') == 1, out['after']   # Community asks once; Support asks no more
 
 
 @pytest.mark.parametrize('fund', [

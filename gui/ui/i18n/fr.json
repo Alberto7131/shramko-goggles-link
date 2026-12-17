@@ -218,7 +218,7 @@
  "report.the_picture_froze_when_i_opened": "L'image s'est figée quand j'ai ouvert le simulateur...",
  "report.email_label": "Votre e-mail (obligatoire)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Nous utilisons cette adresse uniquement pour vous répondre au sujet de ce rapport et vous prévenir quand le problème est corrigé, et pour rien d'autre. Elle n'est jamais affichée publiquement. Nous la gardons tant que Shramko Goggles Link est développé et l'effaçons quand vous le demandez : écrivez à zmei116@gmail.com. Le programme la garde sur ce PC pour votre prochain rapport ; videz le champ pour l'effacer de ce PC.",
+ "report.email_why": "Nous utilisons cette adresse uniquement pour vous répondre au sujet de ce rapport et vous prévenir quand le problème est corrigé, et pour rien d'autre. Elle n'est jamais affichée publiquement. Nous la gardons tant que Shramko Goggles Link est développé et l'effaçons quand vous le demandez : écrivez à zmei116@gmail.com. Le programme la garde sur ce PC pour votre prochain rapport ; vider le champ l'efface des réglages et des copies enregistrées des rapports sur ce PC, mais les rapports pas encore envoyés partiront avec elle.",
  "report.email_needed": "Indiquez votre e-mail pour envoyer le rapport.",
  "report.email_bad": "Vérifiez l'e-mail : il doit ressembler à name@example.com.",
  "report.attach_the_technical_report_helps_us": "Joindre le rapport technique (nous aide à corriger plus vite)",

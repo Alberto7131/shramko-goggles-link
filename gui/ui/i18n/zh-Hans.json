@@ -218,7 +218,7 @@
  "report.the_picture_froze_when_i_opened": "打开模拟器时画面卡住了...",
  "report.email_label": "你的电子邮箱（必填）",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "这个地址只用于就这份报告回复你，并在问题修复后告诉你，不会用于其他任何用途。它不会公开显示。在 Shramko Goggles Link 持续开发期间我们会保存它，你提出要求时即删除：请写信至 zmei116@gmail.com。程序会在这台电脑上记住它，供下次报告使用；清空此栏即可从这台电脑上删除。",
+ "report.email_why": "这个地址只用于就这份报告回复你，并在问题修复后告诉你，不会用于其他任何用途。它不会公开显示。在 Shramko Goggles Link 持续开发期间我们会保存它，你提出要求时即删除：请写信至 zmei116@gmail.com。程序会在这台电脑上记住它，供下次报告使用；清空此栏会把它从设置和这台电脑上保存的报告副本中删除，但尚未发送的报告仍会带着它发出。",
  "report.email_needed": "请填写电子邮箱后再发送报告。",
  "report.email_bad": "请检查电子邮箱：格式应类似 name@example.com。",
  "report.attach_the_technical_report_helps_us": "附带技术诊断报告（有助于更快定位修复）",

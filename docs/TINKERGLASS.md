@@ -49,8 +49,9 @@ python shramko_goggles_link.py --tinkerglass
 ```
 
 The console version only, for now: the program window (`--gui`, the default start on Windows) refuses the switch
-with one line. Every stream option works as before (`--fps`, `--encoder`, `--monitor`, `--preset`, `--play360`,
-`--web360`, `--latprobe`, …).
+with one line. Every stream option is meant to work as before (`--fps`, `--encoder`, `--monitor`, `--preset`,
+`--play360`, `--web360`, `--latprobe`, …); not verified on goggles with tinkerglass: here they have run only against
+the stand-in bridge (`tests/fake_tg_bridge.py`).
 
 The mode is never chosen automatically. Without the switch the guard of #170 applies
 (`orchestrator/tinkerglass_guard.py`): the program's own path (the picture, `--uninstall`, `--scan-report`, console or
@@ -133,6 +134,11 @@ with `-p 5555 -N` (null decoder), then `TG_PIPE_TCP=127.0.0.1:5555 python eyepie
 with one line and nothing is sent, so the variable can never send the picture off the PC.
 
 ## Status
+
+Not verified by the maintainer on tinkerglass hardware: we have no goggles with tinkerglass, and this mode has run
+here only against the stand-in bridge (the 1.8.0 notes, "Not verified"). The two live runs below were made and
+reported by mulasnet, the author of the tinkerglass support (#155), on their own goggles and PC with the code of that
+pull request, before it was ported onto main.
 
 Both live runs: tinkerglass 0.1.1 (tag `v0.1.1`, commit `eeb3281b5739`, the version its web app served), installed
 from its web app with PC Display; the pinned `.proto` files are identical at that commit.

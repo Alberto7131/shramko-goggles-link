@@ -212,7 +212,7 @@
  "report.the_picture_froze_when_i_opened": "Het beeld bevroor toen ik de simulator opende...",
  "report.email_label": "Je e-mailadres (verplicht)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "We gebruiken dit adres alleen om je over dit rapport te antwoorden en je te laten weten wanneer het is opgelost, en voor niets anders. Het wordt nergens openbaar getoond. We bewaren het zolang Shramko Goggles Link wordt ontwikkeld en wissen het als je daarom vraagt: schrijf naar zmei116@gmail.com. Het programma onthoudt het op deze pc voor je volgende rapport; maak het veld leeg om het van deze pc te wissen.",
+ "report.email_why": "We gebruiken dit adres alleen om je over dit rapport te antwoorden en je te laten weten wanneer het is opgelost, en voor niets anders. Het wordt nergens openbaar getoond. We bewaren het zolang Shramko Goggles Link wordt ontwikkeld en wissen het als je daarom vraagt: schrijf naar zmei116@gmail.com. Het programma onthoudt het op deze pc voor je volgende rapport; maak je het veld leeg, dan wordt het gewist uit de instellingen en uit de opgeslagen kopieën van rapporten op deze pc, maar rapporten die nog niet verstuurd zijn gaan er nog mee weg.",
  "report.email_needed": "Vul je e-mailadres in om het rapport te versturen.",
  "report.email_bad": "Controleer het e-mailadres: het moet eruitzien als name@example.com.",
  "report.attach_the_technical_report_helps_us": "Voeg het technische rapport bij (helpt ons het sneller op te lossen)",

@@ -570,6 +570,17 @@ def write_cache(path, data):
     return _replace(tmp, path)
 
 
+def fund_allowed(argv=(), base=None) -> bool:
+    """Lead 39 (F4): the fund's balance is read only while the About switch "Send anonymous version statistics" is on
+    and never with `--no-update-check` / SHRAMKO_NO_UPDATE_CHECK=1: the switch and the flag of the version ping
+    (gui/stats.py). The read sends no parameter; the site still sees the IP address and the time."""
+    try:
+        from gui import stats
+        return not stats.switched_off(argv) and stats.enabled(base)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class CommunityApi(js.CommunityApi):
     """`CommunityApi(session, emit)`, built by gui/host.py lane_handler. Tests inject `get` (the GET), `cache_dir`,
     `snapshot`, `opener` (webbrowser.open), `clock`, `wait_cap_s` and `pilots_get` (the pilots GET; without it the
@@ -577,11 +588,13 @@ class CommunityApi(js.CommunityApi):
     `fund_get` (the fund GET, the same rule) and `fund_wait_s`."""
 
     def __init__(self, session, emit, get=None, cache_dir=None, snapshot=None, opener=None, clock=None,
-                 wait_cap_s=WAIT_CAP_S, pilots_get=None, fund_get=None, fund_wait_s=FUND_WAIT_S):
+                 wait_cap_s=WAIT_CAP_S, pilots_get=None, fund_get=None, fund_wait_s=FUND_WAIT_S, fund_on=None):
         self._session, self._emit = session, emit
         self._get = get or http_get
         self._pilots_get = pilots_get or (http_get_pilots if get is None else None)
         self._fund_get = fund_get or (http_get_pilots if get is None else None)   # one host, one getter (PILOTS_HOST)
+        self._argv = ()                   # the window's options (gui/host.py build -> _use_argv)
+        self._fund_on = fund_on or (lambda: fund_allowed(self._argv))   # asked before the one read; tests inject it
         self._fund_worker = None          # the one fund read of this run (thread), started by the first fund()
         self._fund_value = None           # {'amount', 'currency'} after validation, else None
         self._fund_wait_s = fund_wait_s
@@ -744,7 +757,24 @@ class CommunityApi(js.CommunityApi):
         with self._lock:
             self._fund_value = value
 
+    def _use_argv(self, argv):
+        """gui/host.py build: the window's options (`--no-update-check` stops the fund read). Not for the page."""
+        self._argv = tuple(str(a) for a in (argv or ()))
+
+    def _fund_allowed(self):
+        try:
+            return bool(self._fund_on())
+        except Exception:  # noqa: BLE001 - any doubt = no read
+            return False
+
     def fund(self):
+        # lead 39 (F4): the page asks only when the person opens Community or presses Support the project; no read
+        # while the About statistics switch is off or with --no-update-check (fund_allowed), checked before the one
+        # read of the run starts
+        with self._lock:
+            started = self._fund_worker is not None
+        if not started and not self._fund_allowed():
+            return js.ok(balance=None, pending=False)
         start = False
         with self._lock:
             if self._fund_worker is None and self._fund_get is not None:

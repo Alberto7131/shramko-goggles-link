@@ -142,7 +142,10 @@ class ReportApi(js.ReportApi):
                 return js.fail('no_report', tr('py.report.open_first', 'Open the report first.'))
             contact = str(contact or '').strip()
             if not contact:
+                forget = self._rep.contact or load_contact(self._base)
                 save_contact('', self._base)        # an emptied field forgets the kept address at once
+                if forget:                          # lead 39 (F3): and in the saved copies of reports on this PC
+                    _fb().scrub_previews(forget, getattr(self._rep, 'base', None))
             self._rep.set_note(str(text or ''), contact)
             return self._state()
 

@@ -98,6 +98,26 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
       (`U:/Temp/goggles-video/main-pc/pytest-train-180-caba59f.log`); the known timing test passed this time.
       Not verified: Linux and macOS CI; G7 (installer) and G8 (live run) are the lead's
 
+## Step 4 (lead 39, 17.12): adversary 1.8.0 data/network/CI, verdict FIX
+
+Report: vault `01 - Projects/Shramko Goggles Link/lead-reports/review-39/adversary-180-data.md`.
+
+- [x] merge origin/main 9058144 (14 commits, #395 Mac app + `.h264` fixtures made by a script): 4f10ddf, no conflict
+- [x] F1 notes + README + FAQ: S in the console needs the e-mail; R before the stream (no N) only with a kept one
+- [x] F2 README:281, FAQ:96: 4 never ticked in advance, 5 only with the e-mail given before
+- [x] F3 `feedback.scrub_previews` (contact field -> `<email>`, the kept address anywhere in `reports/report-*.txt`,
+      mtime kept, queue untouched), called on a cleared field (gui/report.py set_note) and on `-` (console);
+      `report.email_why` in 14 languages + shell.html + report.html, `CONTACT_ABOUT`, `CONTACT_DELETED`
+- [x] F4 fund read only on Community / Support (shell.html `askFund`), Python `fund_allowed` (About stats switch on,
+      no `--no-update-check`), host.build passes argv; README:391, FAQ stats answer, notes
+- [x] F5 one comment in ci.yml dco job (workflow edits cut on intake; merge commits are people's GitHub merges)
+- [x] (a) gates actions pinned by SHA (`gh api .../git/ref/tags/<tag>`) (b) cancel-in-progress only for PRs
+- [x] (c) F8 test with `o'brien` / `a!b` / `user%x` / `first&last` (d) console > 200 refused with
+      `CONTACT_TOO_LONG`, `Report.set_note` never cuts (e) report-contact.json 0600 via `_atomic_write(mode=)`
+      (f) `--phone-pairing` value -> `<code>` (g) TINKERGLASS.md: not verified on tinkerglass hardware, live runs
+      by mulasnet (#155)
+- [ ] NEG controls, affected modules, gates, push
+
 ## Cost notes
 - 17.12 lane 180-train-tests: most turns went to waiting on two 45-min full pytest runs in 3-min polls (the 92-100 % web360 browser tail takes ~20 min) and to a temp worktree whose name held "tests" (a walk filter in test_web360_lat); cheaper: one full run after all merges instead of before and after, the before count from the last nightly log, and a worktree name without "tests".
 - 17.12 train step 2: most turns went to waiting on the 51-min full run in 3-min sleeps (foreground commands move to

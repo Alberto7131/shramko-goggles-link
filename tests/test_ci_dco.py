@@ -61,8 +61,20 @@ def test_one_run_per_head_push_on_main_only():
     other branch of ours has a pull request whose run checks the same head)."""
     text = _ci()
     assert re.search(r'^on:\n  push:\n    branches: \[main\]\n  pull_request:\n\n', text, re.M)
+    # lead 39 (F7): only pull request runs are cancelled; a run of a push to main always finishes
     assert ('\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n'
-            '  cancel-in-progress: true\n') in text
+            "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n") in text
+    assert 'cancel-in-progress: true' not in text
+
+
+def test_every_action_of_the_gates_job_is_pinned_by_a_commit_sha_with_its_tag():
+    """Lead 39 (F6): a moved tag of a third-party action cannot change what the gates job runs."""
+    job = _job(_ci(), 'gates')
+    assert job, 'ci.yml has no gates job'
+    uses = [ln.split('uses:', 1)[1].strip() for ln in job if 'uses:' in ln]
+    assert len(uses) == 3, uses
+    for u in uses:
+        assert re.fullmatch(r'[\w.-]+/[\w.-]+@[0-9a-f]{40}  # v\d+(?:\.\d+)*', u), u
 
 
 def test_the_error_names_the_commit_and_points_to_contributing():

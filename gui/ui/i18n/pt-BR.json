@@ -212,7 +212,7 @@
  "report.the_picture_froze_when_i_opened": "A imagem congelou quando abri o simulador...",
  "report.email_label": "Seu e-mail (obrigatório)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Usamos este endereço só para responder sobre este relatório e avisar quando o problema for corrigido, e para mais nada. Ele nunca aparece em público. Nós o guardamos enquanto o Shramko Goggles Link estiver em desenvolvimento e o excluímos quando você pedir: escreva para zmei116@gmail.com. O programa o guarda neste PC para o próximo relatório; apague o campo para excluí-lo deste PC.",
+ "report.email_why": "Usamos este endereço só para responder sobre este relatório e avisar quando o problema for corrigido, e para mais nada. Ele nunca aparece em público. Nós o guardamos enquanto o Shramko Goggles Link estiver em desenvolvimento e o excluímos quando você pedir: escreva para zmei116@gmail.com. O programa o guarda neste PC para o próximo relatório; apagar o campo o remove das configurações e das cópias salvas dos relatórios neste PC, mas os relatórios ainda não enviados saem com ele.",
  "report.email_needed": "Escreva seu e-mail para enviar o relatório.",
  "report.email_bad": "Confira o e-mail: ele deve ser como name@example.com.",
  "report.attach_the_technical_report_helps_us": "Anexe o relatório técnico (ajuda a consertar mais rápido)",

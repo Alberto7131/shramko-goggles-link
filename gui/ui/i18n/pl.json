@@ -218,7 +218,7 @@
  "report.the_picture_froze_when_i_opened": "Obraz zamarł, gdy otworzyłem symulator...",
  "report.email_label": "Twój e-mail (wymagany)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Używamy tego adresu tylko po to, by odpowiedzieć w sprawie tego zgłoszenia i dać znać, kiedy zostanie naprawione, i w żadnym innym celu. Nigdzie nie jest pokazywany publicznie. Przechowujemy go, dopóki rozwijany jest Shramko Goggles Link, i usuwamy na Twoją prośbę: napisz na zmei116@gmail.com. Program zapamiętuje go na tym komputerze na następny raport; wyczyść pole, aby usunąć go z tego komputera.",
+ "report.email_why": "Używamy tego adresu tylko po to, by odpowiedzieć w sprawie tego zgłoszenia i dać znać, kiedy zostanie naprawione, i w żadnym innym celu. Nigdzie nie jest pokazywany publicznie. Przechowujemy go, dopóki rozwijany jest Shramko Goggles Link, i usuwamy na Twoją prośbę: napisz na zmei116@gmail.com. Program zapamiętuje go na tym komputerze na następny raport; wyczyszczenie pola usuwa go z ustawień i z zapisanych kopii raportów na tym komputerze, ale jeszcze niewysłane raporty zostaną wysłane z nim.",
  "report.email_needed": "Wpisz swój e-mail, aby wysłać raport.",
  "report.email_bad": "Sprawdź e-mail: powinien wyglądać jak name@example.com.",
  "report.attach_the_technical_report_helps_us": "Dołącz raport techniczny (pomoże naprawić szybciej)",

@@ -83,10 +83,17 @@ def queue_dir(base: Path | None = None) -> Path:
     return reports_dir(base) / 'queue'
 
 
-def _atomic_write(path: Path, data: bytes) -> None:
+def _atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
+    """`mode` (e.g. 0o600): the file is made with these rights on Linux and macOS (Windows ignores them)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name('.%s.%d.tmp' % (path.name, os.getpid()))
-    with open(tmp, 'wb') as fh:
+    if mode is None:
+        fh = open(tmp, 'wb')
+    else:
+        fh = os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0), mode), 'wb')
+        if os.name != 'nt':
+            os.chmod(tmp, mode)           # a tmp file left by a crash keeps its old rights through O_CREAT
+    with fh:
         fh.write(data)
         fh.flush()
         os.fsync(fh.fileno())
@@ -262,12 +269,34 @@ def sanitise(text, ctx: Ctx) -> str:
     return _names_rule(text, ctx)
 
 
+SECRET_ARGS = frozenset({'--phone-pairing'})     # eyepiece-pc/eyepiece_pc.py: the code the phone app shows
+SECRET_MASK = '<code>'
+
+
+def _secret_option(name: str) -> bool:
+    """`name` is a secret option or argparse's unique abbreviation of it (`--phone-pa`, not `--phone-`)."""
+    return any(s.startswith(name) and len(name) >= len('--phone-pa') for s in SECRET_ARGS)
+
+
 def sanitise_argv(argv, ctx: Ctx) -> list:
-    """ADV-19 M7: every path or URL in the program's arguments becomes `~\\…\\*.<ext>` / host only; flags stay."""
+    """ADV-19 M7: every path or URL in the program's arguments becomes `~\\…\\*.<ext>` / host only; flags stay.
+    Lead 39 (F13): the value of a secret option (SECRET_ARGS: the phone's pairing code) becomes `<code>`."""
     out = []
+    secret_next = False
     for a in argv:
         a = str(a)
+        if secret_next:
+            secret_next = False
+            out.append(SECRET_MASK)
+            continue
+        if a.startswith('--') and _secret_option(a):
+            secret_next = True
+            out.append(a)
+            continue
         key, eq, val = a.partition('=') if a.startswith('--') else ('', '', a)
+        if eq and _secret_option(key):
+            out.append(key + '=' + SECRET_MASK)
+            continue
         v = val if eq or not a.startswith('-') else ''
         if v and not _URL.match(v) and (re.search(r'[\\/]', v) or re.search(r'\.[A-Za-z0-9]{1,5}$', v)) \
                 and not re.fullmatch(r'[\d.]+', v):
@@ -578,7 +607,9 @@ def default_message(b: Bundle) -> str:
 CONTACT_RE = re.compile(r'(?!\.)(?!.*\.\.)(?!.*@\.)[^\s@<>()\[\]\\,;:"]+@[^\s@<>()\[\]\\,;:"]+\.[^\s@<>()\[\]\\,;:".]{2,}')
 CONTACT_FILE = 'report-contact.json'
 CONTACT_ABOUT = ('Your e-mail from Report a problem. The program fills it in your next report. '
-                 'Clear the field in the window (or answer - in the console) to delete this file.')
+                 'Clear the field in the window (or answer - in the console) to delete this file and the address in '
+                 'the saved copies of reports on this PC; reports not sent yet still go out with it.')
+CONTACT_FILE_MODE = 0o600         # lead 39 (F12): on Linux and macOS only the person's own account reads the file
 # Owner 17.12: the address is kept while Goggles Link is developed and deleted only when the person asks (GDPR art.
 # 6(1)(b)/(f), not consent); the way to ask is the site's privacy text (drony-bydgoszcz.flyreelstudio.eu, the
 # Goggles Link safety page, "app-report"): write to zmei116@gmail.com. No promise of deleting it after the fix.
@@ -623,10 +654,45 @@ def save_contact(value, settings_file=None) -> bool:
         if not contact_ok(value):
             return False
         _atomic_write(path, (json.dumps({'about': CONTACT_ABOUT, 'contact': value}, ensure_ascii=False, indent=1)
-                             + '\n').encode('utf-8'))
+                             + '\n').encode('utf-8'), mode=CONTACT_FILE_MODE)
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+def scrub_previews(address='', base=None) -> int:
+    """Lead 39 (F3): the person cleared the e-mail field, so the address leaves the saved copies of reports on this PC
+    too. Every `reports/report-*.txt` (the previews and the copies for an issue) gets `<email>` in its `contact` field
+    and, for a valid `address`, wherever else that address stands. The unsent queue (`reports/queue/q-*.json`) is
+    left as it is: the person sent those reports with the address and they go out with it. The file keeps its time
+    (cleanup_previews counts the 14 days from it). Returns how many files changed; never raises."""
+    n = 0
+    try:
+        files = sorted(reports_dir(base).glob('report-*.txt'))
+    except OSError:
+        return 0
+    for p in files:
+        try:
+            st = p.stat()
+            text = p.read_bytes().decode('utf-8')
+            new = text
+            try:
+                body = json.loads(text)
+            except ValueError:
+                body = None
+            if isinstance(body, dict) and isinstance(body.get('contact'), str) \
+                    and body['contact'] not in ('', CONTACT_MASK):
+                body['contact'] = CONTACT_MASK
+                new = render_body(body).decode('utf-8')
+            if contact_ok(address):
+                new = new.replace(address, CONTACT_MASK)
+            if new != text:
+                _atomic_write(p, new.encode('utf-8'))
+                os.utime(p, (st.st_atime, st.st_mtime))
+                n += 1
+        except (OSError, UnicodeDecodeError):
+            pass
+    return n
 
 
 def ready_contact(data: bytes) -> str:
@@ -696,7 +762,10 @@ class Report:
     def set_note(self, note: str = '', contact: str = '') -> None:
         """Group 5 values; the e-mail field keeps its address (rule 4 skips it), the note is sanitised."""
         self.note = sanitise(note or '', self.ctx)[:NOTE_MAX]
-        self.contact = (contact or '').strip()[:CONTACT_MAX]
+        contact = (contact or '').strip()
+        # lead 39 (F9): a longer address is refused, never cut: a cut one may still look valid and name another
+        # domain (`...@example.community` -> `...@example.co`)
+        self.contact = contact if len(contact) <= CONTACT_MAX else ''
         if self.note or self.contact:
             self.ticked.add(5)
 

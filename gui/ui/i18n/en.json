@@ -218,7 +218,7 @@
  "report.the_picture_froze_when_i_opened": "The picture froze when I opened the simulator...",
  "report.email_label": "Your e-mail (required)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "We use this address only to answer you about this report and to tell you when it is fixed, and for nothing else. It is never shown in public. We keep it while Shramko Goggles Link is developed and delete it when you ask: write to zmei116@gmail.com. The program keeps it on this PC for your next report; clear the field to delete it from this PC.",
+ "report.email_why": "We use this address only to answer you about this report and to tell you when it is fixed, and for nothing else. It is never shown in public. We keep it while Shramko Goggles Link is developed and delete it when you ask: write to zmei116@gmail.com. The program keeps it on this PC for your next report; clearing the field removes it from the settings and from the saved copies of reports on this PC, while reports not sent yet still go out with it.",
  "report.email_needed": "Write your e-mail to send the report.",
  "report.email_bad": "Check the e-mail: it should look like name@example.com.",
  "report.attach_the_technical_report_helps_us": "Attach the technical report (helps us fix it faster)",

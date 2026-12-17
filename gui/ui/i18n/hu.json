@@ -218,7 +218,7 @@
  "report.the_picture_froze_when_i_opened": "A kép lefagyott, amikor megnyitottam a szimulátort...",
  "report.email_label": "Az e-mail címed (kötelező)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Ezt a címet csak arra használjuk, hogy válaszoljunk erről a riportról, és szóljunk, amikor kijavítottuk, semmi másra. Sehol sem jelenik meg nyilvánosan. Addig őrizzük, amíg a Shramko Goggles Link fejlesztése folyik, és töröljük, ha kéred: írj a zmei116@gmail.com címre. A program ezen a gépen megjegyzi a következő riporthoz; ha kiüríted a mezőt, törlődik erről a gépről.",
+ "report.email_why": "Ezt a címet csak arra használjuk, hogy válaszoljunk erről a riportról, és szóljunk, amikor kijavítottuk, semmi másra. Sehol sem jelenik meg nyilvánosan. Addig őrizzük, amíg a Shramko Goggles Link fejlesztése folyik, és töröljük, ha kéred: írj a zmei116@gmail.com címre. A program ezen a gépen megjegyzi a következő riporthoz; ha kiüríted a mezőt, törlődik a beállításokból és a riportok mentett másolataiból ezen a gépen, de a még el nem küldött riportok vele együtt mennek el.",
  "report.email_needed": "A riport elküldéséhez írd be az e-mail címed.",
  "report.email_bad": "Ellenőrizd az e-mail címet: így kell kinéznie: name@example.com.",
  "report.attach_the_technical_report_helps_us": "Technikai riport csatolása (segít gyorsabban javítani)",

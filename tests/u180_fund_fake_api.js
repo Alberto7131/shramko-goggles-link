@@ -2,7 +2,8 @@
 // window.FUND (set by the test) = what community.fund() answers: an object (resolved as is) or the string 'reject'
 // (the call fails). Every call the window makes is recorded as 'namespace.method'. The harness waits for the start,
 // keeps the calls made so far (the start), reads the Support button and the fund line of the top bar, opens the
-// Community screen, reads its button and line, presses both Support buttons and writes the result into
+// Community screen, reads the top bar's line again, its button and line, presses both Support buttons and writes the
+// result into
 // <pre id="f180-out"> as JSON. window.SHOT = 'home' | 'community' only prepares a screenshot (no checks).
 (function(){
   const calls = [], support = [];
@@ -45,8 +46,9 @@
     const out = {};
     out.start = calls.slice();
     out.headerButton = shown($('bar-support')) && !!$('bar-support').closest('#topbar');
-    out.headerLine = line($('bar-fund'));
+    out.headerLineAtStart = line($('bar-fund'));      // lead 39 (F4): nothing asked yet, so nothing shown
     ggl.go('community'); await wait(600);
+    out.headerLine = line($('bar-fund'));
     out.communityButton = shown($('c-support-btn'));
     out.communityLine = line($('c-fund'));
     if ($('bar-support')) $('bar-support').click(); await wait(200);

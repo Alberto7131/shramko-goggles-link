@@ -218,7 +218,7 @@
  "report.the_picture_froze_when_i_opened": "Simülatörü açtığımda görüntü dondu…",
  "report.email_label": "E-postanız (zorunlu)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Bu adresi yalnızca bu raporla ilgili size yanıt vermek ve sorun düzeltildiğinde haber vermek için kullanırız, başka hiçbir şey için değil. Hiçbir yerde herkese açık gösterilmez. Shramko Goggles Link geliştirildiği sürece saklarız ve istediğinizde sileriz: zmei116@gmail.com adresine yazın. Program bir sonraki raporunuz için bu bilgisayarda saklar; bu bilgisayardan silmek için alanı boşaltın.",
+ "report.email_why": "Bu adresi yalnızca bu raporla ilgili size yanıt vermek ve sorun düzeltildiğinde haber vermek için kullanırız, başka hiçbir şey için değil. Hiçbir yerde herkese açık gösterilmez. Shramko Goggles Link geliştirildiği sürece saklarız ve istediğinizde sileriz: zmei116@gmail.com adresine yazın. Program bir sonraki raporunuz için bu bilgisayarda saklar; alanı boşaltırsanız ayarlardan ve bu bilgisayardaki raporların kayıtlı kopyalarından silinir, ancak henüz gönderilmemiş raporlar onunla birlikte gider.",
  "report.email_needed": "Raporu göndermek için e-postanızı yazın.",
  "report.email_bad": "E-postayı kontrol edin: name@example.com gibi görünmeli.",
  "report.attach_the_technical_report_helps_us": "Teknik raporu ekle (sorunu daha hızlı çözmemize yardımcı olur)",

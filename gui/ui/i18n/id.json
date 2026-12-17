@@ -212,7 +212,7 @@
  "report.the_picture_froze_when_i_opened": "Gambar membeku saat saya membuka simulator...",
  "report.email_label": "E-mail Anda (wajib)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Kami memakai alamat ini hanya untuk menjawab Anda tentang laporan ini dan memberi tahu Anda saat masalahnya sudah diperbaiki, dan tidak untuk hal lain. Alamat ini tidak pernah ditampilkan di tempat umum. Kami menyimpannya selama Shramko Goggles Link masih dikembangkan dan menghapusnya jika Anda minta: tulis ke zmei116@gmail.com. Program menyimpannya di PC ini untuk laporan berikutnya; kosongkan kolom untuk menghapusnya dari PC ini.",
+ "report.email_why": "Kami memakai alamat ini hanya untuk menjawab Anda tentang laporan ini dan memberi tahu Anda saat masalahnya sudah diperbaiki, dan tidak untuk hal lain. Alamat ini tidak pernah ditampilkan di tempat umum. Kami menyimpannya selama Shramko Goggles Link masih dikembangkan dan menghapusnya jika Anda minta: tulis ke zmei116@gmail.com. Program menyimpannya di PC ini untuk laporan berikutnya; mengosongkan kolom menghapusnya dari pengaturan dan dari salinan laporan yang tersimpan di PC ini, tetapi laporan yang belum terkirim tetap dikirim bersamanya.",
  "report.email_needed": "Tulis e-mail Anda untuk mengirim laporan.",
  "report.email_bad": "Periksa e-mail: seharusnya seperti name@example.com.",
  "report.attach_the_technical_report_helps_us": "Lampirkan laporan teknis (membantu kami memperbaikinya lebih cepat)",

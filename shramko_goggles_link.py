@@ -3115,7 +3115,10 @@ CONTACT_NEEDED_EARLY = ('Not sent: the report needs your e-mail and none is kept
                         'it is kept for your next report.')
 CONTACT_PROMPT = 'E-mail (required): '
 CONTACT_PROMPT_KEPT = 'E-mail (required; Enter keeps the one you gave before, - deletes it): '
-CONTACT_DELETED = 'The kept e-mail is deleted from this PC.'
+CONTACT_DELETED = ('The kept e-mail is deleted from this PC: from the settings and from the saved copies of reports. '
+                   'Reports not sent yet still go out with it.')
+CONTACT_TOO_LONG = ('Not taken: the e-mail is longer than 200 characters, and a shortened one could reach someone '
+                    'else. Press N to write it again.')
 REPORT_URL = ''          # '' = feedback.ENDPOINT; tests set a local address
 FB = {'phase': 'setup', 'state': None, 'prev': None, 'keys': None, 'sampler': None, 'samples': [], 'report': None,
       'play360': False, 'receiver_left': False, 'stop_unfinished': False, 'stop_open': False, 'adb': None,
@@ -3274,11 +3277,15 @@ def ask_contact(rep):
     import feedback
     _console(feedback.CONTACT_WHY)
     before = rep.contact or feedback.load_contact()
+    typed = input(CONTACT_PROMPT_KEPT if before else CONTACT_PROMPT).strip()
+    if len(typed) > feedback.CONTACT_MAX:
+        _console(CONTACT_TOO_LONG)        # lead 39 (F9): refused, never cut; the report keeps what it had
+        return rep.contact
     if not before:
-        return input(CONTACT_PROMPT).strip()
-    typed = input(CONTACT_PROMPT_KEPT).strip()
+        return typed
     if typed == '-':
         feedback.save_contact('')
+        feedback.scrub_previews(before, getattr(rep, 'base', None))   # F3: and from the saved copies on this PC
         _console(CONTACT_DELETED)
         return ''
     return typed or before

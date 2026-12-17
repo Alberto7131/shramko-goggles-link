@@ -266,7 +266,7 @@ def test_only_the_report_window_reads_the_kept_file():
     built = src.split('def _mark_built', 1)[1].split('\n    def ', 1)[0]
     assert 'contact' not in built
     lines = [v for k, v in vars(sl).items() if k.startswith('CONTACT_') and isinstance(v, str)]
-    assert len(lines) == 7 and not [t for t in lines if '%' in t or '{' in t]       # no console line names it
+    assert len(lines) == 8 and not [t for t in lines if '%' in t or '{' in t]       # no console line names it
 
 
 # ---- a refused send: the file to attach to a (public) GitHub issue carries <email> ----------------------------------
@@ -453,7 +453,10 @@ def test_every_language_says_what_the_address_is_for(path):
 def test_the_english_names_the_purpose_and_nothing_else():
     why = EN['report.email_why']
     assert 'only to answer you about this report and to tell you when it is fixed' in why and 'nothing else' in why
-    assert 'never shown in public' in why and 'clear the field to delete it from this PC' in why
+    assert 'never shown in public' in why
+    # lead 39 (F3): what clearing the field does, and what it does not (the unsent queue goes out with the address)
+    assert ('clearing the field removes it from the settings and from the saved copies of reports on this PC, while '
+            'reports not sent yet still go out with it') in why
     assert EN['report.email_label'] == 'Your e-mail (required)'
     page = REPORT_HTML.read_text(encoding='utf-8')
     assert '>%s</span>' % EN['report.email_why'] in page and 'Contact (optional)' not in page
@@ -549,3 +552,87 @@ def test_in_the_window_the_copy_for_github_never_carries_the_address(tmp_path):
     assert out['sends'] == 1 and out['fallback'], out
     assert len(out['copied']) == 1, out
     assert ADDR not in out['copied'][0] and '"contact": "<email>"' in out['copied'][0], out['copied']
+
+
+# ---- lead 39 (F3): a cleared field takes the address out of the saved copies, never out of the unsent queue ----------
+
+def _saved_copies():
+    return sorted(feedback.reports_dir().glob('report-*.txt'))
+
+
+def _queue_item(addr):
+    """One unsent report in reports/queue (the person sent it with the address; it goes out with it)."""
+    q = feedback.queue_dir()
+    q.mkdir(parents=True, exist_ok=True)
+    item = q / 'q-20261217-120000-1.json'
+    item.write_text(json.dumps({'contact': addr, 'groups': [1, 5]}), encoding='utf-8')
+    return item, item.read_bytes()
+
+
+def test_in_the_window_a_cleared_field_takes_the_address_out_of_every_saved_copy(env):
+    feedback.save_contact(ADDR)
+    a = env()
+    a.build('user')
+    a.set_note('it froze', ADDR)
+    a.set_note('it froze', 'pilot.one+fp')                    # typing: a part of the address in a preview too
+    older = _saved_copies()[0]
+    os.utime(older, (1_700_000_000, 1_700_000_000))           # cleanup_previews counts 14 days from this time
+    item, queued = _queue_item(ADDR)
+    before = len(_saved_copies())
+    assert before >= 3 and any(ADDR in p.read_text(encoding='utf-8') for p in _saved_copies())
+    a.set_note('it froze', '')
+    assert not _kept_file().exists()
+    copies = _saved_copies()
+    assert len(copies) == before + 1                           # nothing deleted; the new preview has no address
+    for p in copies:
+        text = p.read_text(encoding='utf-8')
+        body = json.loads(text)
+        assert ADDR not in text and 'pilot.one+fp' not in text, p.name
+        assert body['contact'] in ('', '<email>'), (p.name, body['contact'])
+    assert older.stat().st_mtime == 1_700_000_000
+    assert item.read_bytes() == queued                         # the unsent report still goes out with the address
+
+
+def test_in_the_window_an_empty_field_with_nothing_kept_rewrites_nothing(env):
+    a = env()
+    a.build('user')
+    a.set_note('one', '')
+    stamps = {p: p.stat().st_mtime_ns for p in _saved_copies()}
+    a.set_note('two', '')
+    assert all(p.stat().st_mtime_ns == t for p, t in stamps.items())
+
+
+def test_console_dash_takes_the_address_out_of_every_saved_copy_but_not_the_queue(con):
+    feedback.save_contact(ADDR)
+    con.site()
+    item, queued = _queue_item(ADDR)
+    con.keys[:] = ['r', 'n', '\r']
+    con.answers[:] = ['', '-']
+    sl.report_offer('user', 'offer', 'stopped')
+    assert sl.CONTACT_DELETED in con.text() and _kept() == ''
+    copies = _saved_copies()
+    assert len(copies) >= 2 and not [p.name for p in copies if ADDR in p.read_text(encoding='utf-8')]
+    assert item.read_bytes() == queued
+
+
+# ---- lead 39 (F9): the console refuses a longer address, it never cuts it ---------------------------------------------
+
+def test_console_a_longer_address_is_refused_with_the_reason_not_cut(con):
+    long_addr = 'a' * 189 + '@example.community'               # cut at 200 it would read ...@example.co
+    assert len(long_addr) > feedback.CONTACT_MAX and feedback.contact_ok(long_addr[:feedback.CONTACT_MAX])
+    s = con.site()
+    con.keys[:] = ['r', 'n', 's', '\r']
+    con.answers[:] = ['', long_addr]
+    sl.report_offer('user', 'offer', 'stopped')
+    assert sl.CONTACT_TOO_LONG in con.text() and s.bodies == [] and _kept() == ''
+    for p in _saved_copies():
+        assert json.loads(p.read_text(encoding='utf-8'))['contact'] == '', p.name
+
+
+def test_a_longer_address_never_reaches_the_report_cut(env):
+    long_addr = 'a' * 189 + '@example.community'
+    a = env()
+    a.build('user')
+    r = a.set_note('', long_addr)
+    assert json.loads(r['preview'])['contact'] == '' and r['contact_ok'] is False
+    assert a.send()['ok'] is False and env.site.bodies == []

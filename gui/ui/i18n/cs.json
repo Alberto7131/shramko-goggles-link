@@ -212,7 +212,7 @@
  "report.the_picture_froze_when_i_opened": "Obraz se zasekl, když jsem otevřel simulátor...",
  "report.email_label": "Váš e-mail (povinný)",
  "report.email_placeholder": "name@example.com",
- "report.email_why": "Tuto adresu použijeme jen k tomu, abychom vám odpověděli k tomuto hlášení a dali vědět, až bude opraveno, a k ničemu jinému. Nikde veřejně se nezobrazí. Uchováváme ji, dokud se Shramko Goggles Link vyvíjí, a smažeme ji, když o to požádáte: napište na zmei116@gmail.com. Program si ji pamatuje v tomto počítači pro další hlášení; vymazáním pole ji z tohoto počítače smažete.",
+ "report.email_why": "Tuto adresu použijeme jen k tomu, abychom vám odpověděli k tomuto hlášení a dali vědět, až bude opraveno, a k ničemu jinému. Nikde veřejně se nezobrazí. Uchováváme ji, dokud se Shramko Goggles Link vyvíjí, a smažeme ji, když o to požádáte: napište na zmei116@gmail.com. Program si ji pamatuje v tomto počítači pro další hlášení; vymazáním pole ji odstraníte z nastavení a z uložených kopií hlášení v tomto počítači, ale dosud neodeslaná hlášení s ní ještě odejdou.",
  "report.email_needed": "Pro odeslání hlášení napište svůj e-mail.",
  "report.email_bad": "Zkontrolujte e-mail: má vypadat jako name@example.com.",
  "report.attach_the_technical_report_helps_us": "Přiložte technické hlášení (pomůže nám to rychleji opravit)",
