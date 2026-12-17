@@ -19,11 +19,20 @@
 #   runner's spread alone crosses 1800 s: run 49116362292 ended G4 at 1800 s with 95 % done, the push run of
 #   the same commit passed in 1773 s. Each gate 2700 s, the gates step 55 min, the job 65. A hung test still
 #   ends there and is named (pytest's faulthandler_timeout=300 dumps its stack after 5 min).
+# - 17.12.2026 (lead 39): 22 runs queued in one day, 11 of them for heads a newer push had already replaced. A
+#   newer run of the same pull request (or the same branch) cancels the older one. `push` runs on main only: every
+#   other branch of ours has a pull request whose own run checks the same head (scripts/ and the merge script
+#   pr_merge_green.sh read only the pull request's checks, `gh pr checks`; main has no required status check).
 name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

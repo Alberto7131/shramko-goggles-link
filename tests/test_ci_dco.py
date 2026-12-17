@@ -56,6 +56,15 @@ def test_the_job_runs_on_pull_requests_only_and_reads_only():
     assert not re.search(r'\$\{\{\s*secrets', '\n'.join(job))
 
 
+def test_one_run_per_head_push_on_main_only():
+    """Lead 39: a newer run of the same pull request or branch cancels the older one; `push` runs on main only (each
+    other branch of ours has a pull request whose run checks the same head)."""
+    text = _ci()
+    assert re.search(r'^on:\n  push:\n    branches: \[main\]\n  pull_request:\n\n', text, re.M)
+    assert ('\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n'
+            '  cancel-in-progress: true\n') in text
+
+
 def test_the_error_names_the_commit_and_points_to_contributing():
     script = _script(_ci())
     assert 'git rev-list --no-merges "$HEAD_SHA" "^$BASE_SHA"' in script
