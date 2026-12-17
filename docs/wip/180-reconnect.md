@@ -17,10 +17,10 @@ the program reconnects again and again, on every start.
 - At `e6ea3f6` this loop was already bounded for this case: I1 (1.7.0) counts connections under `LINK_DROP_S` = 120 s,
   hints at the 2nd, stops after the 5th at the start of the next round, after `reach_service_mode` (ADB up, so
   `stop_once` reaches the goggles). What it lacked: a fixed 3 s pause, no "try again", nothing in the report.
-- Not changed, open: `reach_service_mode()` re-sends the service-mode command (0x64) every ~2 s with no count while the
-  goggles stay in their stock USB mode (`ok = g.enable(...)`, then `time.sleep(2.0)`, loop). t2-s-report finding 3: on
-  one fw 1600 unit 0x64 needed 7 and 3 tries. If service mode never sticks, this is a loop without a limit and without a
-  hint. Bounding it touches every caller (uninstall, scan report, Analog FPV), so it is left to the lead.
+- The second loop (lead's decision, 2nd round): `reach_service_mode()` re-sent the service-mode command (0x64) every
+  ~2 s with no count while the goggles stayed in their stock USB mode (home screen). t2-s-report finding 3: a fw 1600
+  unit needed 7 and 3 such commands. Most likely what people see as "a loop without a limit". Now bounded in the
+  reconnect path only, see below.
 
 ## What changed
 
@@ -28,10 +28,18 @@ the program reconnects again and again, on every start.
   is 1.7.0's 3 s, so a single drop reconnects as before (same lines, same wait). The reasons are in the comment above the
   constant; an estimate, not a measurement. `LINK_DROP_MAX` stays 5. From the 2nd in a row the console says
   `Connecting again in N s (short connections in a row: K of 5).`
+- Reach after a stream: `stream_rounds()` calls `reach_within()`, which sets `REACH_DEADLINE` for the reach of every
+  round after a stream (`deploy_goggles3.REACH_AGAIN_S = 3 * WD_FINISH_S` = 90 s, an estimate, reasons next to
+  `WD_FINISH_S`); `reach_service_mode()` calls `check_reach_deadline()` at the top of each of its rounds (before any USB).
+  Past it: `ServiceModeTimeout`, said as `The goggles did not come back to service mode within 90 s.`, counted like a
+  short connection (same pauses, the hint at the 2nd, the stop at the 5th with `LINK_DROP_TEXT` and the Try again
+  dialog), report code `service_mode_timeout`. The deadline is cleared in a `finally`; the first start, `--uninstall`,
+  `--scan-report` and Analog FPV never set it. No 30 s hint added in those other callers (not a one-line change).
 - The stop: unchanged text `LINK_DROP_TEXT` (all 14 languages had it). The window's end carries code `reconnect_limit`
   (`gui/stream.py end_extra`); `shell.html` asks a dialog: title, what happened, the I1 advice (USB port on the PC itself,
-  another USB-C cable, power cycle), "Then press Try again", "If it repeats, send us a report with Report a problem";
-  buttons Try again (the bar's Start, same settings) and Close. Console: `run()` offers `R` + Enter after that stop
+  another USB-C cable, power cycle; the hint's first sentence left out, coordinator), "Then press Try again", "If it
+  repeats, send us a report with Report a problem"; buttons Try again (play icon, as the card's Start again; the bar's
+  Start, same settings) and Close. Console: `run()` offers `R` + Enter after that stop
   only (`ask_retry`), main() runs again; `take_instance_guard` keeps the guard this process holds (`HELD_GUARD`).
 - Report: `report_build` adds `reconnects`, `reconnectsInRow`, `reconnectLastCode` to the technical facts (group 2) when
   the run reconnected. The code is the receiver's last `dispout ... -NNNN` code of that connection, else the connection's
@@ -60,14 +68,25 @@ screen gives -1001 lines) is possible but has no evidence as the trigger; defaul
   locale, instance, analog_runner): 1896 passed, 8 skipped, 0 failed.
 - [x] `scripts/gates.py --only G1,G2,G5,G6,LINKS`: all five PASS (G6: 0 hard, 1 notice).
 - [x] Screenshot (headless Edge, fake API, no goggles): `U:/Temp/goggles-video/180/reconnect/reconnect-limit-dialog-en.png`.
+- [x] Round 2 (lead: reach limit; coordinator: dialog text and icon), head before it `cee79159`:
+  `tests/test_reconnect_reach_180.py` 8 passed (reach limit after a stream, each timeout counted up to the stop,
+  report code `service_mode_timeout`, same dialog, the stop round after five streams ends, first start waits 600 s as
+  before, deadline cleared, the real `reach_service_mode` checks it before any USB, 90 = 3 x `WD_FINISH_S`);
+  `tests/test_reconnect_limit_180.py` 30 passed (no repeated sentence in 14 languages, play icon in headless Edge).
+  NEG on `cee79159` (launcher and `deploy_goggles3.py` swapped): `NEG OK`, 7 failed, 1 passed (the first-start guard
+  passes on old code, as it should); with `shell.html`, `en.json`, `zh-Hans.json` too: 13 failed, 25 passed.
+  Affected tests (`-k` as above plus deploy, watchdog, service_mode, assistant): 2360 passed, 8 skipped, 0 failed
+  (884 s, gates ran at the same time). Gates G1, G2, G5, G6 (0 hard, 1 notice), LINKS: PASS. Screenshot taken again.
 - [ ] Not verified: a live run with goggles (forbidden here); the console R + Enter in a real console window (only
   with fakes; after Try again the d1.3 key thread is not restarted unless main() starts it); the dialog in the other 13
   languages on screen (texts checked by test only); the other platforms (Mac app, Linux launcher do not use this code
   path's dialog).
-- [ ] For the lead: the `reach_service_mode()` 0x64 loop above; README/STATUS/release notes lines for 1.8.0.
+- [ ] For the lead: README/STATUS/release notes lines for 1.8.0; whether 90 s fits real goggles (only a live run tells).
 
 ## Cost notes
 
 - Most turns went to finding which existing tests pin the launcher (top-level imports in `test_analog_runner`, a guard
   call per `main()` in `test_launcher_131`): a broad `-k` run after the first commit found them. A list of "tests that
   pin shramko_goggles_link's module shape" in `docs/agent-map.md` would have saved two rounds.
+- Round 2: the most turns went to waiting for the long `-k` run (14 min, gates at the same time). Running the gates
+  after the tests, and a narrower `-k`, would have been cheaper.
