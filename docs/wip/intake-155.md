@@ -2,6 +2,13 @@
 
 Decision of the lead: PART. Branch `intake/pr-155` from `origin/main` 1140ca99; the PR (base 2032103, ~935 commits behind) was carried over by meaning, not merged.
 
+## The branch and the PR: needs the lead
+
+- `origin/intake/pr-155` already existed: an earlier intake from 2026-12-07 with 9 commits, 954 behind main. It holds a merge of #155's head ba4a7f9 plus adversary fixes: A1 refuses `--tinkerglass` with `--scan-report`/`--uninstall`, A3 opens the video interface before Launch, A4 keeps a closed control client closed, and the window shows the refusal whole.
+- My push to that name was rejected (no force). My `gh pr create` still ran, because a `| tail` hid the failed push. It opened **#397** on the old branch (head d4e28545) with the body written for this work. #397's body does not match its commits.
+- This work is pushed as **`intake/pr-155-v2`**. I made no other write on GitHub: #397 is not edited or closed, and no second PR was opened.
+- For the lead to choose: close #397 and open the PR from `intake/pr-155-v2`, or carry A1, A3, A4 and the window text from the old branch into v2 first. v2 has A2 (`--experimental-bridge`) and keeps the PR's own A1 (`wanted()` drops the flag next to the Eyepiece tools). It does not have A3 or A4.
+
 ## Commits
 
 1. `267cc9df` his code, ported (trailer `Co-authored-by: mulasnet`): `eyepiece-pc/tg_wire.py`, `tg_usb.py`, `goggles_link.py`, `orchestrator/tinkerglass_mode.py`, `contract/tinkerglass/*`, `docs/TINKERGLASS.md`, tests (`test_tg_wire`, `test_tg_pipe_tcp`, `test_tg_link`, `test_tg_device_choice`, `test_tinkerglass_mode`, `fake_tg_bridge`), his edits to `eyepiece_pc.py` (`connect_goggles`, `proto` in `send_video` and `session`, `--transport`) and to the launcher (`--tinkerglass`, `tinkerglass_rounds`). Main's newer `send_video(before=)`, native helper, latch, pacing and window steering were kept; those opt-ins go to the bridge only when its EP_INFO `features` has them, and a tinkerglass Info has no `features`, so none go to PC Display.
@@ -44,4 +51,9 @@ Not taken: the PR's README section (`docs/TINKERGLASS.md` has the same text).
 - No heat pause in this mode (the Goggles 3 has no `/sys/class/thermal`), only the battery pause; the probe reads up to 24 x 12 KiB of the blackbox log over control 1 each time.
 - No deadman in this mode: when the window is killed, the goggles end the `-1` bridge after about 5 s of silence (the author's claim, not checked).
 - `tg_wire.ProtoError` from a bad record is not caught in `reader_loop` (that ends its thread). The session then sees no more frames.
+- Old branch's A3 (Launch before the video interface is opened: a busy link still launches the bridge) and A4 (a closed control client reopens) are open in v2.
 - The window refuses the mode late: `Fatal(WINDOW_TEXT)` comes after the instance guard, the DJI Assistant gate, the analog lock and the tuning.
+
+## Cost notes
+
+- Most turns: reading the PR files for the safety check and fitting the eyepiece_pc and launcher edits to main. The worst loss was a PR opened on the wrong branch: `git ls-remote origin intake/pr-155` before the push, and a push that is not piped into `tail`, would have stopped it.
