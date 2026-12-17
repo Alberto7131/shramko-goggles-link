@@ -1,0 +1,67 @@
+<!doctype html>
+<!--
+  The #284 network viewer - the whole iPhone half of the chain.
+
+  A thin, dependency-free page: the iPhone's Safari plays the HLS playlist the PC is
+  serving (serve.py --stream ...) natively, so there is no player library to load and,
+  above all, no connection to the goggles. The phone only ever talks to the PC over the
+  local network. Open it as http://<the-PC>:8080/ ; add ?src=other.m3u8 to play a
+  different playlist path.
+
+  Two things the issue asks for live here:
+    * "waiting for a key picture" is shown until the first SPS + IDR is decoded and the
+      picture is genuinely up (the 'playing' event);
+    * low delay - a live stream is only as fresh as the edge the playhead sits at, so if
+      it drifts behind the buffered edge the page plays a few percent fast to rejoin it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shramko Goggles Link — network viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #eee;
+               font: 16px/1.4 -apple-system, system-ui, sans-serif; }
+  #v { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #waiting { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+             text-align: center; padding: 1rem; pointer-events: none; text-shadow: 0 1px 3px #000; }
+  #waiting[hidden] { display: none; }
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline muted controls></video>
+<div id="waiting">waiting for a key picture…</div>
+<script>
+(function () {
+  var video = document.getElementById("v");
+  var waiting = document.getElementById("waiting");
+
+  // The one and only source: the HLS playlist the PC serves. Never the goggles.
+  var src = new URLSearchParams(location.search).get("src") || "/stream/live.m3u8";
+  video.src = src;
+
+  // Show "waiting for a key picture" until the first frame is really on screen.
+  video.addEventListener("playing", function () { waiting.hidden = true; });
+  video.addEventListener("error", function () {
+    waiting.hidden = false;
+    waiting.textContent = "stream not available — start ffmpeg and serve.py --stream <folder> on the PC first";
+  });
+
+  // Low delay: rejoin the live edge if the playhead falls behind it. 1.06x is far too
+  // small to see or hear; Safari already holds the edge on a live playlist, this only
+  // pulls back a drift after a stall or a late join.
+  setInterval(function () {
+    if (!video.buffered.length || video.seeking || video.paused) return;
+    var behind = video.buffered.end(video.buffered.length - 1) - video.currentTime;
+    video.playbackRate = behind > 0.4 ? 1.06 : 1.0;
+  }, 500);
+
+  // iOS blocks autoplay with sound until a tap; muted+playsinline usually starts at once,
+  // and this is the fallback for the browsers that still ask.
+  function tryPlay() { var p = video.play(); if (p && p.catch) { p.catch(function () {}); } }
+  tryPlay();
+  document.addEventListener("touchstart", tryPlay, { once: true });
+})();
+</script>
+</body>
+</html>
