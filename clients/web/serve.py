@@ -103,7 +103,18 @@ def lan_addresses() -> list[str]:
     return out
 
 
-def _handler_class(stream_dir: str, web_root: str):
+def allowed_hosts(port: int, lan: bool, lan_addrs: list[str] | None = None) -> set[str]:
+    """Host header values the server answers (DNS-rebinding guard).
+
+    Loopback names always; with ``lan`` also this PC's addresses the server prints.
+    """
+    names = ["127.0.0.1", "localhost", "[::1]"]
+    if lan:
+        names += lan_addresses() if lan_addrs is None else lan_addrs
+    return {f"{n}:{port}".lower() for n in names}
+
+
+def _handler_class(stream_dir: str, web_root: str, lan: bool = False):
     """Build the request handler bound to the HLS folder and the viewer folder.
 
     A factory (rather than instance state) because ``BaseHTTPRequestHandler`` is
@@ -114,6 +125,12 @@ def _handler_class(stream_dir: str, web_root: str):
         server_version = "ShramkoGogglesLinkViewer/1.0"
 
         def do_GET(self) -> None:  # noqa: N802 (http.server naming)
+            # A page on another site can point its own name at this PC (DNS rebinding) and
+            # then read the stream as "same origin"; its Host header gives it away.
+            host = (self.headers.get("Host") or "").strip().lower()
+            if host not in allowed_hosts(self.server.server_address[1], lan):
+                self.send_error(403, "unexpected Host header")
+                return
             route = urllib.parse.urlparse(self.path).path
             if route in ("/", "/index.html"):
                 self._send_file(os.path.join(web_root, "index.html"))
@@ -139,7 +156,9 @@ def _handler_class(stream_dir: str, web_root: str):
             self.send_header("Content-Type", _mime_for(path))
             # A live playlist must not be cached, or the iPhone keeps asking for a stale
             # window of segments; the segments themselves are immutable per name.
-            self.send_header("Cache-Control", "no-cache" if path.endswith(".m3u8") else "public, max-age=3600")
+            # index.html changes with the program, so it is revalidated like the playlist.
+            fresh = path.endswith((".m3u8", "index.html"))
+            self.send_header("Cache-Control", "no-cache" if fresh else "public, max-age=3600")
             self.send_header("Content-Length", str(len(body)))
             # No Access-Control-Allow-Origin: the page and the stream share one origin,
             # and a wildcard would let any page in a browser on the network read it.
@@ -152,7 +171,7 @@ def _handler_class(stream_dir: str, web_root: str):
     return ViewerHandler
 
 
-def make_server(stream_dir: str, web_root: str, host: str = LOCAL_HOST, port: int = 0):
+def make_server(stream_dir: str, web_root: str, host: str = LOCAL_HOST, port: int = 0, lan: bool = False):
     """Return a non-running ``ThreadingHTTPServer`` for the viewer + the HLS folder.
 
     Threaded because Safari asks for the playlist and several segments at once, and one
@@ -160,7 +179,7 @@ def make_server(stream_dir: str, web_root: str, host: str = LOCAL_HOST, port: in
     tests use this); the real port is then ``server.server_address[1]``. Call
     ``serve_forever()`` on it from a thread to run it.
     """
-    return http.server.ThreadingHTTPServer((host, port), _handler_class(stream_dir, web_root))
+    return http.server.ThreadingHTTPServer((host, port), _handler_class(stream_dir, web_root, lan))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -181,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: no live.m3u8 in {stream_dir} yet - start ffmpeg first; the viewer will wait.")
 
     host = LAN_HOST if args.lan else LOCAL_HOST
-    httpd = make_server(stream_dir, here, host, args.port)
+    httpd = make_server(stream_dir, here, host, args.port, args.lan)
     port = httpd.server_address[1]
     if args.lan:
         addrs = lan_addresses()

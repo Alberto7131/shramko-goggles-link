@@ -186,7 +186,7 @@ def test_the_page_refuses_a_playlist_from_another_host():
     assert "origin" in fn
     node = shutil.which("node")
     if node is None:
-        return  # the text check above still holds; the behaviour needs a JS engine
+        pytest.skip("node is not installed: the behaviour of sameOriginSource needs a JS engine")
     here = "http://192.168.1.23:8080/?src=x"
     cases = [None, "/stream/other.m3u8", "stream/a.m3u8", "http://192.168.1.23:8080/stream/b.m3u8",
              "http://evil.example/x.m3u8", "//evil.example/x.m3u8", "https://192.168.1.23:8080/x.m3u8",
@@ -198,3 +198,39 @@ def test_the_page_refuses_a_playlist_from_another_host():
     got = json.loads(res.stdout)
     assert got[:4] == ["/stream/live.m3u8", "/stream/other.m3u8", "/stream/a.m3u8", "/stream/b.m3u8"]
     assert got[4:] == [None] * 6
+
+
+def _get_host(port, path, host):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    conn.putrequest("GET", path, skip_host=True)
+    conn.putheader("Host", host)
+    conn.endheaders()
+    resp = conn.getresponse()
+    resp.read()
+    status = resp.status
+    conn.close()
+    return status
+
+
+def test_a_foreign_host_header_is_refused_dns_rebinding(viewer_server):
+    port = viewer_server
+    for path in ("/", "/stream/live.m3u8"):
+        for host in ("evil.example:%d" % port, "evil.example", "192.168.1.23:%d" % port,
+                     "127.0.0.1:%d" % (port + 1), "127.0.0.1.evil.example:%d" % port):
+            assert _get_host(port, path, host) == 403, (path, host)
+        for host in ("127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port):
+            assert _get_host(port, path, host) == 200, (path, host)
+
+
+def test_lan_mode_also_accepts_this_pcs_printed_address():
+    serve = _load_serve()
+    assert "192.168.1.23:8080" not in serve.allowed_hosts(8080, False, ["192.168.1.23"])
+    assert "192.168.1.23:8080" in serve.allowed_hosts(8080, True, ["192.168.1.23"])
+    assert "evil.example:8080" not in serve.allowed_hosts(8080, True, ["192.168.1.23"])
+
+
+def test_index_html_is_revalidated_not_cached_for_an_hour(viewer_server):
+    cc = _get(viewer_server, "/")[3].get("cache-control")
+    assert cc == "no-cache", cc
+    assert _get(viewer_server, "/stream/segment0.ts")[3].get("cache-control") == "public, max-age=3600"
+
