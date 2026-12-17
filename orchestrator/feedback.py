@@ -922,7 +922,7 @@ WATCHDOG_ONLY = (READ_COMMANDS[0], READ_COMMANDS[3])       # while the watchdog 
 WD_STATES = ('watching', 'acting', 'done', 'blocked')
 _KEY = {READ_COMMANDS[1]: 'device', READ_COMMANDS[2]: 'svcDjiGlasses', READ_COMMANDS[4]: 'pids',
         READ_COMMANDS[5]: 'uptime', READ_COMMANDS[6]: 'selinux', READ_COMMANDS[7]: 'id', READ_COMMANDS[8]: 'context'}
-_OUR_PATHS = ('/data/local/tmp', '/vendor/natartos')
+_OUR_PATHS = ('/data/local/tmp', '/vendor/natartos', '/data/shramko-analog')
 _AVC_VAL = re.compile(r'\b(name|path)=("[^"]*"|\S+)')
 _AVC_DEV = re.compile(r'\bdev=("[^"]*"|\S+)')
 

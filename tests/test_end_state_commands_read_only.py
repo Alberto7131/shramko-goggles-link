@@ -296,6 +296,18 @@ def test_end_state_goggles_reads_filtered_before_log():
     assert len(feedback.end_state_filter(raw)[0]['avc']) == 50
 
 
+def test_avc_filter_keeps_the_shramko_analog_folder():
+    # The analog one-click package (v0.5.2+) keeps its tgd copy and its backup under /data/shramko-analog,
+    # so its own paths stay readable in the report while a foreign path is still redacted.
+    raw = {'dmesg': ('[  103.1] audit: avc: denied { open } for pid=92 comm="sh" '
+                     'path="/data/shramko-analog/tgd" dev="dm-5" ino=5\n'
+                     '[  104.1] audit: avc: denied { open } for pid=93 comm="sh" '
+                     'path="/data/media/0/other.log" dev="dm-5" ino=6\n')}
+    avc = feedback.end_state_filter(raw)[0]['avc']
+    assert 'path="/data/shramko-analog/tgd"' in avc[0]
+    assert 'path=<path>' in avc[1]
+
+
 # ---------------------------------------------------------------- the launcher wiring (run() after main())
 
 @pytest.fixture
