@@ -70,12 +70,11 @@ def test_gdigrab_converts_with_bt709_and_says_so():
 @pytest.mark.parametrize('kw', [
     dict(gpu_path=True, native=True),                       # the D3D11 frame goes to NVENC as it is
     dict(gpu_path=True),                                    # scale_d3d11 on the screen's GPU
-    dict(gpu_path=True, encoder='h264_qsv'),                # vpp_qsv
     dict(owner_scale='nvidia', encoder='libx264'),          # the owner scales, nv12 is downloaded
     dict(capture='x11grab', encoder='libx264'),             # Linux: not changed here
     dict(capture='avfoundation', encoder='h264_videotoolbox'),   # macOS hands over nv12: the OS converted
     dict(source='test'),
-], ids=['no-resize', 'scale_d3d11', 'vpp_qsv', 'owner-scale', 'x11grab', 'avfoundation', 'test-source'])
+], ids=['no-resize', 'scale_d3d11', 'owner-scale', 'x11grab', 'avfoundation', 'test-source'])
 def test_every_other_chain_is_as_it_was(kw):
     kw = dict(kw)
     source = kw.pop('source', 'desktop')
@@ -85,6 +84,21 @@ def test_every_other_chain_is_as_it_was(kw):
     text = ' '.join(cmd)
     assert 'out_color_matrix' not in text and 'out_range' not in text and 'setparams' not in text, cmd
     assert not set(TAGS[::2]) & set(cmd), cmd
+
+
+@pytest.mark.parametrize('kw', [
+    dict(gpu_path=True, encoder='h264_qsv'),       # the Intel zero-copy chain
+    dict(owner_scale='intel', encoder='libx264'),  # the Intel owner-scale chain
+], ids=['gpu-scale', 'owner-scale'])
+def test_the_intel_vpp_qsv_chains_convert_with_bt709(kw):
+    """#199 on the Intel GPU chains: vpp_qsv converts to BT.709 limited (out_color_matrix=bt709:out_range=
+    limited), the same matrix the copy chains' swscale is told to use. Measured on the Intel iGPU: without
+    the option the conversion is BT.709 full-range. They do not tag the stream: the goggles convert every
+    stream with BT.709 whatever its tag says, and the converted frames already carry the matrix."""
+    cmd = _cmd(**kw)
+    text = ' '.join(cmd)
+    assert 'vpp_qsv=' in text and MATRIX in text, cmd
+    assert 'setparams' not in text and not set(TAGS[::2]) & set(cmd), cmd
 
 
 # ---- part 2: the picture --------------------------------------------------------------------------------------
