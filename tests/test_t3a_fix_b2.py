@@ -5,6 +5,7 @@ Fake ffmpeg (subprocess.run), fake user32 / console, stand-in sessions only: no 
 change, no adb, no goggles. Not confirmed on goggles.
 """
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -149,6 +150,20 @@ def _with_bt709(args):
     return args[:i] + ep_pc.BT709_TAGS + args[i:]
 
 
+# Issue #199 on Intel (PR #390): vpp_qsv converts to BT.709 full range by default (measured on the Intel iGPU,
+# 2026-12-17), so the zero-copy chain (GPU_SCALE h264_qsv) and the owner-scale chain (OWNER_SCALE intel) ask for
+# BT.709 limited, the matrix and range the copy chains' swscale is told to use (SWS_BT709).
+QSV_BT709 = ':out_color_matrix=bt709:out_range=limited'
+
+
+def _with_qsv_bt709(args):
+    """The one change #199 makes to a 1.4.0 Intel vpp_qsv chain: the vpp_qsv options end with QSV_BT709, the
+    stream is not tagged (the goggles convert every stream with BT.709 whatever its tag says). A command without
+    vpp_qsv is left as it is."""
+    return [re.sub(r'(vpp_qsv=[^,\[\s]*)', lambda m: m.group(1) + QSV_BT709, a) if 'vpp_qsv=' in a else a
+            for a in args]
+
+
 @pytest.mark.parametrize('vdenc', [True, False], ids=['vdenc', 'no-vdenc'])
 @pytest.mark.parametrize('pc', sorted(PCS))
 def test_without_web360_the_ladder_and_its_commands_are_those_of_1_4_0(monkeypatch, ep140, pc, vdenc):
@@ -175,11 +190,12 @@ def test_without_web360_the_ladder_and_its_commands_are_those_of_1_4_0(monkeypat
     # `-low_power 1` where the probe opened it (Linux x11grab; on Windows the Intel ladder takes the zero-copy
     # path, which had it in 1.4.0 already, so there that changes nothing). u164-vbv: the buffer is the new
     # default (`_with_vbv`). Issue #199: the Windows copy chains convert with BT.709 and tag the stream
-    # (nothing changes on Linux and macOS, or on a zero-copy chain)
+    # (nothing changes on Linux and macOS, or on an NVIDIA or AMD zero-copy chain); the Intel vpp_qsv chains
+    # convert to BT.709 limited (`_with_qsv_bt709`, PR #390)
     base = [_with_vbv(c) for c in old[3]]
     want = [_with_vdenc(c) for c in base] if vdenc else base
     assert sys.platform != 'win32' or want == base
-    want = [_with_bt709(c) for c in want]
+    want = [_with_qsv_bt709(_with_bt709(c)) for c in want]
     assert sys.platform == 'win32' or want == ([_with_vdenc(c) for c in base] if vdenc else base)
     assert now[3] == want
     # the probes: 1.4.0 also ran the nvenc/amf scale_d3d11 probe, which always failed on the option name `w=`;
@@ -193,7 +209,7 @@ def test_without_web360_the_ladder_and_its_commands_are_those_of_1_4_0(monkeypat
         c = ' '.join(_with_vbv(c.split(' ')))
         lp = ' '.join(_with_vdenc(c.split(' ')))
         probes += [lp] if lp == c or vdenc else [lp, c]
-    assert now[2] == [' '.join(_with_bt709(c.split(' '))) for c in probes]
+    assert now[2] == [' '.join(_with_qsv_bt709(_with_bt709(c.split(' ')))) for c in probes]
 
 
 def _quick_fail_walk(mod, monkeypatch, encoder, web360):
