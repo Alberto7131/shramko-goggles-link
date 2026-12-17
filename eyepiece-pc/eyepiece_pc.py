@@ -2596,6 +2596,83 @@ def new_world_source(args, fps, stats, ffmpeg):
                                     creationflags=NO_WINDOW)
 
 
+def phone_forward(receiver, conn, sock):
+    """The phone's checked access units, straight to the goggles as EP_VIDEO; returns how many went out.
+
+    This is #287's pass-through: the phone already encodes its own screen, so there is no capture
+    and no re-encode here. Every unit was checked against the encoder requirements by PhoneReceiver
+    before it reached this loop; the first one that fails raises PhoneStreamError, and the caller
+    refuses the stream rather than sending any of its pictures.
+    """
+    pts_clock = PtsClock()
+    sent = 0
+    for au in receiver.serve(conn):
+        park_if_stopping()
+        send_video(sock, au, pts_clock.next(), is_idr(au), kind='phone')
+        sent += 1
+    return sent
+
+
+def phone_session(args, log):
+    """#287 step 2 (--source phone): the phone app's H.264 stream, checked, straight to the goggles.
+
+    The phone connects out to this sender's listener on the local network and sends the shared
+    pairing code first, then its H.264 Annex-B stream (one access unit per frame, split at AUD).
+    PhoneReceiver checks every picture against the encoder requirements (docs/ARCHITECTURE.md);
+    the ones that pass are forwarded over the same Eyepiece connection the screen sender uses --
+    no monitor capture, no re-encode. A stream that fails the check is refused with a clear
+    message and none of its pictures go out. The listener is off unless --source phone is picked.
+
+    Experimental: the sender side is built and host-tested, but not yet run against real goggles
+    or the finished phone app; the wire format follows phone_source.py until the mobile repo's
+    docs/design/phone-stream.md lands.
+    """
+    log('phone source: experimental, not tested on goggles.')
+    if not args.phone_pairing:
+        raise StreamError('--source phone needs --phone-pairing CODE (the code the phone app shows)')
+    from phone_source import PhoneReceiver, PhoneStreamError
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(('', args.phone_port))
+    listener.listen(1)
+    log('waiting for the phone on port %d (pairing code required)...' % args.phone_port)
+    conn = None
+    sock = None
+    stop = threading.Event()
+    try:
+        conn, addr = listener.accept()
+        log('phone connected from %s:%d' % addr)
+        receiver = PhoneReceiver(args.phone_pairing, expected_fps=args.phone_fps)
+        try:
+            sock = socket.create_connection((args.host, args.port), timeout=10)
+        except OSError as e:
+            raise GogglesLost('cannot reach the receiver in the goggles (%s)' % e)
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock.settimeout(None)
+        # the reader drains the goggles' feedback and counts the pictures it confirmed (EP_FRAME);
+        # phone mode forwards no head tracking, so the opentrack forwarder is a no-op (port 0)
+        stats = dict(window=FrameWindow(), shown=0, dropped=0, goggles_log=[], lost=False)
+        threading.Thread(target=reader_loop,
+                         args=(sock, stats, OpentrackForwarder(0), stop,
+                               getattr(args, 'on_goggles_log', None)),
+                         daemon=True).start()
+        goggles_send(sock, ep.stream_msg(WIDTH, HEIGHT, args.phone_fps))
+        try:
+            sent = phone_forward(receiver, conn, sock)
+        except PhoneStreamError as e:
+            raise StreamError('phone stream refused: %s' % e)
+        log('phone source done: sent %d pictures, the goggles confirmed %d' % (sent, stats['shown']))
+        return dict(sent=sent, shown=stats['shown'], sessions=1, reason='ended', err='')
+    finally:
+        stop.set()
+        for s in (conn, listener, sock):
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
+
+
 def session(args, ffmpeg, capture, encoder, fps):
     """One connection to the goggles with one grabber + encoder.
 
@@ -3694,6 +3771,9 @@ def log_video_cards(analysis, log):
 
 
 def _run(args, log=print):
+    if getattr(args, 'source', 'desktop') == 'phone':
+        # #287: the phone's stream goes straight to the goggles; there is no screen to grab or encode
+        return phone_session(args, log)
     ffmpeg = find_ffmpeg(args.ffmpeg)
     log('Choosing how to grab and encode the screen on this PC...')
     failed = {}                # first error per grabber that failed its probe (for the fallback note)
@@ -3992,7 +4072,15 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description='Stream the PC screen into DJI Goggles 3 (Eyepiece).')
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=ep.EP_PORT)
-    p.add_argument('--source', choices=('desktop', 'test'), default='desktop')
+    p.add_argument('--source', choices=('desktop', 'test', 'phone'), default='desktop')
+    p.add_argument('--phone-pairing', default='',
+                   help='--source phone: the pairing code the phone app shows; the phone sends it as the first '
+                        'line, so a stray device that does not know it is dropped before any video')
+    p.add_argument('--phone-port', type=int, default=42421,
+                   help='--source phone: the local-network port the sender listens on for the phone (default 42421)')
+    p.add_argument('--phone-fps', type=int, default=30,
+                   help="--source phone: the phone stream's frame rate, declared to the goggles in EP_STREAM "
+                        '(default 30; set it to match the phone app)')
     p.add_argument('--display', type=int, default=None,
                    help='capture this ddagrab output / avfoundation screen as is (old option; --monitor wins; '
                         'without both: the primary monitor)')
