@@ -19,3 +19,6 @@ b298f831cd203aa6daa395a63eaf4b6a45602c54f0b00b8322e5a6f2299550cc  goggles-mods/d
 # identical channel JSON, verified by gui/analog_channel.check_bytes against the pinned key (lead 38, 14.12.2026)
 88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  gui/analog_channel_builtin.json.sig
 88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  tests/fixtures/analog/channel_serial2.json.sig
+
+# official Gradle 8.7 wrapper jar, checked against services.gradle.org (redirects to downloads.gradle.org), present only in history (b8c7760)
+cb0da6751c2b753a16ac168bb354870ebb1e162e9083f116729cec9c781156b8  clients/android/gradle/wrapper/gradle-wrapper.jar
