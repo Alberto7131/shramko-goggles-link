@@ -77,6 +77,7 @@ DEOVR_TIME_PATH = '/go/deovr-time?from=goggles-app&v={version}&open={open}&track
 SIM_LINK_KINDS = ('fly', 'more', 'sound')      # = gui/sim.LINKS keys (lane D); the page passes a kind, never a URL
 COMMUNITY_KINDS = ('code', 'goggles_test', 'translation', 'bug_report', 'review', 'idea', 'help')   # no 'recommendation' (owner 04.12)
 UPDATE_WHERE = ('banner', 'about')             # the Download buttons of the update notice (= utm_content)
+FUND_WHERE = ('header', 'community')           # 1.8.0: the two Support the project buttons (community.support)
 COMMUNITY_FEED_URLS = (                        # lane D: the only network reads of the Community tab, in this order
     'https://raw.githubusercontent.com/AndriiShramko/shramko-goggles-link/update-feed/community.json',
     'https://cdn.jsdelivr.net/gh/AndriiShramko/shramko-goggles-link@update-feed/community.json',
@@ -335,6 +336,22 @@ class CommunityApi:
         recv_issue: url} (u167-recv-tab: the doors of the Goggles to PC / phone tab), building={vista_repo,
         recv_issue, phone_page, n3_firmware: url} (1.6.8: the Being built now list of this panel; 1.6.9 adds
         phone_page, the page of the phone apps on our site). Opens and sends nothing."""
+        raise NotImplementedError
+
+    def fund(self):
+        """1.8.0 (T17-13, owner 17.12): the fund line next to Support the project. The one read: GET
+        community.FUND_STATUS_URL (the project site's /api/fund/status: no query, no identifier, no cookie, 3 s, at
+        most 64 KB, no redirect off that host), started by the first fund() of the run (the window's start), never
+        repeated (a failed read is not retried). Only two values survive the validation: ok(balance={amount: int
+        (cents, >= 0), currency: str (three capitals)} | None (no answer, not 'live', or not valid: the window hides
+        the line), pending=bool (the read still runs after the capped wait: the window asks once more)). Opens
+        nothing."""
+        raise NotImplementedError
+
+    def support(self, where):
+        """1.8.0: open the project's Open Collective page (community.FUND_URL, fixed in the code; the page passes no
+        address, the fund answer never changes it) in the default browser; `where` in FUND_WHERE (the button).
+        ok(url=...) | fail('unknown', ...) | fail('no_browser', ...). No payment happens in the program."""
         raise NotImplementedError
 
 
