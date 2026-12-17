@@ -1624,7 +1624,7 @@ class FreshQueue:
     within 2 keyframe periods, counted both in time and in pictures (see need_restart), the pipeline
     is restarted (a running ffmpeg cannot be asked for an IDR). The native helper can be asked
     (on_need_idr): when a drop breaks the chain, and once more in that wait when the IDR the wait is
-    for is dropped as late itself.
+    for is dropped as late itself, and after that every ask_again_s while the wait lasts.
     """
 
     END = object()
@@ -1650,6 +1650,11 @@ class FreshQueue:
         self.held = 0
         self.wait_held = False          # the current IDR wait was started by a pause
         self.asked_again = False        # the current IDR wait has asked the helper for a second IDR (see pick)
+        self.asked_at = None            # when the helper was last asked for the IDR of the current wait
+        # Native helper: while a wait lasts, ask it again this often (0 = never). Its stream has no key picture
+        # every second (#311), so a wait whose key pictures were all dropped as late ended only with the restart
+        # of the pipeline (need_restart) or the key picture by time
+        self.ask_again_s = 0.0
         self.last_put = clock()
         self.on_drop = None          # called for each dropped AU (native helper: credit accounting)
         self.on_need_idr = None      # called when a drop breaks the chain (native helper: ask for an IDR)
@@ -1679,6 +1684,12 @@ class FreshQueue:
 
     def pick(self, now):
         """Return (item, key) to send now, or None; drops stale AUs on the way."""
+        if (self.need_idr and self.ask_again_s and self.on_need_idr is not None and self.asked_at is not None
+                and now - self.asked_at >= self.ask_again_s):
+            # no key picture has gone out since the helper was last asked: the ones it made were dropped as late
+            # too, or none came. A pause is not this wait: each of its ticks starts the time again (wait_for_key)
+            self.asked_at = now
+            self.on_need_idr()
         while self.items:
             entry = self.items[0]
             item, key, t = entry
@@ -1702,12 +1713,15 @@ class FreshQueue:
                     self.need_idr, self.idr_wait_since, self.idr_wait_puts = True, now, self.puts
                     self.asked_again = False
                     if self.on_need_idr is not None:
+                        self.asked_at = now
                         self.on_need_idr()
                 elif key and not self.asked_again and self.on_need_idr is not None:
                     # the IDR this wait is for came late with a newer picture behind it and is gone too. Nobody
-                    # asked for another, so nothing went out until the helper's next IDR by time. Once in a wait:
-                    # a sender that stays behind must not get an IDR for every one it throws away
+                    # asked for another, so nothing went out until the helper's next IDR by time. At once only
+                    # once in a wait: a sender that stays behind must not get an IDR for every one it throws
+                    # away (after that one every ask_again_s, at the top)
                     self.asked_again = True
+                    self.asked_at = now
                     self.on_need_idr()
                 continue
             if key:
@@ -1724,7 +1738,14 @@ class FreshQueue:
             self.idr_wait_puts = self.puts
             self.wait_held = held
             self.asked_again = False
+            self.asked_at = now
             self.need_idr = True
+
+    def asked(self, now):
+        """The caller has asked the helper for the IDR of the current wait itself (the session, when a pause ends):
+        ask_again_s count from this request."""
+        with self.cond:
+            self.asked_at = now
 
     def need_restart(self, now):
         """True when the IDR wait is a real stall: it has lasted 2 keyframe periods and either 2 GOPs of
@@ -2089,6 +2110,13 @@ class OpentrackForwarder:
             self.sock.sendto(pkt, self.addr)
 
 
+# Lines of the receiver's log (EP_LOG) after which the goggles need a key picture and the stock receiver (natartos
+# f51ba1d) asks for none itself: its decode queue overflowed and it waits for the next keyframe, or DJI's decoder
+# reported an error (hwdec.c, cb_error: counted and, the first 19 times after the decoder opens, logged; nothing
+# else happens there: no `dropped`, no wait for a keyframe, and the pictures after it go on from that state).
+GOGGLES_NEED_KEY_LINES = ('waiting for next keyframe', 'hwdec: decoder error event')
+
+
 def reader_loop(sock, stats, opentrack, stop, on_log):
     rd = ep.Reader()
     sock.settimeout(0.5)
@@ -2161,7 +2189,8 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
             elif mtype == ep.EP_LOG:
                 line = payload.decode('utf-8', 'replace').rstrip()
                 stats['goggles_log'].append(line)
-                if 'waiting for next keyframe' in line and stats.get('on_goggles_drop') is not None:
+                if (stats.get('on_goggles_drop') is not None
+                        and any(text in line for text in GOGGLES_NEED_KEY_LINES)):
                     stats['on_goggles_drop']()          # the stock receiver says so only in its log
                 del stats['goggles_log'][:-200]
                 if on_log:
@@ -2746,6 +2775,7 @@ def session(args, ffmpeg, capture, encoder, fps):
             flow.new_helper(control)
             q.on_drop = flow.on_dropped
             q.on_need_idr = control.idr
+            q.ask_again_s = native_sender.KEY_REQUEST_GAP_S
             q.send_late_if_alone = True
             stats['native_flow'] = flow
         threading.Thread(target=encoder_reader,
@@ -2930,6 +2960,7 @@ def session(args, ffmpeg, capture, encoder, fps):
             else:
                 if stats['paused'] and holder.get('control') is not None:
                     holder['control'].idr()      # native helper: the picture comes back at once, not at the next keyframe
+                    fq.asked(time.monotonic())   # the queue asks again a gap after this request, if it has to
                 stats['paused'], stats['pause_reason'] = False, None
             deadline = getattr(args, 'latprobe_deadline', None)
             if deadline is not None and time.monotonic() >= deadline:

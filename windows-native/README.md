@@ -44,7 +44,7 @@ The sender looks for the helper in this order:
 3. `windows-native\sgl-capture-win.exe` in the repository.
 
 Before the session starts, the sender probes the helper on the chosen display: 10 pictures with `--probe`. With `--control`, the helper also takes commands from the sender:
-- an IDR when the queue breaks or the goggles send EP_NEEDKEY, so the pipeline isn't restarted, and one more when the IDR the sender waits for is dropped as late itself;
+- an IDR when the queue breaks or the goggles send EP_NEEDKEY, so the pipeline isn't restarted, one more when the IDR the sender waits for is dropped as late itself, and then one a second while that wait lasts;
 - a picture budget derived from EP_CREDIT;
 - the head pose in pan mode.
 
@@ -86,9 +86,12 @@ A native session has no key picture every second: on a still screen each one was
 - its own late drop and the end of a pause, and EP_NEEDKEY, as before;
 - a rise of the receiver's `dropped` counter in EP_FRAME;
 - the stock receiver's log line `waiting for next keyframe`;
-- no shown picture (EP_FRAME) for 0.3 s while pictures go out.
+- the receiver's log line `hwdec: decoder error event`: DJI's decoder reported an error. The receiver only counts it and logs the first 19 after the decoder opens; it does not raise `dropped` or wait for a key picture, so without this request a damaged picture could stay until the next key picture by time;
+- no shown picture (EP_FRAME) for 0.3 s while pictures go out. After a break in the sending (a pause, a new helper, a wait for a key picture) the 0.3 s count from the first picture that goes out again: the goggles had nothing to show in the break, and asking then put a second key picture right behind the one that ended it.
 
 At most one request a second (`native_sender.KeyRequests`): at the start the receiver says `waiting for next keyframe` several times in a row, and four large key pictures one after another made the pictures behind them late. `--keyframe-seconds` and `--keyframe-interval` do not apply to the native path (the log says so for `--keyframe-interval`).
+
+The sender's own requests (its late drop, the end of a pause) go straight to the helper, not through that gap. While the sender waits for a key picture, it asks once more at once when that key picture is dropped as late itself, and after that once a second until a key picture goes out (`FreshQueue.ask_again_s`). Before, such a wait ended only with the restart of the pipeline or the key picture by time.
 
 With a one-picture buffer (`--vbv-frames 1`, the window's manual buffer of 1 picture), NVENC's ultra-low-latency tuning gives a key picture the bytes of one ordinary picture, so it looks coarser than the pictures before it. The sender then passes `--key-bytes`: 450 KB at 50 fps, in proportion to the frame period at another rate, never over the 1 MiB rule of the encoder buffers. The helper sets NVENC's ratio of a key picture to an ordinary one from it (1 to 15; the driver ignores more). A ratio, not a hard limit. The Media Foundation encoder ignores it.
 
