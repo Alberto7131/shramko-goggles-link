@@ -113,3 +113,39 @@ jobs:
         with:
           name: gate-logs-${{ matrix.os }}
           path: logs/gates/
+
+  # DCO (lead 39, 17.12.2026): every commit of a pull request, merge commits aside, carries a `Signed-off-by:` line
+  # (`git commit -s`, CONTRIBUTING.md "License of contributions"). Pull requests only; it reads the history, writes
+  # nothing, no token kept (persist-credentials: false), the one action pinned by SHA (as in macos.yml).
+  # Tests: tests/test_ci_dco.py runs this step's script on a temporary repository.
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every commit is signed off (DCO)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GUIDE: ${{ github.server_url }}/${{ github.repository }}/blob/main/CONTRIBUTING.md#license-of-contributions
+        run: |
+          bad=0
+          for c in $(git rev-list --no-merges "$HEAD_SHA" "^$BASE_SHA"); do
+            if ! git log -1 --format=%B "$c" | grep -Eq '^Signed-off-by: [^<>]+ <[^<>]+>'; then
+              echo "::error::Commit $(git log -1 --format='%h by %an: %s' "$c") has no 'Signed-off-by: Name <email>' line."
+              bad=1
+            fi
+          done
+          if [ "$bad" != 0 ]; then
+            echo "Every commit of a pull request needs a sign-off (Developer Certificate of Origin): git commit -s."
+            echo "To sign commits already made: git rebase --signoff $BASE_SHA, then git push --force-with-lease."
+            echo "Why and how: $GUIDE"
+            exit 1
+          fi
+          echo "Every commit of this pull request is signed off."
