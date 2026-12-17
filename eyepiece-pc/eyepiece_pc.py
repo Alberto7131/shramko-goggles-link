@@ -2642,7 +2642,7 @@ def phone_session(args, log):
     try:
         conn, addr = listener.accept()
         log('phone connected from %s:%d' % addr)
-        receiver = PhoneReceiver(args.phone_pairing)
+        receiver = PhoneReceiver(args.phone_pairing, expected_fps=args.phone_fps)
         try:
             sock = socket.create_connection((args.host, args.port), timeout=10)
         except OSError as e:
