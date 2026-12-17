@@ -51,6 +51,23 @@ screen gives -1001 lines) is possible but has no evidence as the trigger; defaul
 
 ## Checks
 
-See the cost notes and the commit messages for the numbers printed by the runs.
+- [x] `tests/test_reconnect_limit_180.py`: 30 passed (pauses, single drop as before, reset by a long connection, wait
+  line, report facts and the plain code, `report_build`, window end code, page handler, 14 locales, English advice
+  only from the repo, headless Edge dialog with Try again -> `home.start`, console R / Enter / other stops, guard).
+- [x] Negative control on `e6ea3f6` (launcher, `gui/stream.py`, `shell.html`, `en.json` swapped back): `NEG OK`,
+  15 failed, 15 passed (the passing ones are the as-before guards and the 13 locales the swap left new).
+- [x] Affected tests (`-k` link_drop, screen_held, gui, window, reconnect, feedback, report, notices, launcher, i18n,
+  locale, instance, analog_runner): 1896 passed, 8 skipped, 0 failed.
+- [x] `scripts/gates.py --only G1,G2,G5,G6,LINKS`: all five PASS (G6: 0 hard, 1 notice).
+- [x] Screenshot (headless Edge, fake API, no goggles): `U:/Temp/goggles-video/180/reconnect/reconnect-limit-dialog-en.png`.
+- [ ] Not verified: a live run with goggles (forbidden here); the console R + Enter in a real console window (only
+  with fakes; after Try again the d1.3 key thread is not restarted unless main() starts it); the dialog in the other 13
+  languages on screen (texts checked by test only); the other platforms (Mac app, Linux launcher do not use this code
+  path's dialog).
+- [ ] For the lead: the `reach_service_mode()` 0x64 loop above; README/STATUS/release notes lines for 1.8.0.
 
 ## Cost notes
+
+- Most turns went to finding which existing tests pin the launcher (top-level imports in `test_analog_runner`, a guard
+  call per `main()` in `test_launcher_131`): a broad `-k` run after the first commit found them. A list of "tests that
+  pin shramko_goggles_link's module shape" in `docs/agent-map.md` would have saved two rounds.
