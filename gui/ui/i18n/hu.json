@@ -817,5 +817,8 @@
  "py.stream.analog_keep": "Az Analog FPV (Megtartás) telepítve van a ezzel a PC-vel használt szemüvegen. A PC-képernyő használatához nyomd meg újra a Startot, és engedélyezd az Analog FPV szüneteltetését a szemüveg kikapcsolásáig. Vagy nyisd meg az Analog FPV-t, nyomd meg az Eltávolítást, majd kapcsold ki és be a szemüveget.",
  "py.stream.analog_power_cycle": "Lehet, hogy az Analog FPV a kikapcsolásig még fut a szemüvegen. Kapcsold ki és be a szemüveget, aztán nyomd meg a Szemüvegem ellenőrzése gombot, és indítsd újra.",
  "py.stream.analog_pause": "Ezen a szemüvegen Analog FPV (Állandó) van. A PC-képernyő szünetelteti: az ANALOG eltűnik a szemüveg menüjéből, amíg ki nem kapcsolod és be nem kapcsolod a szemüveget. Folytatod?",
- "py.stream.analog_pause_end": "Ezen a szemüvegen Analog FPV (Állandó) van. Futva maradt, ezért a PC-képernyő nem indult el."
+ "py.stream.analog_pause_end": "Ezen a szemüvegen Analog FPV (Állandó) van. Futva maradt, ezért a PC-képernyő nem indult el.",
+ "shell.reconnect_title": "A kapcsolat a szemüveggel újra és újra megszakadt",
+ "shell.reconnect_body": "A kép elindult, majd a kapcsolat hamarosan megszakadt, többször egymás után, ezért a program leállt. A kapcsolat a szemüveggel röviddel az indítás után újra és újra megszakad. Dugd a kábelt magának a gépnek egy USB-portjába (ne hubba és ne az előlapiba), próbálj másik USB-C kábelt, és kapcsold ki és be a szemüveget. Ezután nyomd meg: „Újrapróbálás”. Ha ismétlődik, küldj nekünk jelentést ezzel: „Hiba jelentése”.",
+ "shell.reconnect_retry": "Újrapróbálás"
 }

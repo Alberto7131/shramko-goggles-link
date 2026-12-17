@@ -794,5 +794,8 @@
  "analog.report.saw_no": "Analog-FPV: Ich habe das Bild meiner Drohne nicht gesehen.",
  "py.stream.analog_busy": "Das Analog-FPV-Panel nutzt die Goggles. Starte erneut, wenn es fertig ist.",
  "py.stream.analog_after_try": "Analog-FPV läuft vielleicht noch auf den Goggles. Schalte die Goggles aus und wieder ein (oder drücke Beenden in Analog-FPV), drücke dann Meine Goggles prüfen und starte erneut.",
- "py.stream.analog_power_cycle": "Analog-FPV läuft vielleicht noch auf den Goggles, bis sie ausgeschaltet werden. Schalte die Goggles aus und wieder ein, drücke dann Meine Goggles prüfen und starte erneut."
+ "py.stream.analog_power_cycle": "Analog-FPV läuft vielleicht noch auf den Goggles, bis sie ausgeschaltet werden. Schalte die Goggles aus und wieder ein, drücke dann Meine Goggles prüfen und starte erneut.",
+ "shell.reconnect_title": "Die Verbindung zu den Goggles brach immer wieder ab",
+ "shell.reconnect_body": "Das Bild startete, dann brach die Verbindung kurz darauf ab, mehrmals hintereinander, deshalb hat das Programm angehalten. Die Verbindung zu den Goggles endet immer gleich nach dem Start steil wieder. Stecke das Kabel in einen USB-Anschluss des PCs selbst (nicht einen Hub oder das Frontpanel), probiere ein anderes USB-C-Kabel und schalte die Goggles aus und wieder ein. Drücke dann „Erneut versuchen“. Wenn es wieder passiert, sende uns einen Bericht über „Problem melden“.",
+ "shell.reconnect_retry": "Erneut versuchen"
 }

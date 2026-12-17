@@ -817,5 +817,8 @@
  "py.stream.analog_keep": "Analog FPV（保留）已安装在用于这台电脑的眼镜上。要使用电脑屏幕，请再次按“开始”，并同意暂停 Analog FPV，直到你关闭眼镜。或者打开 Analog FPV，按“移除”，然后将眼镜关机再开机。",
  "py.stream.analog_power_cycle": "在眼镜关机之前，Analog FPV 可能仍在眼镜上运行。请将眼镜关机再开机，然后点击“检查我的眼镜”，再重新开始。",
  "py.stream.analog_pause": "这副眼镜装有 Analog FPV（永久）。电脑画面会暂停它：在你将眼镜关机再开机之前，ANALOG 会从眼镜菜单中消失。继续吗？",
- "py.stream.analog_pause_end": "这副眼镜装有 Analog FPV（永久）。它保持运行，因此电脑画面没有启动。"
+ "py.stream.analog_pause_end": "这副眼镜装有 Analog FPV（永久）。它保持运行，因此电脑画面没有启动。",
+ "shell.reconnect_title": "与眼镜的连接反复中断",
+ "shell.reconnect_body": "画面已经开始，但连接很快就中断了，连续多次，所以程序已停止。与眼镜的连接总是在启动后不久就断开。请把线插到电脑本身的 USB 接口上（不要用集线器或前面板），换一根 USB-C 线试试，并关闭再打开眼镜。然后按“重试”。如果再次发生，请用“反馈问题”给我们发送报告。",
+ "shell.reconnect_retry": "重试"
 }
