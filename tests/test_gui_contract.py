@@ -29,7 +29,8 @@ PLANNED = {
                'preview': '(self)', 'send': '(self)'},
     'sim': {'links': '(self)', 'open': '(self, kind)', 'state': '(self)'},          # lane D (lead 25)
     'community': {'feed': '(self)', 'open': '(self, url)',                          # lane D (lead 25)
-                  'build_with_us': '(self, problem)'},                             # u161-ux S2 item 9
+                  'build_with_us': '(self, problem)',                              # u161-ux S2 item 9
+                  'fund': '(self)', 'support': '(self, where)'},                   # 1.8.0 T17-13 Support the project
     'update': {'state': '(self)', 'open': '(self, where)'},                         # lane gui-andrey (lead 26)
     'analog': {'open': '(self, goggles=None)', 'check': '(self, goggles=None)', 'start': '(self, version=None, consent=False)',  # 171-analog
                'install': '(self, consent=False)', 'update': '(self, consent=False)', 'cancel': '(self)',

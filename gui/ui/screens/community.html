@@ -119,6 +119,19 @@
   <button type="button" id="c-author-li" data-link="author_linkedin" disabled><svg class="i" aria-hidden="true"><use href="icons.svg#external"/></svg><span data-i18n="community.write_to_andrii_on_linkedin">Write to Andrii on LinkedIn</span></button>
   <button type="button" id="c-disc2" data-link="discussions" disabled><svg class="i" aria-hidden="true"><use href="icons.svg#external"/></svg><span data-i18n="community.github_discussions">GitHub Discussions</span></button></p>
 </div>
+<!-- 1.8.0 (T17-13, owner 17.12): Support the project financially. The button asks community.support('community')
+     (the shell's [data-support] handler): Python opens the fixed Open Collective page in the browser; no payment in
+     the program, no reminder, no pop-up. The balance line is the shell's [data-fund-line] (community.fund(), validated
+     in Python and in the shell, textContent only), hidden without a valid answer. No sum to give, no names. -->
+<div class="card" id="c-support">
+  <h3><svg class="i" aria-hidden="true"><use href="icons.svg#heart"/></svg><span data-i18n="community.support_title">Support the project financially</span></h3>
+  <p class="share" data-i18n="community.support_what">The money goes to a code-signing certificate for the Windows version and to DJI Goggles N3 and Goggles 2 for testing.</p>
+  <p class="share" data-i18n="community.support_how">The fund is held by the fiscal host Open Source Europe on Open Collective: every contribution and every expense is public there. Everyone gets the same program, with or without a contribution.</p>
+  <div class="note" id="c-fund" data-fund-line="community" hidden></div>
+  <div class="bar">
+    <button class="btn" type="button" id="c-support-btn" data-support="community"><svg class="i" aria-hidden="true"><use href="icons.svg#heart"/></svg><span data-i18n="shell.support">Support the project</span></button>
+  </div>
+</div>
 <span id="c-icon" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg></span>
 <script>
 (function(){

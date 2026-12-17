@@ -417,7 +417,8 @@ def test_the_screen_order_texts_and_photo():
     root = parse(PAGE)
     heads = [' '.join(n.text().split()) for n in root.iter() if n.tag in ('h3',)]
     assert heads == ['Our projects for DJI goggles', 'Honor board of the week', 'Everyone who helped',
-                     'Join us — no programming needed']
+                     'Join us — no programming needed',
+                     'Support the project financially']          # 1.8.0 T17-13: last, after the ways to help
     assert 'Nobody yet this week: be the first.' in root.text()
     cards = [n for n in root.children if 'card' in n.cls()]
     assert 'author' in cards[0].cls()

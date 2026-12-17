@@ -360,6 +360,12 @@ In the first days after release, these people from the FPV community took this p
 
 Join them, programmer or not: an AI coding agent with a top model is enough to make a real change. How to send work and who is on which lane: [CONTRIBUTING.md](CONTRIBUTING.md). Talk to the team: [Discussions](https://github.com/AndriiShramko/shramko-goggles-link/discussions/10). Everyone is credited in [CONTRIBUTORS.md](CONTRIBUTORS.md) and in the program.
 
+## Support financially
+
+The project has an open fund on [Open Collective](https://opencollective.com/shramko-goggles-link), held by the fiscal host Open Source Europe; no money passes through the program or our site. The money goes to a code-signing certificate for the Windows version and to DJI Goggles N3 and Goggles 2 for testing; the other goals are voted on in [Discussion #166](https://github.com/AndriiShramko/shramko-goggles-link/discussions/166). Every contribution and every expense is public on the [fund page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/fund/).
+
+In the program window (1.8.0) a **Support the project** button sits in the top bar and on the Community screen; it opens the Open Collective page in your browser. Next to it the window shows what the money goes to and the fund's balance, read once per run from our site's public mirror of the ledger (`GET /api/fund/status`, nothing about you or your PC is sent); without an answer that line is hidden. There is no payment, no pop-up and no reminder in the program. Everyone gets the same program, with or without a contribution: a contribution buys no feature, date or early access.
+
 ## Author & working together
 
 <img src="docs/assets/andrii-shramko.webp" alt="Andrii Shramko" width="120" height="120" align="left">
