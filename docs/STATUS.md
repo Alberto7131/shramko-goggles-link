@@ -98,7 +98,7 @@ Full list: [release notes](releases/1.6.8.md). Nothing changes in how the progra
 - **Run on goggles:** the installer of 1.6.8, twice on Goggles 3: the goggles showed the screen, normal stop, goggles back as before (Enforcing, `/vendor` read-only).
 <!-- /LIVE-168 -->
 
-- **Being built now:** a list in the window's Build it with us panel, each item with where it stands and no dates: the Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac (experimental, a community project by @EklavyaSehrawat, vista-goggles-relay); a stream from the goggles to a PC or phone (in development, #229, tasks #280 to #284); DJI Goggles N3 (not supported yet, experimental, the community is testing it) with the new page [n3-firmware.md](n3-firmware.md); a pointer to the Analog FPV panel.
+- **Being built now:** a list in the window's Build it with us panel, each item with where it stands and no dates: the Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac (experimental, a community project by @EklavyaSehraway, vista-goggles-relay); a stream from the goggles to a PC or phone (in development, #229, tasks #280 to #284); DJI Goggles N3 (not supported yet, experimental, the community is testing it) with the new page [n3-firmware.md](n3-firmware.md); a pointer to the Analog FPV panel.
 - **Analog FPV panel (#275):** the sister project's alpha 0.3.1 (black and white, right eyepiece only, bench only, not for flying), with Watch the video and Project page buttons.
 - **Turkish:** analog FPV and research wording, two connection warnings (@kutsaltotem, #270, #271).
 - **Mac:** the package on the download page stays 1.6.5, a beta, without the list.
