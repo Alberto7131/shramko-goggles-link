@@ -17,7 +17,8 @@ lead's mark) -> Core (10+ or the lead's mark); only help without code: Supporter
 
 1.8.0 (T17-13, owner 17.12): Support the project. `support(where)` opens the fixed FUND_URL (Open Collective) in the
 browser; `fund()` is the third read, `GET FUND_STATUS_URL` on the same host and with the same getter as the pilots read,
-started by the window's start, once per run; only the balance in cents and the currency code survive `validate_fund`.
+started only when the person opens Community or Support (once per run, never with --no-update-check or with the
+statistics switch off); only the balance in cents and the currency code survive `validate_fund`.
 """
 import datetime
 import json
