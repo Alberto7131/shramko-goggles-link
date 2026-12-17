@@ -68,9 +68,42 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
       Goggles Link program" (`web/src/i18n/en.ts`) still says consent (6(1)(a)) and 180 days for a report with its
       e-mail, while the same site's safety page and FAQ say 6(1)(b)/(f) and "while developed": for the site lane
 
+## Step 3 (lead 39, 17.12): main, reconnect, #397, version 1.8.0, notes, Vista author
+
+- [x] merge origin/main f6b1155 (#308, #337, #387): e7657ca; conflict only in shell.html's inline i18n-en, re-synced
+      from en.json. `scripts/sync_shell_i18n.py` now reads with open(newline='') and runs on Python 3.11
+- [x] merge wip/180-reconnect 60b9854: 6744187; same shell.html block only; reconnect + i18n + contract: 99 passed
+- [x] merge origin/intake/pr-155 4c0ba49 (PR #397): 1b86e6b; conflict in eyepiece_pc.py parse_args (train's
+      `--source phone` + `--phone-*` vs intake's `--transport`): both kept; `--source phone --transport tinkerglass`
+      refused by parse_args (phone_session goes over the Eyepiece TCP only); `tests/test_phone_transport_180.py`
+      NEG OK against the intake's file; tg/tinkerglass/phone/i18n/contract: 468 passed, 6 skipped
+- [x] `test_tg_coexist_lock_main` (4 failed on 76b8cf4 and on the intake branch 16f3a9ef): the PC's environment,
+      not code. With the conftest of 76b8cf4 swapped in (neg_control) the same 4 fail, with the train's conftest all
+      23 pass. Cause: this PC's `%LOCALAPPDATA%\ShramkoGogglesLink\analog\panel-state.json` (the Keep gate in the
+      launcher's main()); already hermetic through `_program_data_in_tmp` (step 1), no new change needed
+- [x] after the #397 merge `test_analog_package::test_review_7m_...data_local_tmp_is_refused` failed: its sweep took
+      tinkerglass' sysfs read '%s/trip_point_%d_temp' for a /data/local/tmp name; left out with the reason (caba59f^)
+- [x] Vista author: EklavyaSehrawat -> EklavyaSehraway in CONTRIBUTORS (name + link), README, docs/ecosystem.md,
+      docs/STATUS.md, Polish README (5feb65d); all profile links go to github.com/EklavyaSehraway. NOT changed (outside
+      the named files): window text `shell.building_vista` in 14 i18n files + shell.html, `ecosystem.json` x2
+      (`author`), gui/community.py comment, tests/test_gui_168_building.py, docs/releases/1.6.8.md (history)
+- [x] version 1.8.0 (caba59f): `__version__` (spec, version_info, build_onefile.ps1, pkgmeta read it), README status
+      line + "What 1.8.0 changes", docs/STATUS.md, llms.txt, Korean README status. AGENTS.md has no version
+- [x] notes draft `docs/releases/1.8.0.md`: What is new, Also in this release, Thanks (11 outside authors), Live check
+      `G8: <pending>`, Not verified, Known problems. "Closes on GitHub" not written: the GitHub table
+      (checks.md) is the lead's, not read here
+- [x] gates `--only G1,G2,G5,G6,LINKS` on caba59f: 5 run, 0 failed, exit 0; G6 2 notices: ci.yml and llms.txt are
+      agent-steering files, lead's sign-off (`U:/Temp/goggles-video/main-pc/gates-train-180-caba59f.log`)
+- [x] full pytest on caba59f: 7939 passed, 0 failed, 147 skipped (1456 subtests passed), 49 min 53 s, exit 0
+      (`U:/Temp/goggles-video/main-pc/pytest-train-180-caba59f.log`); the known timing test passed this time.
+      Not verified: Linux and macOS CI; G7 (installer) and G8 (live run) are the lead's
+
 ## Cost notes
 - 17.12 lane 180-train-tests: most turns went to waiting on two 45-min full pytest runs in 3-min polls (the 92-100 % web360 browser tail takes ~20 min) and to a temp worktree whose name held "tests" (a walk filter in test_web360_lat); cheaper: one full run after all merges instead of before and after, the before count from the last nightly log, and a worktree name without "tests".
 - 17.12 train step 2: most turns went to waiting on the 51-min full run in 3-min sleeps (foreground commands move to
   the background after 3 min) and to a `;` after a failing sync script that staged shell.html with conflict markers
   (caught before the commit); cheaper: run the background job and end polling on its notification, chain with `&&`,
   and make `scripts/sync_shell_i18n.py` work on Python 3.11 (open(newline='') instead of read_text(newline=)).
+- 17.12 train step 3: most turns went to collecting facts for the release notes (lane notes, PR authors, en.json texts)
+  and to one wait loop that timed out at 10 min; cheaper: a lane note per merged branch with a two-line "for people"
+  summary and the PR author, and ending the turn right after starting the background run.
