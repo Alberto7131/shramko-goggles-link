@@ -299,6 +299,9 @@ jobs:
           export GL_SNAPSHOT_DIR="$RUNNER_TEMP/mac-shots"; mkdir -p "$GL_SNAPSHOT_DIR"
           packages="$(find mac-app -name Package.swift -not -path '*/.build/*' | sort)"
           test -n "$packages" || { echo "no Package.swift under mac-app/"; exit 1; }
+          if [ -f mac-app/player-recorder/scripts/make_fixtures.py ]; then
+            python3 mac-app/player-recorder/scripts/make_fixtures.py    # the three derived H.264 vectors, SHA-256 checked
+          fi
           for manifest in $packages; do
             dir="$(dirname "$manifest")"; log="$RUNNER_TEMP/swift-$(echo "$dir" | tr / -).log"
             echo "== $dir"

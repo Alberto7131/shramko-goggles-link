@@ -50,6 +50,16 @@ The generator also emits `d_no_subsequent_idr.h264` (byte-identical to `a`)
 and `f_discontinuity.h264`; **neither is referenced by any test, so neither is
 tracked here.** The generator script itself is not shipped with these bytes.
 
+## Which bytes are tracked (train 1.8.0)
+
+Only `a`, `c`, `h` and `i` (x264 output) are tracked. `b`, `e` and `g` are
+splices of `a` and are written next to it by `../../../scripts/make_fixtures.py`
+(run `python3 scripts/make_fixtures.py` in `mac-app/player-recorder/` before
+`swift test`; CI job `swift` does): `b` drops every IDR NAL unit, `e` every
+SPS and PPS, `g` the 24th P slice (NAL unit 27 of 51). The script checks each
+result against the SHA-256 in the table below, the hash of the file supplied
+in PR #357, and writes nothing on a mismatch.
+
 ## Encoder version where evidenced
 
 Each vector embeds an x264 SEI self-signature, read from the tracked bytes:
