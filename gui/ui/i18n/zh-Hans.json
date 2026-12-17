@@ -573,7 +573,7 @@
  "shell.building_title": "正在开发",
  "shell.building_lead": "尚未完成，也不属于本版本支持的功能。每一项都说明进展到哪一步；没有时间表。",
  "shell.building_vista_t": "在 Goggles 3 中显示 Vista / Air Unit 画面 — 经由 DJI FPV Goggles V1 和 Mac（实验性）",
- "shell.building_vista": "由 EklavyaSehrawat 发起的社区项目（vista-goggles-relay，AGPL-3.0），使用本程序的接收端。它不是把无线电信号直接送进 Goggles 3，也不适用于 Goggles 2 或 Integra。欢迎测试者和贡献者。",
+ "shell.building_vista": "由 EklavyaSehrawat 发起的社区项目（vista-goggles-relay，AGPL-3.0），使用本程序的接收端。它不是把无线电信号直接送进 Goggles 3，也不适用于 Goggles 2 或 Integra。欢迎测试者和贡献者。尚未在真实 Goggles 上验证：我们未在自己的 Goggles 上运行过。",
  "shell.building_vista_btn": "在 GitHub 上打开 vista-goggles-relay",
  "shell.building_recv_t": "从眼镜推流到电脑或手机 — 开发中",
  "shell.building_recv": "本程序目前还不能从眼镜接收视频。已知情况和计划都在 GitHub issue 中。欢迎贡献者。",
