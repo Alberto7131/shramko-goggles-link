@@ -34,7 +34,17 @@ radio, research only; Integra nothing. Branch `wip/180-models` from `76b8cf4` (t
 - [x] Tests: `tests/test_gui_180_models.py`; three old tests updated to the new rule (`test_analog_read.py`
       USB-name rows and the unknown device of `test_wrong_model_no_package_calls`, `test_analog_e3t_172.py` getprop
       e3t_zv901 -> Integra status).
-- [ ] NEG on 76b8cf4, snapshots, gates G1,G2,G5,G6,LINKS.
+- [x] NEG on 76b8cf4 (gui/analog.py, analog_channel.py, shell.html, 14 i18n files): NEG OK, 23 failed / 3 passed
+      on the old code (`U:/Temp/goggles-video/180/models/neg.log`).
+- [x] Affected tests: `tests/test_analog*.py`, `test_gui_i18n.py`, `test_gui_ui_rules.py`, `test_i18n_all_keys.py`,
+      `test_gui_contract.py`, `test_gui_180_models.py`: 729 passed, 4 skipped, exit 0 (`tests.log`).
+- [x] Gates `--only G1,G2,G5,G6,LINKS`: 5 run, 0 failed, exit 0 (`gates.log`); G3, G4, G7, G8 left to the lead.
+- [x] Snapshots, headless Edge 1100x760 (`GGL_180_MODELS_SHOTS=<folder> pytest tests/test_gui_180_models.py -k
+      screenshots`): `U:/Temp/goggles-video/180/models/analog-panel-{n3_0900,n3_other,goggles2,integra,model_unread}-1100x760.png`.
+- Not done: Mac app (`mac-app/`, Swift; it does not use `gui/analog.py`) has no analog panel change here. Which
+  property carries the N3 firmware number is not verified live (same rule as `deploy_goggles3.firmware_of`). A
+  stock N3 / Goggles 2 (no adb) shows `model_unread`: nothing is sent to it to learn the model. If the analog lead's
+  new section comes with a higher `contract` number, 1.8.0 shows "update the program" (`contract_newer`).
 
 ## Live check (no N3 / Goggles 2 here)
 
@@ -42,3 +52,8 @@ An N3 on 01.00.0900 in ADB mode and one on another firmware, a Goggles 2 (stock 
 analog panel, press Check, the row says the model and the read firmware, no Keep/Try, and `adb` saw only `getprop`.
 
 ## Cost notes
+- 17.12 lane 180-models: most turns went to finding where the model is decided (USB name in `device_profiles._name_code`,
+  `gui/analog.py` `usb_facts` / `identity` / `_reach_chosen` / `_choose_row`, the JS row text in `shell.html`
+  `anaRowText`); an agent-map line "model of non-G3 goggles: gui/analog.py model_of + usb_facts + _choose_row;
+  row texts shell.html anaRowText" would have saved about five turns. Running the gates in the background while
+  NEG swapped files made a second gates run necessary: run them after NEG, not beside it.
