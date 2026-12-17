@@ -77,6 +77,20 @@ def _program_threads_end_in_their_test(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _program_data_in_tmp(monkeypatch, tmp_path):
+    """Lead 39 (17.12.2026): no test reads what the program saved on this PC. The Analog FPV panel's facts
+    (panel-state.json: Keep, Try, power cycle; gui/analog_runner.default_base(), deploy_goggles3.analog_seen()), its
+    journal, the update and run state live under %LOCALAPPDATA%\\ShramkoGogglesLink (the home folder where it is
+    unset), the settings under %APPDATA%. On a PC where the owner pressed Keep, every test of the PC screen got the
+    Keep gate ("Analog FPV stays installed on these goggles (Keep)", the P1 pause) while CI passed. Each test gets
+    its own empty folders under tmp_path; a test that sets either variable itself keeps its own."""
+    for var in ('LOCALAPPDATA', 'APPDATA'):
+        folder = tmp_path / ('env-' + var.lower())
+        folder.mkdir(exist_ok=True)
+        monkeypatch.setenv(var, str(folder))
+
+
+@pytest.fixture(autouse=True)
 def _no_real_deovr_time_watch(monkeypatch):
     """The DeoVR time watcher (gui/goggles.start_deovr_watch) could send a real GET to the site from a test, and our own
     PCs mark their counts with SHRAMKO_GOGGLES_LINK_TEST_PC: neither reaches a test. tests/test_deovr_time.py runs
