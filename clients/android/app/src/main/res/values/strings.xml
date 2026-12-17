@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Goggles Link Viewer</string>
+    <string name="waiting_for_key_picture">waiting for a key picture…</string>
+    <string name="stream_error">stream not available — check the address and that the PC is sharing it</string>
+    <string name="no_url">type the PC stream address first</string>
+    <string name="stream_url_hint">http://PC-IP:8080/stream/live.m3u8</string>
+    <string name="play">Play</string>
+</resources>
