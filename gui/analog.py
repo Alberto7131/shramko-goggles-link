@@ -736,8 +736,13 @@ def _choose_row(f):
         return row('nothing_startable', 'tell_firmware', held, fw_name=r.get('fw_name'))
     if older:
         return row('ready_older', 'start', ['start'] + held, fw_name=r.get('fw_name'))
-    acts = ['start'] + (['install'] if 'permanent' in cards else []) + held
-    return row('ready', 'start', acts, fw_name=r.get('fw_name'), version=(r.get('main') or {}).get('version'))
+    # T17-4 (owner 17.12): Keep is the default offer, so Install is the primary whenever Keep is open; Try stays the
+    # second choice, and the only one when Keep is not allowed (offline, install_allowed false). Gates unchanged.
+    acts = (['install'] if 'permanent' in cards else []) + ['start'] + held
+    ready = row('ready', 'start', acts, fw_name=r.get('fw_name'), version=(r.get('main') or {}).get('version'))
+    if 'install' in ready['actions']:
+        ready['primary'] = 'install'
+    return ready
 
 
 # -- the API ---------------------------------------------------------------------------------------------------------------

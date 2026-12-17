@@ -209,11 +209,12 @@ def test_incremental_strict(tmp_path, answer, counts):
     assert all(c[3] == an.GETPROP_TIMEOUT_S and c[1] == '7' for c in w.adb.shells)
 
 
-def test_check_reads_main_fw_both_cards_try_first(tmp_path):
+def test_check_reads_main_fw_both_cards_keep_first(tmp_path):
+    # T17-4 (owner 17.12): Keep is the default offer; Install is the primary, Try (start) the second choice
     w = World(tmp_path)
     r = w.api.check()
     assert r['ok'] and w.reached == [w.adb]
-    assert r['row']['row'] == 'ready' and r['row']['primary'] == 'start' and r['row']['actions'] == ['start', 'install']
+    assert r['row']['row'] == 'ready' and r['row']['primary'] == 'install' and r['row']['actions'] == ['install', 'start']
     assert w.fp.verbs == ['status']
 
 
