@@ -4144,6 +4144,9 @@ def parse_args(argv=None):
         try:
             import world_screen
         except ImportError:
+            if getattr(sys, 'frozen', False):     # the packages do not bundle numpy/OpenCV: pip cannot help there
+                p.error('--world is not in this package yet: run eyepiece_pc.py from the sources '
+                        'with numpy and opencv-python')
             p.error('--world needs the Python packages numpy and opencv-python (pip install numpy opencv-python-headless)')
         args.world_screen = world_screen.WorldScreen(size=args.world_size, curve=args.world_curve,
                                                      predict_ms=args.world_predict_ms)
@@ -4155,11 +4158,15 @@ def parse_args(argv=None):
             # +5 dB, half the line error, 134 fps encode (several slices decode fine on the goggles).
             # FLV: each picture leaves when encoded instead of at the next AUD (pose -> AU p50 36 -> 21 ms).
             # only what was not given: an explicit value always wins, even one equal to the plain default
-            given = {a.split('=')[0] for a in (sys.argv[1:] if argv is None else argv)}
+            # argparse also takes a unique prefix (--mbi 40), so a token that starts the flag counts as giving it
+            given = [a.split('=')[0] for a in (sys.argv[1:] if argv is None else argv)
+                     if a.startswith('--') and len(a) > 2]
+            def _given(flag):
+                return any(flag.startswith(g) for g in given)
             args.encoder, args.fps = 'libx264', args.fps or 100
-            args.x264_threads = args.x264_threads if '--x264-threads' in given else 6
-            args.mbit = args.mbit if '--mbit' in given else 80
-            args.framing = args.framing if '--framing' in given else 'flv'
+            args.x264_threads = args.x264_threads if _given('--x264-threads') else 6
+            args.mbit = args.mbit if _given('--mbit') else 80
+            args.framing = args.framing if _given('--framing') else 'flv'
     # PR #160 intake m1, m2: the native helper's options, range-checked and refused without it, before any start
     if not 0 <= args.pacing <= native_sender.PACING_MAX:
         p.error('--pacing must be 0 to %d' % native_sender.PACING_MAX)
