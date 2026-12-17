@@ -116,7 +116,14 @@ Report: vault `01 - Projects/Shramko Goggles Link/lead-reports/review-39/adversa
       `CONTACT_TOO_LONG`, `Report.set_note` never cuts (e) report-contact.json 0600 via `_atomic_write(mode=)`
       (f) `--phone-pairing` value -> `<code>` (g) TINKERGLASS.md: not verified on tinkerglass hardware, live runs
       by mulasnet (#155)
-- [ ] NEG controls, affected modules, gates, push
+- [x] commit dece24a; NEG OK 11 of 11 (old = merge 4f10ddf; F8 on a mutant commit without the contact mask in
+      issue_bytes): F8, F3 window, F3 console, F9 console, F9 core, F12 (mode asked), F13, F4 Python, F4 host, F4
+      shell.html (static + headless Edge), CI (cancel + pins). The 0600 test itself is skipped on Windows: not run
+- [x] affected modules (ci, feedback, report, fund, community, contract, i18n, ui rules, phone, tinkerglass, tg):
+      717 passed, 7 skipped, 115 s
+- [x] gates `--only G1,G2,G5,G6,LINKS --base origin/main`: 5 run, 0 failed; G6 2 notices (ci.yml, llms.txt:
+      agent-steering, the lead's sign-off)
+- [x] push train-180 (no force). Not verified: Linux/macOS CI (0600 test), full pytest (after the second adversary)
 
 ## Cost notes
 - 17.12 lane 180-train-tests: most turns went to waiting on two 45-min full pytest runs in 3-min polls (the 92-100 % web360 browser tail takes ~20 min) and to a temp worktree whose name held "tests" (a walk filter in test_web360_lat); cheaper: one full run after all merges instead of before and after, the before count from the last nightly log, and a worktree name without "tests".
@@ -127,3 +134,7 @@ Report: vault `01 - Projects/Shramko Goggles Link/lead-reports/review-39/adversa
 - 17.12 train step 3: most turns went to collecting facts for the release notes (lane notes, PR authors, en.json texts)
   and to one wait loop that timed out at 10 min; cheaper: a lane note per merged branch with a two-line "for people"
   summary and the PR author, and ending the turn right after starting the background run.
+- 17.12 train step 4 (adversary fixes): most turns went to finding where the fund read, the contact clear and the
+  console prompt live (shell.html is one 70 KB line block, grep output had to be cut) and to two test fixes (settings
+  need `schema: 1`, a test helper's attribute); cheaper: an agent-map row for the report e-mail and the fund read,
+  and a test helper that writes a valid settings.json.
