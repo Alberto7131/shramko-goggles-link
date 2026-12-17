@@ -59,7 +59,18 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
       `report.email_why` + `py.report.no_contact` in 14 languages, report.html, shell.html inline English,
       `feedback.CONTACT_WHY` (console N), `CONTACT_GIVEN`, `CONTACT_NEEDED`, `gui/report.py` fallback, README and FAQ
       (with basis 6(1)(b)/(f)). New test NEG OK on c1093de; report/feedback/i18n/contract: 333 passed
-- [ ] gates, full pytest on the new head (below)
+- [x] gates `--only G1,G2,G5,G6,LINKS` on ab47d9a: 5 run, 0 failed, exit 0; G6 "0 hard, 1 notice" (the notice's
+      text is not in the log) (`U:/Temp/goggles-video/main-pc/gates-train-180-ab47d9a.log`)
+- [x] full pytest on ab47d9a: 7795 passed, 0 failed, 141 skipped (1456 subtests passed), 51 min, exit 0
+      (`U:/Temp/goggles-video/main-pc/pytest-train-180-ab47d9a.log`); the known timing test passed this time.
+      Not verified: Linux and macOS CI (the fixture order and the report-contact path on those OSes rest on reading
+      settings.settings_dir(), not on a run there); the site's privacy page item "Reports sent from the Shramko
+      Goggles Link program" (`web/src/i18n/en.ts`) still says consent (6(1)(a)) and 180 days for a report with its
+      e-mail, while the same site's safety page and FAQ say 6(1)(b)/(f) and "while developed": for the site lane
 
 ## Cost notes
 - 17.12 lane 180-train-tests: most turns went to waiting on two 45-min full pytest runs in 3-min polls (the 92-100 % web360 browser tail takes ~20 min) and to a temp worktree whose name held "tests" (a walk filter in test_web360_lat); cheaper: one full run after all merges instead of before and after, the before count from the last nightly log, and a worktree name without "tests".
+- 17.12 train step 2: most turns went to waiting on the 51-min full run in 3-min sleeps (foreground commands move to
+  the background after 3 min) and to a `;` after a failing sync script that staged shell.html with conflict markers
+  (caught before the commit); cheaper: run the background job and end polling on its notification, chain with `&&`,
+  and make `scripts/sync_shell_i18n.py` work on Python 3.11 (open(newline='') instead of read_text(newline=)).
