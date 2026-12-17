@@ -17,13 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'eyepiece-pc'))
 import eyepiece_pc as e  # noqa: E402
 from phone_source import PhoneReceiver, PhoneStreamError  # noqa: E402
-
-SC = b'\x00\x00\x00\x01'
-AUD = SC + b'\x09\xf0'                  # NAL 9, access unit delimiter
-SPS = SC + b'\x67\x42\x00\x1f'          # NAL 7
-PPS = SC + b'\x68\xce\x38\x80'          # NAL 8
-IDR = SC + b'\x65\x88\x84\x00\x10'      # NAL 5, IDR slice
-NON_IDR = SC + b'\x41\x88\x84\x00\x10'  # NAL 1, non-IDR slice
+# review 39 F2: a complete 1080p SPS; the old 3-byte `67 42 00 1f` only passed because the gate let
+# an SPS it could not read through. TRUNCATED_SPS is that old one, now refused.
+from phone_nals import AUD, IDR, NON_IDR, PPS, SPS, TRUNCATED_SPS  # noqa: E402
 
 PAIRING = b'CODE\n'                     # the pairing code line the phone sends before its stream
 
@@ -80,6 +76,17 @@ def test_phone_forward_refuses_a_bad_stream_and_sends_nothing():
     stream = PAIRING + AUD + SPS + PPS + IDR + AUD + NON_IDR + NON_IDR + AUD
     with pytest.raises(PhoneStreamError):
         e.phone_forward(receiver, FakePhoneConn(stream), sock)
+    assert bytes(sock.sent) == b''
+
+
+def test_phone_forward_refuses_a_truncated_sps_and_sends_nothing():
+    # review 39 F2: the gate is closed by default; an SPS it cannot read stops the stream
+    receiver = PhoneReceiver('CODE')
+    sock = RecordingSock()
+    stream = PAIRING + AUD + TRUNCATED_SPS + PPS + IDR + AUD + NON_IDR + AUD
+    with pytest.raises(PhoneStreamError) as exc:
+        e.phone_forward(receiver, FakePhoneConn(stream), sock)
+    assert 'SPS cannot be read' in str(exc.value)
     assert bytes(sock.sent) == b''
 
 

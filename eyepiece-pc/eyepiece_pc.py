@@ -2630,19 +2630,44 @@ def phone_session(args, log):
     log('phone source: experimental, not tested on goggles.')
     if not args.phone_pairing:
         raise StreamError('--source phone needs --phone-pairing CODE (the code the phone app shows)')
+    import phone_source
     from phone_source import PhoneReceiver, PhoneStreamError
+    # review 39 F3: listen only on the address the user picked (default 127.0.0.1), never 0.0.0.0
+    try:
+        bind = phone_source.check_listen_address(getattr(args, 'phone_bind', '127.0.0.1'))
+    except PhoneStreamError as e:
+        raise StreamError(str(e))
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listener.bind(('', args.phone_port))
-    listener.listen(1)
-    log('waiting for the phone on port %d (pairing code required)...' % args.phone_port)
+    if sys.platform != 'win32':
+        # a quick restart reuses the port; on Windows SO_REUSEADDR would let another program take it
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     conn = None
     sock = None
     stop = threading.Event()
     try:
-        conn, addr = listener.accept()
-        log('phone connected from %s:%d' % addr)
+        try:
+            listener.bind((bind, args.phone_port))
+        except OSError as e:
+            raise StreamError('cannot listen for the phone on %s:%d (%s); --phone-bind must be an '
+                              'address of this PC' % (phone_source.mask_ip(bind), args.phone_port, e))
+        listener.listen(1)
+        # review 39 F1: the listener waits ACCEPT_TIMEOUT_S, not forever
+        listener.settimeout(phone_source.ACCEPT_TIMEOUT_S)
+        log('waiting for the phone on %s:%d (pairing code required, %d s)...'
+            % (phone_source.mask_ip(bind), listener.getsockname()[1], phone_source.ACCEPT_TIMEOUT_S))
+        try:
+            conn, addr = listener.accept()
+        except socket.timeout:
+            raise StreamError('no phone connected within %d s' % phone_source.ACCEPT_TIMEOUT_S)
+        # review 39 F5: the phone's LAN address goes to the log with its last octet hidden
+        log('phone connected from %s' % phone_source.mask_ip(addr[0]))
         receiver = PhoneReceiver(args.phone_pairing, expected_fps=args.phone_fps)
+        # review 39 F1: pair before anything is opened towards the goggles; a long, slow or wrong
+        # pairing line closes the connection
+        try:
+            receiver.read_pairing(conn)
+        except PhoneStreamError as e:
+            raise StreamError('phone refused: %s' % e)
         try:
             sock = socket.create_connection((args.host, args.port), timeout=10)
         except OSError as e:
@@ -4068,6 +4093,18 @@ def _size_arg(text):
     return w, h
 
 
+def _phone_fps(raw):
+    """--phone-fps: an integer the goggles already take from the PC (review 39 F4), 10 to 100."""
+    lo, hi = 10, 100           # phone_source.PHONE_FPS_RANGE; SHRAMKO_STREAM_FPS_CAP's range, 100 the goggles' top
+    try:
+        fps = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError('%r is not a whole number' % raw)
+    if not lo <= fps <= hi:
+        raise argparse.ArgumentTypeError('%d is outside %d..%d, the rates the goggles take from the PC' % (fps, lo, hi))
+    return fps
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description='Stream the PC screen into DJI Goggles 3 (Eyepiece).')
     p.add_argument('--host', default='127.0.0.1')
@@ -4078,9 +4115,13 @@ def parse_args(argv=None):
                         'line, so a stray device that does not know it is dropped before any video')
     p.add_argument('--phone-port', type=int, default=42421,
                    help='--source phone: the local-network port the sender listens on for the phone (default 42421)')
-    p.add_argument('--phone-fps', type=int, default=30,
+    p.add_argument('--phone-bind', default='127.0.0.1',
+                   help="--source phone: the address the sender listens on: this PC's own local-network address "
+                        'the phone reaches (e.g. 192.168.1.20); default 127.0.0.1, this PC only. 0.0.0.0 and '
+                        'public addresses are refused')
+    p.add_argument('--phone-fps', type=_phone_fps, default=30,
                    help="--source phone: the phone stream's frame rate, declared to the goggles in EP_STREAM "
-                        '(default 30; set it to match the phone app)')
+                        '(10 to 100, the rates the PC already sends; default 30; set it to match the phone app)')
     p.add_argument('--display', type=int, default=None,
                    help='capture this ddagrab output / avfoundation screen as is (old option; --monitor wins; '
                         'without both: the primary monitor)')

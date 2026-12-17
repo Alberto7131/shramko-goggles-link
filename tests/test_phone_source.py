@@ -8,14 +8,8 @@ refused, never passed through.
 """
 import pytest
 
+from phone_nals import AUD, IDR, NON_IDR, PPS, SPS  # a complete 1080p SPS (review 39 F2), not 67 42 00 1f
 from phone_source import PhoneReceiver, PhoneStreamError, check_access_unit
-
-SC = b'\x00\x00\x00\x01'
-AUD = SC + b'\x09\xf0'                 # NAL 9, access unit delimiter
-SPS = SC + b'\x67\x42\x00\x1f'         # NAL 7
-PPS = SC + b'\x68\xce\x38\x80'         # NAL 8
-IDR = SC + b'\x65\x88\x84\x00\x10'     # NAL 5, IDR slice
-NON_IDR = SC + b'\x41\x88\x84\x00\x10'  # NAL 1, non-IDR slice
 
 
 # --- the checker: good pictures pass ---
@@ -45,6 +39,11 @@ def test_two_slices_in_one_frame_is_refused():
 def test_keyframe_without_sps_is_refused():
     ok, reason = check_access_unit(AUD + IDR)         # an IDR that does not carry its SPS
     assert not ok and 'SPS' in reason
+
+
+def test_keyframe_without_pps_is_refused():
+    ok, reason = check_access_unit(AUD + SPS + IDR)   # an IDR that carries its SPS but no PPS
+    assert not ok and 'PPS' in reason
 
 
 def test_empty_access_unit_is_refused():

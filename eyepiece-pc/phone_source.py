@@ -25,8 +25,61 @@ per frame, no slice may be a B-frame, and the stream must open with a keyframe a
 about every second at the rate the phone sends at. A stream failing any of it is refused with
 a clear message and none of its pictures go out. The bit reading follows the SPS/PPS parser in
 tests/test_x264_stream.py (the same Exp-Golomb reader over the RBSP).
+
+The gate is closed by default (review 39, F2): an SPS, a PPS or a slice header it cannot read, a
+slice whose PPS the stream has not sent, or a PPS whose SPS it has not sent stops the stream. A
+picture the gate could not check never goes to the goggles. Every SPS and PPS in the stream is
+checked, not only the first of an access unit.
+
+Before the pairing code is checked the connection gets little (review 39, F1): at most
+PAIRING_MAX_BYTES for the pairing line, PAIRING_TIMEOUT_S for all of it, read once without
+rescanning; the listener waits ACCEPT_TIMEOUT_S for the phone and the stream may fall silent for
+RECV_TIMEOUT_S at most.
 """
+import hmac
+import ipaddress
+import socket
+import time
+
 from annexb import AccessUnitSplitter, is_idr, nal_types, vcl_count
+
+PAIRING_MAX_BYTES = 4096      # the pairing line before its "\n"; a longer one closes the connection
+PAIRING_TIMEOUT_S = 10.0      # the whole pairing line must arrive within this, however it trickles in
+RECV_TIMEOUT_S = 30.0         # a paired phone that sends nothing for this long ends the stream
+ACCEPT_TIMEOUT_S = 300.0      # the listener waits this long for the phone to connect, then gives up
+PHONE_FPS_RANGE = (10, 100)   # --phone-fps: the rates the PC already announces to the goggles (10..100)
+
+
+def check_listen_address(addr):
+    """The address the phone listener binds to, checked: loopback or a local-network IPv4 address.
+
+    Review 39 F3: the listener used to bind every interface (0.0.0.0), VPN and public ones too. It
+    now listens only on the address the user gives (--phone-bind, default 127.0.0.1); 0.0.0.0 and
+    public addresses are refused with a message. Returns the normalised address.
+    """
+    try:
+        ip = ipaddress.IPv4Address(str(addr).strip())
+    except ValueError:
+        raise PhoneStreamError('--phone-bind %r is not an IPv4 address; give the PC\'s own '
+                               'local-network address (e.g. 192.168.1.20) or 127.0.0.1' % (addr,))
+    if ip.is_unspecified:
+        raise PhoneStreamError('--phone-bind 0.0.0.0 would listen on every network, VPN and public '
+                               'ones too; give the PC\'s own local-network address instead')
+    if not (ip.is_loopback or ip.is_private or ip.is_link_local):
+        raise PhoneStreamError('--phone-bind %s is not a local-network address; the phone listener '
+                               'stays on the local network' % ip)
+    return str(ip)
+
+
+def mask_ip(addr):
+    """An IPv4 address for the log with its last octet hidden (192.168.1.x); loopback stays as is."""
+    try:
+        ip = ipaddress.IPv4Address(str(addr))
+    except ValueError:
+        return 'an address that is not IPv4'
+    if ip.is_loopback:
+        return str(ip)
+    return '.'.join(str(ip).split('.')[:3] + ['x'])
 
 
 def check_access_unit(au):
@@ -51,11 +104,20 @@ def check_access_unit(au):
         return False, '%d slices in one frame, the goggles decoder takes one slice per frame' % slices
     if is_idr(au) and 7 not in types:
         return False, 'keyframe (IDR) carries no SPS (NAL 7)'
+    if is_idr(au) and 8 not in types:
+        return False, 'keyframe (IDR) carries no PPS (NAL 8)'
     return True, ''
 
 
 class PhoneStreamError(Exception):
     """The phone's stream is not what the goggles' decoder takes; the message is the reason."""
+
+
+def _set_timeout(conn, seconds):
+    """conn.settimeout(seconds) when the connection has one (a test's fake phone may not)."""
+    settimeout = getattr(conn, 'settimeout', None)
+    if settimeout is not None:
+        settimeout(seconds)
 
 
 # --- #287 step 3: what the SPS, the PPS and the whole stream must say -------------------------
@@ -109,27 +171,43 @@ def _rbsp_nals(au):
     return out
 
 
+def _skip_scaling_list(b, size):
+    """Read past one scaling_list() of an SPS (H.264 7.3.2.1.1.1): delta_scale values until done."""
+    last = nxt = 8
+    for _ in range(size):
+        if nxt != 0:
+            nxt = (last + b.se() + 256) % 256
+        if nxt != 0:
+            last = nxt
+
+
 def _sps_limits(rbsp):
-    """(width, height, max_num_ref_frames, fps) of an SPS RBSP (H.264 7.3.2.1.1, VUI E.1.1).
+    """(sps_id, width, height, max_num_ref_frames, fps) of an SPS RBSP (H.264 7.3.2.1.1, VUI E.1.1).
 
     width/height are the displayed size: a 1080p stream is coded 1920x1088 and cropped to 1080,
     so the frame-cropping offsets (in 2-pixel units) come off. fps is the VUI timing - time_scale
     over twice num_units_in_tick, the rate x264 and MediaCodec both write - or None when the
-    stream carries no timing. Raises IndexError/ValueError on an SPS too short or too malformed
-    to read; the caller then leaves the deep check to the per-picture layer.
+    stream carries no timing. Scaling lists (a valid High-profile SPS) are read past. Raises
+    IndexError/ValueError on an SPS too short or too malformed to read; the gate then refuses the
+    stream (closed by default, review 39 F2).
     """
     b = _Bits(rbsp)
     profile = b.u(8)
     b.u(16)                       # the 6 constraint flags + 2 reserved bits, then level_idc
-    b.ue()                        # seq_parameter_set_id
+    sps_id = b.ue()               # seq_parameter_set_id
+    if sps_id > 31:
+        raise ValueError('seq_parameter_set_id %d out of range' % sps_id)
     if profile in (100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135):
-        if b.ue() == 3:           # chroma_format_idc == 3: a separate colour plane
+        chroma = b.ue()           # chroma_format_idc
+        if chroma == 3:           # 4:4:4: separate_colour_plane_flag
             b.u(1)
         b.ue()                    # bit_depth_luma_minus8
         b.ue()                    # bit_depth_chroma_minus8
         b.u(1)                    # qpprime_y_zero_transform_bypass_flag
         if b.u(1):                # seq_scaling_matrix_present_flag
-            raise ValueError('scaling lists in the SPS: not handled')
+            for i in range(12 if chroma == 3 else 8):
+                if b.u(1):        # seq_scaling_list_present_flag[i]
+                    _skip_scaling_list(b, 16 if i < 6 else 64)
     b.ue()                        # log2_max_frame_num_minus4
     poc_type = b.ue()
     if poc_type == 0:
@@ -182,27 +260,31 @@ def _sps_limits(rbsp):
             b.u(1)                # fixed_frame_rate_flag
             if nut and scale:
                 fps = scale / (2.0 * nut)
-    return width, height, max_ref, fps
+    return sps_id, width, height, max_ref, fps
 
 
-def _pps_active_refs(rbsp):
-    """num_ref_idx_l0_default_active_minus1 of a PPS RBSP (H.264 7.3.2.2): how many reference
-    pictures a frame uses unless a slice overrides it. 0 means one reference picture per frame."""
+def _pps_fields(rbsp):
+    """(pps_id, sps_id, num_ref_idx_l0_default_active_minus1) of a PPS RBSP (H.264 7.3.2.2): the
+    last is how many reference pictures a frame uses unless a slice overrides it, 0 meaning one
+    reference picture per frame."""
     b = _Bits(rbsp)
-    b.ue()                        # pic_parameter_set_id
-    b.ue()                        # seq_parameter_set_id
+    pps_id = b.ue()               # pic_parameter_set_id
+    sps_id = b.ue()               # seq_parameter_set_id
     b.u(1)                        # entropy_coding_mode_flag
     b.u(1)                        # bottom_field_pic_order_in_frame_present_flag
     if b.ue() != 0:               # num_slice_groups_minus1: the check needs no slice groups
         raise ValueError('slice groups in the PPS: not handled')
-    return b.ue()                 # num_ref_idx_l0_default_active_minus1
+    return pps_id, sps_id, b.ue()  # num_ref_idx_l0_default_active_minus1
 
 
-def _slice_type(rbsp):
-    """slice_type of a slice header RBSP (H.264 7.3.3), raw: 1 and 6 are the B-slice types."""
+def _slice_fields(rbsp):
+    """(slice_type, pps_id) of a slice header RBSP (H.264 7.3.3); slice_type raw: 1 and 6 are B."""
     b = _Bits(rbsp)
     b.ue()                        # first_mb_in_slice
-    return b.ue()                 # slice_type
+    st = b.ue()                   # slice_type
+    if st > 9:
+        raise ValueError('slice_type %d out of range' % st)
+    return st, b.ue()             # pic_parameter_set_id
 
 
 class StreamGate:
@@ -222,49 +304,73 @@ class StreamGate:
         self.fps = None            # the stream's own rate, once its SPS has been read
         self.seen_first = False
         self.since_key = 0
+        self.sps_ids = set()       # the SPS ids the gate has read and passed
+        self.pps_ids = set()       # the PPS ids the gate has read and passed
 
     def _rate(self):
         return self.fps if self.fps else self.expected_fps
 
+    def _check_sps(self, rbsp):
+        try:
+            sps_id, w, h, max_ref, fps = _sps_limits(rbsp)
+        except (IndexError, ValueError) as e:
+            raise PhoneStreamError('the SPS cannot be read (%s); a stream the check cannot read is '
+                                   'not sent to the goggles' % e)
+        if (w, h) != (1920, 1080):
+            raise PhoneStreamError('the phone stream is %dx%d; the goggles panel has no '
+                                   'scaler and needs exactly 1920x1080' % (w, h))
+        if max_ref > 2:
+            raise PhoneStreamError('the SPS allows %d reference frames; the goggles '
+                                   'decoder needs at most 2' % max_ref)
+        if fps is not None:
+            self.fps = fps
+        self.sps_ids.add(sps_id)
+
+    def _check_pps(self, rbsp):
+        try:
+            pps_id, sps_id, active = _pps_fields(rbsp)
+        except (IndexError, ValueError) as e:
+            raise PhoneStreamError('the PPS cannot be read (%s); a stream the check cannot read is '
+                                   'not sent to the goggles' % e)
+        if sps_id not in self.sps_ids:
+            raise PhoneStreamError('the PPS refers to SPS %d, which the stream has not sent' % sps_id)
+        if active != 0:
+            raise PhoneStreamError('each frame uses %d reference pictures; the goggles '
+                                   'need one reference picture per frame' % (active + 1))
+        self.pps_ids.add(pps_id)
+
+    def _check_slice(self, rbsp):
+        try:
+            st, pps_id = _slice_fields(rbsp)
+        except (IndexError, ValueError) as e:
+            raise PhoneStreamError('a slice header cannot be read (%s); the picture is not sent '
+                                   'to the goggles' % e)
+        if pps_id not in self.pps_ids:
+            raise PhoneStreamError('a picture refers to PPS %d, which the stream has not sent; '
+                                   'the picture is not sent to the goggles' % pps_id)
+        if st % 5 == 1:
+            raise PhoneStreamError('the stream holds a B-frame; the goggles decoder takes no '
+                                   'B-frames')
+
     def check(self, au):
-        nals = _rbsp_nals(au)
-        sps = next((r for t, r in nals if t == 7), None)
-        pps = next((r for t, r in nals if t == 8), None)
-        sl = next((r for t, r in nals if t in (1, 5)), None)
-        if sps is not None and pps is not None:
-            try:
-                w, h, max_ref, fps = _sps_limits(sps)
-                active = _pps_active_refs(pps)
-            except (IndexError, ValueError):
-                w = None           # a minimal or malformed SPS: the per-picture layer already ran
-            if w is not None:
-                if (w, h) != (1920, 1080):
-                    raise PhoneStreamError('the phone stream is %dx%d; the goggles panel has no '
-                                           'scaler and needs exactly 1920x1080' % (w, h))
-                if max_ref > 2:
-                    raise PhoneStreamError('the SPS allows %d reference frames; the goggles '
-                                           'decoder needs at most 2' % max_ref)
-                if active != 0:
-                    raise PhoneStreamError('each frame uses %d reference pictures; the goggles '
-                                           'need one reference picture per frame' % (active + 1))
-                if fps is not None:
-                    self.fps = fps
-        rate = self._rate()
-        if rate > 100:
-            raise PhoneStreamError('the phone stream runs at %.4g fps; the goggles decode at most '
-                                   '100 fps' % rate)
-        if sl is not None:
-            try:
-                st = _slice_type(sl)
-            except (IndexError, ValueError):
-                st = None
-            if st is not None and st % 5 == 1:
-                raise PhoneStreamError('the stream holds a B-frame; the goggles decoder takes no '
-                                       'B-frames')
         if not self.seen_first:
             self.seen_first = True
             if not is_idr(au):
                 raise PhoneStreamError('the phone stream does not start with a keyframe')
+        # closed by default (review 39 F2): every SPS, PPS and slice header in the unit is read and
+        # checked in stream order; one the gate cannot read, or a reference to a parameter set the
+        # stream has not sent, stops the stream
+        for t, rbsp in _rbsp_nals(au):
+            if t == 7:
+                self._check_sps(rbsp)
+            elif t == 8:
+                self._check_pps(rbsp)
+            elif t in (1, 5):
+                self._check_slice(rbsp)
+        rate = self._rate()
+        if rate > 100:
+            raise PhoneStreamError('the phone stream runs at %.4g fps; the goggles decode at most '
+                                   '100 fps' % rate)
         if is_idr(au):
             self.since_key = 0
         else:
@@ -285,19 +391,59 @@ class PhoneReceiver:
     pictures. ``expected_fps`` is the rate the phone sends at (--phone-fps), which the gate uses
     for the keyframe-interval limit. ``serve`` is the socket loop (pair from the connection,
     then yield); the sender integration drives it against the goggles' Eyepiece connection.
+    :meth:`read_pairing` reads and checks the pairing line on its own, so the sender pairs the
+    phone before it opens anything towards the goggles; ``serve`` then skips the pairing.
     """
 
-    def __init__(self, pairing_code, max_au_bytes=4 * 1024 * 1024, expected_fps=30):
+    def __init__(self, pairing_code, max_au_bytes=4 * 1024 * 1024, expected_fps=30,
+                 pairing_timeout=PAIRING_TIMEOUT_S, recv_timeout=RECV_TIMEOUT_S):
         self.pairing_code = pairing_code
         self.splitter = AccessUnitSplitter(max_au_bytes=max_au_bytes)
         self.paired = False
         self.gate = StreamGate(expected_fps=expected_fps)
+        self.pairing_timeout = pairing_timeout
+        self.recv_timeout = recv_timeout
+        self._after_pairing = b''   # stream bytes that came in the same read as the pairing line
 
     def pair(self, line):
-        """Validate the pairing-code line the phone sent before its stream."""
-        if line.split(b'\n', 1)[0].strip().decode('ascii', 'replace') != self.pairing_code:
+        """Validate the pairing-code line the phone sent before its stream (constant-time compare)."""
+        got = line.split(b'\n', 1)[0].strip()
+        if not hmac.compare_digest(got, str(self.pairing_code).encode('utf-8')):
             raise PhoneStreamError('pairing code mismatch')
         self.paired = True
+
+    def read_pairing(self, conn):
+        """Read the pairing line from a connected phone socket and check it (review 39 F1).
+
+        At most PAIRING_MAX_BYTES before the "\\n" and ``pairing_timeout`` seconds for the whole
+        line, however slowly it trickles in; each read is searched once, the buffer never again.
+        Anything else raises :class:`PhoneStreamError` and the caller closes the connection. The
+        stream bytes that came after the line are kept for :meth:`serve`.
+        """
+        deadline = time.monotonic() + self.pairing_timeout
+        line = bytearray()
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise PhoneStreamError('no pairing code within %g s' % self.pairing_timeout)
+            _set_timeout(conn, left)
+            try:
+                data = conn.recv(256)
+            except socket.timeout:
+                raise PhoneStreamError('no pairing code within %g s' % self.pairing_timeout)
+            if not data:
+                raise PhoneStreamError('connection closed before the pairing code')
+            end = data.find(b'\n')
+            if end < 0 and len(line) + len(data) <= PAIRING_MAX_BYTES:
+                line += data
+                continue
+            if end < 0 or len(line) + end > PAIRING_MAX_BYTES:
+                raise PhoneStreamError('the pairing line is longer than %d bytes; connection closed'
+                                       % PAIRING_MAX_BYTES)
+            line += data[:end]
+            self._after_pairing = bytes(data[end + 1:])
+            break
+        self.pair(bytes(line))
 
     def _checked(self, aus):
         out = []
@@ -320,19 +466,22 @@ class PhoneReceiver:
         return self._checked(self.splitter.flush())
 
     def serve(self, conn):
-        """Pair from a connected phone socket, then yield its checked access units."""
-        buf = b''
-        while b'\n' not in buf:
-            data = conn.recv(256)
-            if not data:
-                raise PhoneStreamError('connection closed before the pairing code')
-            buf += data
-        line, buf = buf.split(b'\n', 1)
-        self.pair(line)
+        """Pair from a connected phone socket (unless already paired), then yield its checked access units.
+
+        A paired phone that sends nothing for ``recv_timeout`` seconds ends the stream with
+        :class:`PhoneStreamError`.
+        """
+        if not self.paired:
+            self.read_pairing(conn)
+        buf, self._after_pairing = self._after_pairing, b''
         for au in self._checked(self.splitter.feed(buf)):
             yield au
+        _set_timeout(conn, self.recv_timeout)
         while True:
-            data = conn.recv(1 << 16)
+            try:
+                data = conn.recv(1 << 16)
+            except socket.timeout:
+                raise PhoneStreamError('the phone sent nothing for %g s' % self.recv_timeout)
             if not data:
                 break
             for au in self._checked(self.splitter.feed(data)):
