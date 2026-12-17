@@ -10,11 +10,18 @@
 # Job `app` (lead 37): the Mac app of swissgenfpv (mac-app/) with the core of this repository, as
 # ShramkoGogglesLink-macOS-app-<version>-<arch>.zip; its Swift tests and the helper's tests, then the checks of
 # mac-app/scripts/check_app.sh on the app unpacked from that zip, with a negative control of the signature.
+# Job `swift` (train 1.8.0): `swift build` and `swift test` of every Swift package under mac-app/ on each pull request
+# that touches mac-app/ or this file (pull_request, never pull_request_target: a fork's run gets a read-only token
+# and no secrets; this workflow uses none). The two jobs that build packages do not run on pull requests.
 name: macos
 
 on:
   push:
     branches: [m-a-build-ci]
+  pull_request:
+    paths:
+      - 'mac-app/**'
+      - '.github/workflows/macos.yml'
   workflow_dispatch:
 
 permissions:
@@ -22,6 +29,7 @@ permissions:
 
 jobs:
   package:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -150,6 +158,7 @@ jobs:
           if-no-files-found: error
 
   app:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -269,3 +278,31 @@ jobs:
           path: build/out/${{ env.ZIP }}
           retention-days: 30
           if-no-files-found: error
+
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sw_vers; xcodebuild -version; swift --version
+      - name: swift build and swift test of every package under mac-app/
+        timeout-minutes: 25
+        run: |
+          export GL_SNAPSHOT_DIR="$RUNNER_TEMP/mac-shots"; mkdir -p "$GL_SNAPSHOT_DIR"
+          packages="$(find mac-app -name Package.swift -not -path '*/.build/*' | sort)"
+          test -n "$packages" || { echo "no Package.swift under mac-app/"; exit 1; }
+          for manifest in $packages; do
+            dir="$(dirname "$manifest")"; log="$RUNNER_TEMP/swift-$(echo "$dir" | tr / -).log"
+            echo "== $dir"
+            ( cd "$dir" && export GL_DEV_ROOT="$PWD/Resources" && swift build && swift test ) > "$log" 2>&1 \
+              || { tail -80 "$log"; echo "FAILED: $dir"; exit 1; }
+            tail -3 "$log"
+          done
