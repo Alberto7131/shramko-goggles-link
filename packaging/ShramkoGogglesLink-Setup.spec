@@ -51,6 +51,7 @@ hiddenimports += ['device_profiles', 'instance_guard', 'notices', 'bridge_goggle
                   'fake_receiver']                                                      # tools/latprobe (t2-c, --tune-full)
 hiddenimports += ['feedback', 'foreground', 'timeline']   # t3-d: report a problem (orchestrator, eyepiece-pc)
 hiddenimports += ['tinkerglass_guard', 'tg_coexist']   # the install path stops on goggles that run tinkerglass
+hiddenimports += ['tinkerglass_mode', 'goggles_link', 'tg_usb', 'tg_wire']   # --tinkerglass only (docs/TINKERGLASS.md)
 hiddenimports += ['hand_over']   # 1.6.7 F3: goggles_usb's memory of a Goggles 3 that Windows calls e3t
 hiddenimports += ['simcaps', 'nvcap']   # --sim-cap (eyepiece-pc)
 hiddenimports += ['phone_source']   # #287: experimental `--source phone` (eyepiece-pc), off by default, not in the window
