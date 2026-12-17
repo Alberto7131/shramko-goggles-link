@@ -208,7 +208,7 @@ STREAM_PREFIXES = ('--encoder', '--capture', '--fps', '--frames', '--idle-minute
                    *PLAY360_FLAGS, *ENCODER_TEST_FLAGS)
 # web360: lane t3-a stage 4, a 360 video site in our own browser; bare `--web360` = deovr (stream_options)
 WEB360_FLAGS = ('--web360', '--web360-fov', '--web360-hook',
-                '--web360-display', '--web360-predict-ms')   # stages L5 and L3 (chat 21)
+                '--web360-display', '--web360-predict-ms', '--web360-drag')
 FLAGS.add(WEB360_FLAGS[0])
 N3_REPORT_FLAG = '--experimental-n3-report'     # lane n3-a: read-only N3 readiness report over an open adb
 FLAGS.add(N3_REPORT_FLAG)
@@ -634,6 +634,7 @@ def usage():
             '  --web360[=deovr|youtube|<address>]   open a 360 video site in Chrome or Edge on the\n'
             '                            streamed monitor; turning your head turns the view (default: deovr)\n'
             '  --web360-fov <deg>        360 site: field of view, 20 to 120 (default 70)\n'
+            '  --web360-drag=X,Y         generic mouse drag for a URL, signed gains e.g. 1,-1. Alt+M over the player\n'
             '  --web360-hook=off         DeoVR: use the site\'s own gyroscope setting instead\n'
             '  --web360-display=keep     360 site: never change the monitor mode\n'
             '  --web360-predict-ms=0     360 site: send the raw head pose (no prediction)\n'

@@ -3431,7 +3431,13 @@ def web360_check(args, error):
         error('--web360 needs deovr, youtube or a web address')
     from web360.session import start_url
     try:
-        start_url(args.web360)
+        url = start_url(args.web360)
+        if getattr(args, 'web360_drag', None) is not None:
+            import urllib.parse
+            parsed = urllib.parse.urlsplit(url)
+            if (args.web360.strip().lower() in ('deovr', 'youtube') or
+                    parsed.scheme not in ('http', 'https') or not parsed.hostname):
+                error('--web360-drag needs an HTTP or HTTPS video address')
     except ValueError:
         error('--web360 must be deovr, youtube or a web address, not %r' % args.web360)
     if not WEB360_VIEW_MIN <= args.web360_fov <= WEB360_VIEW_MAX:
@@ -3511,7 +3517,8 @@ class Web360Link:
                     predict_ms=getattr(a, 'web360_predict_ms', None), stream_stats=lambda: self.stats,
                     refresh_hz=lambda: display_refresh_hz(a),
                     heavy_film=((lambda fps, dropped: web360_heavy_film(a, fps, dropped, self.log))
-                                if heavy_film_on(a) else None))
+                                if heavy_film_on(a) else None),
+                    **({'drag': a.web360_drag} if getattr(a, 'web360_drag', None) else {}))
         except Exception as e:  # noqa: BLE001 - the screen stream must go on
             self.ended = True
             self.log('web360: the 360 site could not start (%s); the goggles go on showing the screen.' % e)
@@ -3650,6 +3657,11 @@ class _NoMatchDisplay(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         namespace.match_display = False
         namespace.display_kept = True
+
+
+def _web360_drag(value):
+    from web360.drag import parse_gains
+    return parse_gains(value)
 
 
 def _web360_predict_ms(value):
@@ -4271,6 +4283,8 @@ def parse_args(argv=None):
     p.add_argument('--web360-fov', type=float, default=WEB360_VIEW_DEFAULT, dest='web360_fov', metavar='DEG',
                    help='360 site: field of view in degrees, %g to %g (default %g)'
                         % (WEB360_VIEW_MIN, WEB360_VIEW_MAX, WEB360_VIEW_DEFAULT))
+    p.add_argument('--web360-drag', type=_web360_drag, metavar='X,Y',
+                   help='generic mouse drag on a video page, signed X,Y sensitivity (0.1 to 5 each)')
     p.add_argument('--web360-hook', choices=('on', 'off'), default='on', dest='web360_hook',
                    help='DeoVR: off = use the site\'s own gyroscope setting instead of setting the view directly')
     p.add_argument('--web360-display', choices=('auto', 'size', 'keep'), default='auto', dest='web360_display',
@@ -4365,6 +4379,8 @@ def parse_args(argv=None):
     # web360: a wrong start, --play360 with it, or no Chrome/Edge: one line before any step toward the goggles
     if args.web360 is not None:
         web360_check(args, p.error)
+    elif args.web360_drag is not None:
+        p.error('--web360-drag needs --web360=<address>')
     # u164-q Q3c: a value out of range (or nan) stops here; the launcher runs this parse before anything starts
     if args.keyframe_interval is not None:
         if not KEYFRAME_INTERVAL_RANGE[0] <= args.keyframe_interval <= KEYFRAME_INTERVAL_RANGE[1]:
