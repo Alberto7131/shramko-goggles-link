@@ -38,5 +38,28 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
       browser page at the loaded end of the run; alone it passed 3 of 3 (33-35 s each): timing under load, not state
       of this PC. Not verified: Linux and macOS CI with the new fixture (LOCALAPPDATA/APPDATA set on every OS).
 
+## Step 2 (lead 39, 17.12): main, three branches, retention text
+
+- [x] merge origin/main 1140ca9 (#388 d7b1ef6, #394 1140ca9, #396 78467d7): 9e5c7f7, no conflict
+- [x] merge wip/180-models b3ce704: da473a4; conflict only in shell.html's inline i18n-en (both sides added keys),
+      re-synced from the merged en.json (`scripts/sync_shell_i18n.py` logic; the script itself needs Python 3.13
+      for `read_text(newline=)`, this PC has 3.11.9, so it was run through open()); models + analog tests: 47 passed,
+      1 skipped; i18n + analog: 129 passed
+- [x] merge wip/180-report-email 52c492c: 231e68b; shell.html same as above; tests/conftest.py merged with no text
+      conflict. Both fixtures kept: `_program_data_in_tmp` covers the console's report-contact.json only on Windows
+      (settings.settings_dir() ignores %APPDATA% on macOS/Linux) and does not put it beside the window's temp
+      settings file (tmp_path/ggl-settings, `_window_language_is_english`); `_report_contact_in_tmp` now asks for
+      `_program_data_in_tmp`, so the %APPDATA% it remembers is the per-test one whatever the autouse order;
+      report/feedback/i18n tests: 186 passed, 1 skipped
+- [x] merge wip/180-docfix 1bd7df2: c1093de, no conflict
+- [x] retention (owner 17.12) d23bd94: no "after the fix"/"12 months" text was in the branch, but every purpose line
+      said "only to tell you when ... is fixed" and none said how long or how to ask. Now: answer about this report
+      and its fix; kept while Goggles Link is developed; deleted when asked at zmei116@gmail.com (site
+      `web/src/i18n/en.ts` safety page part "app-report" + FAQ, `LINKS.email` in `web/src/i18n/index.ts`). Changed:
+      `report.email_why` + `py.report.no_contact` in 14 languages, report.html, shell.html inline English,
+      `feedback.CONTACT_WHY` (console N), `CONTACT_GIVEN`, `CONTACT_NEEDED`, `gui/report.py` fallback, README and FAQ
+      (with basis 6(1)(b)/(f)). New test NEG OK on c1093de; report/feedback/i18n/contract: 333 passed
+- [ ] gates, full pytest on the new head (below)
+
 ## Cost notes
 - 17.12 lane 180-train-tests: most turns went to waiting on two 45-min full pytest runs in 3-min polls (the 92-100 % web360 browser tail takes ~20 min) and to a temp worktree whose name held "tests" (a walk filter in test_web360_lat); cheaper: one full run after all merges instead of before and after, the before count from the last nightly log, and a worktree name without "tests".
