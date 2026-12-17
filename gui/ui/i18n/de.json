@@ -551,7 +551,7 @@
  "shell.building_title": "Wird gerade gebaut",
  "shell.building_lead": "Nicht fertig und nicht Teil dessen, was diese Version unterstützt. Jeder Punkt sagt, wo er steht; es gibt keine Termine.",
  "shell.building_vista_t": "Vista / Air Unit Bild auf Goggles 3 — über DJI FPV Goggles V1 und einen Mac (experimentell)",
- "shell.building_vista": "Ein Community-Projekt von EklavyaSehrawat (vista-goggles-relay, AGPL-3.0), das den Empfänger dieses Programms nutzt. Es ist kein Funk direkt in Goggles 3, und es ist nicht für Goggles 2 oder Integra. Tester und Mitwirkende gesucht.",
+ "shell.building_vista": "Ein Community-Projekt von EklavyaSehrawat (vista-goggles-relay, AGPL-3.0), das den Empfänger dieses Programms nutzt. Es ist kein Funk direkt in Goggles 3, und es ist nicht für Goggles 2 oder Integra. Tester und Mitwirkende gesucht. Nicht live verifiziert: Wir haben es noch nicht auf unseren eigenen Goggles ausgeführt.",
  "shell.building_vista_btn": "vista-goggles-relay auf GitHub öffnen",
  "shell.building_recv_t": "Stream von den Goggles zu einem PC oder Handy — in Entwicklung",
  "shell.building_recv": "Nichts in diesem Programm empfängt noch Video von den Goggles. Was bekannt ist und der Plan stehen im Issue auf GitHub. Mitwirkende gesucht.",
