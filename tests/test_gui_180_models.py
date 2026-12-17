@@ -241,6 +241,66 @@ def test_in_the_window_n3_goggles2_and_integra_show_their_status_and_no_keep_or_
         assert got['primary'] == ([] if got['name'] == 'model_unread' else ['ask_analog']), got
 
 
+# -- the common path: a Goggles 3 plugged in normally (stock mode, Windows' name Goggles3-<serial>) --------------------------
+# Lead 17.12: the USB name only lets the goggles into the Goggles 3 path (service mode, then the getprop model gate
+# decides), it never decides the model; this path is the same as on 76b8cf4 (this block passes there unchanged).
+G3_ID = 'USB\\VID_2CA3&PID_0020\\G3S'
+G3_BUS = 'Goggles3-753XN9N702FSPF'
+
+
+def _g3_node(mi=None, service='WinUSB'):
+    if mi is None:
+        return trd.node(G3_ID, G3_BUS)
+    n = trd.node('USB\\VID_2CA3&PID_0020&MI_%02d\\6&%d' % (mi, mi), mi=mi, parent=G3_ID)
+    n.update(service=service)
+    return n
+
+
+G3_STOCK = [_g3_node(), _g3_node(0, 'usb_rndis'), _g3_node(2, 'USBSTOR')] + [_g3_node(mi) for mi in range(3, 8)]
+G3_ADB = [_g3_node(), _g3_node(0, 'usbser'), _g3_node(2)]
+
+
+def _g3_world(tmp_path, incremental):
+    fws = trd.kit.firmwares()[:1] + [{'name': '01.00.1400', 'incremental': '32055',
+                                       'versions': [trd.kit.version('v0.4.3-alpha', modes=['temporary'])]}]
+    w = trd.World(tmp_path, nodes=G3_STOCK, adb=trd.FakeAdb(online=False, incremental=incremental),
+                  chan=trd.view(trd.kit.channel(serial=5, fws=fws)))
+
+    def reach(a):                       # service mode raised: the same goggles come back in ADB mode
+        w.reached.append(a)
+        w.nodes[:] = G3_ADB
+        w.adb.is_online = True
+
+    w.api._reach = reach
+    return w
+
+
+@pytest.mark.parametrize('incremental, row, primary, actions', [
+    ('38460\r\n', 'ready', 'install', ['install', 'start']),      # 01.00.1600: Keep first, Try second
+    ('32055\r\n', 'ready_older', 'start', ['start']),             # 01.00.1400: Try
+], ids=['fw1600_keep_first', 'fw1400_try'])
+def test_a_goggles3_plugged_in_normally_goes_the_goggles3_path_as_before(tmp_path, incremental, row, primary, actions):
+    census = an.usb_census(G3_STOCK)
+    assert census[0]['g3'] is True and census[0]['adb'] is False and census[0]['asks'] is False
+    assert an.usb_facts(census) == {'usb': 'goggles3', 'guard': False, 'bus': G3_BUS, 'adb': False}
+    w = _g3_world(tmp_path, incremental)
+    before = w.api.open()
+    assert before['row']['row'] == 'goggles3' and before['row']['primary'] == 'check', before['row']
+    assert before['goggles'] == G3_BUS and w.adb.calls == [] and w.reached == []
+    r = w.api.check()
+    assert r['ok'] and w.reached == [w.adb] and w.api._read['ok'], r
+    cmds = [c[2] for c in w.adb.shells]              # the model gate first; it is asked again before the CLI's status
+    assert cmds[:2] == ['getprop ro.product.device', 'getprop ro.build.version.incremental'], cmds
+    assert set(cmds) == {'getprop ro.product.device', 'getprop ro.build.version.incremental'}, cmds
+    assert (r['row']['row'], r['row']['primary'], r['row']['actions']) == (row, primary, actions), r['row']
+    assert w.fp.verbs == ['status']
+    if os.path.exists(tap.EDGE):
+        got = tap._edge(tmp_path, [{'name': row, 'snap': {k: v for k, v in r.items() if k != 'ok'}}],
+                        '1100,760')['cases'][0]
+        assert got['primary'] == [primary] and got['order'] == (['ana-keep', 'ana-try'] if primary == 'install'
+                                                                 else ['ana-try']), got
+
+
 def test_screenshots_of_the_panel_per_model(tmp_path):
     folder = os.environ.get('GGL_180_MODELS_SHOTS')
     if not folder or not os.path.exists(tap.EDGE):

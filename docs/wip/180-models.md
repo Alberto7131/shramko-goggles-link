@@ -41,6 +41,13 @@ radio, research only; Integra nothing. Branch `wip/180-models` from `76b8cf4` (t
 - [x] Gates `--only G1,G2,G5,G6,LINKS`: 5 run, 0 failed, exit 0 (`gates.log`); G3, G4, G7, G8 left to the lead.
 - [x] Snapshots, headless Edge 1100x760 (`GGL_180_MODELS_SHOTS=<folder> pytest tests/test_gui_180_models.py -k
       screenshots`): `U:/Temp/goggles-video/180/models/analog-panel-{n3_0900,n3_other,goggles2,integra,model_unread}-1100x760.png`.
+- [x] Lead 17.12, common path: a Goggles 3 plugged in normally (stock, name Goggles3-<serial>) goes the Goggles 3 path
+      unchanged: row `goggles3` with Check (never `model_unread`), service mode, getprop gate, then 01.00.1600 = Keep
+      first (Install primary, Try second), 01.00.1400 = Try; Edge shows the cards in that order. The USB name only
+      lets it into that path; the model is still decided by getprop. No code change: the test
+      `test_a_goggles3_plugged_in_normally_goes_the_goggles3_path_as_before` passes on the 76b8cf4 code too
+      (neg_control "NEG BAD" = same behaviour, `same-as-76b8cf4.log`); new module 28 passed, 1 skipped; gates 5 run,
+      0 failed, exit 0 (`gates2.log`).
 - Not done: Mac app (`mac-app/`, Swift; it does not use `gui/analog.py`) has no analog panel change here. Which
   property carries the N3 firmware number is not verified live (same rule as `deploy_goggles3.firmware_of`). A
   stock N3 / Goggles 2 (no adb) shows `model_unread`: nothing is sent to it to learn the model. If the analog lead's
