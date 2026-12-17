@@ -278,6 +278,26 @@ def _version_entry(v, signer, where):
     return out
 
 
+# T17-7 (1.8.0, analog lead 17.12): an entry (a firmware or a version) may carry a `model` field. One without it is a
+# Goggles 3 entry (contract 1); one whose `model` names anything else is skipped whole before any other check: never
+# offered, never an error, so a channel that also lists N3 or Goggles 2 entries keeps working for Goggles 3.
+GOGGLES3_MODELS = frozenset(('goggles3', 'djigoggles3', 'g3', 'e3tzv902', 'zv902'))
+
+
+def model_is_goggles3(entry):
+    if not isinstance(entry, dict) or 'model' not in entry:
+        return True
+    m = entry['model']
+    return isinstance(m, str) and re.sub(r'[\s_\-]', '', m).lower() in GOGGLES3_MODELS
+
+
+def other_models(doc):
+    """T17-7: THE one place where the channel's own section for goggles other than Goggles 3 will be read (its format
+    comes from the analog lead, due 19.12). Until then nothing of it is read and nothing is offered from it: validate()
+    reads only the keys it knows, every other top-level section and field is ignored."""
+    return {}
+
+
 def validate(doc, signer):
     """The checked, normalised channel, or ChannelError. `signer` is the key name from check 1; None only for the
     built-in copy, which gives texts and never authorises anything, so the Keep signer rule does not apply to it."""
@@ -295,9 +315,12 @@ def validate(doc, signer):
     fws = doc.get('firmwares')
     _need(isinstance(fws, list) and len(fws) <= 20, 'firmwares')
     firmwares = {}
+    other_models(doc)                   # T17-7: reads nothing yet; the non-Goggles 3 section is never offered
     for i, fw in enumerate(fws):
         where = 'firmwares[%d]' % i
         _need(isinstance(fw, dict), where)
+        if not model_is_goggles3(fw):
+            continue
         name = _text(fw.get('name'), 40, where + '.name')
         inc = fw.get('incremental')
         _need(isinstance(inc, str) and _INCREMENTAL.match(inc), where + '.incremental')
@@ -309,7 +332,7 @@ def validate(doc, signer):
         _need(isinstance(vs, list) and len(vs) <= 30, where + '.versions')
         firmwares[key] = {'key': key, 'name': name, 'device': device, 'incremental': inc,
                           'versions': [_version_entry(v, signer, '%s.versions[%d]' % (where, j))
-                                       for j, v in enumerate(vs)]}
+                                       for j, v in enumerate(vs) if model_is_goggles3(v)]}
     if signer is not None and signer not in PERMANENT_SIGNERS:
         # contract (analog lead 13.12 ~16:00): a channel offering a non-withdrawn `permanent` version is accepted
         # only under mainpc-2026-12; the laptop key may publish Temporary versions and withdrawals only.
