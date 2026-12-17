@@ -59,6 +59,14 @@ threading.Thread.start = _recording_start
 
 
 @pytest.fixture(autouse=True)
+def _no_tg_pipe_tcp_from_the_shell(monkeypatch):
+    """TG_PIPE_TCP (a PC Display bridge on 127.0.0.1 for host tests, docs/TINKERGLASS.md) left in the developer's
+    shell never reaches a test: the tinkerglass mode's tests set it themselves when they want it."""
+    monkeypatch.delenv('TG_PIPE_TCP', raising=False)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _program_threads_end_in_their_test(tmp_path_factory):
     """Every update-check / report thread a test starts is joined at its end (bounded) and used only pytest's own
     temporary folders: a thread left alive or one on the owner's folder fails the test that started it."""
