@@ -19,8 +19,17 @@ in as few presses as possible, and keep the temporary one as a choice for people
 
 ## Status
 
-- [x] 1-4 code, texts, tests (commit 1)
-- [ ] negative control, G1, G2, panel snapshot in `U:/Temp/goggles-video/180/keep/`
-- [ ] vault: amendment 17.12 to the analog contract (13.12)
+- [x] 1-4 code, texts, tests (commit aa30dc9)
+- [x] affected tests: 666 passed, 0 skipped, exit 0 (all `tests/test_analog*.py`, `test_gui_i18n.py`, `test_gui_ui_rules.py`;
+      log `U:/Temp/goggles-video/180/keep/tests-1.log`)
+- [x] negative control: NEG OK, the 3 new/changed tests fail on origin/main `gui/ui/shell.html` + `gui/analog.py` (`neg.log`)
+- [x] gates G1 PASS rc=0, G2 PASS rc=0, `gates.py` exit 0 (`gates-g1g2.log`); G3-G8 left to the lead
+- [x] snapshot through the test stand, headless Edge 1100x680: `U:/Temp/goggles-video/180/keep/analog-panel-keep-first-1100x680.png`
+- [x] vault: «Поправка 17.12 (Т17-4): Keep по умолчанию» appended to the analog contract (13.12), vault commit 13da72e
+- Not done: `docs/wip/train-plan/171-analog-panel.md` (old 1.7.1 plan, still says "Try first") is left as history; the
+  vault amendment marks that point as superseded. Mac app (`mac-app/`) not looked at. No live check (none needed: window and texts only).
 
 ## Cost notes
+- 17.12 lane 180-keep: most turns went to finding where the order lives (row primary in `gui/analog.py`, cards in
+  `shell.html`, A2 fixture, two tests); an agent-map line "analog panel: shell.html #analog + gui/analog.py choose_row +
+  tests/fixtures/analog/a2_rows.json" would have saved about four turns.
