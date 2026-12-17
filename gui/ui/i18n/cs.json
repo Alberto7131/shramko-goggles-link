@@ -804,5 +804,8 @@
  "analog.report.saw_no": "Analogový FPV: obraz svého dronu jsem neviděl.",
  "py.stream.analog_busy": "Panel Analogový FPV používá brýle. Až skončí, začněte znovu.",
  "py.stream.analog_after_try": "Analogový FPV může v brýlích stále běžet. Brýle vypněte a zapněte (nebo v Analogovém FPV stiskněte Ukončit), pak stiskněte Zkontrolovat brýle a začněte znovu.",
- "py.stream.analog_power_cycle": "Analogový FPV může v brýlích stále běžet, dokud je nevypnete. Brýle vypněte a zapněte, pak stiskněte Zkontrolovat brýle a začněte znovu."
+ "py.stream.analog_power_cycle": "Analogový FPV může v brýlích stále běžet, dokud je nevypnete. Brýle vypněte a zapněte, pak stiskněte Zkontrolovat brýle a začněte znovu.",
+ "shell.reconnect_title": "Spojení s brýlemi se stále přerušovalo",
+ "shell.reconnect_body": "Obraz se spustil, pak se spojení brzy přerušilo, několikrát za sebou, proto se program zastavil. Zapojte kabel do USB portu na samotném počítači (ne do hubu nebo předního panelu), zkuste jiný kabel USB-C a vypněte brýle a zapněte. Potom stiskněte „Zkusit znovu“. Pokud se to opakuje, pošlete nám hlášení přes „Nahlásit problém“.",
+ "shell.reconnect_retry": "Zkusit znovu"
 }

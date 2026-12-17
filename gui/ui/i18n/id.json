@@ -804,5 +804,8 @@
  "analog.report.saw_no": "Analog FPV: saya tidak melihat gambar drone saya.",
  "py.stream.analog_busy": "Panel Analog FPV sedang menggunakan kacamata. Mulai lagi setelah selesai.",
  "py.stream.analog_after_try": "Analog FPV mungkin masih berjalan di kacamata. Matikan dan nyalakan kembali kacamata (atau tekan Akhiri di Analog FPV), lalu tekan Periksa kacamata saya dan mulai lagi.",
- "py.stream.analog_power_cycle": "Analog FPV mungkin masih berjalan di kacamata sampai dimatikan. Matikan dan nyalakan kembali kacamata, lalu tekan Periksa kacamata saya dan mulai lagi."
+ "py.stream.analog_power_cycle": "Analog FPV mungkin masih berjalan di kacamata sampai dimatikan. Matikan dan nyalakan kembali kacamata, lalu tekan Periksa kacamata saya dan mulai lagi.",
+ "shell.reconnect_title": "Koneksi ke kacamata terus terputus",
+ "shell.reconnect_body": "Gambar sudah mulai, lalu koneksi terputus tidak lama kemudian, beberapa kali berturut-turut, jadi program berhenti. Colokkan kabel ke port USB PC itu sendiri (bukan hub atau panel depan), coba kabel USB-C lain, dan matikan lalu nyalakan kacamata. Lalu tekan \"Coba lagi\". Jika terulang, kirimkan laporan kepada kami dengan \"Laporkan masalah\".",
+ "shell.reconnect_retry": "Coba lagi"
 }

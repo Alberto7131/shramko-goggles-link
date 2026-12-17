@@ -827,5 +827,8 @@
  "py.stream.analog_keep": "Analog FPV (na stałe) jest zainstalowany na goglach używanych z tym komputerem. Aby użyć ekranu PC, naciśnij Start ponownie i zgódź się na wstrzymanie Analog FPV do wyłączenia gogli. Albo otwórz Analog FPV, naciśnij Usuń, potem wyłącz i włącz gogle.",
  "py.stream.analog_power_cycle": "Analog FPV może działać w goglach aż do ich wyłączenia. Wyłącz i włącz gogle, potem naciśnij Sprawdź moje gogle i uruchom ponownie.",
  "py.stream.analog_pause": "Te gogle mają Analog FPV (na stałe). Ekran PC go wstrzymuje: ANALOG znika z menu gogli, dopóki ich nie wyłączysz i nie włączysz. Kontynuować?",
- "py.stream.analog_pause_end": "Te gogle mają Analog FPV (na stałe). Pozostał włączony, więc ekran PC się nie uruchomił."
+ "py.stream.analog_pause_end": "Te gogle mają Analog FPV (na stałe). Pozostał włączony, więc ekran PC się nie uruchomił.",
+ "shell.reconnect_title": "Połączenie z goglami ciągle się zrywało",
+ "shell.reconnect_body": "Obraz się uruchamiał, a potem połączenie wkrótce się zrywało, kilka razy z rzędu, więc program się zatrzymał. Podłącz kabel do portu USB w samym komputerze (nie do huba ani panelu przedniego), spróbuj innego kabla USB-C, wyłącz i włącz gogle. Następnie naciśnij „Spróbuj ponownie”. Jeśli się powtórzy, wyślij nam raport przyciskiem „Zgłoś problem”.",
+ "shell.reconnect_retry": "Spróbuj ponownie"
 }

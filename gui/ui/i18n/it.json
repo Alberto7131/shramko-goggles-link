@@ -804,5 +804,8 @@
  "analog.report.saw_no": "Analog FPV: non ho visto l'immagine del mio drone.",
  "py.stream.analog_busy": "Il pannello Analog FPV sta usando le Goggles. Riavvia quando ha finito.",
  "py.stream.analog_after_try": "Analog FPV potrebbe essere ancora in esecuzione sulle Goggles. Spegni e riaccendi le Goggles (o premi Termina in Analog FPV), poi premi Controlla le mie Goggles e riavvia.",
- "py.stream.analog_power_cycle": "Analog FPV potrebbe essere ancora in esecuzione sulle Goggles finché non vengono spente. Spegni e riaccendi le Goggles, poi premi Controlla le mie Goggles e riavvia."
+ "py.stream.analog_power_cycle": "Analog FPV potrebbe essere ancora in esecuzione sulle Goggles finché non vengono spente. Spegni e riaccendi le Goggles, poi premi Controlla le mie Goggles e riavvia.",
+ "shell.reconnect_title": "Il collegamento alle Goggles continuava a interrompersi",
+ "shell.reconnect_body": "L’immagine è partita, poi il collegamento si è interrotto poco dopo, più volte di seguito, quindi il programma si è fermato. Inserisci il cavo in una porta USB del PC stesso (non un hub o il pannello frontale), prova un altro cavo USB-C e spegni e riaccendi le Goggles. Poi premi «Riprova». Se si ripete, inviaci un rapporto con «Segnala un problema».",
+ "shell.reconnect_retry": "Riprova"
 }

@@ -1718,6 +1718,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         # review 21 m1: once dead-man fired (only a --web360 session sets it) no adb query and no service-mode
         # switch; the thread waits for dead-man's exit. Without --web360 STOPPING is never set: a no-op.
         park_if_deadman_stopping()
+        check_reach_deadline()  # 1.8.0 B-001: only stream_rounds' reconnect sets one; every other caller: a no-op
         assistant_gate()       # no question in a round: it may have been opened after the start, to update the goggles
         if tinkerglass_guard.present(log=log_only):  # read-only; before every adb query and DUML packet of this round
             log_only('tinkerglass guard: the goggles are in its USB mode; nothing was sent and nothing installed')
@@ -1941,6 +1942,9 @@ UNINSTALL_WAIT_S = 600    # Q6: --uninstall waits at most 10 min for the other c
 BUSY_MODES = ('--restore-usb', '--selfcheck', '--scan-report')
 
 
+HELD_GUARD = {'guard': None, 'again': False}   # the one-copy guard this process holds; again = run()'s Try again
+
+
 def take_instance_guard(argv):
     """Lane p131-a: one running copy per PC. Called once in main(), before the first USB, adb or goggles contact.
 
@@ -1953,8 +1957,11 @@ def take_instance_guard(argv):
     mode = next((m for m in BUSY_MODES if m in argv), None)
     if mode is None and '--uninstall' in argv:
         mode = '--uninstall'
+    if HELD_GUARD['again'] and HELD_GUARD['guard'] is not None:   # B-001: run()'s "try again", same process
+        return HELD_GUARD['guard']
     guard = instance_guard.acquire(log=log_only)
     if guard is not None:
+        HELD_GUARD['guard'] = guard
         return guard
     log_only('another copy of Shramko Goggles Link holds the one-copy guard; mode: %s' % (mode or 'stream'))
     if mode == '--uninstall':
@@ -2519,6 +2526,44 @@ LINK_DROP_TEXT = ('The connection to the goggles kept ending soon after the star
 # so the line under it no longer says the picture comes back by itself
 LINK_DROP_LAST = ('Leave this window open: when the goggles are back, this program stops the receiver on them and '
                   'ends. It does not start the picture again.')
+# 1.8.0 B-001 (10 reports up to 1.7.3; fw 01.00.1600, RTX 5060, ddagrab + NVENC 100 fps): the picture is confirmed,
+# 10-26 s later the receiver logs `push_frame vop#0: -1001`, the goggles leave ADB and show their home screen, on every
+# start. I1 (1.7.0) already stops after LINK_DROP_MAX short connections in a row, but it reconnected every 3 s, offered
+# no "try again" and left nothing in the report. The pauses between those reconnects now grow.
+# AN ESTIMATE, NOT A MEASUREMENT: nobody has timed how long such goggles need before a new install holds.
+#   - 1st pause 3 s: the 1.7.0 pause, so a single drop reconnects exactly as before (same lines, same wait).
+#   - then 10, 20, 30 s: docs/wip/t2-s-report.md read the drop 15-20 s after the stream start on fw 1600 (B-001 says
+#     10-26 s) and on every start, so a fast pace only repeats the same cycle, each time a service-mode command and a
+#     full install. 30 s = deploy_goggles3.WD_FINISH_S, the longest the clean stop waits for the goggles' watchdog
+#     (its shortest own timer is 20 s, deadman.ALIVE_EVERY_S): by then the watchdog of the dropped round is done.
+#   - the count stays LINK_DROP_MAX = 5 of 1.7.0: 4 reconnects with 63 s of pauses plus 5 setups, then the stop.
+RECONNECT_PAUSES_S = (3, 10, 20, 30)     # before the 1st, 2nd, 3rd, 4th reconnect after short connections in a row
+RECONNECT_WAIT_LINE = 'Connecting again in %d s (short connections in a row: %d of %d).'
+# the console's "try again" key after that stop; the window asks the same with a Try again button (shell.html)
+RETRY_PROMPT = 'Press R and then Enter to try again, or only Enter to go on: '
+# run(): the stop of LINK_DROP_TEXT is the one end the console offers to start again (the goggles were stopped first)
+LINK_DROP_STOP_PART = 'kept ending soon after the start, so this program stopped'
+# the receiver's own error lines ("dispout: push_frame vop#0: -1001"): only the code goes to the report
+DISPOUT_CODE = r'dispout\S*:.*?(-\d{1,6})\b'     # a pattern: this module imports re lazily (test_analog_runner)
+# what the report file says about this run's reconnects (feedback group 2, technical; no names, no paths)
+RECONNECT = {'count': 0, 'in_row': 0, 'last_code': None}
+# B-001 (lead): after a stream the goggles may stay on their home screen (stock USB mode) and reach_service_mode sent
+# 0x64 for ever. stream_rounds sets this deadline (deploy_goggles3.REACH_AGAIN_S) around the reach of a round after a
+# stream; reach_service_mode checks it at the top of each of its rounds. None = no limit (every other caller).
+REACH_DEADLINE = {'at': None}
+SERVICE_MODE_TIMEOUT_CODE = 'service_mode_timeout'     # the report's last code for such a round, never -1001
+SERVICE_MODE_TIMEOUT_LINE = 'The goggles did not come back to service mode within %d s.'
+
+
+class ServiceModeTimeout(Fatal):
+    """B-001: the reach of a reconnect round passed REACH_DEADLINE; stream_rounds counts it as a short connection."""
+
+
+def check_reach_deadline():
+    """reach_service_mode's top of each round: raises ServiceModeTimeout once a deadline is set and passed."""
+    at = REACH_DEADLINE.get('at')
+    if at is not None and time.monotonic() >= at:
+        raise ServiceModeTimeout(SERVICE_MODE_TIMEOUT_LINE % round(REACH_DEADLINE.get('s') or 0))
 
 
 def stamp(what):
@@ -2570,6 +2615,10 @@ def watch_screen(args, seen):
     def on_goggles_log(line):
         if SCREEN_HELD_LINE in line:
             seen['held'] = True
+        import re
+        code = re.search(DISPOUT_CODE, line or '')
+        if code:
+            seen['code'] = code.group(1)       # 1.8.0 B-001: the last error code of this connection, for the report
         if base_log is not None:
             base_log(line)
 
@@ -2595,6 +2644,49 @@ def screen_held(adb, seen, seconds):
         return False
 
 
+def reconnect_pause(dropped):
+    """B-001: seconds before the next round; 1.7.0's 3 s unless short connections came in a row (RECONNECT_PAUSES_S)."""
+    if dropped < 1:
+        return RECONNECT_PAUSES_S[0]
+    return RECONNECT_PAUSES_S[min(dropped, len(RECONNECT_PAUSES_S)) - 1]
+
+
+def drop_code(seen, err):
+    """B-001: the code the report keeps for a lost connection: the receiver's last error code of that connection
+    ('-1001'), else the connection's own cause in plain words ('connection closed'); never a path, name or number of
+    the PC. None when neither is plain."""
+    import re
+    code = seen.get('code')
+    if code:
+        return code
+    cause = str(getattr(err, 'cause', None) or '')
+    return cause if re.fullmatch(r'[a-z][a-z ]{0,39}', cause) else None
+
+
+def reconnect_facts():
+    """B-001: the report's technical facts about this run's automatic reconnects; empty when there were none."""
+    if not RECONNECT.get('count') and not RECONNECT.get('last_code'):
+        return {}
+    return {'reconnects': int(RECONNECT.get('count') or 0), 'reconnectsInRow': int(RECONNECT.get('in_row') or 0),
+            'reconnectLastCode': RECONNECT.get('last_code') or ''}
+
+
+def deploy_limit_s():
+    """B-001: deploy_goggles3.REACH_AGAIN_S (the reasons are next to WD_FINISH_S there)."""
+    import deploy_goggles3
+    return deploy_goggles3.REACH_AGAIN_S
+
+
+def reach_within(adb, rounds, bridge_kw, limit_s):
+    """reach_service_mode as before; with `limit_s` (a round after a stream) it ends with ServiceModeTimeout past that.
+    The deadline never outlives this call, so no other caller of reach_service_mode ever sees it."""
+    REACH_DEADLINE.update(at=None if limit_s is None else time.monotonic() + limit_s, s=limit_s)
+    try:
+        reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
+    finally:
+        REACH_DEADLINE.update(at=None, s=None)
+
+
 def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     """Deploy and stream until the user quits; redeploys after the goggles come back. `hooks` (the program
     window's, see Hooks) takes the park points; None = the console."""
@@ -2603,6 +2695,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     lost = 0                             # I5: setup rounds that ended with the goggles gone (said with the end)
     # review M1: the window runs main() again in this process for every Start; this run's firmware and stamp clock
     RUN_SEEN.update(firmware=None, t0=None)
+    RECONNECT.update(count=0, in_row=0, last_code=None)    # B-001: this run's reconnects only
     held, seen = 0, {}                   # F7: ends in a row with the goggles' screen taken
     dropped, hinted = 0, False           # I1: short connections in a row (screen not held); the hint said once
     watch_screen(args, seen)
@@ -2613,11 +2706,32 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     bridge_kw = {'bridge_run': True} if bridge_run_of(argv) else {}
     ask = pause_ask(argv, hooks)         # 171 coexist C2b: P1; None = deploy refuses B5 on an Analog FPV session
     ask_kw = {'ask': ask} if ask is not None else {}
+    streamed = False                     # B-001: a stream ran in this run; later reaches get REACH_AGAIN_S
     while True:
         park()                           # review 21 m1: no new round after dead-man fired (only --web360 sets it)
         rounds += 1
         set_phase('setup')               # d1.3: R previews the log; a key never marks during setup
-        reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
+        try:
+            reach_within(adb, rounds, bridge_kw, deploy_limit_s() if streamed else None)
+        except ServiceModeTimeout as e:  # B-001: counted like a short connection, the same limit and dialog
+            dropped = min(dropped + 1, LINK_DROP_MAX)
+            RECONNECT.update(in_row=dropped, last_code=SERVICE_MODE_TIMEOUT_CODE)
+            stamp('service mode did not come back')
+            say(str(e))
+            if dropped >= LINK_DROP_MAX:
+                log_only('short connections in a row: %d; last code: %s; stop' % (dropped, SERVICE_MODE_TIMEOUT_CODE))
+                raise Fatal(LINK_DROP_TEXT % dropped) from None
+            if dropped >= LINK_DROP_HINT_AT and not hinted:
+                hinted = True
+                say(LINK_DROP_HINT)
+            pause = reconnect_pause(dropped)
+            RECONNECT['count'] += 1
+            log_only('reconnect %d (short connections in a row: %d, last code: %s), pause %d s'
+                     % (RECONNECT['count'], dropped, SERVICE_MODE_TIMEOUT_CODE, pause))
+            if dropped >= 2:
+                say(RECONNECT_WAIT_LINE % (pause, dropped, LINK_DROP_MAX))
+            time.sleep(pause)
+            continue
         if dropped >= LINK_DROP_MAX:     # I1: ADB is up again here, so main()'s stop_once reaches the goggles
             log_only('short connections in a row: %d; no new install' % dropped)
             raise Fatal(LINK_DROP_TEXT % dropped)
@@ -2674,7 +2788,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
         set_phase('stream')              # d1.3: a key now only marks the log (c)
         import deadman
         deadman.reset_stats_progress()   # t3-b r3 R1: a run that ended in RETRY does not leave RETRY to this one
-        seen.update(held=False, up=False)
+        seen.update(held=False, up=False, code=None)
         started = time.monotonic()
         try:
             eyepiece_pc.run(args, log=lambda text='': say(text, mark=not deadman.in_picture_retry()))
@@ -2687,6 +2801,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                 say((getattr(notices, 'BACK_STOPPED', '') or BACK_STOPPED_TEXT).rstrip())
                 return                                   # main()'s finally: stop_once() does the checked stop
             seconds = time.monotonic() - started
+            streamed = True
             stamp('the connection ended after %.1f s' % seconds)
             say()
             say('The connection to the goggles ended (%s).' % e)
@@ -2700,12 +2815,24 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                 say(SCREEN_HELD_HINT)
             if not was_held:             # I1: F7's ends have their own count; a long connection starts it again
                 dropped = dropped + 1 if seconds < LINK_DROP_S else 0
+            RECONNECT.update(in_row=dropped, last_code=drop_code(seen, e))
             if dropped >= LINK_DROP_HINT_AT and not hinted:
                 hinted = True
                 say(LINK_DROP_HINT)
-            say(LINK_DROP_LAST if dropped >= LINK_DROP_MAX else
-                'Leave this window open: the picture comes back by itself when the goggles are there again.')
-            time.sleep(3)
+            if dropped >= LINK_DROP_MAX:     # no reconnect: the next round only reaches the goggles for the stop
+                log_only('short connections in a row: %d; last code: %s; no reconnect'
+                         % (dropped, RECONNECT['last_code'] or 'none'))
+                say(LINK_DROP_LAST)
+                time.sleep(RECONNECT_PAUSES_S[0])
+                continue
+            pause = reconnect_pause(dropped)
+            RECONNECT['count'] += 1
+            log_only('reconnect %d (short connections in a row: %d, last code: %s), pause %d s'
+                     % (RECONNECT['count'], dropped, RECONNECT['last_code'] or 'none', pause))
+            say('Leave this window open: the picture comes back by itself when the goggles are there again.')
+            if dropped >= 2:                 # B-001: a single drop says and waits as in 1.7.0
+                say(RECONNECT_WAIT_LINE % (pause, dropped, LINK_DROP_MAX))
+            time.sleep(pause)
         except eyepiece_pc.PictureStopped as e:   # t3-b (#76): measured: the goggles stopped showing frames
             raise Fatal(str(e))                   # no "could not encode", no reconnect, no redeploy; stop_once runs
         except eyepiece_pc.StreamError as e:
@@ -2961,6 +3088,8 @@ def report_build(trigger, log_path, exit_class='', argv=None):
         facts = {'displayModes': s['modes'], 'gpuTempMaxC': s['gpu_temp_max_c'], 'gpuLoadMaxPct': s['gpu_load_max_pct']}
         fg = [{'t': '' if x.get('t_s') is None else '%.0f' % x['t_s'], 'exe': x.get('exe') or '',
                'fullscreen': x.get('fullscreen')} for x in samples]
+    if exit_class != 'previous run':
+        facts.update(reconnect_facts())          # B-001: automatic reconnects of this run and the last code
     es = FB.get('end_state') if exit_class != 'previous run' else None     # d2: this run's reads only
     goggles = dict(es['goggles'], endState=es['status']) if es else None
     bundle = feedback.collect(log_path, trigger, release=__version__, run_state=FB['state'], prev=FB['prev'],
@@ -3415,7 +3544,51 @@ def n3_video():
                 pass
 
 
+def ask_retry(e):
+    """B-001: after the stop of LINK_DROP_TEXT (main() returned, so its finally stopped the goggles) a person at this
+    console may start again with R + Enter. Any other end, a redirected console, Ctrl+C or EOF: False."""
+    if LINK_DROP_STOP_PART not in str(e) or not _console_read():
+        return False
+    try:
+        keys_stop()                      # d1.3: the key thread ends before any input()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        answer = input('\n' + RETRY_PROMPT)
+    except (EOFError, KeyboardInterrupt):
+        return False
+    yes = (answer or '').strip().lower() == 'r'
+    log_only('console: try again after the stop of short connections: %s' % ('R pressed' if yes else 'no'))
+    return yes
+
+
 def run():
+    code = 0
+    while True:
+        code = _run_main()
+        if not isinstance(code, Fatal) or not ask_retry(code):
+            break
+        HELD_GUARD['again'] = True       # the next main() keeps the guard this process took
+        say('\nStarting again...')
+    code = 1 if isinstance(code, Fatal) else code
+    # R20-S1: main() returned, so the goggles are stopped. A second Ctrl+C from here never escapes run(), and
+    # run.state is final (from the stop's own verdict) before any log parsing; no step waits longer than before.
+    for step in (keys_stop,                # d1.3: the key thread ends before any offer or input()
+                 lambda: set_phase('ended'),
+                 lambda: feedback_end(code, stop_trouble())):
+        try:
+            step()
+        except KeyboardInterrupt:
+            pass
+    try:
+        _run_end(code)
+    except KeyboardInterrupt:
+        pass
+    return code
+
+
+def _run_main():
+    """One main() for run(): its exit code, or the Fatal itself (its text said) so run() may offer to start again."""
     code = 0
     try:
         main()
@@ -3431,26 +3604,13 @@ def run():
         code = ASSISTANT_OPEN_RC
         say('\n%s' % assistant_refusal(e))
     except Fatal as e:
-        code = 1
         say('\nProblem: %s' % e)
+        return e
     except Exception as e:  # noqa: BLE001
         code = 1
         import traceback
         log_only(traceback.format_exc())
         say('\nUnexpected problem: %s' % e)
-    # R20-S1: main() returned, so the goggles are stopped. A second Ctrl+C from here never escapes run(), and
-    # run.state is final (from the stop's own verdict) before any log parsing; no step waits longer than before.
-    for step in (keys_stop,                # d1.3: the key thread ends before any offer or input()
-                 lambda: set_phase('ended'),
-                 lambda: feedback_end(code, stop_trouble())):
-        try:
-            step()
-        except KeyboardInterrupt:
-            pass
-    try:
-        _run_end(code)
-    except KeyboardInterrupt:
-        pass
     return code
 
 
