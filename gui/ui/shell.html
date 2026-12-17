@@ -96,9 +96,10 @@
   .topbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg);
     padding:10px 0 12px;margin:-10px 0 14px;border-bottom:1px solid var(--line)}
   .topbar .grow{flex:1}
-  /* 1.8.0 (T17-13): Support the project is a plain bar button (never the primary colour); the fund line is muted */
+  /* 1.8.0 (T17-13): Support the project is a plain bar button (never the primary colour); the fund line is muted, on
+     its own row under the buttons (the bar's buttons keep one row at the window's 1100 px), shown only with a value */
   .barbtn.support>.i{color:var(--accent)}
-  .fundline{color:var(--muted);font-size:12px;line-height:1.3;max-width:300px}
+  .fundline{color:var(--muted);font-size:12px;line-height:1.3;flex-basis:100%;order:9;text-align:right;margin-top:-4px}
   .barbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel2);
     border-radius:11px;padding:9px 15px;font-size:14px;font-weight:600;cursor:pointer}
   .barbtn:hover{border-color:var(--accent)}

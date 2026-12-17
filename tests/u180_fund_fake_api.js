@@ -62,7 +62,6 @@
     if (window.SHOT === 'home') return;
     if (window.SHOT === 'community') {
       ggl.go('community');
-      setTimeout(() => { $('c-support').scrollIntoView({block: 'center'}); }, 400);
       return;
     }
     run();
