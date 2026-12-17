@@ -71,7 +71,7 @@ LINKS = {                             # fixed links of the Join block and the au
     'recv_prompt': REPO + '/blob/main/docs/goggles-to-device/AGENT_PROMPT.md',
     'recv_issue': REPO + '/issues/229',
     # 1.6.8 (owner 11.12): the Being built now list of the Build it with us panel. vista_repo: the community project
-    # of EklavyaSehrawat (checked 11.12: public, AGPL-3.0, default branch main, commits by EklavyaSehrawat; the repo
+    # of EklavyaSehraway (checked 11.12: public, AGPL-3.0, default branch main, commits by EklavyaSehraway; the repo
     # sits under the account EklavyaSehraway). n3_firmware: the N3 firmware page (lane 168-n3 writes it).
     'vista_repo': 'https://github.com/EklavyaSehraway/vista-goggles-relay',
     'n3_firmware': REPO + '/blob/main/docs/n3-firmware.md',

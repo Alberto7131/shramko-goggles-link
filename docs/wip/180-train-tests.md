@@ -83,7 +83,7 @@ Branch `train-180`, worktree `C:/dev/ggl-wt/train-180`, start head `76b8cf4`. No
       launcher's main()); already hermetic through `_program_data_in_tmp` (step 1), no new change needed
 - [x] after the #397 merge `test_analog_package::test_review_7m_...data_local_tmp_is_refused` failed: its sweep took
       tinkerglass' sysfs read '%s/trip_point_%d_temp' for a /data/local/tmp name; left out with the reason (caba59f^)
-- [x] Vista author: EklavyaSehrawat -> EklavyaSehraway in CONTRIBUTORS (name + link), README, docs/ecosystem.md,
+- [x] Vista author: EklavyaSehraway -> EklavyaSehraway in CONTRIBUTORS (name + link), README, docs/ecosystem.md,
       docs/STATUS.md, Polish README (5feb65d); all profile links go to github.com/EklavyaSehraway. NOT changed (outside
       the named files): window text `shell.building_vista` in 14 i18n files + shell.html, `ecosystem.json` x2
       (`author`), gui/community.py comment, tests/test_gui_168_building.py, docs/releases/1.6.8.md (history)

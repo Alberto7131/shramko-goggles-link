@@ -581,7 +581,7 @@
  "shell.building_title": "Právě se buduje",
  "shell.building_lead": "Nedokončeno a není součástí toho, co tato verze podporuje. Každá položka říká, kde je; žádné termíny.",
  "shell.building_vista_t": "Vista / Air Unit obraz na Goggles 3 — přes DJI FPV Goggles V1 a Mac (experimentální)",
- "shell.building_vista": "Community projekt od EklavyaSehrawat (vista-goggles-relay, AGPL-3.0), který používá přijímač tohoto programu. Není to radio rovnou do Goggles 3, a není to pro Goggles 2 nebo Integra. Hledáme testery a přispěvatele.",
+ "shell.building_vista": "Community projekt od EklavyaSehraway (vista-goggles-relay, AGPL-3.0), který používá přijímač tohoto programu. Není to radio rovnou do Goggles 3, a není to pro Goggles 2 nebo Integra. Hledáme testery a přispěvatele.",
  "shell.building_vista_btn": "Otevřít vista-goggles-relay na GitHubu",
  "shell.building_recv_t": "Stream z brýlí na PC nebo telefon — ve vývoji",
  "shell.building_recv": "Nic v tomto programu zatím nepřijímá video z brýlí. Co je známo a plán jsou v issue na GitHubu. Hledáme přispěvatele.",

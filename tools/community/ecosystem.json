@@ -71,7 +71,7 @@
    "id": "vista-goggles-relay",
    "name": "vista-goggles-relay",
    "status": "experimental",
-   "author": "EklavyaSehrawat",
+   "author": "EklavyaSehraway",
    "platforms": [{"id": "mac", "status": "experimental"}],
    "line": {
     "en": "Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac: a community project that uses this program's receiver.",
