@@ -441,6 +441,7 @@
  "py.texts.link_drop_hint": "The connection to the goggles keeps ending soon after the start. Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles off and on.",
  "py.texts.link_drop_stop": "The connection to the goggles kept ending soon after the start, so this program stopped (times in a row: {n}).\n  Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable,\n  switch the goggles off and on, then run this program again.",
  "py.texts.link_drop_last": "Leave this window open: when the goggles are back, this program stops the receiver on them and ends. It does not start the picture again.",
+ "py.texts.service_mode_stop": "The goggles are on USB but did not go into service mode within {n} s, so this program stopped.\n  Switch the goggles off and on, then run this program again.",
  "py.texts.silent_block": "SELinux: the goggles stopped answering right after the one write, so this PC could not check it; nothing more was written. It may stay permissive until the goggles restart: switch the goggles off and on.",
  "py.texts.adb_lost_setup": "adb lost the goggles during setup ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses did not come up with the loader",
@@ -820,5 +821,7 @@
  "py.stream.analog_pause_end": "These goggles have Analog FPV (Permanent). It was left running, so the PC screen did not start.",
  "shell.reconnect_title": "The connection to the goggles kept ending",
  "shell.reconnect_body": "The picture started, then the connection ended soon after, several times in a row, so the program stopped. Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
- "shell.reconnect_retry": "Try again"
+ "shell.reconnect_retry": "Try again",
+ "shell.service_mode_title": "The goggles did not go into service mode",
+ "shell.service_mode_body": "The goggles were on USB but did not go into service mode within 90 s, so the program stopped. Switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\"."
 }

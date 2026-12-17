@@ -1565,7 +1565,9 @@ WD_FINISH_S = 30        # how long the clean stop waits for the watchdog to repo
 WD_REACT_S = 5          # a stop request still unanswered ('watching') after this: no living watchdog
 # 1.8.0 B-001: after a stream ended, the launcher's next round (stream_rounds) gives reach_service_mode this long to bring
 # the goggles back into service mode; past it that round counts as a short connection (report code service_mode_timeout)
-# and the same limit and Try again dialog follow. Goggles back on their home screen are in their stock USB mode, and
+# and the same limit and Try again dialog follow. review-39 F1: the clock runs only while the goggles answer on USB
+# (shramko_goggles_link.reach_clock): gone from USB or switched off it stops and starts again from zero, and the stop
+# round after the 5th short connection has no limit. Goggles back on their home screen are in their stock USB mode, and
 # reach_service_mode re-sent 0x64 every ~2 s with no end. AN ESTIMATE, NOT A MEASUREMENT: t2-s-report finding 3 saw a
 # fw 1600 unit need 7 and then 3 service-mode commands before ADB held (one every ~2 s plus the USB read; that log has no
 # times, so well under a minute is a reading, not a timing). Three times WD_FINISH_S (the longest the clean stop waits for

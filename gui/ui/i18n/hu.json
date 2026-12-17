@@ -456,6 +456,7 @@
  "py.texts.link_drop_hint": "A kapcsolat a szemüveggel röviddel az indítás után újra és újra megszakad. Dugd a kábelt magának a gépnek egy USB-portjába (ne hubba és ne az előlapiba), próbálj másik USB-C kábelt, és kapcsold ki és be a szemüveget.",
  "py.texts.link_drop_stop": "A kapcsolat a szemüveggel újra és újra megszakadt röviddel az indítás után, ezért a program leállt (egymás után ennyiszer: {n}).\n  Dugd a kábelt magának a gépnek egy USB-portjába (ne hubba és ne az előlapiba), próbálj másik USB-C kábelt,\n  kapcsold ki és be a szemüveget, majd indítsd újra ezt a programot.",
  "py.texts.link_drop_last": "Hagyd nyitva ezt az ablakot: amikor a szemüveg visszatér, a program leállítja rajta a vevőt, és kilép. A képet nem indítja újra.",
+ "py.texts.service_mode_stop": "A szemüveg USB-n csatlakozik, de {n} mp alatt nem lépett szervizmódba, ezért a program leállt.\n  Kapcsold ki és be a szemüveget, majd indítsd újra ezt a programot.",
  "py.texts.silent_block": "SELinux: a szemüveg közvetlenül az egyetlen írás után nem válaszolt, ezért a gép nem tudta ellenőrizni; más nem lett írva. A szemüveg újraindításáig permissive módban maradhat: kapcsold ki és be a szemüveget.",
  "py.texts.adb_lost_setup": "az adb telepítés közben elvesztette a szemüveget ({where}): {words}",
  "py.texts.loader_failed": "a dji_glasses nem indult el a betöltővel",
@@ -820,5 +821,7 @@
  "py.stream.analog_pause_end": "Ezen a szemüvegen Analog FPV (Állandó) van. Futva maradt, ezért a PC-képernyő nem indult el.",
  "shell.reconnect_title": "A kapcsolat a szemüveggel újra és újra megszakadt",
  "shell.reconnect_body": "A kép elindult, majd a kapcsolat hamarosan megszakadt, többször egymás után, ezért a program leállt. Dugd a kábelt magának a gépnek egy USB-portjába (ne hubba és ne az előlapiba), próbálj másik USB-C kábelt, és kapcsold ki és be a szemüveget. Ezután nyomd meg: „Újrapróbálás”. Ha ismétlődik, küldj nekünk jelentést ezzel: „Hiba jelentése”.",
- "shell.reconnect_retry": "Újrapróbálás"
+ "shell.reconnect_retry": "Újrapróbálás",
+ "shell.service_mode_title": "A szemüveg nem lépett szervizmódba",
+ "shell.service_mode_body": "A szemüveg USB-n csatlakozott, de 90 mp alatt nem lépett szervizmódba, ezért a program leállt. Kapcsold ki és be a szemüveget. Ezután nyomd meg: „Újrapróbálás”. Ha ismétlődik, küldj nekünk jelentést ezzel: „Hiba jelentése”."
 }
