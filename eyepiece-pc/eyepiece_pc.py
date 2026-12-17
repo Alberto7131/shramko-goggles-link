@@ -1630,11 +1630,8 @@ class FreshQueue:
     END = object()
 
     def __init__(self, fps, keyframe_s, clock=time.monotonic):
-        self.period = 1.0 / fps
-        self.limit = FRESH_PERIODS * self.period
+        self.keyframe_s = keyframe_s
         self.idr_wait_max = 2 * max(keyframe_s, 1)
-        # the encoder's GOP is counted in pictures (-g fps*keyframe_s, force_key_frames mod(n, period))
-        self.gop = max(1, round(fps * max(keyframe_s, 1)))
         self.clock = clock
         self.cond = threading.Condition()
         self.items = []
@@ -1662,6 +1659,17 @@ class FreshQueue:
         # freshest picture there is; dropping it only breaks the chain and costs a key picture (live on Goggles 3:
         # 11 late drops in 100 s, each followed by a key picture; 0 with this). Agreed in the review of #160.
         self.send_late_if_alone = False
+        self.set_fps(fps)
+
+    def set_fps(self, fps):
+        """The picture rate that "late" and the GOP count with. At the start; later only for the native helper,
+        when it names another refresh rate of its screen (its pictures are then that far apart, see
+        native_sender.fresh_fps)."""
+        with self.cond:
+            self.period = 1.0 / fps
+            self.limit = FRESH_PERIODS * self.period
+            # the encoder's GOP is counted in pictures (-g fps*keyframe_s, force_key_frames mod(n, period))
+            self.gop = max(1, round(fps * max(self.keyframe_s, 1)))
 
     def put(self, item, key, t=None, disposable=False):
         """disposable: a non-reference picture (nal_ref_idc 0); dropping it leaves the chain whole."""
@@ -2796,17 +2804,22 @@ def session(args, ffmpeg, capture, encoder, fps):
             player.stop()
 
     def log_helper(lines, stopped=False):
-        """The native helper's own lines in the session log: its start line once for each start and, when it
-        has stopped, its RESULT line (or its last counters when it wrote none). After the dead-man stop no
-        line (fix D6)."""
+        """The native helper's own lines in the session log: its start line once for each start, its line about
+        a new refresh rate of the screen and, when it has stopped, its RESULT line (or its last counters when it
+        wrote none). After the dead-man stop no line (fix D6). Returns the refresh rate of its screen when the
+        helper has just named one (0 = not known), else None."""
         if lines is None or deadman_stopping():
-            return
+            return None
         started = lines.take_start()
         if started:
             args.on_stats(started)
+        screen = lines.take_screen()
+        if screen is not None and screen[1]:
+            args.on_stats(screen[1])         # "screen now N Hz (was M Hz)": the mode changed during the stream
         last = lines.stop_line() if stopped else None
         if last:
             args.on_stats(native_sender.LOG_PREFIX + last)
+        return None if screen is None else screen[0]
 
     def stop_pipeline(p, tail):
         stop_player()
@@ -2937,7 +2950,12 @@ def session(args, ffmpeg, capture, encoder, fps):
         while not stop.is_set():
             item = fq.get(0.5)
             park_if_stopping()           # fix D6: no restart reason, no line, no byte after dead-man
-            log_helper(holder.get('helper_lines'))
+            screen_hz = log_helper(holder.get('helper_lines'))
+            if screen_hz is not None and not native_pan:
+                # "late" counts with the rate the helper itself names: this session read the mode only once, before
+                # the helper started, and a game or the user can change it during the stream (not in pan mode,
+                # where the helper's screen rule is off)
+                fq.set_fps(native_sender.fresh_fps(fps, (0, 0, screen_hz)))
             if monitor is not None:
                 stats['health'] = monitor.health
             if idle is not None:
