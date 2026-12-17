@@ -2185,8 +2185,9 @@ def main(argv=None, hooks=None):
     mixed = [a for a in argv if BRIDGE_FLAG in argv and a.partition('=')[0] in NOT_WITH_BRIDGE]
     if mixed:                            # int pr73: the 360 player / 360 site are not on the Goggles 2 path
         raise SystemExit(f'{mixed[0].partition("=")[0]} cannot be combined with {BRIDGE_FLAG}: nothing was started')
-    if TINKERGLASS_FLAG in argv and BRIDGE_FLAG in argv:   # intake #155: two receivers, never both in one run
-        raise SystemExit(f'{TINKERGLASS_FLAG} cannot be combined with {BRIDGE_FLAG}: nothing was started')
+    tg_clash = [f for f in ('--scan-report', '--uninstall', BRIDGE_FLAG) if TINKERGLASS_FLAG in argv and f in argv]
+    if tg_clash:                         # A1/A2 (07.12 intake): never the service-mode or bridge path under --tinkerglass
+        raise SystemExit(f'{tg_clash[0]} cannot be combined with {TINKERGLASS_FLAG}: nothing was started')
     options = stream_options(argv)       # a missing value stops here, before anything is started
     probe = latprobe_options(argv, options)   # contract 14: a wrong probe value stops here too
 

@@ -2,12 +2,18 @@
 
 Decision of the lead: PART. Branch `intake/pr-155` from `origin/main` 1140ca99; the PR (base 2032103, ~935 commits behind) was carried over by meaning, not merged.
 
-## The branch and the PR: needs the lead
+## The branch and the PR
 
-- `origin/intake/pr-155` already existed: an earlier intake from 2026-12-07 with 9 commits, 954 behind main. It holds a merge of #155's head ba4a7f9 plus adversary fixes: A1 refuses `--tinkerglass` with `--scan-report`/`--uninstall`, A3 opens the video interface before Launch, A4 keeps a closed control client closed, and the window shows the refusal whole.
-- My push to that name was rejected (no force). My `gh pr create` still ran, because a `| tail` hid the failed push. It opened **#397** on the old branch (head d4e28545) with the body written for this work. #397's body does not match its commits.
-- This work is pushed as **`intake/pr-155-v2`**. I made no other write on GitHub: #397 is not edited or closed, and no second PR was opened.
-- For the lead to choose: close #397 and open the PR from `intake/pr-155-v2`, or carry A1, A3, A4 and the window text from the old branch into v2 first. v2 has A2 (`--experimental-bridge`) and keeps the PR's own A1 (`wanted()` drops the flag next to the Eyepiece tools). It does not have A3 or A4.
+- `origin/intake/pr-155` already held an earlier intake from 2026-12-07: 9 commits, 954 behind main, with a merge of #155's head ba4a7f9 and adversary fixes. My first push to that name was rejected (no force). My `gh pr create` still ran, because a `| tail` hid the failed push, and it opened **#397** on the old head d4e28545.
+- The lead's decision: keep #397 and move it onto this work without force. The old branch was merged into this work with a normal merge (it is now in this branch's history), and the result was pushed to `intake/pr-155` as a fast-forward.
+- Taken from the old branch:
+  - A1: `--tinkerglass` next to `--scan-report` or `--uninstall` is refused. Before, `wanted()` dropped the flag and the run went on into the service-mode path. This is the safe variant, so it replaces that behaviour.
+  - A3: the video interface is opened before `Launch`, so a busy interface launches nothing.
+  - A4: a control client ended by `close_control()` never opens control 1 again.
+  - The window text for the refusal (`gui/texts.py`).
+  - The tests `test_tg_adversary_intake.py` (fixture adapted to main: `window_start`, `cli_console`, analog lock, Assistant gate, tuning are stubbed), `test_tg_rule3_intake.py`, `test_tg_window_text_intake.py`, and the A3 fake in `test_tg_device_choice.py`.
+- Dropped from the old branch, because v2 already covers it: its merge of the PR's files (v2 has the same files, ported onto current main), the PR's README section, its NOTICE, THIRD_PARTY, spec and conftest lines (v2 has its own), and its A2 (v2 already refused `--experimental-bridge`; the check now sits in one list with A1).
+- `intake/pr-155-v2` had been pushed to origin before the lead said not to push it. It is still there: deleting it would be another write on GitHub.
 
 ## Commits
 
@@ -32,6 +38,14 @@ Not taken: the PR's README section (`docs/TINKERGLASS.md` has the same text).
 
 ## Runs
 
+After the merge of the 07.12 branch:
+
+- The tinkerglass tests plus the old branch's three test files (`test_tg_adversary_intake`, `test_tg_rule3_intake`, `test_tg_window_text_intake`): 71 passed, 6 skipped.
+- Negative control of `test_tg_adversary_intake.py` and `test_tg_window_text_intake.py` against e27cee1a (`goggles_link.py`, `shramko_goggles_link.py`, `gui/texts.py`): NEG OK. A1 x2, A3, A4 and the window text fail there. A2 passes there, because v2 already had it.
+- Gates G1, G2, G5, G6, LINKS: 5 run, 0 failed.
+
+Before the merge:
+
 - tinkerglass tests (`test_tinkerglass_flag_off`, `test_tg_wire`, `test_tg_pipe_tcp`, `test_tg_link`, `test_tg_device_choice`, `test_tinkerglass_mode`): 61 passed, 6 skipped (grpc_tools is not installed, so the protoc cross-check is skipped).
 - Negative control of `test_tinkerglass_flag_off` against `267cc9df` (`eyepiece_pc.py`, `shramko_goggles_link.py`): NEG OK, 6 of 6 failed.
 - The larger set: 107 files of tinkerglass, window (`test_gui_*`, `test_e3t_window`, `test_window_texts_170`), launcher (`test_launcher_*`, bridge, linux, mac and web360 launcher tests), spec and notices. Result: 1374 passed, 92 failed, 10 skipped.
@@ -51,7 +65,6 @@ Not taken: the PR's README section (`docs/TINKERGLASS.md` has the same text).
 - No heat pause in this mode (the Goggles 3 has no `/sys/class/thermal`), only the battery pause; the probe reads up to 24 x 12 KiB of the blackbox log over control 1 each time.
 - No deadman in this mode: when the window is killed, the goggles end the `-1` bridge after about 5 s of silence (the author's claim, not checked).
 - `tg_wire.ProtoError` from a bad record is not caught in `reader_loop` (that ends its thread). The session then sees no more frames.
-- Old branch's A3 (Launch before the video interface is opened: a busy link still launches the bridge) and A4 (a closed control client reopens) are open in v2.
 - The window refuses the mode late: `Fatal(WINDOW_TEXT)` comes after the instance guard, the DJI Assistant gate, the analog lock and the tuning.
 
 ## Cost notes
