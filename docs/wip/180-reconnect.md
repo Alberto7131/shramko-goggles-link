@@ -30,11 +30,17 @@ the program reconnects again and again, on every start.
   `Connecting again in N s (short connections in a row: K of 5).`
 - Reach after a stream: `stream_rounds()` calls `reach_within()`, which sets `REACH_DEADLINE` for the reach of every
   round after a stream (`deploy_goggles3.REACH_AGAIN_S = 3 * WD_FINISH_S` = 90 s, an estimate, reasons next to
-  `WD_FINISH_S`); `reach_service_mode()` calls `check_reach_deadline()` at the top of each of its rounds (before any USB).
-  Past it: `ServiceModeTimeout`, said as `The goggles did not come back to service mode within 90 s.`, counted like a
-  short connection (same pauses, the hint at the 2nd, the stop at the 5th with `LINK_DROP_TEXT` and the Try again
-  dialog), report code `service_mode_timeout`. The deadline is cleared in a `finally`; the first start, `--uninstall`,
-  `--scan-report` and Analog FPV never set it. No 30 s hint added in those other callers (not a one-line change).
+  `WD_FINISH_S`). Round 3 (review-39 F1, lead): the clock (`reach_clock()`) runs only while the goggles answer on USB in
+  their stock mode: it starts at the first service-mode command of such a stretch and is checked before every later
+  one (never a 0x64 past it). Gone from USB (`absent`) or on USB but silent (switched off, only charging) stops it: no
+  limit, no count, 1.7.3's wait; when they answer again it starts from zero. The stop round after `LINK_DROP_LAST` has
+  no limit (the promised stop over ADB holds). Past the limit: `ServiceModeTimeout`, said as `The goggles are on USB
+  but did not go into service mode within 90 s.`, counted with the short connections (same pauses; no cable hint);
+  if it is the 5th in a row the stop says `SERVICE_MODE_STOP_TEXT` (power cycle, no cable), window end code
+  `service_mode_limit` with its own dialog words and the same Try again, console R + Enter; report code
+  `service_mode_timeout` only for this case. The limit is cleared in a `finally`; the first start, `--uninstall`,
+  `--scan-report` and Analog FPV never set it. The busy (150 rounds) and ADB-attach (150 s) waits keep their own limits
+  and words: the clock is not checked there.
 - The stop: unchanged text `LINK_DROP_TEXT` (all 14 languages had it). The window's end carries code `reconnect_limit`
   (`gui/stream.py end_extra`); `shell.html` asks a dialog: title, what happened, the I1 advice (USB port on the PC itself,
   another USB-C cable, power cycle; the hint's first sentence left out, coordinator), "Then press Try again", "If it
@@ -77,7 +83,23 @@ screen gives -1001 lines) is possible but has no evidence as the trigger; defaul
   passes on old code, as it should); with `shell.html`, `en.json`, `zh-Hans.json` too: 13 failed, 25 passed.
   Affected tests (`-k` as above plus deploy, watchdog, service_mode, assistant): 2360 passed, 8 skipped, 0 failed
   (884 s, gates ran at the same time). Gates G1, G2, G5, G6 (0 hard, 1 notice), LINKS: PASS. Screenshot taken again.
-- [ ] Not verified: a live run with goggles (forbidden here); the console R + Enter in a real console window (only
+- [x] Round 3 (review-39 F1, lead), head before it `60b9854d`: `tests/test_reconnect_clock_180.py` (the real
+  `reach_service_mode` on fakes of USB, adb and clock): gone 10 min then home screen (90 s counted from the return, no
+  0x64 past it), gone or silent 10 min then service mode (no timeout), a short absence or silence starts the clock from
+  zero, no limit = waits as before; after a stream: switched off or unplugged 10 min (absent and silent, short and long
+  stream) is no short connection and no `service_mode_timeout`, gone 50 min never stops; the stop round after five
+  short streams waits 600 s with no clock and ends with ADB up; goggles answering but never in service mode stop with
+  `SERVICE_MODE_STOP_TEXT`, no cable hint, code `service_mode_timeout`, window code `service_mode_limit`; 14 languages;
+  ru end text; headless Edge dialog; console R. The three reconnect files: 66 passed. NEG on `60b9854d`
+  (`neg_control.py`): launcher alone, 6 behaviour tests failed (`NEG OK`); all 20 changed files, 29 failed, 1 passed
+  (no limit = as before). Mutations, one protection put back at a time (scratchpad `mutate.py`, files restored and
+  checked): P1a round-2 clock, P1b absent does not stop it, P1c silent does not, P2 stop round with the limit, P3a
+  `LINK_DROP_TEXT`, P3b cable hint, P3c window code, P3d shell.html words, P3e console R, P3f translation: all 10
+  caught. 172 test files that touch the changed code: 3091 passed, 8 skipped, 1 failed (`test_window_texts_170` key
+  list, updated: 29 passed). Gates G1, G2, G5, G6 (0 hard, 1 notice), LINKS: PASS. Screenshot:
+  `U:/Temp/goggles-video/180/reconnect/service-mode-limit-dialog-en.png`.
+- [ ] Not verified: a live run with goggles (forbidden here); whether goggles on their home screen after a drop really
+  answer the handshake (the clock relies on it; silent ones are treated as switched off); the console R + Enter in a real console window (only
   with fakes; after Try again the d1.3 key thread is not restarted unless main() starts it); the dialog in the other 13
   languages on screen (texts checked by test only); the other platforms (Mac app, Linux launcher do not use this code
   path's dialog).
@@ -90,3 +112,6 @@ screen gives -1001 lines) is possible but has no evidence as the trigger; defaul
   pin shramko_goggles_link's module shape" in `docs/agent-map.md` would have saved two rounds.
 - Round 2: the most turns went to waiting for the long `-k` run (14 min, gates at the same time). Running the gates
   after the tests, and a narrower `-k`, would have been cheaper.
+- Round 3: the most turns went to waiting on the 11.5 min run of 172 files (the tool moves waits over 180 s to the
+  background) and a first try with `--timeout` (no pytest-timeout here). A short list of the test files that pin
+  `stream_rounds` and the window texts in `docs/agent-map.md` would cut that run to a minute.
