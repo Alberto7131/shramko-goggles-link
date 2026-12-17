@@ -64,7 +64,7 @@ DJI-Brillen haben keinen HDMI-Eingang, daher können Sie normalerweise keinen Co
 | **DJI Goggles 3** | **Geprüft** | Bild, Head-Tracking, 360-Video |
 | DJI Goggles Integra | **Unterstützt** (1.6.1) | auf unserer eigenen Integra mit dem gebauten Installer betrieben; kein Head-Tracking; öffnen Sie zuerst auf der Brille *More > DJI Virtual Flight* |
 | DJI Goggles 2 | Experimentell | startet nur vom Goggles-Bildschirm aus nach einem Risiko-Kästchen (oder `--experimental-bridge`); von uns am veröffentlichten Code nicht geprüft; Firmware 01.13.00.00 wurde gesehen, keine Aussage für andere |
-| DJI Goggles N3 | Nicht unterstützt | nur Forschung |
+| DJI Goggles N3 | Experimentell (ab 1.7.2) | im Fenster nach Zustimmung zur Warnung; Tester der Community hatten auf manchen Firmwares ein Bild, von uns nicht geprüft (wir haben keine N3) |
 | Android NDK r26+ | Nur für den Build | nur wenn Sie den Empfänger für die Brille aus dem Quellcode bauen (siehe Quick start) |
 
 ## Das Fenster sagt „Waiting for the goggles“
