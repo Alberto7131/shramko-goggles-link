@@ -1,5 +1,10 @@
 # Issue #305: Analog receiver download button for the download page (prepared, NOT LIVE)
 
+> **History only: this note is about the OLD version v0.3.1.** The program's built-in channel
+> (`gui/analog_channel_builtin.json`) marks `v0.3.1-alpha-oneclick` as "old". Do not send people to it:
+> README.md now leads through the Analog FPV panel, which installs the recommended version, and to the
+> list of releases of the analog project. The copy below is kept as it was written.
+
 Status: **NOT LIVE. Do not publish this on the site yet.** The copy below is for the
 download page, which lives outside this repo
 (<https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/>; this repo holds no site
