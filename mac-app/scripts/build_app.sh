@@ -136,6 +136,26 @@ done
 mkdir -p "$RES/upstream/gui"
 cp "$CORE/gui/__init__.py" "$RES/upstream/gui/"
 rsync -a --exclude '__pycache__' "$CORE/gui/recv" "$RES/upstream/gui/"
+# Goggles -> Mac in service mode: the goggles-side relay (tools/goggles-recv/lvrelay, made by its build.sh with
+# Android NDK r26d; dist/ is not committed), where gui/recv/source.relay_path() looks in this layout. Only the pinned
+# build (RELAY_SHA256 of gui/recv/source.py, read from there); otherwise no relay and the helper receives over the
+# USB network (RNDIS) as before.
+RELAY="$CORE/tools/goggles-recv/lvrelay/dist/ggl_lvrelay"
+RELAY_PIN="$(sed -n "s/^RELAY_SHA256 = '\([0-9a-f]\{64\}\)'.*/\1/p" "$CORE/gui/recv/source.py")"
+[ -n "$RELAY_PIN" ] || die "no RELAY_SHA256 in $CORE/gui/recv/source.py"
+if [ ! -f "$RELAY" ]; then
+  echo "WARNING: no goggles-side relay (tools/goggles-recv/lvrelay/build.sh makes it): Goggles -> Mac over RNDIS only" >&2
+else
+  RELAY_GOT="$(shasum -a 256 "$RELAY" | cut -d' ' -f1)"
+  if [ "$RELAY_GOT" = "$RELAY_PIN" ]; then
+    mkdir -p "$RES/upstream/tools/goggles-recv/lvrelay/dist"
+    cp "$RELAY" "$RES/upstream/tools/goggles-recv/lvrelay/dist/ggl_lvrelay"
+    echo "ok  goggles-side relay bundled (sha256 $RELAY_PIN)"
+  else
+    echo "WARNING: ggl_lvrelay is not the pinned build (sha256 $RELAY_GOT, RELAY_SHA256 $RELAY_PIN): not bundled," \
+      "Goggles -> Mac over RNDIS only" >&2
+  fi
+fi
 rsync -a "$CORE/goggles-mods/dist" "$RES/upstream/goggles-mods/"
 cp "$CORE"/{LICENSE,NOTICE,THIRD_PARTY.md} "$RES/upstream/"
 printf 'Shramko Goggles Link %s, commit %s of https://github.com/AndriiShramko/shramko-goggles-link\n' \

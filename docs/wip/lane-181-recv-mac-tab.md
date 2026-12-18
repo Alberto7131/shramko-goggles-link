@@ -67,6 +67,41 @@ Worktree `C:/dev/ggl-wt/181-recv-mac`, branch `lane/181-recv-mac` from `lane/181
       Device via Wi-Fi"), a no-picture line under the steps, two status lines; de.lproj in step (guard:
       tests/test_gui_181_recv_steps.py checks every English line is a de.lproj key). Not compiled (no Swift here).
 
+## Service mode from Start, no hands in the goggles' menu (branch lane/181-recv, 18.12)
+
+- [x] `gl_receive.py` `choose_source()`: relay file checked first (`relay_problem`, pin = `RELAY_SHA256` of source.py),
+      then `gl_session.reach_service_mode` (already in service mode = nothing to do; normal mode = temporary service
+      mode) with `REACH_LIMIT_S` 90 s (its sleep raises `GiveUp` at the limit or on Stop), its states as `receive`
+      lines (phase `preparing`, `waiting_link` for `waiting_usb`; message = state, detail = last text), then
+      `AdbLiveSource(find=service_finder(...), switch_share=True)`; `service_finder` pins via `Adb.find_goggles` and
+      wraps in `ServiceGoggles` (adb = `find_adb()` = SHRAMKO_ADB, the app's). Any failure = `UdpLiveSource()` as
+      before + one `receive` line, message `usb_fallback`, detail "Receiving over the USB network (RNDIS) as before:
+      <why>". Tile log lines go to the app's log (`share_switch.run_log` re-pointed in the helper process, no gui/
+      edit). DUML links opened on the way are closed (`TrackedUsb`). `TeeSource` forwards `wait_key` / `waiting_key`
+      / `stopped_key` to the source. Guard, stdout framing, SIGUSR1/2: unchanged.
+- [x] `build_app.sh`: copies `tools/goggles-recv/lvrelay/dist/ggl_lvrelay` to
+      `Resources/upstream/tools/goggles-recv/lvrelay/dist/` (= `relay_path()` in the app, not frozen) only when its
+      shasum equals the pin read from source.py; otherwise a WARNING and no copy. Block run in Git Bash 3 ways
+      (missing / other bytes / pinned): 0, 0, 1 copies. `check_core.py`: every `ggl_lvrelay` under Resources must
+      be exactly where `relay_path()` looks and pass `relay_problem`; prints whether the relay is in.
+- [x] `macos.yml` app job: step before Build runs `build.sh` with the runner's NDK 26.3.11579264 (r26d), prints the
+      SHA-256, never fails the job; no new action, no secret, no permission.
+- Tests: `pytest -q mac-app/backend/tests/test_gl_receive.py tests/test_mac_app_contract.py` 35 passed (receive 18 =
+  8 old + 10 new); `python -m unittest -q` in mac-app/backend/tests 151 OK (6 skipped); with test_mac_codesign,
+  test_mac_fixture_generator, test_mac_package 77 passed; ruff: All checks passed.
+- NEG (neg_control.py, `-k ServiceMode`): old code a052b1ab 10 failed (NEG OK); mutant `switch_share=False` 2 failed
+  (the tile tests; NEG OK); mutant "Fatal/GiveUp re-raised instead of fallback" 3 failed (NEG OK).
+
+### Not verified (service mode stage)
+
+- No Mac, no goggles, no CI run: reach on macOS from the receive helper, adb exec-out of the relay through the app's
+  adb, the tile switch, the 90 s limit against a real power-on.
+- Whether the runner has NDK r26d under `$ANDROID_HOME/ndk/26.3.11579264` and whether a macOS-built relay has the
+  pinned SHA-256 (built on Windows so far): the first CI run of the app job prints it.
+- A failure inside `AdbLiveSource.open()` (push refused, relay damaged) ends the session as an error, no fallback
+  then (the choice is made once, before the session starts).
+- Whether RNDIS still works after a reach that failed half-way (DUML links are closed, the device itself not reset).
+
 ## Not verified
 
 - Nothing Swift is compiled (no toolchain on Windows): first macOS CI run will tell.
@@ -80,3 +115,6 @@ Worktree `C:/dev/ggl-wt/181-recv-mac`, branch `lane/181-recv-mac` from `lane/181
   design (player-recorder alone is ~4000 lines); one turn to a contract test that pins which Swift files may start
   a process (found only by running it). A line in docs/agent-map.md "new Swift file that runs Process() = update
   tests/test_mac_app_contract.py" and a one-paragraph player-recorder API summary would have saved 3-4 turns.
+- 2026-12-18 service-mode worker (~25 turns): most went to reading the reach / Adb / session / Swift-parse contracts
+  to pick status lines the app already knows; the mutation NEG needed a temp commit (GIT_INDEX_FILE + commit-tree)
+  because neg_control.py takes only a ref. A `--mutant FILE` option in neg_control.py would save 1-2 turns.
