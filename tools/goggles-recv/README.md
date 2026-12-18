@@ -108,7 +108,7 @@ How it behaves:
 In *OTG Wired Connection* + *LiveView sharing* mode the goggles appear as a RNDIS
 network adapter and stream their liveview as H.264 Annex-B over UDP: the PC is
 `192.168.60.1`, the goggles `192.168.60.2:9003`. `recv.py` subscribes to that stream
-(`live_protocol.py`), reassembles it, and writes each piece of video to a file when all
+(`gui/recv/live_protocol.py`, the same code the program uses), reassembles it, and writes each piece of video to a file when all
 of its packets have arrived. The recording is a copy: nothing is re-encoded. A piece
 that never arrives whole is left out, and the tool says how many there were.
 
