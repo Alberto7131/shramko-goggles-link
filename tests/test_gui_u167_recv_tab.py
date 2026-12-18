@@ -79,7 +79,8 @@ def test_the_panel_is_the_honest_beta_tab_with_three_doors():
     assert not [k for k in EN if k.startswith('shell.recv_') and 'receives video' in EN[k]]
     assert 'no re-encode' in EN['shell.rx_lead'] and 'no re-encode' in EN['shell.rx_quality']
     assert 'the goggles decide it' in EN['shell.rx_osd'] and 'we are checking' in EN['shell.rx_osd']
-    assert EN['shell.rx_analog'] == 'Analog drones: being checked on the goggles.'
+    # measured 18.12: Live View over USB carries only the O4 picture (tests/test_gui_181_recv_live1812.py)
+    assert 'only the DJI O4 picture' in EN['shell.rx_analog'] and 'Analog drones' in EN['shell.rx_analog']
     steps = EN['shell.rx_help_steps'].split('\n')
     assert (len(steps) == 5 and '"OTG Wired Connection to Computer"' in steps[1]
             and '"Share Liveview to Mobile Device via Wi-Fi"' in steps[2]), steps

@@ -1,6 +1,6 @@
 # Goggles to device: the PC receiver, designed (Track A, R1)
 
-Status: design notes, partly overtaken by code; nothing run on goggles yet. The R1
+Status: design notes, partly overtaken by code; first live runs 18.12 ("Measured 18.12" below). The R1
 recorder is written: [tools/goggles-recv](../../tools/goggles-recv/README.md) (#251).
 It takes the OTG path recommended in section 2, and goggle-3-liveview's source shows
 that path is simpler than it is drawn here: plain UDP from `192.168.60.2:9003` with an
@@ -169,6 +169,25 @@ here:
 5. The measured numbers the AGENT_PROMPT asks for: resolution, fps, bitrate,
    GOP/IDR interval, latency (stopwatch photo), CPU/GPU load, dropped frames over
    10 minutes, with the OSD on and off.
+
+## Measured 18.12
+
+On DJI Goggles 3, firmware 01.00.16.00, with the window's Goggles -> PC tab:
+
+- **A new adapter after every power-on.** Each goggles power-on gives their RNDIS
+  adapter a new MAC (seen 82-DD-02-05-96-FF, then 76-7C-CC-2F-DD-31). Windows then
+  makes a new interface (new InterfaceGuid, same PnP instance
+  `USB\VID_2CA3&PID_0020&MI_00\...`), and 192.168.60.1 is gone: the network state is
+  `needs_setup` again after every power-on. The tab's network step (Set up USB
+  network) fixes it in about 7 s, so Start now runs that step itself when the state
+  is `needs_setup` (`gui/recv/api.py`). On a PC with the Windows default
+  ConsentPromptBehaviorAdmin=5, the elevated Microsoft-signed powershell.exe
+  auto-elevated with no prompt; other settings may ask once per power-on.
+- **Live View carries only the O4 picture.** DJI's Live View over USB carries only the
+  O4 aircraft stream. With analog on the goggles' screen (tinkerglass analog, stock
+  USB mode) and with no drone on the DJI home screen, the goggles confirm the session
+  but send 0 pictures. So analog and the goggles' own menus do not come through this
+  path; a way through our own screen capture on the goggles is being built.
 
 ## 7. Suggested next step
 

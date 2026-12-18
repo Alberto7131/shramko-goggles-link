@@ -32,15 +32,20 @@ address of the goggles' own network adapter; `-Restore` (below) takes it off aga
   checked on our goggles yet. No picture after 10 seconds: switch that tile off and
   on again.
 - Windows, with Python 3.
-- Once, as Administrator: `setup-usb.ps1` below, so the PC gets the address the
-  stream uses.
+- After each goggles power-on, as Administrator: `setup-usb.ps1` below, so the PC gets
+  the address the stream uses. Every power-on gives the goggles' USB adapter a new MAC,
+  Windows makes a new network interface for it and the old address is gone (measured
+  18.12, firmware 01.00.16.00).
+- What comes through: DJI's Live View over USB carries only the O4 aircraft picture.
+  With analog on the goggles' screen, or with no drone, the goggles confirm the session
+  and send 0 pictures; the goggles' menus do not come through either.
 
 ## How to run it
 
 1. With the cable out, turn on "OTG Wired Connection to Computer" and "Share Liveview
    to Mobile Device via Wi-Fi" (see above). Then plug the goggles in.
 2. Open PowerShell **as Administrator** in this folder and give the goggles' adapter
-   its address (once):
+   its address (again after each goggles power-on):
 
    ```
    powershell -ExecutionPolicy Bypass -File setup-usb.ps1

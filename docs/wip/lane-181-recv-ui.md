@@ -44,10 +44,17 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
 - [x] 1 Start does the network step: `ReceiveApi.start` reads the net state fresh (Windows) and on needs_setup runs
       `setup_network()` first; cancelled / failed is the answer and nothing starts. Guards in tests/test_recv_api.py
       (`test_start_*`, fixture never reaches the real netsetup.setup): NEG OK (--ref b82aaa81, api.py swapped)
-- [ ] 1 texts: rx_admin_note, rx_msg_needs_setup, step 5 of rx_help_steps say "after each goggles power-on" (14 files)
-- [ ] 2 one arrow on "On the goggles" (marker hidden, chevron kept); OSD row without the repeated label (14 files)
-- [ ] 3 honest analog row (14 files), RECEIVER-DESIGN "Measured 18.12", tools/goggles-recv/README setup "after each
-      power-on"
+- [x] 1 texts: rx_admin_note, rx_msg_needs_setup, step 5 of rx_help_steps say "after each goggles power-on" (14 files)
+- [x] 2 one arrow on "On the goggles" (`.rxhelp>summary` marker hidden, chevron kept); OSD row without the repeated
+      label (14 files; en keeps "the goggles decide it", pinned by test_gui_u167_recv_tab)
+- [x] 3 honest analog row (14 files; u167's pin of the old text replaced), RECEIVER-DESIGN "Measured 18.12" + status
+      line, tools/goggles-recv/README setup "after each power-on" + "only the O4 picture"
+- [x] guard tests/test_gui_181_recv_live1812.py (45): NEG OK, 45 of 45 failed on 785ff6c2 (17 files swapped)
+- [x] run: live1812 + steps + 181 tab + u167 + gui_i18n + i18n_all_keys + ui_rules a/b/c + test_recv_api/fixes/
+      netsetup/session + test_goggles_recv* : 304 passed, 9 skipped
+- Mac side left as is: gl_receive.py / Swift have no needs_setup (RNDIS over libusb, no Windows address step).
+- Not changed: the analog panel's `.anafold>summary` folds use the same chevron without hiding the marker, so they
+  likely show two arrows too (not checked in the window; another lane's panel).
 
 ## Open (for the lead)
 - Not verified in the real pywebview window: the MJPEG <img> from the backend's /recv/live.mjpg, the Fullscreen API on
