@@ -10,7 +10,7 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
       11 stale keys removed (recv_status, recv_lead, recv_known, recv_k1-4, recv_clean_h, recv_clean, recv_plan_h,
       recv_plan); en.json synced into shell.html (`scripts/sync_shell_i18n.py`)
 - [x] shell.html: CSS (inside the u167 block, no hex colours, no motion), panel markup, JS (poll, render, calls, fullscreen)
-- [ ] tests/test_gui_u167_recv_tab.py + tests/u167_recv_fake_api.js adapted to the new truth
+- [x] tests/test_gui_u167_recv_tab.py + tests/u167_recv_fake_api.js adapted to the new truth (38 passed with u161_s2)
 - [ ] tests/test_gui_181_recv_tab.py + tests/r181_recv_fake_api.js (headless Edge)
 - [ ] negative control per new test (NEG OK lines below)
 - [ ] run: new test, u167, ui rules, i18n
