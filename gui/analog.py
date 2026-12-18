@@ -1330,7 +1330,7 @@ class AnalogApi:
             info = v.model_info(other['product']) if v is not None and v.channel else None
             if info is not None:
                 r = self._read_tail(serial, transport, other['product'], other['incremental'], False,
-                                    model_key(other['product'], self._usb.get('bus')), info)
+                                    model_key(other['product'], self._usb.get('bus')), dict(info, need=N3_ANALOG_FW))
                 return dict(r, usb_key=self._usb.get('key'))
         return dict(other or {'ok': False, 'why': 'model_unread', 'detail': device or '', 'guard': False},
                     usb_key=self._usb.get('key'))

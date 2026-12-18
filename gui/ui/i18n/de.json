@@ -736,7 +736,7 @@
  "analog.row.model_unread": "Analog FPV wird nur auf DJI Goggles 3 installiert. Das Modell anderer Brillen nimmt dieses Programm nur aus der Antwort der Brille selbst, nie aus dem Namen, den Windows zeigt, und diese Brille hat nicht geantwortet, daher wird nichts angeboten. Heute: DJI Goggles N3, in Vorbereitung nur für die Firmware {need}; Goggles 2, Forschung; Integra, noch nicht möglich.",
  "analog.row.model_no_shell": "Analog FPV braucht auf dieser Brille zuerst eine offene Shell (ADB). Das Programm nimmt das Modell nur aus der Antwort der Brille selbst, nie aus dem Namen, den Windows zeigt, und schickt ihr bis dahin nichts.",
  "analog.model_note": "Experimentell auf {model}: von uns auf diesem Modell nicht live geprüft. Besitzer dieser Brille testen es.",
- "analog.needs.root_adb": "DJI Goggles N3: braucht Root-ADB, nur auf Firmware 01.00.0900. Der experimentelle N3-Schritt von Goggles Link öffnet es (--experimental-n3-adb).",
+ "analog.needs.root_adb": "DJI Goggles N3: braucht Root-ADB, nur auf Firmware {need}. Der experimentelle N3-Schritt von Goggles Link öffnet es (--experimental-n3-adb).",
  "analog.needs.root_adb_openg2": "DJI Goggles 2: braucht Root-ADB aus OpenG2, vorher von dir selbst eingerichtet. Dieses Programm rootet keine Brille.",
  "analog.banner.check_failed": "Die neueste Analog-Liste konnte nicht bestätigt werden und wurde nicht verwendet. Ein Netzwerkfilter kann das verursachen; deinen Goggles geht es gut. Verwendet wird die Liste vom {date}.",
  "analog.banner.offline": "Offline: Verwendet wird {version} vom {date}. Behalten braucht kurz Internet.",

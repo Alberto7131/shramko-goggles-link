@@ -736,7 +736,7 @@
  "analog.row.model_unread": "Analoge FPV wordt alleen op DJI Goggles 3 geïnstalleerd. Dit programma haalt het model van andere brillen alleen uit het antwoord van de bril zelf, nooit uit de naam die Windows toont, en deze bril heeft niet geantwoord, dus er wordt niets aangeboden. Nu: DJI Goggles N3, in voorbereiding alleen voor firmware {need}; Goggles 2, onderzoek; Integra, nog niet mogelijk.",
  "analog.row.model_no_shell": "Analog FPV op deze bril heeft eerst een open shell (ADB) nodig. Het programma haalt het model alleen uit het antwoord van de bril zelf, nooit uit de naam die Windows toont, en stuurt tot dan niets naar de bril.",
  "analog.model_note": "Experimenteel op {model}: door ons niet live getest op dit model. Eigenaren van deze bril testen het.",
- "analog.needs.root_adb": "DJI Goggles N3: heeft root-ADB nodig, alleen op firmware 01.00.0900. De experimentele N3-stap van Goggles Link opent het (--experimental-n3-adb).",
+ "analog.needs.root_adb": "DJI Goggles N3: heeft root-ADB nodig, alleen op firmware {need}. De experimentele N3-stap van Goggles Link opent het (--experimental-n3-adb).",
  "analog.needs.root_adb_openg2": "DJI Goggles 2: heeft root-ADB van OpenG2 nodig, vooraf door jou ingesteld. Dit programma rootet geen brillen.",
  "analog.banner.check_failed": "De nieuwste analoge lijst kon niet worden bevestigd en is niet gebruikt. Een netwerkfilter kan dit veroorzaken; je Goggles zijn in orde. De lijst van {date} wordt gebruikt.",
  "analog.banner.offline": "Offline: {version} van {date} wordt gebruikt. Bewaren heeft heel even internet nodig.",
