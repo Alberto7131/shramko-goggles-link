@@ -157,6 +157,10 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 
 - G6 notice 4 (ci.yml, injection-scan): lead 39 signed off 18.12. Windows-only limit raise from measured runs: job timeout 65→95 min and step timeout 55→85 min via ${{ matrix.os == 'windows-2022' && … || … }} (reads only our matrix, no event input); in the existing test script limit=2700 by default, limit=4200 on Windows, --timeout "$limit". No new steps, actions, permissions, triggers, secrets or run: keys; ci.yml only, +6/−4.
 - G6 notice 5 (.github/workflows/macos.yml, +32/-0, from lane/181-recv): lead 39 signed off 18.12. One step "Goggles-side relay" in the app job: NDK r26d (fixed version) via the runner's own sdkmanager from Google's official repository, build.sh, prints the relay SHA-256; 20 min limit. No new actions, permissions, triggers, secrets or ${{ }} expressions. Condition: the Mac app must not ship without a relay matching the pin — that check is being fixed in the recv lane.
+- G6 notice 5 updated (macos.yml +51/-0 after recv fix 581e396c): lead 39 signed off 18.12. The relay step is now required and fails the app job without a relay matching RELAY_SHA256. A new NEG step checks that check_app.sh rejects an app with a changed or missing relay. This is the condition of the first sign-off. No new actions, permissions, triggers, secrets or ${{ }} expressions.
+  Checked before the line was added: `git diff a8e0bbb7 efa60552` touches no other G6-notice file (ci.yml, gates.py,
+  reviewed-binaries.txt, n3_video0_rx unchanged); macos.yml there +26/-7, against main +51/-0, two named steps
+  (the relay step, the NEG step), no `uses:`, `permissions`, trigger, `secrets` or `${{ }}` in the added lines.
 
 ## Known boundary
 
