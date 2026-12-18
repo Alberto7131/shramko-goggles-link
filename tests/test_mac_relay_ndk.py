@@ -1,4 +1,4 @@
-"""macOS CI: the goggles-side relay step gets NDK r26d only through the runner's sdkmanager and never fails the job.
+"""macOS CI: the goggles-side relay step gets NDK r26d only through the runner's sdkmanager and is required.
 
 Text checks of .github/workflows/macos.yml and tools/goggles-recv/lvrelay/build.sh (its clang flags give the same
 bytes on Windows and macOS) and of how the pin RELAY_SHA256 is read; nothing is run or downloaded."""
@@ -41,19 +41,23 @@ def test_relay_step_installs_ndk_r26d_only_through_the_runners_sdkmanager():
     assert 'ggl_lvrelay built on $ARCH: sha256 ' in code
 
 
-def test_relay_step_never_fails_the_job():
+def test_relay_step_is_required_and_fails_the_job_without_ndk_or_build():
+    # Review 18.12 item 7: the Mac app is not shipped without the pinned relay, so this step may not be skipped.
     step = _relay_step()
     code = _code(step)
-    assert re.search(r'^        continue-on-error: true$', step, re.M)
-    assert re.findall(r'(?:^|[;{]|&&|\|\||\bthen|\belse)\s*exit\b[ \t]*(\S*)', code, re.M) == ['0']
+    assert 'continue-on-error' not in step
+    assert 'never fails' not in step.lower()
+    exits = re.findall(r'(?:^|[;{]|&&|\|\||\bthen|\belse)\s*exit\b[ \t]*([^\s;]*)', code, re.M)
+    assert exits == ['1', '1'], exits
     # The sdkmanager runs sit between set +e and set -e (pipefail: yes ends on SIGPIPE), judged by the NDK folder.
     calls = [i for i, ln in enumerate(code.splitlines()) if '"$SDKMANAGER" --' in ln]
     lines = code.splitlines()
     plus = [i for i, ln in enumerate(lines) if ln.strip() == 'set +e']
     minus = [i for i, ln in enumerate(lines) if ln.strip() == 'set -e']
     assert calls and plus and minus and plus[0] < min(calls) and max(calls) < minus[0]
-    assert re.search(r'if \[ ! -d "\$NDK" \]; then\n\s*echo "NDK r26d could not be installed[^\n]*; exit 0', code)
-    assert re.search(r'bash tools/goggles-recv/lvrelay/build\.sh \\\n\s*\|\| echo ', code)
+    assert re.search(r'if \[ ! -d "\$NDK" \]; then\n\s*echo "NDK r26d could not be installed[^\n]*; exit 1\n', code)
+    assert re.search(r'bash tools/goggles-recv/lvrelay/build\.sh \\\n'
+                     r'\s*\|\| \{ RC=\$\?; echo "build\.sh exit \$RC: [^"\n]*"; exit 1; \}\n', code)
 
 
 def test_workflow_adds_no_action_beyond_train_181():

@@ -137,7 +137,8 @@ class FakeAdb:
         if verb == 'mv':
             self.files[args[2]] = self.files.pop(args[1])
         if verb == 'rm':
-            self.files.pop(args[1], None)
+            for path in args[1:]:
+                self.files.pop(path, None)
         return ''
 
     def push(self, local, remote):
@@ -216,7 +217,8 @@ def test_the_source_gives_the_units_of_the_relays_session(relay):
     assert ('push', src.RELAY_REMOTE + '.tmp') not in adb.calls          # the goggles had these bytes already
     assert adb.calls == [('shell', 'sha256sum /data/local/tmp/ggl_lvrelay 2>/dev/null'),
                          ('shell', 'chmod 755 /data/local/tmp/ggl_lvrelay'),
-                         ('exec-out', '/data/local/tmp/ggl_lvrelay - 0 2>/dev/null')]
+                         ('exec-out', '/data/local/tmp/ggl_lvrelay - 0 2>/dev/null'),
+                         ('shell', 'rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp')]
     _only_tmp_writes(adb.calls)
 
 
@@ -228,13 +230,14 @@ def test_the_relay_is_copied_only_when_the_goggles_have_other_bytes(relay):
         s.open()
     finally:
         s.close()
-    assert s.copied and adb.files[src.RELAY_REMOTE] == relay[1]
+    assert s.copied and adb.files == {}                             # close() removed it again
     assert [c for c in adb.calls if c[0] != 'exec-out'] == [
         ('shell', 'sha256sum /data/local/tmp/ggl_lvrelay 2>/dev/null'),
         ('push', '/data/local/tmp/ggl_lvrelay.tmp'),
         ('shell', 'sha256sum /data/local/tmp/ggl_lvrelay.tmp 2>/dev/null'),
         ('shell', 'mv -f /data/local/tmp/ggl_lvrelay.tmp /data/local/tmp/ggl_lvrelay'),
-        ('shell', 'chmod 755 /data/local/tmp/ggl_lvrelay')]
+        ('shell', 'chmod 755 /data/local/tmp/ggl_lvrelay'),
+        ('shell', 'rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp')]
     _only_tmp_writes(adb.calls)
     assert all(p.terminated for p in adb.procs)                    # close() ended the local adb process
 
@@ -249,6 +252,101 @@ def test_a_damaged_copy_is_removed_and_nothing_starts(relay):
     assert ('shell', 'rm -f /data/local/tmp/ggl_lvrelay.tmp') in adb.calls
     assert not [c for c in adb.calls if c[0] == 'exec-out' or c[1].startswith('mv ')]
     _only_tmp_writes(adb.calls)
+
+
+# -- the relay leaves the goggles again (review 18.12: it stayed in /data/local/tmp, a .tmp after a failed push) ----
+
+REMOVE = ('shell', 'rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp')
+REMOVE_TMP = ('shell', 'rm -f /data/local/tmp/ggl_lvrelay.tmp')
+
+
+class WatchingAdb(FakeAdb):
+    """Notes, at the rm, whether the relay's local adb process had already ended."""
+
+    def shell(self, cmd):
+        if cmd.startswith('rm '):
+            self.ended_at_rm = [p.terminated for p in self.procs]
+        return super().shell(cmd)
+
+
+def test_close_removes_the_relay_and_its_tmp_after_the_relay_ended(relay):
+    adb = WatchingAdb(remote_sha=relay[1], end=False)
+    s = make_source(adb, relay)
+    assert s.ready()
+    s.open()
+    adb.files[src.RELAY_REMOTE + '.tmp'] = 'left by an earlier run'
+    s.close()
+    assert adb.calls[-1] == REMOVE and adb.ended_at_rm == [True]
+    assert adb.files == {}
+    s.close()                                                       # a second close sends nothing more
+    assert adb.calls.count(REMOVE) == 1
+    _only_tmp_writes(adb.calls)
+
+
+def test_the_next_start_copies_the_relay_again(relay):
+    adb = FakeAdb()
+    s = make_source(adb, relay)
+    for _ in range(2):
+        assert s.ready()
+        s.open()
+        s.close()
+    assert [c for c in adb.calls if c[0] == 'push'] == [('push', '/data/local/tmp/ggl_lvrelay.tmp')] * 2
+    assert adb.calls.count(REMOVE) == 2 and adb.files == {}
+
+
+class BrokenPush(FakeAdb):
+    def push(self, local, remote):
+        self.calls.append(('push', remote))
+        self.files[remote] = 'part of the file'
+        raise RuntimeError('push %s failed: device offline' % remote)
+
+
+def test_a_failed_push_removes_the_tmp(relay):
+    adb = BrokenPush()
+    s = make_source(adb, relay)
+    assert s.ready()
+    with pytest.raises(OSError, match='device offline'):
+        s.open()
+    assert adb.calls[-1] == REMOVE_TMP and adb.files == {}
+    _only_tmp_writes(adb.calls)
+
+
+def test_a_failed_relay_start_removes_the_relay(relay):
+    class NoExecOut(FakeAdb):
+        def exec_out(self, cmd):
+            raise OSError('adb exec-out did not start')
+
+    adb = NoExecOut(remote_sha=relay[1])
+    s = make_source(adb, relay)
+    assert s.ready()
+    with pytest.raises(OSError, match='exec-out'):
+        s.open()
+    assert adb.calls[-1] == REMOVE and adb.files == {}
+
+
+@pytest.mark.parametrize('answer', [RuntimeError('adb: device offline'), 'rm: /data/local/tmp/ggl_lvrelay: Read-only'])
+def test_an_rm_that_fails_is_one_log_line_never_an_exception(relay, monkeypatch, answer):
+    from gui.recv import share_switch
+    lines = []
+    monkeypatch.setattr(share_switch, 'run_log', lines.append)
+
+    class RmFails(FakeAdb):
+        def shell(self, cmd):
+            if cmd.startswith('rm '):
+                self.calls.append(('shell', cmd))
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+            return super().shell(cmd)
+
+    adb = RmFails(remote_sha=relay[1])
+    s = make_source(adb, relay)
+    assert s.ready()
+    s.open()
+    s.close()
+    assert adb.calls[-1] == REMOVE and len(lines) == 1
+    assert 'rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp' in lines[0]
+    assert ('RuntimeError' if isinstance(answer, Exception) else 'Read-only') in lines[0]
 
 
 def test_a_relay_file_that_is_not_the_pinned_build_is_never_copied(relay, tmp_path):
@@ -349,7 +447,7 @@ def test_service_mode_starts_the_adb_relay_without_the_network_step(tmp_path):
 
     api = _api(tmp_path, service_goggles=lambda: asked.append(1) or object(), net_setup=no_network_step)
     try:
-        out = api.start({})
+        out = api.start({'consent': True})
         assert out['ok'] and asked == [1] and api._rx.source.name == 'adb'
         state = api.state()
         assert state['net'] == 'ready' and state['message'] != 'shell.rx_msg_needs_setup'
@@ -362,7 +460,7 @@ def test_without_service_mode_start_keeps_the_otg_network_path(tmp_path):
     api = _api(tmp_path, service_goggles=lambda: None,
                net_setup=lambda: steps.append(1) or {'result': 'cancelled', 'detail': ''})
     try:
-        out = api.start({})
+        out = api.start({'consent': True})
         assert out == {'ok': False, 'message': 'shell.rx_msg_setup_cancelled', 'detail': ''} and steps == [1]
         assert api._rx is None
     finally:
@@ -371,7 +469,7 @@ def test_without_service_mode_start_keeps_the_otg_network_path(tmp_path):
 
 def test_adb_is_not_asked_while_the_pc_to_goggles_stream_runs(tmp_path):
     api = _api(tmp_path, pc=PC(busy=True), service_goggles=lambda: pytest.fail('adb asked while busy'))
-    assert api.start({})['message'] == 'shell.rx_msg_busy_pc'
+    assert api.start({'consent': True})['message'] == 'shell.rx_msg_busy_pc'
 
 
 def test_the_default_lookup_is_the_device_picking_helper_of_the_launcher():

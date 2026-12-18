@@ -179,3 +179,26 @@ extension Toolchain {
                               environment: sending.environment)
     }
 }
+
+/// What the "Goggles to Mac" tab asks before the first Start of an app session. Start puts the goggles into service
+/// mode (they stay in it until powered off), switches DJI's tile "Share Liveview to Mobile Device via Wi-Fi" on (Stop
+/// switches it back off if the app switched it on) and copies the small program ggl_lvrelay to /data/local/tmp on the
+/// goggles (Stop deletes it). backend/gl_receive.py refuses to start without `flag` (its CONSENT_FLAG, same string).
+public struct ReceiveConsent: Equatable, Sendable {
+    public static let flag = "--consent-service-mode"
+
+    /// The user confirmed in this app session; never kept between launches.
+    public private(set) var isGiven = false
+
+    public init() {}
+
+    public mutating func give() {
+        isGiven = true
+    }
+
+    /// The helper's arguments for one Start, or nil while the user has not confirmed.
+    public func arguments(folder: String) -> [String]? {
+        guard isGiven else { return nil }
+        return ["--watch-parent", Self.flag, "--folder", folder]
+    }
+}

@@ -120,4 +120,16 @@ struct ReceiveStreamTests {
         #expect(command.environment["SHRAMKO_FFMPEG"] == "/App/Resources/bin/ffmpeg")
         #expect(Toolchain(paths: [:]).receiveCommand(arguments: [], baseEnvironment: [:]) == nil)
     }
+
+    @Test("Ohne Zustimmung kein Start; mit Zustimmung trägt der Befehl die Flagge")
+    func receiveConsent() {
+        var consent = ReceiveConsent()
+        #expect(!consent.isGiven)
+        #expect(consent.arguments(folder: "/Users/x/Movies/Goggles Link") == nil)
+        consent.give()
+        #expect(consent.isGiven)
+        #expect(consent.arguments(folder: "/Users/x/Movies/Goggles Link")
+                == ["--watch-parent", "--consent-service-mode", "--folder", "/Users/x/Movies/Goggles Link"])
+        #expect(ReceiveConsent.flag == "--consent-service-mode")
+    }
 }

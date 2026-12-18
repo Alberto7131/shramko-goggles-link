@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Goggles -> Mac: the helper behind the app's "Goggles -> Mac" tab. Receives the DJI Goggles 3 live view over USB.
 
-    gl_receive.py [--watch-parent] [--folder PATH] [--record]
+    gl_receive.py --consent-service-mode [--watch-parent] [--folder PATH] [--record]
+
+--consent-service-mode (CONSENT_FLAG) is required: the app passes it only after the user confirmed, in the tab's
+dialog before the first Start of an app session, what Start does to the goggles (service mode until they are
+powered off; the share tile switched on, and off again at Stop when this program switched it; ggl_lvrelay copied
+to /data/local/tmp and deleted at Stop). Without it nothing starts and nothing reaches the goggles.
 
 Two ways to the picture, chosen once at Start (choose_source):
 
@@ -77,6 +82,11 @@ TICK_S = 0.5
 
 #: Longest wait for the receiving thread (and a recording's remux by copy) at the end.
 STOP_WAIT_S = 120.0
+
+#: The app's word that the user agreed to what Start does to the goggles (ReceiveConsent.flag in the Swift core).
+CONSENT_FLAG = '--consent-service-mode'
+CONSENT_TEXT = ('Start refused: the app did not pass the consent to service mode, the share tile and the relay copy '
+                '(%s). Nothing was sent to the goggles.' % CONSENT_FLAG)
 
 BUSY_TEXT = ('Goggles Link already runs on this Mac (sending to the goggles or receiving from them). '
              'Stop it first: both at once would fight over the goggles.')
@@ -425,6 +435,8 @@ def parse_cli(argv):
     p.add_argument('--watch-parent', action='store_true', help='stop when stdin ends (the app is gone)')
     p.add_argument('--folder', default=default_folder(), help='where recordings go')
     p.add_argument('--record', action='store_true', help='record from the start')
+    p.add_argument(CONSENT_FLAG, dest='consent', action='store_true',
+                   help='the user confirmed service mode, the share tile and the relay copy (the app sends it)')
     return p.parse_args(argv)
 
 
@@ -437,6 +449,8 @@ def fail(events, text, code=EXIT_PROBLEM):
 def main(argv=None, events=None):
     events = events or gl_events.Emitter(stream=sys.stderr)
     args = parse_cli(sys.argv[1:] if argv is None else argv)
+    if not args.consent:            # before the core, the guard, adb or USB: nothing is touched
+        return fail(events, CONSENT_TEXT)
     events.log('Receiver started (pid %d).' % os.getpid())
     try:
         gl_backend.add_pydeps_to_path()

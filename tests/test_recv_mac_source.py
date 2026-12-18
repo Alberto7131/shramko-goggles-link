@@ -95,7 +95,7 @@ def test_on_macos_a_failed_usb_init_is_no_adapter_and_is_tried_again(cleanup, tm
                              platform='darwin', net_status=lambda: pytest.fail('netsetup is a Windows path'),
                              session_options={'link_poll_s': 0.1})
     assert api.state()['net'] == 'no_adapter'
-    assert api.start({})['ok']
+    assert api.start({'consent': True})['ok']
     cleanup.append(api._rx)
     assert wait_for(lambda: len(opener.calls) >= 3)
     state = api.state()
@@ -112,7 +112,7 @@ def test_on_macos_state_net_is_ready_once_the_rndis_init_succeeded(cleanup, tmp_
                                  make_source=lambda: UdpLiveSource(host=NOWHERE, port=9003, platform='darwin',
                                                                    usb_opener=opener),
                                  net_status=lambda: pytest.fail('netsetup is a Windows path'))
-        assert api.start({})['ok']
+        assert api.start({'consent': True})['ok']
         cleanup.append(api._rx)
         assert wait_for(lambda: api.state()['phase'] == 'waiting_picture')
         state = api.state()

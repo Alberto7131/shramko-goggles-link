@@ -382,7 +382,7 @@ def test_the_api_offers_screencast_only_when_found_and_its_start_skips_the_netwo
     api = api_mod.ReceiveApi(None, None, tg_present=lambda: True, **kw)
     api._read_tg()
     assert api.state()['sources'] == ['live', 'screencast']
-    out = api.start({'source': 'screencast'})
+    out = api.start({'consent': True, 'source': 'screencast'})
     try:
         assert out['ok'] and made == [1] and steps == [], (out, steps)
         assert wait_for(lambda: api.state()['message'] == 'shell.rx_msg_tg_no_goggles')

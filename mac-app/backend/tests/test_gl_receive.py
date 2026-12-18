@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import queue
+import re
 import socket
 import struct
 import sys
@@ -295,7 +296,7 @@ class Setup(unittest.TestCase):
                 mock.patch.object(gl_receive.gl_backend, 'prime_libusb'), \
                 mock.patch.object(gl_receive, 'take_guard', return_value=None), \
                 mock.patch.object(gl_receive, 'run') as run:
-            code = gl_receive.main(['--folder', tmp], events=gl_events.Emitter(stream=err))
+            code = gl_receive.main(['--consent-service-mode', '--folder', tmp], events=gl_events.Emitter(stream=err))
         self.assertEqual(code, gl_receive.EXIT_BUSY)
         run.assert_not_called()
         last = events_of(err, 'receive')[-1]
@@ -311,8 +312,67 @@ class Setup(unittest.TestCase):
         args = gl_receive.parse_cli([])
         self.assertTrue(args.folder.replace('\\', '/').endswith('Movies/Goggles Link'))
         self.assertFalse(args.record)
-        args = gl_receive.parse_cli(['--watch-parent', '--record', '--folder', '/x'])
-        self.assertEqual((args.watch_parent, args.record, args.folder), (True, True, '/x'))
+        self.assertFalse(args.consent)
+        args = gl_receive.parse_cli(['--watch-parent', '--record', '--folder', '/x', '--consent-service-mode'])
+        self.assertEqual((args.watch_parent, args.record, args.folder, args.consent), (True, True, '/x', True))
+
+
+class Consent(unittest.TestCase):
+    """The app passes --consent-service-mode only after the user confirmed the tab's dialog; without it the helper
+    starts nothing: no core, no guard, no adb, no USB."""
+
+    def start(self, argv):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(gl_receive.gl_backend, 'add_pydeps_to_path') as pydeps, \
+                mock.patch.object(gl_receive.gl_backend, 'prime_libusb'), \
+                mock.patch.object(gl_receive, 'take_guard', return_value=None) as guard, \
+                mock.patch.object(gl_receive, 'choose_source') as choose, \
+                mock.patch.object(gl_receive, 'run') as run:
+            code = gl_receive.main(argv + ['--folder', tmp], events=gl_events.Emitter(stream=err))
+        return code, err, (pydeps, guard, choose, run)
+
+    def test_without_the_flag_nothing_starts(self):
+        for argv in ([], ['--watch-parent'], ['--watch-parent', '--record']):
+            code, err, touched = self.start(argv)
+            self.assertEqual(code, gl_receive.EXIT_PROBLEM, argv)
+            for part in touched:
+                part.assert_not_called()
+            last = events_of(err, 'receive')[-1]
+            self.assertEqual((last['phase'], last['message']), ('error', 'error'))
+            self.assertIn('--consent-service-mode', last['detail'])
+            self.assertEqual(events_of(err, 'exit')[-1]['code'], gl_receive.EXIT_PROBLEM)
+
+    def test_with_the_flag_it_goes_on_to_the_guard(self):
+        code, _err, (pydeps, guard, choose, run) = self.start(['--watch-parent', '--consent-service-mode'])
+        self.assertEqual(code, gl_receive.EXIT_BUSY)                  # the fake guard says busy: it got that far
+        pydeps.assert_called_once_with()
+        guard.assert_called_once()
+        choose.assert_not_called()
+
+    def test_the_app_sends_the_same_flag_only_after_its_dialog(self):
+        sources = REPO / 'mac-app' / 'app' / 'Sources'
+        core = (sources / 'GogglesLinkCore' / 'ReceiveStream.swift').read_text(encoding='utf-8')
+        model = (sources / 'GogglesLink' / 'AppModel.swift').read_text(encoding='utf-8')
+        tab = (sources / 'GogglesLink' / 'ReceiveTab.swift').read_text(encoding='utf-8')
+        self.assertIn('public static let flag = "%s"' % gl_receive.CONSENT_FLAG, core)
+        self.assertIn('guard isGiven else { return nil }', core)
+        start = model[model.index('func startReceiving()'):]
+        start = start[:start.index('receiver.start(command: command)')]
+        self.assertIn('let arguments = receiveConsent.arguments(folder: ReceiveModel.folder)', start)
+        self.assertNotIn('"--watch-parent"', start)                   # the arguments come from ReceiveConsent only
+        self.assertIn('if model.needsReceiveConsent {\n                        showsReceiveConsent = true', tab)
+        self.assertIn('Button("Start", action: model.confirmReceiving)', tab)
+        joined = re.sub(r'\\\r?\n[ \t]*', '', tab)                    # Swift multi-line literals joined at the "\"
+        german = dict(re.findall(r'^"(.*)" = "(.*)";\s*$', (REPO / 'mac-app/app/Resources/de.lproj/'
+                                                              'Localizable.strings').read_text(encoding='utf-8'), re.M))
+        for text in ('Start receiving from the goggles?',
+                     'Start changes three things on the goggles. Service mode: the goggles stay in it until you '
+                     'switch them off. The “Share Liveview to Mobile Device via Wi-Fi” tile is switched on; Stop '
+                     'switches it back off if this app switched it on. The small program ggl_lvrelay is copied to '
+                     '/data/local/tmp on the goggles; Stop deletes it.'):
+            self.assertIn(text, joined)
+            self.assertTrue(german.get(text) and german[text] != text, text)
 
 
 def confirm_datagram(session):
@@ -360,6 +420,9 @@ class FakeServiceGoggles:
 
     def shell(self, cmd, timeout=30):
         self.commands.append(cmd)
+        if cmd == share_switch.MENU_COMMAND:      # as DJI's test_binder prints it (Goggles 3, 01.00.1600, 18.12.2026)
+            return ('            5 : Format storage dev with index   \r\n            8 : Set parameter       \r\n'
+                    '            9 : Get parameter       \r\n')
         if cmd == share_switch.READ_COMMAND:
             return 'get param succeed: valInt %d valBool %d\n' % (self.tile, self.tile)
         if cmd in (share_switch.ON_COMMAND, share_switch.OFF_COMMAND):
@@ -482,9 +545,13 @@ class ServiceMode(unittest.TestCase):
         self.assertEqual(frames(out.data), units)                     # every unit, in order, byte for byte
         self.assertEqual(goggles.pushed, [(str(self.relay), RELAY_REMOTE + '.tmp')])
         tile = [c for c in goggles.commands if 'test_binder' in c]
-        self.assertEqual(tile, [share_switch.READ_COMMAND, share_switch.ON_COMMAND, share_switch.READ_COMMAND,
+        self.assertEqual(tile, [share_switch.MENU_COMMAND, share_switch.READ_COMMAND, share_switch.ON_COMMAND,
+                                share_switch.READ_COMMAND, share_switch.MENU_COMMAND,
                                 share_switch.OFF_COMMAND])            # on at Start, back off at the end (it was off)
         self.assertEqual(goggles.tile, 0)
+        # the core's close() (gui/recv/source.py) deletes the relay from the goggles after the tile went back
+        self.assertEqual(goggles.commands[-2:], [share_switch.OFF_COMMAND,
+                                                 'rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp'])
         live = [e for e in events_of(self.err, 'receive') if e['phase'] == 'live']
         self.assertTrue(live)
         self.assertEqual(live[-1]['via'], 'adb')
@@ -503,7 +570,9 @@ class ServiceMode(unittest.TestCase):
         self.assertTrue(set(tile) <= set(share_switch.COMMANDS), tile)
         self.assertEqual(set(tile), set(share_switch.COMMANDS))
         others = [c for c in goggles.commands if c not in share_switch.COMMANDS]
-        self.assertTrue(all(c.split()[0] in ('sha256sum', 'mv', 'chmod') for c in others), others)
+        self.assertTrue(all(c.split()[0] in ('sha256sum', 'mv', 'chmod', 'rm') for c in others), others)
+        self.assertEqual([c for c in others if c.startswith('rm ')],
+                         ['rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp'])
 
     def test_normal_mode_is_switched_to_service_mode_first_then_adb(self):
         adb = FakeAdb('/app/bin/adb', service=False)
