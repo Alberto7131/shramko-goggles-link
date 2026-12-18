@@ -86,3 +86,5 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
 - Texts fix 18.12: most turns went to the 14-language rewrite, done twice because the coordinator corrected steps 2-3
   mid-task (one data file + one exact-replace script for all 27 files kept it to ~20 replies); cheaper: send the
   final wording (and open questions) before the worker starts translating.
+- Live fixes 18.12: one extra round because test_gui_u167_recv_tab pins exact English (OSD "the goggles decide it",
+  the old analog line); cheaper: grep tests for the English strings to be changed before writing the translations.
