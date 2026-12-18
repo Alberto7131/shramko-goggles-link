@@ -16,7 +16,11 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
 - [x] all gates on `23c8d709` (`gates4.log`): G1 G2 G5 G6 LINKS pass; G3 rc 3 (fixed in `590ae943`); G4 2 failed,
       8128 passed, 148 skipped, 3477 s: the known N3 page test (fixed by wip/181-n3-gate) and the boundary below
 - [x] G3 on `590ae943` with the live window present: PASS rc 0, 236.3 s (`g3-590.log`); push `train-181`
-- [ ] merge `origin/wip/181-n3-gate` (aa84d311), all gates `--base origin/main`, push
+- [x] pushed `train-181` e1df0fad; merged `origin/wip/181-n3-gate` (aa84d311) clean, shell.html in sync: `39c3a9f9`
+- [x] all gates on `39c3a9f9` (`gates5.log`): G3 start_notice refused (DJI Assistant 2 open on this PC: the scene
+      read the real process list; fixed in `1a2a6ecc`, NEG OK with a faked DJIBrowser.exe listing); G4 1 failed,
+      8159 passed, 148 skipped, 3520 s: the web360 boundary again (14.156 s), set from measurement below
+- [ ] all gates `--base origin/main` on the final head, push
 
 ## Lead sign-off (G6 notices)
 
@@ -32,6 +36,10 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
   full suite on `23c8d709` the launch-stop took exactly 14.0 s against `assert took < 14.0`; alone it passes (1 passed,
   34 s). If it fails again in the final run: measure its real launch-stop time under full-suite load and set the
   limit from that with a margin, with a negative control; never loosen it blindly.
+  Done after it failed again (14.156 s): measured alone 13.30, 13.44, 13.44, 13.11 s (probe plugin: nearly all in
+  Browser.close, 2 PowerShell process lists ~3.2 s, 2 taskkill ~2.8 s; not load-made, this PC's close path), under
+  the full suite 14.00 and 14.16 s. Limit 20 s (14.16 + 40 %), stop(timeout=60) so the limit decides, not the 15 s
+  join. NEG OK: with the browser start ignoring stop (mutation) the stop took 26.5 s and the test failed.
 
 ## Cost notes
 
