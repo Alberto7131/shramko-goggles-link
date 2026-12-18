@@ -1658,6 +1658,11 @@ def bridge_path(argv):
     path = device_profiles.dispatch(dev['code'], dev['verdict'], experimental=True)
     log_only('bridge path: device %s (%s) code %s verdict %s -> %s'
              % (dev['bus_name'], dev['instance_id'], dev['code'], dev['verdict'], path))
+    if analog_gate(dev['bus_name']) == 'keep_model':
+        # 1.8.1: Analog FPV (Keep) from this PC on these Goggles 2 (product from their getprop + this bus name): no
+        # record gives a way to pause it there, so the bridge does not start over it; nothing is sent
+        log_only('analog gate: keep_model; the PC screen was not started')
+        raise Fatal(ANALOG_GATE_TEXTS['keep_model'] + '\n  Nothing was sent to the goggles.')
     if bridge.PROBE_FLAG in argv and path != 'bridge':    # t4-c r1 B1: the probe never reaches another path
         log_only('bridge path: %s refused, device not on the bridge path' % bridge.PROBE_FLAG)
         raise Fatal(probe_not_bridge_text(dev))
@@ -3066,6 +3071,10 @@ def _analog_run_live():
 
 
 ANALOG_GATE_TEXTS = {   # review 7f: the console PC screen asks the Analog FPV panel's gate too (gui/analog.py)
+    # 1.8.1: Keep on N3 / Goggles 2: no record gives a way to pause it there, so --pause-analog does not pass it either
+    'keep_model': 'Analog FPV (Keep) is installed on these goggles, and this program cannot pause it on this model yet, '
+                  'so the PC screen did not start. Remove Analog FPV in the Analog FPV panel of the program window '
+                  'first; you can Keep it again later.',
     'after_try': 'Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in Analog FPV '
                  'in the program window), then press Check my goggles and start again.',
     # 172 item 2 follow-up (lead 38): name the way forward for a Keep owner, never "press Remove"
@@ -3632,6 +3641,25 @@ def n3_sweep_mode(argv):
     return n3_adb.run_sweep(log=say, firmware=n3_firmware_arg(argv))
 
 
+N3_ANALOG_KEPT_TEXT = ('Analog FPV (Keep) is installed on these goggles (from this PC or another), and this program cannot '
+                       'pause it on this model yet, so the PC screen did not start. Remove Analog FPV in the Analog FPV '
+                       'panel first. Nothing was changed on the goggles.')
+
+
+def n3_analog_kept(shell):
+    """1.8.1: the paths of the channel's `models` writes for the product this N3 answers that exist on it (gui/analog.py
+    model_kept_on: getprop and one `ls -d`, read-only). `shell`: one command -> its output; on the receiver path the
+    root command channel (n3_adb.one_shot). [] without the panel module or a channel."""
+    try:
+        from gui import analog
+    except ImportError:
+        return []
+    try:
+        return analog.model_kept_on(shell)
+    except Exception:  # noqa: BLE001 - a check that cannot run finds nothing (the 1.8.0 behaviour)
+        return []
+
+
 def n3_stream_mode(argv):
     """--experimental-n3-stream (lane n3-c): one command for the N3 picture, as the user-confirmed
     OpenN3Display project does it (nitinbngowda/OpenN3Display, GPL-3.0). Refused before any USB
@@ -3657,6 +3685,15 @@ def n3_stream_mode(argv):
     code = n3_adb.run(log=say, firmware=firmware)   # the root command channel over the stock RNDIS composition
     if code:
         return code
+    # 1.8.1 (models lane, kept on the receiver path): Analog FPV (Keep) on this N3, from this PC or another, is
+    # never run over. The same read-only query as before (getprop + one `ls -d`), now over the root command
+    # channel, after the firmware gate and before ANY change on the goggles: no receiver push, the DJI screen
+    # untouched. The channel this start opened is closed again, as every other end of this path does.
+    kept = n3_analog_kept(lambda cmd: n3_adb.one_shot(cmd))
+    if kept:
+        say('[n3] ' + N3_ANALOG_KEPT_TEXT + ' (found: %s)' % ', '.join(kept))
+        n3_adb.stop_and_revert(log=say)
+        return 1
     # Lead decision 3 (review 39): bring back train-181's console-close safety net. Closing the console
     # window (or Windows log-off / shutdown) kills the process and skips the finally below, so the dead
     # man sends one emergency restore over the channel within its short budget: DJI screen back, our
