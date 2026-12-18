@@ -268,6 +268,40 @@ So the tab has two paths to the same service, and Start picks one (`gui/recv/api
    gaps in 393 slices). Ack first with buffered output: 289 slices, 0 gaps, 55 units/s.
    The dropped frames never show as broken units (`dropped_units` stays 0).
 
+## Album playback: the PC plays the same file (18.12)
+
+Full-screen playback in the goggles' Album switches DJI's media service to workMode 8,
+and DJI itself stops the display capture ("Workmode stop liveview lcdc", "Workmode stop
+wifi share pipe"); a request to share again in that mode is refused, and tinkerglass'
+Screen Cast reads the same capture, so it freezes too. There is no source of the
+goggles' screen while a file plays. So in service mode the PC follows the goggles' own
+log and shows the same file (`gui/recv/playback.py`):
+
+- **The log.** `adb exec-out logcat -v time -T 1` (never `logcat -c`) while the tab
+  receives over adb. Start: `"[player]to play file", "<path>"`; position about every
+  11 ms: `gs_player: msg:MEDIA_NOTIFY_TIME, cur time:<ms> ms` (within about 0.1 s of
+  the wall clock); end: `MEDIA_PLAYBACK_COMPLETE` / `play to the end of file` (the
+  goggles hold the last frame); exit: `"[player] WorkMode changed to ", 1` or
+  `Player page is destroyed`. OmxPlayerCore's `onEos` is not used: it also comes on
+  BACK. No pause or seek line exists: a position that stands still for 0.4 s is a
+  pause, a jump of more than 1 s a seek.
+- **The path is untrusted.** Only `/mnt/media_rw/sdcard0/` + letters, digits and
+  `_ ./()+-`, at most 200 characters, `.MOV`/`.MP4`, no `..`, no `//`; anything else is
+  "file not shown". It goes to `adb pull` as one argv element; the one shell command
+  (`stat -c '%s %Y'`) has it in single quotes.
+- **One copy.** `%LOCALAPPDATA%\ShramkoGogglesLink\playback-cache`, named by a hash of
+  path, size and time (never the goggles' name), 8 GB, least recently used out first.
+  adb pull runs about 30 MB/s; the tab says "copying the file from the goggles: NN%".
+- **The picture.** ffmpeg `-ss <goggles' position> -re`, no sound, the live preview's
+  width and MJPEG settings, into the same FrameHub; started again on a seek or a drift
+  over 0.5 s; on pause and at the end only this ffmpeg is killed (the last picture
+  stays); on exit it stops and the live picture returns when DJI's share resumes.
+  ffmpeg 6.1+ reads the first half second at once, so right after a start the PC can be
+  up to 0.5 s ahead.
+- **Limits.** A file that was already playing when Start was pressed is not shown (its
+  start line was before `-T 1`). Record stays live-only: it records the goggles' share,
+  and during playback there is none, so nothing of the file is recorded.
+
 ## 7. Suggested next step
 
 A hardware session that runs `tools/goggles-recv`, confirms 6.1, and records one

@@ -621,6 +621,8 @@
  "shell.rx_msg_tg_ended": "Goggles menghentikan Screen Cast:",
  "shell.rx_msg_tile_off": "Terhubung, tetapi goggles tidak mengirim gambar. Nyalakan \"Share Liveview to Mobile Device via Wi-Fi\" di baris ubin atas goggles (tombol 5D ke belakang): goggles mematikannya setiap kali dinyalakan. Catatan DJI bahwa berbagi lewat USB lalu tidak tersedia tidak berlaku di sini.",
  "shell.rx_msg_share_paused": "Kacamata berhenti membagikan gambar. DJI menjeda berbagi selama video diputar layar penuh di Album kacamata; berbagi berlanjut sendiri saat Anda kembali ke tampilan kisi.",
+ "shell.rx_msg_playback": "Menampilkan file yang diputar di kacamata: {name}",
+ "shell.rx_msg_playback_copy": "Menyalin file dari kacamata: {pct}%",
  "shell.building_title": "Sedang dibangun",
  "shell.building_lead": "Belum selesai, dan bukan bagian dari yang didukung versi ini. Setiap item menyebutkan statusnya; tidak ada tanggal.",
  "shell.building_vista_t": "Gambar Vista / Air Unit di Goggles 3 — lewat DJI FPV Goggles V1 dan Mac (eksperimental)",

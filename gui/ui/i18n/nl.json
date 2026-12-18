@@ -621,6 +621,8 @@
  "shell.rx_msg_tg_ended": "De bril heeft Screen Cast beëindigd:",
  "shell.rx_msg_tile_off": "Verbonden, maar de bril stuurt geen beeld. Zet \"Share Liveview to Mobile Device via Wi-Fi\" aan in de bovenste tegelbalk van de bril (5D-knop naar achteren): de bril zet het bij elke keer aanzetten uit. De melding van DJI dat delen via USB dan niet beschikbaar is, geldt hier niet.",
  "shell.rx_msg_share_paused": "De goggles delen het beeld niet meer. DJI pauzeert het delen zolang een video op volledig scherm speelt in het Album van de goggles; terug in het raster gaat het vanzelf verder.",
+ "shell.rx_msg_playback": "Het bestand dat in de goggles speelt: {name}",
+ "shell.rx_msg_playback_copy": "Bestand kopiëren van de goggles: {pct}%",
  "shell.building_title": "Nu in aanbouw",
  "shell.building_lead": "Niet af, en geen deel van wat deze versie ondersteunt. Elk item zegt waar het staat; er zijn geen data.",
  "shell.building_vista_t": "Vista / Air Unit-beeld op Goggles 3 — via DJI FPV Goggles V1 en een Mac (experimenteel)",

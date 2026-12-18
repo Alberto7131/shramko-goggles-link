@@ -221,6 +221,31 @@ LiveProtocol.dropped_units stays 0). No device was touched by this worker, no ad
 - [ ] lead: live check (tile off after boot -> Start gives video without touching the tile; Stop -> tile off again;
       tile on by hand -> Stop leaves it on; Start during Album playback -> one "refused" log line, share-paused message).
 
+## Album playback on the PC (worker 18.12, from 06dcac4c)
+
+Owner: "pick a file in the goggles' menu, play it, and see that file on the monitor". DJI stops the display capture in
+workMode 8 and refuses to restart the share there, so the PC plays the same file, following the goggles' own log.
+
+- [x] 1. `gui/recv/playback.py`: `parse_line` (start / position / end / exit lines of the real captures), `Tracker`
+      (idle -> loading -> playing / paused / ended -> idle; pause = position still > 0.4 s, seek = jump > 1 s),
+      `PlaybackWatcher` (`logcat -v time -T 1` through ServiceGoggles.exec_out, never `-c`; reconnects when the log ends).
+- [x] 2. `safe_path`: `^/mnt/media_rw/sdcard0/` + `[A-Za-z0-9_ ./()+-]`, <= 200 chars, .MOV/.MP4, no `..`, no `//`;
+      else "file not shown" (detail) and idle. `adb pull <path> <local>` as argv; the one shell command is
+      `stat -c '%s %Y' '<path>'` (single-quoted; the whitelist has no quote).
+- [x] 3. Cache `%LOCALAPPDATA%\ShramkoGogglesLink\playback-cache`, name = sha256(path, size, mtime)[:40] + .mov/.mp4,
+      `.part` while copying, size checked, LRU (mtime, touched on reuse) 8 GB; prune deletes only names it makes.
+      Progress from the growing local file -> `shell.rx_msg_playback_copy` {pct}.
+- [x] 4. ffmpeg `-ss <pos> -re -i <copy>`, no audio, preview_command's `-map ... pipe:1` tail, into the session's
+      FrameHub; restart on seek / drift > 0.5 s; pause / end kill only its own child (last picture stays); exit stops.
+      ReceiveSession(make_playback=) starts it only for the adb source with a preview; snapshot reports phase `live`
+      while the file shows, `vars` {name}/{pct} (new state key; tests/test_recv_api.py STATE_KEYS, MESSAGES 21 -> 23).
+- [x] 5. Keys `shell.rx_msg_playback` ({name}), `shell.rx_msg_playback_copy` ({pct}) in 14 languages, shell.html synced;
+      the tab's `rxText` passes `s.vars` to `ggl.t`. Spec hiddenimports + `gui.recv.playback`. Record stays live-only.
+- [x] 6. `tests/test_recv_playback.py` (fixtures `tests/fixtures/recv_playback_full.txt`, `_exit.txt`: excerpts of
+      the real captures).
+- [ ] lead: live check (play a file in the Album: "copying NN%" then the same file on the PC in step; pause, seek,
+      end holds the last frame, BACK -> live picture returns).
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

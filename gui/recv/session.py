@@ -50,7 +50,7 @@ def _key(name):
 
 class ReceiveSession:
     def __init__(self, source, ffmpeg=None, folder=None, record=False, net=None, stall_s=None,
-                 make_preview=None, clock=time.monotonic, link_poll_s=0.5):
+                 make_preview=None, clock=time.monotonic, link_poll_s=0.5, make_playback=None):
         self.source = source
         self.ffmpeg = ffmpeg or None
         self.folder = str(folder or record_mod.default_folder())
@@ -60,6 +60,8 @@ class ReceiveSession:
         self._make_preview = make_preview or (lambda ffmpeg, hub: Preview(ffmpeg, hub))
         self._clock = clock
         self._link_poll_s = link_poll_s
+        self._make_playback = make_playback  # gui/recv/playback.for_source: the adb source's Album playback
+        self._playback = None
         self.hub = FrameHub()
         self.token = secrets.token_urlsafe(18)
         self._lock = threading.RLock()
@@ -175,6 +177,12 @@ class ReceiveSession:
                 self._preview = self._make_preview(self.ffmpeg, self.hub)
             except (OSError, ValueError) as error:
                 self.preview_problem = 'the preview could not start: %s' % error
+        if self._preview is not None and self._make_playback is not None and getattr(self.source, 'name', '') == 'adb':
+            try:
+                self._playback = self._make_playback(self.source, self.ffmpeg, self.hub)
+                self._playback.start()
+            except (OSError, ValueError):
+                self._playback = None
         with self._lock:
             if self._want_record and self._rec is None:
                 self._open_recording()
@@ -225,6 +233,8 @@ class ReceiveSession:
         with self._lock:
             self._want_record = False
             self._end_recording()
+        if self._playback is not None:
+            self._playback.stop()
         if self._preview is not None:
             self._preview.close()
         self.hub.close()
@@ -339,8 +349,17 @@ class ReceiveSession:
             now = self._clock()
             phase = self.phase
             message, detail = self._message(phase, now)
+            words = {}
+            pb = self._playback.view() if self._playback is not None and phase in RUNNING_PHASES else None
+            if pb is not None:          # Album playback on the goggles (gui/recv/playback.py): its file, its words
+                if pb['message']:
+                    message, detail, words = pb['message'], pb['detail'], dict(pb['vars'])
+                elif pb['detail']:
+                    detail = pb['detail']
+                if pb['active'] and phase in ('waiting_picture', 'live'):
+                    phase = 'live'
             show = (self._preview is not None and not self.preview_problem and phase in ('waiting_picture', 'live'))
-            return {'phase': phase, 'message': message, 'detail': detail or '',
+            return {'phase': phase, 'message': message, 'detail': detail or '', 'vars': words,
                     'preview_url': '%s?k=%s' % (PREVIEW_PATH, self.token) if show else '',
                     'recording': self._rec is not None, 'record_file': self.record_file, 'folder': self.folder,
                     'stats': self._stats(now)}

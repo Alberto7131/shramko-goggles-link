@@ -643,6 +643,8 @@
  "shell.rx_msg_tg_ended": "A szemüveg leállította a Screen Castot:",
  "shell.rx_msg_tile_off": "Kapcsolódva, de a szemüveg nem küld képet. Kapcsold be a(z) \"Share Liveview to Mobile Device via Wi-Fi\" csempét a szemüveg felső csempesorában (5D gomb hátra): a szemüveg minden bekapcsoláskor kikapcsolja. A DJI megjegyzése, hogy az USB-megosztás ekkor nem érhető el, itt nem érvényes.",
  "shell.rx_msg_share_paused": "A szemüveg abbahagyta a kép megosztását. A DJI szünetelteti a megosztást, amíg a szemüveg Albumában teljes képernyőn megy egy videó; a rácsnézetre visszalépve magától folytatódik.",
+ "shell.rx_msg_playback": "A szemüvegen lejátszott fájl látható: {name}",
+ "shell.rx_msg_playback_copy": "A fájl másolása a szemüvegről: {pct}%",
  "shell.building_title": "Most készül",
  "shell.building_lead": "Még nincs kész, és nem része annak, amit ez a verzió támogat. Minden tételnél ott áll, hol tart; határidő nincs.",
  "shell.building_vista_t": "Vista / Air Unit kép a Goggles 3-ban — DJI FPV Goggles V1-en és Macen keresztül (kísérleti)",

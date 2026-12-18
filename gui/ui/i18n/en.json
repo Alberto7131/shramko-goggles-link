@@ -628,6 +628,8 @@
  "shell.rx_msg_tg_ended": "The goggles ended Screen Cast:",
  "shell.rx_msg_tile_off": "Connected, but the goggles send no picture. Turn on \"Share Liveview to Mobile Device via Wi-Fi\" in the goggles' top tile bar (5D button backward): the goggles turn it off at every power-on. DJI's note that USB sharing is then unavailable does not apply here.",
  "shell.rx_msg_share_paused": "The goggles stopped sharing the picture. DJI pauses the share while a video plays full screen in the goggles' Album; it resumes by itself when you go back to the grid.",
+ "shell.rx_msg_playback": "Showing the file playing on the goggles: {name}",
+ "shell.rx_msg_playback_copy": "Copying the file from the goggles: {pct}%",
  "shell.building_title": "Being built now",
  "shell.building_lead": "Not finished, and not part of what this version supports. Each item says where it stands; there are no dates.",
  "shell.building_vista_t": "Vista / Air Unit picture on Goggles 3 — through DJI FPV Goggles V1 and a Mac (experimental)",

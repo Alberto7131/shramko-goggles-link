@@ -628,6 +628,8 @@
  "shell.rx_msg_tg_ended": "Le casque a arrêté Screen Cast :",
  "shell.rx_msg_tile_off": "Connecté, mais le casque n'envoie aucune image. Activez \"Share Liveview to Mobile Device via Wi-Fi\" dans la barre de vignettes du haut du casque (bouton 5D vers l'arrière) : le casque la désactive à chaque mise sous tension. La note de DJI disant que le partage USB devient indisponible ne s'applique pas ici.",
  "shell.rx_msg_share_paused": "Les lunettes ont cessé de partager l'image. DJI met le partage en pause pendant la lecture plein écran dans l'Album des lunettes ; il reprend tout seul au retour à la grille.",
+ "shell.rx_msg_playback": "Affichage du fichier lu dans les lunettes : {name}",
+ "shell.rx_msg_playback_copy": "Copie du fichier depuis les lunettes : {pct} %",
  "shell.building_title": "En construction",
  "shell.building_lead": "Pas terminé, et hors de ce que cette version prend en charge. Chaque élément indique où il en est ; il n'y a pas de dates.",
  "shell.building_vista_t": "Image Vista / Air Unit sur les Goggles 3 — via les DJI FPV Goggles V1 et un Mac (expérimental)",

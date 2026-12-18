@@ -643,6 +643,8 @@
  "shell.rx_msg_tg_ended": "Gözlük Screen Cast'i sonlandırdı:",
  "shell.rx_msg_tile_off": "Bağlantı var, ancak gözlük görüntü göndermiyor. Gözlüğün üstteki kutucuk çubuğunda \"Share Liveview to Mobile Device via Wi-Fi\" ayarını açın (5D düğmesi geriye): gözlük onu her açılışta kapatır. DJI'ın USB paylaşımının o zaman kullanılamayacağı notu burada geçerli değildir.",
  "shell.rx_msg_share_paused": "Gözlük görüntüyü paylaşmayı durdurdu. DJI, gözlüğün Albüm'ünde tam ekran video oynarken paylaşımı duraklatır; ızgaraya döndüğünüzde kendiliğinden devam eder.",
+ "shell.rx_msg_playback": "Gözlükte oynatılan dosya gösteriliyor: {name}",
+ "shell.rx_msg_playback_copy": "Dosya gözlükten kopyalanıyor: %{pct}",
  "shell.building_title": "Şu an yapılıyor",
  "shell.building_lead": "Henüz bitmedi ve bu sürümün desteklediklerinin parçası değil. Her madde nerede olduğunu söylüyor; tarih yok.",
  "shell.building_vista_t": "Goggles 3'te Vista / Air Unit görüntüsü — DJI FPV Goggles V1 ve bir Mac üzerinden (deneysel)",

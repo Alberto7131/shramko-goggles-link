@@ -621,6 +621,8 @@
  "shell.rx_msg_tg_ended": "Il visore ha chiuso Screen Cast:",
  "shell.rx_msg_tile_off": "Connesso, ma il visore non invia immagini. Attiva \"Share Liveview to Mobile Device via Wi-Fi\" nella barra dei riquadri in alto del visore (tasto 5D all'indietro): il visore lo spegne a ogni accensione. La nota di DJI secondo cui la condivisione USB non è più disponibile qui non vale.",
  "shell.rx_msg_share_paused": "Le goggles hanno smesso di condividere l'immagine. DJI mette in pausa la condivisione durante la riproduzione a schermo intero nell'Album delle goggles; riprende da sola quando torni alla griglia.",
+ "shell.rx_msg_playback": "Mostro il file in riproduzione nelle goggles: {name}",
+ "shell.rx_msg_playback_copy": "Copia del file dalle goggles: {pct}%",
  "shell.building_title": "In costruzione adesso",
  "shell.building_lead": "Non finito e non parte di ciò che questa versione supporta. Ogni voce dice a che punto è; non ci sono date.",
  "shell.building_vista_t": "Immagine Vista / Air Unit su Goggles 3 — tramite DJI FPV Goggles V1 e un Mac (sperimentale)",

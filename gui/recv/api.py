@@ -15,6 +15,8 @@ start({'source': 'screencast'}) uses it and skips the network step.
 The 'live' source has two paths. Goggles in this program's service mode (an adb Goggles 3, gui/recv/source.py
 find_service_goggles): AdbLiveSource, the relay on the goggles reads DJI's service on 127.0.0.1:9003, so no network
 step, no administrator permission, no reboot. Else: UdpLiveSource over the OTG network, as before. Start decides.
+In service mode a PlaybackWatcher (gui/recv/playback.py) follows the goggles' Album player through their log and
+shows the same file from a local copy while DJI's share is stopped; state()['vars'] fills the message's {name}/{pct}.
 """
 import os
 import sys
@@ -24,6 +26,7 @@ import time
 from gui import i18n
 from gui import jsapi as js
 from gui.recv import netsetup
+from gui.recv import playback
 from gui.recv import screencast
 from gui.recv import record as record_mod
 from gui.recv import source as source_mod
@@ -35,7 +38,8 @@ from gui.recv.source import AdbLiveSource, UdpLiveSource
 MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
     'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
-    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off', 'share_paused'))
+    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off', 'share_paused',
+    'playback', 'playback_copy'))
 #: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
 SOURCES = ('live', 'screencast')
 
@@ -91,8 +95,9 @@ class ReceiveApi(js.ReceiveApi):
     def __init__(self, session=None, emit=None, net_status=None, net_setup=None, make_source=None, ffmpeg=None,
                  folder=None, dialog=None, opener=None, net_every_s=NET_EVERY_S, clock=time.monotonic,
                  session_options=None, platform=None, settings_base=None, make_screencast=None, tg_present=None,
-                 service_goggles=None, make_adb_source=None):
+                 service_goggles=None, make_adb_source=None, make_playback=None):
         self._pc = session
+        self._make_playback = make_playback or playback.for_source   # service mode only: Album playback on the PC
         self._service_goggles = service_goggles     # None: source_mod.find_service_goggles, looked up at each Start
         self._make_adb_source = make_adb_source or AdbLiveSource
         self._settings_base = settings_base     # None: the program's settings.json; tests pass a folder
@@ -182,7 +187,7 @@ class ReceiveApi(js.ReceiveApi):
     def state(self):
         rx = self._rx
         if rx is None:
-            out = {'phase': 'idle', 'message': 'shell.rx_msg_idle', 'detail': '', 'preview_url': '',
+            out = {'phase': 'idle', 'message': 'shell.rx_msg_idle', 'detail': '', 'vars': {}, 'preview_url': '',
                    'recording': False, 'record_file': '', 'folder': self.folder,
                    'stats': {'width': None, 'height': None, 'fps': None, 'mbps': None, 'pictures': None,
                              'dropped': None, 'seconds': None}}
@@ -261,8 +266,11 @@ class ReceiveApi(js.ReceiveApi):
                 make = self._make_screencast
             else:
                 make = self._make_adb_source if adb_mode else self._make_source
+            extra = dict(self._session_options)
+            if adb_mode and source == 'live':   # the goggles' log names the file their Album plays (playback.py)
+                extra.setdefault('make_playback', self._make_playback)
             rx = ReceiveSession(make(), ffmpeg=self._find_ffmpeg(), folder=self.folder,
-                                record=bool(opts.get('record')), net=self._current_net, **self._session_options)
+                                record=bool(opts.get('record')), net=self._current_net, **extra)
             rx.claim()                      # before the busy check: gui/stream.py sees it from here on
             if self._pc_busy():
                 rx.release()
