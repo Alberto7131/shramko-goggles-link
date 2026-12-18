@@ -453,18 +453,24 @@ class ReceiveApi:
     Session.busy() (and Session.run_session refuses with 'receiving' while this receives).
     Every action answers {'ok': bool, 'message': i18n key, 'detail': plain text or ''}; message keys only
     shell.rx_msg_idle|busy_pc|no_adapter|several|needs_setup|setup_cancelled|setup_failed|waiting_picture|live|
-    picture_stopped|no_ffmpeg|saved|record_failed|error."""
+    picture_stopped|no_ffmpeg|saved|record_failed|error, and for the Screen Cast source
+    tg_no_goggles|tg_not_installed|tg_busy|tg_no_frames|tg_ended. Second source 'screencast' (gui/recv/screencast.py):
+    tinkerglass' Screen Cast mod over tinkerglass' USB mode, the whole goggles screen; it launches the mod's bridge
+    over the control link and never switches the goggles' USB mode or installs anything."""
 
     def state(self):
         """{'phase': 'idle'|'preparing'|'waiting_link'|'waiting_picture'|'live'|'stopping'|'error', 'message': key,
         'detail': str, 'preview_url': '/recv/live.mjpg?k=<token>' or '' (same origin, MJPEG multipart),
         'recording': bool, 'record_file': str, 'folder': str, 'stats': {'width', 'height', 'fps', 'mbps',
         'pictures', 'dropped', 'seconds'} (numbers or None), 'can_start': bool,
-        'net': 'no_adapter'|'several'|'needs_setup'|'ready'|'unknown'}. Never waits for the network read."""
+        'net': 'no_adapter'|'several'|'needs_setup'|'ready'|'unknown', 'source': 'live'|'screencast' (of the last
+        start), 'sources': ['live'] or ['live', 'screencast'] (while goggles in tinkerglass' USB mode are found)}.
+        Never waits for the network read or the USB look."""
         raise NotImplementedError
 
     def start(self, opts):
-        """Start receiving; `opts` = {'record': bool}. Refused (busy_pc) while the PC -> goggles session runs."""
+        """Start receiving; `opts` = {'record': bool, 'source': 'live' (default) | 'screencast'}. Refused (busy_pc)
+        while the PC -> goggles session runs. 'screencast' skips the network step."""
         raise NotImplementedError
 
     def stop(self):

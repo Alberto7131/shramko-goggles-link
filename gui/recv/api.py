@@ -6,6 +6,11 @@ One ReceiveSession at a time. A start is refused while the PC -> goggles Session
 a PC -> goggles start while this receives (gui/recv/session.receiving). The network state is read in a thread of
 its own every few seconds while nothing is received (one PowerShell call), so state() never waits for it. On Windows
 Start reads it once more and, on needs_setup (again after every goggles power-on), runs the network step itself.
+
+Two sources: 'live' (DJI's Live View over the OTG network, gui/recv/source.py) and 'screencast' (tinkerglass' Screen
+Cast mod over tinkerglass' USB mode, gui/recv/screencast.py: the whole goggles screen). state()['sources'] lists
+'screencast' only while goggles in tinkerglass' USB mode are found (read in a thread of its own, like the network);
+start({'source': 'screencast'}) uses it and skips the network step.
 """
 import os
 import sys
@@ -15,6 +20,7 @@ import time
 from gui import i18n
 from gui import jsapi as js
 from gui.recv import netsetup
+from gui.recv import screencast
 from gui.recv import record as record_mod
 from gui.recv.preview import find_ffmpeg
 from gui.recv.session import ReceiveSession
@@ -23,7 +29,10 @@ from gui.recv.source import UdpLiveSource
 #: The only message keys the window gets (gui/ui/i18n has their texts).
 MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
-    'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error'))
+    'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
+    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended'))
+#: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
+SOURCES = ('live', 'screencast')
 
 NET_STATES = netsetup.STATES
 
@@ -76,7 +85,7 @@ def open_in_explorer(folder):
 class ReceiveApi(js.ReceiveApi):
     def __init__(self, session=None, emit=None, net_status=None, net_setup=None, make_source=None, ffmpeg=None,
                  folder=None, dialog=None, opener=None, net_every_s=NET_EVERY_S, clock=time.monotonic,
-                 session_options=None, platform=None, settings_base=None):
+                 session_options=None, platform=None, settings_base=None, make_screencast=None, tg_present=None):
         self._pc = session
         self._settings_base = settings_base     # None: the program's settings.json; tests pass a folder
         self._platform = sys.platform if platform is None else platform
@@ -85,6 +94,12 @@ class ReceiveApi(js.ReceiveApi):
         self._net_status = net_status or netsetup.status
         self._net_setup = net_setup or netsetup.setup
         self._make_source = make_source or UdpLiveSource
+        self._make_screencast = make_screencast or screencast.ScreencastSource
+        self._tg_present = tg_present or screencast.available
+        self._tg = False                # goggles in tinkerglass' USB mode were found at the last read
+        self._tg_at = None
+        self._tg_thread = None
+        self._source = 'live'           # the source of the last start
         self._find_ffmpeg = ffmpeg or find_ffmpeg
         self._folder = str(folder) if folder else ''
         self._dialog = dialog or folder_dialog
@@ -129,6 +144,19 @@ class ReceiveApi(js.ReceiveApi):
             self._net_thread = threading.Thread(target=self._read_net, name='recv-net', daemon=True)
             self._net_thread.start()
 
+    def _read_tg(self):
+        try:
+            value = bool(self._tg_present())
+        except Exception:  # noqa: BLE001
+            value = False
+        self._tg, self._tg_at = value, self._clock()
+
+    def _refresh_tg(self):
+        due = self._tg_at is None or self._clock() - self._tg_at >= self._net_every_s
+        if due and (self._tg_thread is None or not self._tg_thread.is_alive()):
+            self._tg_thread = threading.Thread(target=self._read_tg, name='recv-tg', daemon=True)
+            self._tg_thread.start()
+
     def _current_net(self):
         """The network state: Windows from netsetup (read in the background), macOS from the source itself."""
         if self._platform != 'darwin':
@@ -158,6 +186,10 @@ class ReceiveApi(js.ReceiveApi):
         elif self._platform != 'darwin':
             self._refresh_net()
         out['net'] = 'ready' if out['phase'] == 'live' else self._current_net()
+        if not self._running():
+            self._refresh_tg()
+        out['source'] = self._source
+        out['sources'] = ['live', 'screencast'] if (self._tg or self._source == 'screencast') else ['live']
         pc_busy = self._pc_busy()
         out['can_start'] = not self._running() and not self._setting_up and not pc_busy
         if pc_busy and out['phase'] in ('idle', 'error'):
@@ -191,9 +223,10 @@ class ReceiveApi(js.ReceiveApi):
 
     def start(self, opts):
         opts = opts if isinstance(opts, dict) else {}
+        source = opts.get('source') if opts.get('source') in SOURCES else 'live'
         with self._lock:
             refused = self._refused()
-        if refused is None:
+        if refused is None and source == 'live':
             refused = self._network_first()
         if refused is not None:
             return refused
@@ -201,7 +234,8 @@ class ReceiveApi(js.ReceiveApi):
             refused = self._refused()
             if refused is not None:
                 return refused
-            rx = ReceiveSession(self._make_source(), ffmpeg=self._find_ffmpeg(), folder=self.folder,
+            make = self._make_screencast if source == 'screencast' else self._make_source
+            rx = ReceiveSession(make(), ffmpeg=self._find_ffmpeg(), folder=self.folder,
                                 record=bool(opts.get('record')), net=self._current_net, **self._session_options)
             rx.claim()                      # before the busy check: gui/stream.py sees it from here on
             if self._pc_busy():
@@ -209,6 +243,7 @@ class ReceiveApi(js.ReceiveApi):
                 return _answer(False, 'shell.rx_msg_busy_pc')
             rx.start()
             self._rx = rx
+            self._source = source
         snap = rx.snapshot()
         return _answer(True, snap['message'], snap['detail'])
 

@@ -47,6 +47,7 @@ def make_api(tmp_path):
     def make(pc=None, net='no_adapter', **kw):
         kw.setdefault('net_setup', _no_real_network_step)  # never the elevated PowerShell of netsetup.setup
         kw.setdefault('make_source', NoLink)
+        kw.setdefault('tg_present', lambda: False)        # never a look at the real USB bus
         kw.setdefault('ffmpeg', lambda: None)
         kw.setdefault('folder', tmp_path / 'videos')
         kw.setdefault('settings_base', tmp_path)       # never the owner's settings.json (settings_guard checks it)
@@ -75,7 +76,7 @@ def wait_for(check, timeout=5.0):
 def test_the_contract_namespace_and_its_implementation():
     assert js.NAMESPACES['receive'] is js.ReceiveApi and issubclass(api_mod.ReceiveApi, js.ReceiveApi)
     assert js.public_methods(api_mod.ReceiveApi) == js.public_methods(js.ReceiveApi)
-    assert len(api_mod.MESSAGES) == 14 and all(m.startswith('shell.rx_msg_') for m in api_mod.MESSAGES)
+    assert len(api_mod.MESSAGES) == 19 and all(m.startswith('shell.rx_msg_') for m in api_mod.MESSAGES)
 
 
 def test_the_idle_state_has_the_contract_shape(make_api, tmp_path):

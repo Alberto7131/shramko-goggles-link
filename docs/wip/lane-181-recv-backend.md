@@ -94,6 +94,22 @@ one combined run (passed alone and in the two later combined runs): looks timing
 - Not verified: the folder dialog and settings write in the real pywebview window (faked); the cause of the single old
   failure is inferred (its log is gone): the mutant timing fits, CPU load did not reproduce it.
 
+## Screen Cast source 18.12 (the whole goggles screen; tinkerglass Screen Cast by rodrigoniebla-cyber)
+- [x] upstream read-only at 8a21dc90 (PR #190 merge: touches the USB mode and mods/screencast/web), saved under
+      U:/Temp/goggles-video/recv-1812/tg-src/, untrusted_scan CLEAN (usb.ts: one REVIEW for the words "Developer mode")
+- [x] `gui/recv/screencast.py`: wire format v5 (HELO/PING/QUIT, Reader for INFO/FRAM/STAT/PONG/DONE, stale skip),
+      `ScreencastSource` (tg_usb video first, Launch `screencast` replace over goggles_link.control(), HELO liveview,
+      PING 1 s, INFO 5 s, first frame 4 s, silent 4 s, QUIT on close), `available()`; spec hiddenimports
+- [x] session: a source's `wait_key` and keyed refusals (`ScreencastRefused.key`); api: `sources`, `source`,
+      `start({'source'})` (no network step for screencast), 5 new message keys; jsapi contract text
+- [x] tab: `#rx-source-row` (radios, hidden unless `sources` has screencast; Live View default; start sends `source`
+      only when the row shows); 9 keys in 14 languages, en synced into shell.html
+- [x] tests/test_recv_screencast.py (14) + tests/data/screencast_testsrc_1080p_2s.h264: NEG OK against a8714875
+      (all files: collection error; with screencast.py kept: 10 failed, 4 passed = the tests of the new module alone)
+- [x] docs/goggles-to-device/SCREENCAST-RECEIVE.md, THIRD_PARTY.md row
+- [ ] lead: live check on goggles in tinkerglass USB mode with Screen Cast (list in SCREENCAST-RECEIVE.md);
+      headless browser run of the tab tests; the Mac app has no source picker (not touched)
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

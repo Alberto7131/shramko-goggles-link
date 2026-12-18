@@ -68,6 +68,7 @@ class ReceiveSession:
         self.phase = 'idle'
         self._stalled = False
         self._error = ''
+        self._error_key = ''         # a source's own message key for the error, else rx_msg_error
         self._notice = None          # (message key, detail, clock time)
         self._preview = None
         self.preview_problem = ''
@@ -145,17 +146,26 @@ class ReceiveSession:
                 try:
                     self.source.open()
                 except OSError as error:
-                    self._fail('could not open the goggles link: %s' % error)
+                    if getattr(error, 'key', None):        # a source's own refusal: its message and reason
+                        self._fail(str(error), error.key)
+                    else:
+                        self._fail('could not open the goggles link: %s' % error)
                     return
                 self._set('waiting_picture')
                 try:
                     self._pump()
-                except OSError:
+                except OSError as error:
+                    if getattr(error, 'key', None):        # the source ended the session (gui/recv/screencast.py)
+                        self._fail(str(error), error.key)
+                        return
                     self._stalled = True       # the link ended (cable out): wait for it again
                 finally:
                     self.source.close()
         except Exception as error:  # noqa: BLE001 - the window shows the reason, never a trace
-            self._fail('%s: %s' % (type(error).__name__, error))
+            if getattr(error, 'key', None):
+                self._fail(str(error), error.key)
+            else:
+                self._fail('%s: %s' % (type(error).__name__, error))
         finally:
             self._finish()
 
@@ -272,9 +282,10 @@ class ReceiveSession:
             if self.phase not in ('stopping', 'error') or phase == 'error':
                 self.phase = phase
 
-    def _fail(self, why):
+    def _fail(self, why, key=None):
         with self._lock:
             self._error = why
+            self._error_key = _key(key) if key else ''
             self.phase = 'error'
 
     def _rate(self):
@@ -284,13 +295,16 @@ class ReceiveSession:
 
     def _message(self, phase, now):
         if phase == 'error':
-            return _key('error'), self._error
+            return self._error_key or _key('error'), self._error
         notice = self._notice
         if notice and (phase in ('idle', 'stopping') or now - notice[2] <= NOTICE_S):
             return notice[0], notice[1]
         if phase in ('idle', 'stopping'):
             return _key('idle'), ''
         if phase == 'waiting_link':
+            wait = getattr(self.source, 'wait_key', '')
+            if wait:                    # the source knows why it waits (gui/recv/screencast.py: no goggles found)
+                return _key(wait), ''
             net = self._net()
             if net in ('several', 'needs_setup'):
                 return _key(net), ''
