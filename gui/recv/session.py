@@ -147,7 +147,10 @@ class ReceiveSession:
                     continue
                 try:
                     self.source.open()
-                except OSError as error:
+                except Exception as error:
+                    self._close_failed_open()
+                    if not isinstance(error, OSError):
+                        raise                              # the reason below (_run's own except)
                     if getattr(error, 'key', None):        # a source's own refusal: its message and reason
                         self._fail(str(error), error.key)
                     else:
@@ -170,6 +173,15 @@ class ReceiveSession:
                 self._fail('%s: %s' % (type(error).__name__, error))
         finally:
             self._finish()
+
+    def _close_failed_open(self):
+        """181 re-review (a): a Start that failed part way (adb timed out after the relay was copied to the goggles,
+        the tile switch broke off) closes the source as Stop does, so what it placed is taken back. Its own failure
+        stays the reason the window shows."""
+        try:
+            self.source.close()
+        except Exception:  # noqa: BLE001 - the open() failure is what the window reports
+            pass
 
     def _prepare(self):
         if self.ffmpeg:

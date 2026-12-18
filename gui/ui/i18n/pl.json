@@ -652,6 +652,7 @@
  "shell.rx_consent_service": "Gogle przechodzą w tryb serwisowy, dopóki ich nie wyłączysz. Wyłączenie go kończy; nic nie jest zapisywane w systemie gogli.",
  "shell.rx_consent_share": "Kafelek \"Share Liveview to Mobile Device via Wi-Fi\" zostaje włączony. Stop wyłącza go z powrotem, jeśli włączył go ten program.",
  "shell.rx_consent_relay": "Nasz mały program (ggl_lvrelay) jest kopiowany do /data/local/tmp w goglach. Stop go usuwa.",
+ "shell.rx_consent_left": "Jeśli ten program ulegnie awarii albo kabel zostanie wyjęty, ggl_lvrelay zostaje w /data/local/tmp w goglach do następnego Start i Stop albo do czasu, aż go usuniesz; wyłączenie gogli i tak kończy tryb serwisowy i wyłącza kafelek.",
  "shell.rx_consent_ack": "Rozumiem, co Start zmienia w moich goglach i jak cofa się każdą zmianę.",
  "shell.rx_consent_yes": "Zgoda, uruchom",
  "shell.rx_consent_no": "Anuluj",

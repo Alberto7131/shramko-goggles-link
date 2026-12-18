@@ -650,6 +650,7 @@
  "shell.rx_consent_service": "Gözlük, siz kapatana kadar servis moduna geçer. Kapatmak bunu bitirir; gözlüğün sistemine hiçbir şey yazılmaz.",
  "shell.rx_consent_share": "\"Share Liveview to Mobile Device via Wi-Fi\" kutucuğu açılır. Onu bu program açtıysa Durdur yeniden kapatır.",
  "shell.rx_consent_relay": "Bizim küçük bir programımız (ggl_lvrelay) gözlükte /data/local/tmp klasörüne kopyalanır. Durdur onu siler.",
+ "shell.rx_consent_left": "Bu program çökerse veya kablo çekilirse ggl_lvrelay, bir sonraki Başlat ve Durdur'a kadar ya da siz silene kadar gözlükte /data/local/tmp klasöründe kalır; gözlüğü kapatmak yine de servis modunu bitirir ve kutucuğu kapatır.",
  "shell.rx_consent_ack": "Başlat'ın gözlüğümde neleri değiştirdiğini ve her değişikliğin nasıl geri alındığını anlıyorum.",
  "shell.rx_consent_yes": "Kabul et ve başlat",
  "shell.rx_consent_no": "İptal",

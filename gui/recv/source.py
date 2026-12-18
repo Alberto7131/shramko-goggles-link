@@ -405,6 +405,23 @@ class AdbLiveSource(Source):
         self._relay_bytes_ok(helper)
         self._placed = True             # from here on close() removes the relay from the goggles
         try:
+            self._place(adb, helper)
+            self._had_video = False
+            if self._switch_share:
+                if self._share is None:
+                    self._share = ShareSwitch(adb)
+                self._share.switch_on()
+            self.restart()
+        except Exception:
+            # 181 re-review (a): any failure once the copy began (adb timed out after the push, the relay did not
+            # start) is closed here as at Stop: relay stopped, tile back, file off the goggles. The session closes a
+            # source whose open() failed as well (gui/recv/session.py); close() runs each step once.
+            self.close()
+            raise
+
+    def _place(self, adb, helper):
+        """The pinned relay at RELAY_REMOTE, executable: copied (via RELAY_TMP, checked) unless it is there already."""
+        try:
             if _remote_sha(adb, RELAY_REMOTE) != self._want:
                 try:
                     adb.push(helper, RELAY_TMP)
@@ -420,17 +437,6 @@ class AdbLiveSource(Source):
             adb.shell('chmod 755 %s' % RELAY_REMOTE)
         except RuntimeError as error:       # Adb.push: adb's own reason
             raise OSError(str(error)) from None
-        self._had_video = False
-        if self._switch_share:
-            if self._share is None:
-                self._share = ShareSwitch(adb)
-            self._share.switch_on()
-        try:
-            self.restart()
-        except Exception:
-            self._share_back()          # the session does not close() a source whose open() failed
-            self._remove_relay()
-            raise
 
     def _share_back(self):
         if self._share is not None:

@@ -635,6 +635,7 @@
  "shell.rx_consent_service": "Kacamata beralih ke mode servis sampai Anda mematikannya. Mematikannya mengakhiri mode ini; tidak ada yang ditulis ke sistem kacamata.",
  "shell.rx_consent_share": "Ubin \"Share Liveview to Mobile Device via Wi-Fi\" dinyalakan. Berhenti mematikannya lagi jika program ini yang menyalakannya.",
  "shell.rx_consent_relay": "Program kecil kami (ggl_lvrelay) disalin ke /data/local/tmp di kacamata. Berhenti menghapusnya.",
+ "shell.rx_consent_left": "Jika program ini mogok atau kabel dicabut, ggl_lvrelay tetap ada di /data/local/tmp pada kacamata sampai Mulai dan Berhenti berikutnya, atau sampai Anda menghapusnya; mematikan kacamata tetap mengakhiri mode servis dan mematikan ubin.",
  "shell.rx_consent_ack": "Saya paham apa yang diubah Mulai pada kacamata saya dan bagaimana setiap perubahan dibatalkan.",
  "shell.rx_consent_yes": "Setuju dan mulai",
  "shell.rx_consent_no": "Batal",

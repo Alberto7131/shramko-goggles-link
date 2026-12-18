@@ -635,6 +635,7 @@
  "shell.rx_consent_service": "Les lunettes passent en mode service jusqu'à ce que vous les éteigniez. Les éteindre y met fin ; rien n'est écrit dans le système des lunettes.",
  "shell.rx_consent_share": "La vignette \"Share Liveview to Mobile Device via Wi-Fi\" est activée. Arrêter la désactive si c'est ce programme qui l'a activée.",
  "shell.rx_consent_relay": "Un petit programme à nous (ggl_lvrelay) est copié dans /data/local/tmp sur les lunettes. Arrêter le supprime.",
+ "shell.rx_consent_left": "Si ce programme plante ou si le câble est débranché, ggl_lvrelay reste dans /data/local/tmp sur les lunettes jusqu'au prochain Démarrer puis Arrêter, ou jusqu'à ce que vous le supprimiez ; éteindre les lunettes met tout de même fin au mode service et désactive la vignette.",
  "shell.rx_consent_ack": "Je comprends ce que Démarrer change sur mes lunettes et comment chaque changement est annulé.",
  "shell.rx_consent_yes": "Accepter et démarrer",
  "shell.rx_consent_no": "Annuler",

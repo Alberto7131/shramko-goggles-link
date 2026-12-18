@@ -635,6 +635,7 @@
  "shell.rx_consent_service": "Die Goggles wechseln in den Service-Modus, bis du sie ausschaltest. Ausschalten beendet ihn; ins System der Goggles wird nichts geschrieben.",
  "shell.rx_consent_share": "Die Kachel \"Share Liveview to Mobile Device via Wi-Fi\" wird eingeschaltet. Stopp schaltet sie wieder aus, wenn dieses Programm sie eingeschaltet hat.",
  "shell.rx_consent_relay": "Ein kleines Programm von uns (ggl_lvrelay) wird nach /data/local/tmp auf den Goggles kopiert. Stopp löscht es.",
+ "shell.rx_consent_left": "Stürzt dieses Programm ab oder wird das Kabel gezogen, bleibt ggl_lvrelay in /data/local/tmp auf den Goggles bis zum nächsten Start und Stopp oder bis du es löschst; Ausschalten der Goggles beendet trotzdem den Service-Modus und schaltet die Kachel aus.",
  "shell.rx_consent_ack": "Ich verstehe, was Start an meinen Goggles ändert und wie jede Änderung rückgängig gemacht wird.",
  "shell.rx_consent_yes": "Zustimmen und starten",
  "shell.rx_consent_no": "Abbrechen",

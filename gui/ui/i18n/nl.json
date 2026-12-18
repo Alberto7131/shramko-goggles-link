@@ -635,6 +635,7 @@
  "shell.rx_consent_service": "De goggles gaan in servicemodus tot je ze uitzet. Uitzetten beëindigt die; er wordt niets in het systeem van de goggles geschreven.",
  "shell.rx_consent_share": "De tegel \"Share Liveview to Mobile Device via Wi-Fi\" wordt aangezet. Stop zet hem weer uit als dit programma hem had aangezet.",
  "shell.rx_consent_relay": "Een klein programma van ons (ggl_lvrelay) wordt naar /data/local/tmp op de goggles gekopieerd. Stop verwijdert het.",
+ "shell.rx_consent_left": "Als dit programma crasht of de kabel wordt losgetrokken, blijft ggl_lvrelay in /data/local/tmp op de goggles staan tot de volgende Start en Stop, of tot je het verwijdert; de goggles uitzetten beëindigt de servicemodus toch en zet de tegel uit.",
  "shell.rx_consent_ack": "Ik begrijp wat Start op mijn goggles verandert en hoe elke wijziging ongedaan wordt gemaakt.",
  "shell.rx_consent_yes": "Akkoord en starten",
  "shell.rx_consent_no": "Annuleren",

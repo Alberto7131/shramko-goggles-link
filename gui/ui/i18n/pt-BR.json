@@ -635,6 +635,7 @@
  "shell.rx_consent_service": "Os goggles entram no modo de serviço até você desligá-los. Desligar encerra o modo; nada é gravado no sistema dos goggles.",
  "shell.rx_consent_share": "O bloco \"Share Liveview to Mobile Device via Wi-Fi\" é ativado. Parar o desativa de novo se foi este programa que o ativou.",
  "shell.rx_consent_relay": "Um pequeno programa nosso (ggl_lvrelay) é copiado para /data/local/tmp nos goggles. Parar o apaga.",
+ "shell.rx_consent_left": "Se este programa travar ou o cabo for desconectado, o ggl_lvrelay fica em /data/local/tmp nos goggles até o próximo Iniciar e Parar, ou até você apagá-lo; desligar os goggles ainda encerra o modo de serviço e desativa o bloco.",
  "shell.rx_consent_ack": "Entendo o que Iniciar muda nos meus goggles e como cada mudança é desfeita.",
  "shell.rx_consent_yes": "Concordar e iniciar",
  "shell.rx_consent_no": "Cancelar",

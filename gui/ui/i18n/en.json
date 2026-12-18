@@ -637,6 +637,7 @@
  "shell.rx_consent_service": "The goggles switch to service mode until you power them off. Powering off ends it; nothing is written to the goggles' system.",
  "shell.rx_consent_share": "The \"Share Liveview to Mobile Device via Wi-Fi\" tile is switched on. Stop switches it back off if this program switched it on.",
  "shell.rx_consent_relay": "A small program of ours (ggl_lvrelay) is copied to /data/local/tmp on the goggles. Stop deletes it.",
+ "shell.rx_consent_left": "If this program crashes or the cable is pulled, ggl_lvrelay stays in /data/local/tmp on the goggles until the next Start and Stop, or until you delete it; powering the goggles off still ends service mode and switches the tile off.",
  "shell.rx_consent_ack": "I understand what Start changes on my goggles and how each change is undone.",
  "shell.rx_consent_yes": "Agree and start",
  "shell.rx_consent_no": "Cancel",

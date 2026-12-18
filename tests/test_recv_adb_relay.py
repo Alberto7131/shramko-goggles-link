@@ -307,7 +307,8 @@ def test_a_failed_push_removes_the_tmp(relay):
     assert s.ready()
     with pytest.raises(OSError, match='device offline'):
         s.open()
-    assert adb.calls[-1] == REMOVE_TMP and adb.files == {}
+    # the .tmp first, then open() closes as at Stop (181 re-review (a), tests/test_recv_failed_start_cleanup.py)
+    assert adb.calls[-2:] == [REMOVE_TMP, REMOVE] and adb.files == {}
     _only_tmp_writes(adb.calls)
 
 
