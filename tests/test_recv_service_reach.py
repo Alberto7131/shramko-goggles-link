@@ -89,7 +89,7 @@ def _settled(api):
 def test_normal_mode_start_reaches_service_mode_then_starts_the_adb_source(make):
     g = Goggles()
     api = make(service_goggles=g.find, normal_goggles=lambda: dict(NORMAL), reach_service=g.reach)
-    out = api.start({})
+    out = api.start({'consent': True})
     assert out == {'ok': True, 'message': 'shell.rx_msg_service_mode', 'detail': ''}
     _settled(api)
     assert g.reached == [(NORMAL['bus'], api_mod.REACH_TOTAL_S)]
@@ -104,7 +104,7 @@ def test_a_failed_reach_takes_the_usb_network_path_with_one_log_line(make):
     def fails(bus, total_s):
         raise sl.ServiceModeTimeout('Service mode was not reached within the time this step allows.')
     api = make(service_goggles=lambda: None, normal_goggles=lambda: dict(NORMAL), reach_service=fails, logs=logs)
-    assert api.start({})['message'] == 'shell.rx_msg_service_mode'
+    assert api.start({'consent': True})['message'] == 'shell.rx_msg_service_mode'
     _settled(api)
     assert api._rx is not None and api._rx.source.name == 'udp'
     assert len(logs) == 1 and 'service mode was not reached' in logs[0] and 'network path' in logs[0]
@@ -117,7 +117,7 @@ def test_a_failed_reach_keeps_the_network_step_answer_for_the_tab(make):
         raise SystemExit('no adb')
     api = make(service_goggles=lambda: None, normal_goggles=lambda: dict(NORMAL), reach_service=fails,
                net_status=lambda: 'needs_setup', net_setup=lambda: steps.append(1) or {'result': 'cancelled'})
-    api.start({})
+    api.start({'consent': True})
     _settled(api)
     assert steps == [1] and api._rx is None
     state = api.state()
@@ -130,7 +130,7 @@ def test_goggles_that_must_not_be_reached_take_the_network_path_at_once(make, wh
     logs = []
     api = make(service_goggles=lambda: None, normal_goggles=lambda: {'bus': '', 'why': why},
                reach_service=lambda bus, total_s: pytest.fail('reached'), logs=logs)
-    out = api.start({})
+    out = api.start({'consent': True})
     assert out['ok'] and api._reach_thread is None and api._rx.source.name == 'udp'
     assert len(logs) == 1 and why in logs[0]
 
@@ -139,7 +139,7 @@ def test_no_goggles_in_normal_mode_is_the_old_start(make):
     logs = []
     api = make(service_goggles=lambda: None, normal_goggles=lambda: None,
                reach_service=lambda bus, total_s: pytest.fail('reached'), logs=logs)
-    out = api.start({})
+    out = api.start({'consent': True})
     assert out['ok'] and out['message'] != 'shell.rx_msg_service_mode' and api._reach_thread is None
     assert api._rx.source.name == 'udp' and logs == []
 
@@ -147,13 +147,13 @@ def test_no_goggles_in_normal_mode_is_the_old_start(make):
 def test_busy_pc_refuses_and_never_looks_or_reaches(make):
     api = make(pc=PC(busy=True), service_goggles=lambda: pytest.fail('adb asked'),
                normal_goggles=lambda: pytest.fail('USB looked at'), reach_service=lambda b, t: pytest.fail('reached'))
-    assert api.start({})['message'] == 'shell.rx_msg_busy_pc' and api._reach_thread is None
+    assert api.start({'consent': True})['message'] == 'shell.rx_msg_busy_pc' and api._reach_thread is None
 
 
 def test_darwin_never_looks_or_reaches(make):
     api = make(platform='darwin', service_goggles=lambda: None, normal_goggles=lambda: pytest.fail('USB looked at'),
                reach_service=lambda b, t: pytest.fail('reached'))
-    out = api.start({})
+    out = api.start({'consent': True})
     assert out['ok'] and api._reach_thread is None and api._rx.source.name == 'udp'
 
 
@@ -166,12 +166,12 @@ def test_while_reaching_the_tab_waits_and_a_second_start_is_refused(make):
         assert go.wait(10)
         g.reach(bus, total_s)
     api = make(service_goggles=g.find, normal_goggles=lambda: dict(NORMAL), reach_service=slow)
-    assert api.start({})['ok']
+    assert api.start({'consent': True})['ok']
     assert inside.wait(5)
     state = api.state()
     assert state['message'] == 'shell.rx_msg_service_mode' and state['can_start'] is False
     assert session_mod.receiving()          # gui/stream.py refuses a PC -> goggles start meanwhile
-    again = api.start({})
+    again = api.start({'consent': True})
     assert again['ok'] is False and again['message'] == 'shell.rx_msg_service_mode' and len(g.reached) == 0
     go.set()
     _settled(api)
