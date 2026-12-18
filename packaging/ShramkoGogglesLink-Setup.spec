@@ -137,6 +137,7 @@ ANALOG_DATAS = [(os.path.join(ROOT, 'gui', 'analog_channel_builtin.json'), 'gui'
 # tools/goggles-recv/lvrelay/lvrelay.c by its build.sh (Android NDK r26d; dist/ is not committed, gate G6). The build
 # stops unless the file has RELAY_SHA256 of gui/recv/source.py, the pin the program checks before copying it.
 import hashlib
+import re
 _LVRELAY = os.path.join(ROOT, 'tools', 'goggles-recv', 'lvrelay', 'dist', 'ggl_lvrelay')
 with open(os.path.join(ROOT, 'gui', 'recv', 'source.py'), encoding='utf-8') as _f:
     _LVRELAY_PIN = re.search(r"^RELAY_SHA256 = '([0-9a-f]{64})'", _f.read(), re.M).group(1)
