@@ -101,7 +101,7 @@ A double-click opens a window with our icon. Home shows only what you can use no
 
 ## What 1.8.0 changes
 
-Full list: [release notes](docs/releases/1.8.0.md). Live check: pending.
+Full list: [release notes](docs/releases/1.8.0.md). Live check on our Goggles 3 and Integra: passed on 2026-12-18; not checked on N3, Goggles 2, Mac and Linux.
 
 - **Keep first** in the Analog FPV panel: install once, stays until Remove; Try stays below it.
 - **Support the project:** a button in the header and on the Community tab opens Open Collective (Windows code signing, test goggles).
