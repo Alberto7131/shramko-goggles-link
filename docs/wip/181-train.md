@@ -141,6 +141,31 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       relay is changed or missing" runs `mac-app/scripts/check_app.sh` on a copy with one byte added to the relay and
       on a copy without it. No new action, permission, trigger, secret or `${{ }}` expression. This is the condition
       of the sign-off below; the lead confirms the new text. G7 waits for the push.
+- [x] `origin/main` still 52c0b482 (in the train). Merged `origin/lane/181-recv` 7aa8a211 (re-review fixes: failed
+      Start cleanup, consent text; nothing in `.github`, `scripts`, `packaging`, `goggles-mods`) `--no-ff`, clean:
+      `f471f3f7a47611dd0f189403f9338827d100c4cf`. Relay `build.sh`: `2a3f7c1b…dfa7e`, matches the pin. All gates
+      `--base origin/main` on `f471f3f7` (`gates12-f471f3f.log`, `gates12-logs/`), 22:41 to 23:41: 7 run, 0 failed.
+      G1 PASS 0.1 s; G2 PASS 6.8 s; G3 PASS 234.4 s; G4 PASS 8645 passed, 0 failed, 159 skipped, 1456 subtests,
+      3316.6 s; G5 PASS 0.1 s; G6 PASS 0 hard, 5 notices (the five signed off below, unchanged), 0.9 s; LINKS PASS
+      0.1 s. Pushed `train-181` f471f3f7 (no `[skip ci]`); CI on PR #407 not awaited.
+- [x] G7 on `f471f3f7`. C: had 21 GB free (`OUTROOT` is fixed on C:). Build tool gap found and closed first: the
+      build is a `git archive` export, `dist/ggl_lvrelay` is git-ignored, so the export had no relay and the spec
+      would stop the build. `C:/dev/ggl-wt/lead-tools/build_release.sh` step 7b (new) runs the commit's own
+      `tools/goggles-recv/lvrelay/build.sh` in the export under `env -i` with the fixed NDK r26d and refuses unless
+      the result is the commit's `RELAY_SHA256`; step 9 refuses unless the bundle holds exactly one `ggl_lvrelay`
+      with that SHA-256; the manifest gets `relay.*`. `ffhash.py` lists `ggl_lvrelay` too. Backups:
+      `build_release.sh.bak-pre181relay`, `ffhash.py.bak-pre181relay` (25 changed lines; lead: review the tool
+      change). Not verified: a negative control of the two new relay checks (no export with a wrong relay was built).
+      `--check-only` (`g7-check-f471f3f.log`): CHECK-ONLY PASS, rc 0, 77 s, relay in the export = pin. Full build
+      (`g7-build-f471f3f.log`): PASS, rc 0, 155 s; bundle check ok (ffmpeg.exe = pin, no av*/sw* DLL, adb = folder),
+      `bundle: ggl_lvrelay = RELAY_SHA256` (entry `goggles-recv\ggl_lvrelay`), selfcheck PASS (3 PASS lines).
+      Installer `C:/dev/ggl-wt/builds/build-f471f3f/ShramkoGogglesLink-Setup-1.8.0.exe`, SHA-256
+      `4af3c1f8bb0494ea00927574511c6db4ba8e191ee480e8ccae0fef31fc569143`, 63558118 bytes (the 6335de3 test build above: 63332175);
+      `C:/dev/ggl-wt/builds/build-f471f3f/manifest.json`, `inventory.json` beside it. `installer_inventory.py --diff`
+      against 1.8.0 not run.
+      **Version: `__version__` is still '1.8.0'** (no 1.8.1 bump in the train; 1.8.0 had its own commit caba59ff:
+      version, release notes, README/STATUS/llms.txt). This exe is a build check of the head, not a 1.8.1 candidate:
+      after the bump commit, G7 again on that head.
 
 ## Lead sign-off (G6 notices)
 
@@ -192,3 +217,7 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 - G3 bench fix + second recv merge: again ~20 turns of 3-minute polls of G4 (58 min). The G3 cause took 3 turns once
   the scene runner and the guard's `detect()` were read side by side. Cheaper: a gate scene runner that replaces
   every reader of the real PC state (process list, USB nodes, SetupAPI interfaces) in one place.
+- Final merge + G7: again ~20 polls of G4 (55 min); the build itself took 3 turns. The relay gap in the export and
+  the missing version bump were found only by reading `build_release.sh` and the check-only line. Cheaper: a lane
+  that adds a build input outside git names the release tool's step for it in its done-when, and the train plan
+  lists the version bump as a step before G7.
