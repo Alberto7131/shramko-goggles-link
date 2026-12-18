@@ -65,5 +65,18 @@ firmware, bootloader, `/system`, `/vendor`.
    class), and that the rollback leaves `service.adb.tcp.port` / adbd as before.
 3. The fw 11/13 d6 sweeps (`--experimental-n3-sweep`) stay behind the firmware gate (lane 181-n3 decision 1).
 
+## Checks (round 2, on c81dc598)
+
+- `tests/test_n3*.py tests/test_analog*.py tests/test_gui*.py tests/test_assistant*.py` (the N3 probe / sweep tests
+  in `test_n3_adb.py` included): 2137 passed, 7 skipped.
+- `scripts/gates.py --only G1,G2,G5,G6,LINKS --base origin/train-181`: 5 run, 0 failed.
+- Negative controls vs origin/train-181 (`neg_control.py`): window button 6 failed, panel package 1 failed, launcher
+  flag / preflight / wiring 3 failed: all NEG OK. Round 1 vs aa84d311: preflight and chain NEG OK by collection error
+  (the new symbols did not exist there).
+
 ## Cost notes
 
+- Round 1 + 2: the most turns went to reading the G3 analog panel (`gui/analog.py` `_spawn_checked`, `_adb_devices`,
+  runner `params`/`cli_args`) to see that it only knows USB adb, and to the re-scope after the coordinator's message
+  (item 1 already done in 2d7f0895). A line in `docs/agent-map.md` saying "assistant_gate covers every N3 mode in
+  main()" and the analog panel's adb assumptions would have saved about eight turns.
