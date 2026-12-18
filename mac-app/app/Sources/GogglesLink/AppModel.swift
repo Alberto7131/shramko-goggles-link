@@ -159,9 +159,25 @@ final class AppModel {
         hasAcceptedTerms && toolchain.isComplete && isIdle && !receiver.isRunning
     }
 
+    /// The user confirmed, in this app session, what Start does to the goggles (ReceiveTab's dialog).
+    private(set) var receiveConsent = ReceiveConsent()
+
+    /// Start opens the confirmation first: the first Start of each app session.
+    var needsReceiveConsent: Bool {
+        !receiveConsent.isGiven
+    }
+
+    /// The dialog's Start: the consent holds for this app session, then the receiver starts.
+    func confirmReceiving() {
+        receiveConsent.give()
+        startReceiving()
+    }
+
+    /// Without the consent there are no arguments, so nothing starts (and gl_receive.py would refuse anyway).
     func startReceiving() {
         guard canStartReceiving,
-              let command = toolchain.receiveCommand(arguments: ["--watch-parent", "--folder", ReceiveModel.folder],
+              let arguments = receiveConsent.arguments(folder: ReceiveModel.folder),
+              let command = toolchain.receiveCommand(arguments: arguments,
                                                      baseEnvironment: ProcessInfo.processInfo.environment)
         else { return }
         receiver.start(command: command)

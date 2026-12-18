@@ -7,6 +7,8 @@ import SwiftUI
 /// Never at the same time as sending: Start is off while the first tab's helper runs, and the other way round.
 struct ReceiveTab: View {
     let model: AppModel
+    /// The confirmation before the first Start of an app session (AppModel.needsReceiveConsent).
+    @State private var showsReceiveConsent = false
 
     private var receiver: ReceiveModel { model.receiver }
 
@@ -101,8 +103,14 @@ struct ReceiveTab: View {
                 Button("Stop", action: receiver.stop)
                     .disabled(receiver.status.phase == .stopping)
             } else {
-                Button("Start", action: model.startReceiving)
-                    .disabled(!model.canStartReceiving)
+                Button("Start") {
+                    if model.needsReceiveConsent {
+                        showsReceiveConsent = true
+                    } else {
+                        model.startReceiving()
+                    }
+                }
+                .disabled(!model.canStartReceiving)
             }
             if receiver.status.recording {
                 Button("Stop recording") { receiver.setRecording(false) }
@@ -120,6 +128,17 @@ struct ReceiveTab: View {
             if let numbers {
                 Text(verbatim: numbers).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
             }
+        }
+        .confirmationDialog("Start receiving from the goggles?", isPresented: $showsReceiveConsent) {
+            Button("Start", action: model.confirmReceiving)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("""
+                Start changes three things on the goggles. Service mode: the goggles stay in it until you \
+                switch them off. The “Share Liveview to Mobile Device via Wi-Fi” tile is switched on; Stop \
+                switches it back off if this app switched it on. The small program ggl_lvrelay is copied to \
+                /data/local/tmp on the goggles; Stop deletes it.
+                """)
         }
     }
 

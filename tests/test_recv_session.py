@@ -274,6 +274,24 @@ def test_a_folder_that_cannot_be_written_is_a_record_failure_not_a_stop(clip, go
     assert rx.snapshot()['phase'] == 'live'
 
 
+def test_the_preview_token_check_refuses_every_other_token(tmp_path):
+    """The check in preview_feed alone, without ffmpeg or goggles (review 18.12: a mutation that always accepts
+    survived, because the test below needs ffmpeg). Wrong, missing, empty, near and another session's: refused."""
+    import types
+    rx = ReceiveSession(object(), folder=tmp_path)
+    rx._preview = object()                          # what _prepare() sets while the preview runs
+    token = rx.token
+    other = ReceiveSession(object(), folder=tmp_path).token
+    flipped = token[:-1] + ('A' if token[-1] != 'A' else 'B')
+    for wrong in ('wrong', '', None, token[:-1], token + 'x', ' ' + token, flipped, token.encode('utf-8'), other):
+        assert rx.preview_feed(wrong) is None, wrong
+    feed = rx.preview_feed(token)
+    assert isinstance(feed, types.GeneratorType)
+    feed.close()
+    rx.hub.close()
+    assert rx.preview_feed(token) is None           # a closed hub serves no one, even with the token
+
+
 def test_the_session_preview_gives_jpeg_pictures_only_with_its_token(clip, goggles, sessions, tmp_path):
     fake = goggles(clip)
     rx = receive(sessions, fake, tmp_path)
