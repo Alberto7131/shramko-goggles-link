@@ -319,6 +319,31 @@ def _no_tinkerglass_goggles_by_default(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _one_copy_guard_of_this_test_run(monkeypatch):
+    """Train 1.8.1: the launcher's one-copy guard is PC-wide (Windows: the mutex Global\\ShramkoGogglesLink-1, POSIX:
+    the lock file in the temp folder). While the owner's own copy of the program runs on this PC (the window holds
+    the guard), every test that starts the launcher's main()/run() with the real take_instance_guard got "already
+    running" (SystemExit 3: test_deploy_guard's launcher restore tests, test_linux_adb_pin's main tests) while CI
+    passed. In tests the guard of the default name is this pytest process's own (ShramkoGogglesLink-pytest-<pid>),
+    so the program's own guard logic still runs, never against a live copy. Calls with an explicit name or a fake
+    kernel32 (tests/test_instance_guard.py) are unchanged."""
+    try:
+        import instance_guard  # noqa: F401 - the flat module the launcher imports
+    except Exception:  # noqa: BLE001 - a test run without orchestrator/ imports
+        yield
+        return
+    for name, mod in list(sys.modules.items()):
+        if name.split('.')[-1] != 'instance_guard' or not hasattr(mod, 'acquire'):
+            continue
+        default, own = mod.DEFAULT_NAME, '%s-pytest-%d' % (mod.DEFAULT_NAME, os.getpid())
+
+        def acquire(name=default, log=None, kernel32=None, _real=mod.acquire, _default=default, _own=own):
+            return _real(_own if name == _default and kernel32 is None else name, log, kernel32)
+        monkeypatch.setattr(mod, 'acquire', acquire)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _one_copy_guard_freed_after_each_test():
     """The launcher keeps its one-copy guard (orchestrator/instance_guard.py) for the life of the process; the
     kernel frees it when the process ends. Tests start the launcher many times inside one pytest process. On
