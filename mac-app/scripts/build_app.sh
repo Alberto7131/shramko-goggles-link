@@ -132,6 +132,10 @@ cp "$ROOT"/backend/*.py "$RES/backend/"
 for part in orchestrator eyepiece-pc; do
   rsync -a --exclude '__pycache__' "$CORE/$part" "$RES/upstream/"
 done
+# Goggles -> Mac (backend/gl_receive.py): only the receiving package of the window code, with its license notice.
+mkdir -p "$RES/upstream/gui"
+cp "$CORE/gui/__init__.py" "$RES/upstream/gui/"
+rsync -a --exclude '__pycache__' "$CORE/gui/recv" "$RES/upstream/gui/"
 rsync -a "$CORE/goggles-mods/dist" "$RES/upstream/goggles-mods/"
 cp "$CORE"/{LICENSE,NOTICE,THIRD_PARTY.md} "$RES/upstream/"
 printf 'Shramko Goggles Link %s, commit %s of https://github.com/AndriiShramko/shramko-goggles-link\n' \

@@ -20,6 +20,14 @@ import usb.backend.libusb1  # noqa: E402 - on the path since load_deps
 for name in ('deploy', 'deadman', 'device_profiles', 'eyepiece_pc', 'goggles_usb', 'service_mode', 'tinkerglass_guard'):
     where = Path(getattr(deps, name).__file__).resolve()
     assert where.is_relative_to(res / 'upstream'), f'{name} comes from {where}'
+import gl_receive  # noqa: E402 - Goggles -> Mac: its core package (gui/recv) must ship inside the app too
+
+gl_receive.add_core_to_path(gl_backend.upstream_root())
+import gui.recv.usbnet  # noqa: E402
+import gui.recv.session  # noqa: E402
+
+for module in (gui.recv.usbnet, gui.recv.session):
+    assert Path(module.__file__).resolve().is_relative_to(res / 'upstream'), f'{module.__name__} comes from {module.__file__}'
 assert Path(usb.__file__).resolve().is_relative_to(res / 'pydeps'), usb.__file__
 assert Path(sys.prefix).resolve().is_relative_to(res / 'python'), sys.prefix
 backend = usb.backend.libusb1.get_backend()
