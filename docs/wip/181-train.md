@@ -194,6 +194,12 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       `C:/dev/ggl-wt/builds/build-e0ebb37/manifest.json` (commit e0ebb376, version 1.8.1, `relay.sha256` and the
       bundled `goggles-recv\ggl_lvrelay` both `2a3f7c1b…dfa7e`). `installer_inventory.py --diff` against 1.8.0 not run.
       G8 not run (no goggles in this lane).
+- [ ] CI: `ci` on `a13c7236` (run 50391723750): windows-2022 G4 4 failed, 8605 passed, all four in
+      `tests/test_mac_relay_required.py` (from recv fixD 581e396c), rc 127: `mac-app/scripts/check_relay.sh` line 21
+      calls `shasum -a 256`, which the Windows runner's bash lacks (this PC's Git Bash has it in
+      `/usr/bin/core_perl`, so the local G4 passed). Expected again on `e0ebb376` (run 50405328028, in progress).
+      Fix (not made: it changes the head after G7, lead's call): the `sha256sum`-or-`shasum` helper of
+      `tools/goggles-recv/lvrelay/build.sh`, then the four tests, G7 again on the new head.
 
 ## Lead sign-off (G6 notices)
 
