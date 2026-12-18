@@ -62,7 +62,18 @@
     $('rx-help').open = false; await wait(700); out.helpAfterClose = $('rx-help').open;  // still no_adapter: not reopened
     S.net = 'ready'; S.message = 'shell.rx_msg_idle'; await wait(700); out.ready = snap();
     $('rx-from').checked = true; calls.length = 0;
-    $('rx-run').click(); await wait(300); out.startCalls = acts();
+    // 181-fixB: the first Start of the window opens the consent card; nothing reaches receive until Agree (ticked)
+    const card = () => ({shown: shown($('rx-consent')), calls: acts(), yesDisabled: $('rx-consent-yes').disabled,
+                         ticked: $('rx-consent-ok').checked, focus: document.activeElement ? document.activeElement.id : ''});
+    $('rx-run').click(); await wait(300); out.consentOpen = card(); out.consentText = $('rx-consent').innerText;
+    $('rx-consent-yes').click(); await wait(300); out.consentUnticked = card();          // disabled: no call
+    $('rx-consent-no').click(); await wait(300); out.consentCancel = card();
+    $('rx-run').click(); await wait(300); out.consentAgain = card();
+    $('rx-consent-ok').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await wait(100);
+    out.consentEsc = card();
+    $('rx-run').click(); await wait(300);
+    $('rx-consent-ok').click(); await wait(50); out.consentTicked = card();
+    $('rx-consent-yes').click(); await wait(300); out.startCalls = acts(); out.consentAfterYes = card();
     S.phase = 'waiting_picture'; S.message = 'shell.rx_msg_waiting_picture'; S.preview_url = '/recv/live.mjpg?k=abc';
     await wait(700); out.waiting = snap();
     S.phase = 'live'; S.message = 'shell.rx_msg_live';
@@ -77,13 +88,19 @@
     $('rx-record').click(); await wait(300); out.recordCalls = acts();
     S.recording = false; S.record_file = '';
     $('rx-full').click(); await wait(100); out.fs = fsCalls.slice();
-    calls.length = 0; $('rx-run').click(); await wait(300); out.stopCalls = acts();
+    calls.length = 0; $('rx-run').click(); await wait(300); out.stopCalls = acts(); out.consentOnStop = card();
     S.phase = 'error'; S.message = 'shell.rx_msg_no_ffmpeg'; S.detail = 'ffmpeg.exe'; S.preview_url = ''; await wait(700);
     out.error = snap();
     S.message = 'shell.rx_no_such_key'; S.detail = ''; await wait(700); out.unknown = snap();
     S.phase = 'idle'; S.message = 'shell.rx_msg_idle'; await wait(700);
     reply = {ok: false, message: 'shell.rx_msg_busy_pc', detail: ''}; calls.length = 0;
     $('rx-run').click(); await wait(300); out.refusedCalls = acts(); out.refused = $('rx-say').textContent;
+    out.consentSecond = card();                                    // agreed in this window: not asked again
+    // the backend lost the yes (it refuses without consent): its words, and the next Start asks again
+    reply = {ok: false, message: 'shell.rx_msg_consent_needed', detail: ''}; calls.length = 0;
+    $('rx-run').click(); await wait(300); out.needCalls = acts(); out.needSay = $('rx-say').textContent;
+    calls.length = 0; $('rx-run').click(); await wait(300); out.needAgain = card();
+    $('rx-consent-no').click(); await wait(100);
     reply = {ok: true, message: 'shell.rx_msg_saved', detail: 'C:\\v\\a.ts'};
     calls.length = 0; $('rx-folder-change').click(); await wait(300); out.saySaved = $('rx-say').textContent;
     $('rx-folder-open').click(); await wait(300); out.folderCalls = acts();
