@@ -29,7 +29,12 @@ gfxcapture + NVENC chain keeps it on the GPU. Plausible, not proven (no encoder 
 - `model_mode()`: a ZV900 runs mode `160` = goggles-bridge's encoder command unchanged, unless `SHRAMKO_BRIDGE_ENC` is set.
 - `make_settings()`: with `opts['upstream_capture']` (ZV900) the capture is goggles-bridge's own default.
 - `prewarm_spares()`: the spare of gfxcapture is ddagrab (the spare of ddagrab stays gfxcapture).
-- `find_ffmpeg()`: `GOGGLES_FFMPEG` before the bundled `ffmpeg.exe` (upstream's variable only; `SHRAMKO_FFMPEG` unchanged).
+- `find_ffmpeg(model, log)`: `GOGGLES_FFMPEG` before the bundled `ffmpeg.exe` for a Goggles 2 (ZV900) only, and only as
+  an absolute path to an existing file (`goggles_ffmpeg_problem`); otherwise it is ignored with one run-log line why
+  (`GOGGLES_FFMPEG_IGNORED_LOG`). Integra, Goggles 3 and an unidentified device: the bundled FFmpeg as before; with no
+  bundle (dev tree) `GOGGLES_FFMPEG` is no longer read for them (`SHRAMKO_FFMPEG`, PATH, winget unchanged).
+- Every real run logs the full path of the FFmpeg it starts (`FFMPEG_USED_LOG`, all models; simulated runs start none,
+  so the integra-native byte-for-byte pin of simulated runs is unchanged). Review 39 G2 finding.
 - A run-log line `UPSTREAM_AS_IS_LOG` when it applies. On a still screen gfxcapture restarts every 5 s (upstream behaviour);
   the window then says only the first line of `STILL_SCREEN_TEXT` (no "ddagrab (the default)" claim).
 
@@ -42,6 +47,9 @@ No upstream code was copied: the path calls goggles-bridge's own pinned function
 - [x] Bridge, Integra, Goggles 3 hand-over, GUI bridge, deploy tests (40 files): 694 passed, 40 skipped (goggles-bridge not
       fetched in the worktree; the quarantine clone is never imported).
 - [x] `scripts/gates.py --only G1,G2,G5,G6,LINKS --base origin/train-181` on 3012f428: 5 run, 0 failed.
+- [x] Review 39 G2 fix (`GOGGLES_FFMPEG` scope): `tests/test_181_g2_bridge.py` 13 passed; the 8 new or changed FFmpeg
+      tests fail on 7e80e700 (NEG OK, 8 failed). Bridge, Integra, Goggles 3, deploy tests (53 files): 1069 passed,
+      38 skipped.
 - Left for the lead: whole suite, a live run on a Goggles 2 by an owner, a window text for old NVIDIA cards that names
   FFmpeg 8.1 and `GOGGLES_FFMPEG` (upstream's hint wording; not added here, texts are pinned by tests).
 
@@ -54,3 +62,5 @@ On a real Goggles 2 (we have none): the picture with gfxcapture + upstream keyfr
 
 - 181-g2: most turns went to finding that our path already runs goggles-bridge f153064 and where it edits its command;
   the agent map's bridge row plus a one-line "what we change in upstream's command" list would have saved ~5 turns.
+- 181-g2 review 39 fix: 2 turns went to the integra-native pin (simulated run log byte for byte against BASE),
+  which a new log line in every run breaks; a map row "run-log pins: tests/test_integra_native.py" would have saved them.

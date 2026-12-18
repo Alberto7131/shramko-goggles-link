@@ -853,21 +853,49 @@ def upstream_commit(root=None):
         return ''
 
 
-def find_ffmpeg():
-    """FFmpeg for this path. Frozen: the ffmpeg.exe in the bundle (it has h264_nvenc and ddagrab). Else, and when
-    the bundle has none: SHRAMKO_FFMPEG, GOGGLES_FFMPEG, the absolute folders of PATH in order, or winget's
-    links folder; else None. No shutil.which: on Windows it looks in the current folder first (m5), and a
-    relative PATH entry ('.', '') is skipped for the same reason."""
-    own = os.environ.get('GOGGLES_FFMPEG', '')   # lane 181-g2: goggles-bridge 0.3.1 (#54), the person's FFmpeg
-    if own and Path(own).is_file():               # before the bundled one (FFmpeg 8.1 on GTX 10 cards, #52)
-        return str(Path(own))
+GOGGLES_FFMPEG_ENV = 'GOGGLES_FFMPEG'   # goggles-bridge 0.3.1 (#54): a Goggles 2 user's own FFmpeg (8.1 on GTX 10, #52)
+GOGGLES_FFMPEG_IGNORED_LOG = 'bridge path: %s=%s ignored (%s)'      # the run log only
+FFMPEG_USED_LOG = 'bridge path: FFmpeg %s'                          # the run log only, every model
+
+
+def goggles_ffmpeg_problem(path, model):
+    """Why GOGGLES_FFMPEG=`path` is not used for `model` (an identity code), or '' when it is: lane 181-g2 reads it
+    for a Goggles 2 (E3T ZV900) only, and only as an absolute path to an existing file (a relative one would be
+    looked up from whatever folder the program was started in)."""
+    if model not in UPSTREAM_AS_IS_MODELS:
+        return 'it is read for a Goggles 2 (E3T ZV900) only; this device is %s' % (model or 'not identified')
+    if not Path(path).is_absolute():
+        return 'not an absolute path'
+    if not Path(path).is_file():
+        return 'no such file'
+    return ''
+
+
+def ffmpeg_full_path(ffmpeg):
+    """The FFmpeg of a run as the run log names it: the absolute path when it names a file, else as given."""
+    return os.path.abspath(ffmpeg) if ffmpeg and Path(ffmpeg).is_file() else str(ffmpeg)
+
+
+def find_ffmpeg(model=None, log=None):
+    """FFmpeg for this path. A Goggles 2 (`model` 'ZV900') first takes GOGGLES_FFMPEG when it is an absolute path
+    to an existing file (goggles-bridge 0.3.1, #54); for any other model, a relative path or a missing file the
+    variable is ignored and `log` gets one line why. Then, frozen: the ffmpeg.exe in the bundle (it has
+    h264_nvenc and ddagrab). Else, and when the bundle has none: SHRAMKO_FFMPEG, the absolute folders of PATH in
+    order, or winget's links folder; else None. No shutil.which: on Windows it looks in the current folder first
+    (m5), and a relative PATH entry ('.', '') is skipped for the same reason."""
+    own = os.environ.get(GOGGLES_FFMPEG_ENV, '')
+    if own:
+        why = goggles_ffmpeg_problem(own, model)
+        if not why:
+            return str(Path(own))
+        if log:
+            log(GOGGLES_FFMPEG_IGNORED_LOG % (GOGGLES_FFMPEG_ENV, own, why))
     bundled = _paths.bundled_exe('ffmpeg.exe')
     if bundled and Path(bundled).is_file():
         return str(Path(bundled))
-    for env in ('SHRAMKO_FFMPEG', 'GOGGLES_FFMPEG'):
-        p = os.environ.get(env, '')
-        if p and Path(p).is_file():
-            return str(Path(p))
+    p = os.environ.get('SHRAMKO_FFMPEG', '')
+    if p and Path(p).is_file():
+        return str(Path(p))
     folders = os.environ.get('PATH', '').split(os.pathsep)
     folders.append(str(Path(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet', 'Links')))
     name = 'ffmpeg.exe' if os.name == 'nt' else 'ffmpeg'
@@ -2203,15 +2231,15 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
     identity = None
     if not simulated if identity_first is None else identity_first:
         identity = ask_model_first(dev, pnp, open_inner, dll or 'simulated.dll', log_only, choice=choice)
+    model = identity.code if identity is not None else None       # 1.7.0 I8: the refusals name the goggles
     if not simulated:
-        if _paths.frozen():                # the bundled ffmpeg.exe first (h264_nvenc + ddagrab), not the caller's
-            ffmpeg = find_ffmpeg() or ffmpeg
-        ffmpeg = ffmpeg or find_ffmpeg()
+        if _paths.frozen() or not ffmpeg:  # frozen: the bundled ffmpeg.exe first (h264_nvenc + ddagrab), not the
+            ffmpeg = find_ffmpeg(model, log_only) or ffmpeg   # caller's; a Goggles 2's GOGGLES_FFMPEG before both
         if not ffmpeg:
             raise BridgeError('FFmpeg not found. Run "winget install Gyan.FFmpeg" (NVENC or AMF build), or set SHRAMKO_FFMPEG')
+        log_only(FFMPEG_USED_LOG % ffmpeg_full_path(ffmpeg))   # lane 181-g2: the FFmpeg this run starts, every model
     hardware_check = not simulated if hardware_check is None else hardware_check   # F4: simulated runs skip it
     dlls = encoder_dlls() if hardware_check else {}
-    model = identity.code if identity is not None else None       # 1.7.0 I8: the refusals name the goggles
     opts['upstream_capture'] = model in UPSTREAM_AS_IS_MODELS
     mode = model_mode(mode, model)                # lane 181-g2: Goggles 2 as goggles-bridge's own users run it
     if opts['upstream_capture']:
