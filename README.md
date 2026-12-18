@@ -40,13 +40,58 @@ On Goggles 3 the program uses the goggles' own service mode and puts a small rec
 
 > **Community team:** contributors build the Mac and Linux versions and work on Goggles 2 and N3; each becomes official after a check. Integra is supported since 1.6.1. The N3 is experimental in the window since 1.7.2 (it starts only after you accept its warning; community testers got a picture on some N3 firmware, we have no N3 and did not check it ourselves; [firmware notes](docs/n3-firmware.md)). Owners can also help the research with the [experimental tools](docs/warnings.md#dji-goggles-n3-experimental-tools) (off by default) — [meet the team](#build-it-with-us-the-team) and join.
 >
-> **Support the project:** the [open fund](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/fund/) on [Open Collective](https://opencollective.com/shramko-goggles-link) (fiscal host Open Source Europe) pays for test goggles (N3, Goggles 2), AI-agent tokens and bounties, in the order the community votes for in [Discussion #166](https://github.com/AndriiShramko/shramko-goggles-link/discussions/166). Every contribution and every expense is public. A contribution buys nothing: no feature, date or early access. Proposed goal: a code-signing certificate for the Windows installer, €49 a year ([why it is not free and what it changes](https://github.com/AndriiShramko/shramko-goggles-link/discussions/392)).
->
 > **🤝 Help build it with your AI agent — no programming needed.** Every open issue has a level: [$20 chat plan](https://github.com/AndriiShramko/shramko-goggles-link/issues?q=is%3Aopen+label%3A%22level%3A+20%24-chat%22) (research, tests on your goggles, translations), [coding agent ~$100](https://github.com/AndriiShramko/shramko-goggles-link/issues?q=is%3Aopen+label%3A%22level%3A+agent-100%22), [top-plan agent](https://github.com/AndriiShramko/shramko-goggles-link/issues?q=is%3Aopen+label%3A%22level%3A+agent-200%22), [pro](https://github.com/AndriiShramko/shramko-goggles-link/issues?q=is%3Aopen+label%3A%22level%3A+pro%22). Every contributor is credited. Start here: **[the guide](https://github.com/AndriiShramko/shramko-goggles-link/discussions/55)** and [CONTRIBUTING.md](CONTRIBUTING.md#start-here-contribute-with-your-ai-agent).
 
 > **Research: goggles picture to a PC or phone.** Help wanted: the first code, [a Goggles 3 recorder for Windows](tools/goggles-recv/README.md), has not been tried on real goggles yet. See [the plan](docs/goggles-to-device/PLAN.md) and [a ready prompt](docs/goggles-to-device/AGENT_PROMPT.md) for your own coding agent and your own goggles.
 
-> **🆕 New sibling project — analog FPV on DJI Goggles 3.** Many pilots asked whether the goggles can also show plain **analog 5.8 GHz FPV**. There is now a parallel, **software-first** project for exactly that: **[Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link)**. It reuses this project's goggles work and has the same contributor-friendly, safety-first setup (every pull request goes through an automated quarantine scan and a two-stage review before it reaches `main`). **Its alpha v0.3.1 (use at your own risk) shows the picture of an analog drone camera inside Goggles 3** without the rolling wave of the second one, received by the goggles' own radio. Bench only, not for flying: black and white, on fast turns it splits into horizontal bands that lag, right eyepiece, tested up to 5 metres, firmware 01.00.1400, and the delay is not measured yet. Next: a steady picture in colour, then a delay low enough to fly. **[Try it and test it](https://github.com/AndriiShramko/shramko-analog-fpv-link#try-it-and-test-it)**, or [help with your own AI agent](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/contribute/README.md): most tasks need no goggles. [What works and what doesn't](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/KNOWLEDGE.md).
+> **Analog FPV in DJI Goggles 3 — the sister project [Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link).** Its alpha shows the picture of an analog 5.8 GHz drone camera inside Goggles 3 **in colour, with the flight controller's OSD**, received by the goggles' own radio (firmware 01.00.1600: v0.5.4; 01.00.1400: v0.4.x). Install it from the Analog FPV panel of this program (Keep first since 1.8.0). Goggles 2 and N3 are in progress (v0.6.0). Use at your own risk and read its SAFETY.md and DISCLAIMER.md first. [The analog page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/#analog) · [help with your own AI agent](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/contribute/README.md) · [what works and what doesn't](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/KNOWLEDGE.md).
+
+## Which goggles, what works
+
+**Works:** released and checked by us on our own goggles. **Beta:** released, but not checked by us on these goggles or this computer; it does work for some people. **In progress:** a branch or pull request exists, not released yet. **Planned:** no code yet, a task or research. **—:** not planned.
+
+| What | Goggles 3 | Integra | Goggles 2 | Goggles N3 | FPV Goggles V1/V2 |
+|---|---|---|---|---|---|
+| PC screen in the goggles (any game, simulator, video) | **Works** (1.8.0; firmware 01.00.1300, 1400, 1600) | **Works** since 1.6.1 (the goggles' DJI Virtual Flight screen, NVIDIA or AMD graphics, DJI's USB driver from DJI Assistant 2) | **Beta**, not checked by us: at your own risk, we have no Goggles 2 | **Beta** since 1.7.2, not checked by us: community testers got a picture on some firmware, we have no N3 | — |
+| Head tracking in a simulator (opentrack, 100 Hz) | **Works** | — (the goggles do not give it out) | not checked | not checked | — |
+| 360 video (DeoVR, YouTube 360) by turning your head | **Works** | picture yes, no head turn | not checked | not checked | — |
+| Our [ShramkoGSFPV](https://gsfpv.flyreelstudio.eu/en/) simulator (browser, 3D Gaussian splat scans) with the goggles' gyro | **Works** | picture without head tracking | **Beta**, as the PC screen | **Beta**, as the PC screen | — |
+| Goggles picture to the PC: live video and recording | **In progress** for 1.8.1: a "Goggles → PC" tab on Windows and Mac, through the goggles' standard USB LiveView; not run live with a drone yet | **Planned**: nobody has open code for it yet | **Planned**: nobody has open code for it yet | **Planned**: known only with root on firmware 0900, not our code | **Planned**: other people's code exists (voc-poc, the drone video) |
+| Whole goggles screen on the PC: menus, OSD, files, no drone needed | **In progress**: the same LiveView with Camera View Recording ON; shown by other researchers, we are checking it live | **Planned** | **Planned** | **Planned** (root, firmware 0900) | — |
+| Telemetry (OSD) on or off on the PC | digital: set Camera View Recording on the goggles (ON with OSD, OFF clean camera); switching it from the PC is **Planned** | **Planned** | **Planned** | **Planned** | — |
+| Analog 5.8 GHz in the goggles ([Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link)) | **Works** (alpha): colour, the flight controller's OSD; firmware 1600: v0.5.4, 1400: v0.4.x; the Analog panel in this program, Keep first since 1.8.0 | **Planned**: 1.8.0 says "not possible yet"; radio research in the analog project's PR #169 | **In progress**: v0.6.0, Try from the PC only, until the goggles are switched off; not checked live, we have no Goggles 2 | **In progress**: v0.6.0 module, under review; no permanent install | — |
+| Analog picture on the PC | **In progress**: its own stream from the analog package | — | — | **Planned** | — |
+
+On analog the OSD is part of the video signal: it can be switched off only on the flight controller (OSD DISABLE in Betaflight), and then it is gone in the goggles too.
+
+## Computers and phones
+
+- **Windows 10/11, 64-bit: Works** (1.8.0). The installer is not signed yet, so Windows may warn you; code signing is **in progress** (a goal of the fund below).
+- **Mac (Apple chip and Intel): Beta.** 1.8.0 has a package for both; not checked by us on goggles with a Mac (we have no Mac). The Analog panel on the Mac is **in progress** (1.8.1). Setup: [mac/README.md](mac/README.md).
+- **Linux:** from source, by the community, Goggles 3 only: [linux/README.md](linux/README.md).
+- **Android phone → goggles: In progress.** `--source phone` in 1.8.0 is for developers only; there is no app yet ([shramko-goggles-link-mobile](https://github.com/AndriiShramko/shramko-goggles-link-mobile)).
+- **iPhone → goggles: Planned** (research in PR #387, no app).
+- **Goggles → phone: Planned.**
+
+## In progress and planned
+
+- **Goggles picture to the PC** (live video and recording): a "Goggles → PC" tab on Windows and Mac for Goggles 3, in progress for 1.8.1.
+- **The whole goggles screen on the PC** (menus, OSD, files, without a drone): in progress on Goggles 3; planned for Integra, Goggles 2 and N3.
+- **Telemetry (OSD) on or off:** today with Camera View Recording on the goggles; a switch on the PC is planned.
+- **Analog on N3 and Goggles 2:** in progress in [Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link) v0.6.0; not checked live, we have neither.
+- **Analog panel on the Mac:** in progress for 1.8.1.
+- **Phone app:** Android phone to goggles in progress, iPhone planned ([shramko-goggles-link-mobile](https://github.com/AndriiShramko/shramko-goggles-link-mobile)).
+
+## Support the project
+
+The [fund page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/fund/) (the fund is held on [Open Collective](https://opencollective.com/shramko-goggles-link), every contribution and every expense is public) pays for what we need to check people's work on real hardware: DJI Goggles N3 and Goggles 2 for tests, code signing for the Windows installer ([why it is not free](https://github.com/AndriiShramko/shramko-goggles-link/discussions/392)), AI subscriptions for active contributors, an Apple Developer account and a Mac for tests, an analog test bench (camera, transmitter, receiver) and test phones (Android and iPhone); the community votes on the order in [Discussion #166](https://github.com/AndriiShramko/shramko-goggles-link/discussions/166). A contribution buys no feature, date or early access.
+
+## Related projects
+
+- **[Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link)** — analog 5.8 GHz FPV in DJI Goggles 3 (alpha, colour, the flight controller's OSD); Goggles 2 and N3 in progress. [The analog page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/#analog).
+- **[ShramkoGSFPV](https://github.com/AndriiShramko/ShramkoGSFPV)** — our free browser FPV simulator in 3D Gaussian splat scans of real places; fly it in Goggles 3 with head tracking: <https://gsfpv.flyreelstudio.eu/en/>
+- **[Shramko Goggles Link Mobile](https://github.com/AndriiShramko/shramko-goggles-link-mobile)** — your phone in the goggles: Android in progress, iPhone planned, no app yet.
+- Everything on one page: <https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/> · talk to us on Discord (the link is at the top of this page).
 
 ## Reviews by other pilots
 
@@ -361,9 +406,9 @@ Shramko Goggles Link is the companion to **ShramkoGSFPV**, our free, open-source
 
 **Related open projects (the Shramko FPV family):**
 
-- **[Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link)** — a sibling project that shows **analog 5.8 GHz FPV** video on DJI Goggles 3 (third alpha with a black-and-white picture, bench only, not for flying), software-first, with an honest map of what is and isn't possible. It reuses this project's goggles work; contributors welcome, no programming required. Get it through the Analog FPV panel in this app, which installs the recommended version, or read the [list of releases](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases).
+- **[Shramko Analog FPV Link](https://github.com/AndriiShramko/shramko-analog-fpv-link)** — a sibling project that shows **analog 5.8 GHz FPV** video on DJI Goggles 3 (alpha: a colour picture with the flight controller's OSD; Goggles 2 and N3 in progress, see [the table](#which-goggles-what-works)), software-first, with an honest map of what is and isn't possible. It reuses this project's goggles work; contributors welcome, no programming required. Get it through the Analog FPV panel in this app, which installs the recommended version, or read the [list of releases](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases).
 - **[ShramkoGSFPV](https://github.com/AndriiShramko/ShramkoGSFPV)** — the free, open-source browser FPV simulator you fly in your goggles.
-- **[Shramko Goggles Link Mobile](https://github.com/AndriiShramko/shramko-goggles-link-mobile)** — phone apps for Android and iPhone, in development: your phone's screen in DJI Goggles 3 or Integra. A prototype that does not stream yet; contributors wanted, no programming required ([the page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/phone/)). All our projects for DJI goggles on one map: [docs/ecosystem.md](docs/ecosystem.md).
+- **[Shramko Goggles Link Mobile](https://github.com/AndriiShramko/shramko-goggles-link-mobile)** — your phone's screen in DJI goggles: Android phone to goggles is in progress (`--source phone` in 1.8.0, for developers only, no app yet), iPhone is planned; contributors wanted, no programming required ([the page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/phone/)). All our projects for DJI goggles on one map: [docs/ecosystem.md](docs/ecosystem.md).
 - **[vista-goggles-relay](https://github.com/EklavyaSehraway/vista-goggles-relay)** — an experimental community project by @EklavyaSehraway (AGPL-3.0) that reuses this program's receiver: a Vista / Air Unit picture on Goggles 3 through DJI FPV Goggles V1 and a Mac (two USB cables, both to the Mac; not for Goggles 2 or Integra). Not live-verified: we have not run it on our own goggles ([#285](https://github.com/AndriiShramko/shramko-goggles-link/issues/285); [the exact path, limits, safety and licensing](docs/ecosystem.md)).
 
 ## For developers and AI agents
