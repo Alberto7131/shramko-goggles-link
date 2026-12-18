@@ -11,9 +11,31 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
       recv_plan); en.json synced into shell.html (`scripts/sync_shell_i18n.py`)
 - [x] shell.html: CSS (inside the u167 block, no hex colours, no motion), panel markup, JS (poll, render, calls, fullscreen)
 - [x] tests/test_gui_u167_recv_tab.py + tests/u167_recv_fake_api.js adapted to the new truth (38 passed with u161_s2)
-- [ ] tests/test_gui_181_recv_tab.py + tests/r181_recv_fake_api.js (headless Edge)
-- [ ] negative control per new test (NEG OK lines below)
-- [ ] run: new test, u167, ui rules, i18n
+- [x] tests/test_gui_181_recv_tab.py + tests/r181_recv_fake_api.js (headless Edge, one run per module, 10 tests)
+- [x] negative control per new test (neg_control.py, --ref edf932e6, files shell.html + 14 i18n json):
+  - NEG OK test_every_backend_message_and_every_rx_key_is_in_all_14_languages_in_its_own_words
+  - NEG OK test_the_english_claims_nothing_beyond_the_brief
+  - NEG OK test_the_panel_markup_has_the_picture_the_controls_and_icons_on_every_button
+  - NEG OK test_idle_shows_the_idle_message_start_and_the_help_steps_as_a_list
+  - NEG OK test_the_setup_button_shows_only_on_needs_setup_and_calls_setup_network
+  - NEG OK test_start_sends_record_from_start_and_the_picture_is_set_once_per_url
+  - NEG OK test_stats_line_and_quality_hide_unknown_parts
+  - NEG OK test_record_toggles_and_shows_rec_with_the_file
+  - NEG OK test_stop_full_screen_folder_and_backend_messages
+  - NEG OK test_polling_stops_when_the_tab_or_the_window_is_hidden
+  - extra mutants on the new code: src set on every poll -> the src-once test fails; no rxSync() in selectTab -> the
+    polling test fails (1 failed each)
+- [x] run: test_gui_181_recv_tab, test_gui_u167_recv_tab, test_gui_ui_rules, test_gui_i18n, test_i18n_all_keys,
+      test_gui_168_building, test_gui_u161_s2: 156 passed. Note: the brief's `tests/*i18n*` glob also picks
+      tests/u161_i18n_fake_api.js and pytest then printed "no tests ran"; list the two i18n test files by name.
+
+## Open (for the lead)
+- Not verified in the real pywebview window: the MJPEG <img> from the backend's /recv/live.mjpg, the Fullscreen API on
+  the picture inside WebView2, and the real receive.* replies (backend not merged into this run; fake API only).
+- `shell.building_recv*` in Build it with us still says "Nothing in this program receives video from the goggles yet"
+  (guarded by tests/test_gui_168_building.py, outside this tab): needs new words in 14 languages once the lead decides.
+- gui/jsapi.py:345 docstring still says "Goggles to PC / phone tab" (other worker's file).
+- Exact goggles menu path in `shell.rx_help_steps` and the OSD line: the lead corrects after the live check.
 
 ## Decisions
 - `rx_setup_note` dropped: the coordinator's `shell.rx_admin_note` (18.12) sits next to the setup button instead.
@@ -30,3 +52,4 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
   guarded by tests/test_gui_168_building.py and outside this tab; the lead decides (open item).
 
 ## Cost notes
+- UI worker 18.12: most turns went to writing 14 translations (one JSON data file + apply script in the scratchpad, then a patch file when the coordinator sent exact steps mid-task); cheaper: get the final help text and notes before writing languages. Tests passed first run because the fake records calls and the harness snapshots the DOM per step.
