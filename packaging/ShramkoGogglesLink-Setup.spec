@@ -134,10 +134,25 @@ except _bridge.BridgeError as _e:
 # lane 171-analog: the built-in analog channel copy (serial floor and offline texts) and its signature
 ANALOG_DATAS = [(os.path.join(ROOT, 'gui', 'analog_channel_builtin.json'), 'gui'),
                 (os.path.join(ROOT, 'gui', 'analog_channel_builtin.json.sig'), 'gui')]
+
+
+def _importable(name):
+    try:
+        return importlib.util.find_spec(name.split('.')[0]) is not None and importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError, AttributeError):
+        return False
+
+
+hiddenimports += [n for n in _bridge_imports if _importable(n)]
+# --- goggles-bridge (end) ---
+
+# --- goggles-recv relay (begin) ---
 # lane 181-recv: the goggles-side LiveView relay of the Goggles -> PC tab in service mode. Built from our own
 # tools/goggles-recv/lvrelay/lvrelay.c by its build.sh (Android NDK r26d; dist/ is not committed, gate G6). The build
 # stops unless the file has RELAY_SHA256 of gui/recv/source.py, the pin the program checks before copying it.
+# Its own block (tests/test_recv_relay_spec.py runs it alone): the goggles-bridge block's tests need no relay build.
 import hashlib
+import os
 import re
 _LVRELAY = os.path.join(ROOT, 'tools', 'goggles-recv', 'lvrelay', 'dist', 'ggl_lvrelay')
 with open(os.path.join(ROOT, 'gui', 'recv', 'source.py'), encoding='utf-8') as _f:
@@ -151,17 +166,7 @@ if not _lvrelay_ok:
     raise SystemExit('build stopped: tools/goggles-recv/lvrelay/dist/ggl_lvrelay is missing or not the pinned build '
                      '(RELAY_SHA256 in gui/recv/source.py); run: bash tools/goggles-recv/lvrelay/build.sh')
 ANALOG_DATAS += [(_LVRELAY, 'goggles-recv')]
-
-
-def _importable(name):
-    try:
-        return importlib.util.find_spec(name.split('.')[0]) is not None and importlib.util.find_spec(name) is not None
-    except (ImportError, ValueError, AttributeError):
-        return False
-
-
-hiddenimports += [n for n in _bridge_imports if _importable(n)]
-# --- goggles-bridge (end) ---
+# --- goggles-recv relay (end) ---
 
 a = Analysis(
     [os.path.join(ROOT, 'shramko_goggles_link.py')],

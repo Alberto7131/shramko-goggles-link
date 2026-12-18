@@ -278,6 +278,13 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
       tile switched on by the program; DJI Assistant 2 open -> network path, run-log line; goggles off but charging ->
       network path after 90 s at most).
 
+- [x] Spec relay block 18.12: the relay pin check moved out of `# --- goggles-bridge ---` into its own
+      `# --- goggles-recv relay (begin/end) ---` block right after it (same order, same `ANALOG_DATAS +=`; imports
+      hashlib/os/re itself), so tests/test_bridge_bundle.py no longer needs a built relay. tests/test_recv_relay_spec.py
+      4 passed (pinned -> in datas; other bytes / missing -> SystemExit naming build.sh). NEG OK: block accepting any
+      file (dangling 705215be) -> 1 failed; old spec (HEAD 43032299) -> bridge test SystemExit. `-k "spec or bundle or
+      relay or recv or mac"`: 688 passed, 2 skipped; the 14 other spec-reading test files: 339 passed. Not verified: a real PyInstaller build.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming
@@ -302,3 +309,4 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
   mutation needed a hand-built dangling commit).
 - Relay ack-first 18.12: about 10 turns, cheap; the only extra turn was a 121-char line found after the first build (rebuild to confirm the same hash). Cheaper: a C line-length check in build.sh, and the brief already naming the pin file and tests.
 - Service mode on Start 18.12: about 25 turns; most went to reading reach_service_mode's branches for a bound (no cancel hook; off-but-charging goggles wait for ever), and one rerun for the tab's CLAIMS pin ("ready" banned). Cheaper: an agent-map line "recv tab English texts: CLAIMS in tests/test_gui_181_recv_tab.py and u167".
+- Spec relay block 18.12: about 10 turns, cheap; the only extra step was a hand-built dangling commit for the mutation NEG. Cheaper: neg_control --mutate file:old:new.
