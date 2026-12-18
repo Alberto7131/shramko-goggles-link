@@ -583,8 +583,8 @@ def check_argv(argv):
         if a in VALUE_FLAGS:
             k += 2
             continue
-        if a.startswith(N3_FW_FLAG + '='):      # --n3-firmware=NUMBER (one token, bug B-063 gate)
-            k += 1
+        if a.startswith((N3_FW_FLAG + '=', N3_ANALOG_PKG_FLAG + '=')):   # --n3-firmware=NUMBER (B-063 gate),
+            k += 1                                                       # --analog-package=FOLDER (one-button N3)
             continue
         if a not in flags and not stream_name(a) and not (bridge and bridge_name(a)):
             return a
@@ -3639,7 +3639,7 @@ def n3_adb_mode(argv):
     longer changes the USB composition (bug B-063: the gadget teardown/rebuild was the Windows RNDIS
     bluescreen). Refused before any USB unless --n3-firmware is one where a user got the picture."""
     import n3_adb
-    return n3_adb.run(log=say, stop='--stop' in argv, firmware=n3_firmware_arg(argv), assistant=assistant_gate)
+    return n3_adb.run(log=say, stop='--stop' in argv, firmware=n3_firmware_arg(argv))
 
 
 def n3_sweep_mode(argv):
@@ -3648,7 +3648,7 @@ def n3_sweep_mode(argv):
     channel, logging what each candidate is answered with. Read-only: every candidate is a no-op even
     if the handler runs it, and nothing is written to the goggles. Gated by --n3-firmware (bug B-063)."""
     import n3_adb
-    return n3_adb.run_sweep(log=say, firmware=n3_firmware_arg(argv), assistant=assistant_gate)
+    return n3_adb.run_sweep(log=say, firmware=n3_firmware_arg(argv))
 
 
 N3_ANALOG_KEPT_TEXT = ('Analog FPV (Keep) is installed on these goggles (from this PC or another), and this program cannot '
@@ -3692,7 +3692,7 @@ def n3_stream_mode(argv):
     if refusal:
         say('[n3] %s' % refusal)
         return 1
-    code = n3_adb.run(log=say, firmware=firmware, assistant=assistant_gate)   # the root channel over the stock RNDIS composition
+    code = n3_adb.run(log=say, firmware=firmware)   # the root command channel over the stock RNDIS composition
     if code:
         return code
     # 1.8.1 (models lane, kept on the receiver path): Analog FPV (Keep) on this N3, from this PC or another, is
@@ -3752,7 +3752,7 @@ def _n3_analog_verb(adb, package, verb, serial, incremental):
 def n3_analog_mode(argv):
     """--experimental-n3-analog (181-n3-onebutton): ONE start for the N3 analog Try, as the Goggles 3 runs it:
     the firmware preflight (01.00.0900 only; 1000+ is told the DJI Assistant 2 downgrade is the user's own step),
-    DJI Assistant 2 closed (main() asks, n3_adb re-checks before the USB open), the temp-root command channel
+    DJI Assistant 2 closed (main()'s assistant_gate, as for every N3 mode since 2d7f0895), the temp-root channel
     over the stock RNDIS composition (n3_adb, E420Z), the identity + Keep checks, root adb over TCP on that link,
     then the analog package's `try` and on every end its `end` and the full rollback (n3_onebutton)."""
     import subprocess
@@ -3783,7 +3783,7 @@ def n3_analog_mode(argv):
 
     return n3_onebutton.run(
         firmware, log=say,
-        activate=lambda fw: n3_adb.run(log=say, firmware=fw, assistant=assistant_gate),
+        activate=lambda fw: n3_adb.run(log=say, firmware=fw),   # main() ran assistant_gate first (2d7f0895)
         shot=lambda cmd: n3_adb.one_shot(cmd),
         kept=n3_analog_kept,
         adb_connect=adb_connect,

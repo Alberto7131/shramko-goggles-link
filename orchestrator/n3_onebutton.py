@@ -5,9 +5,9 @@ Goggles 3: one Try in the window = service mode (adb) -> the analog package's `t
   1. firmware preflight (n3_firmware.onebutton_refusal): 01.00.0900 only; 1000 and newer get the text
      that a one-time downgrade in DJI Assistant 2 is the user's own step. Before ANY USB activity
      (bug B-063). Nothing is changed.
-  2. the temp-root (n3_adb.run, E420Z's exploit): the firmware gate again, DJI Assistant 2 must be closed
-     (the launcher asks to close it, as on the Goggles 3 path; n3_adb re-checks right before the USB
-     open), one N3 alone on USB, a stop on an absent / disabled / Code 28 RNDIS adapter (INACTIVE).
+  2. the temp-root (n3_adb.run, E420Z's exploit), after DJI Assistant 2 is closed (the launcher's
+     assistant_gate in main(), as for every N3 mode since 2d7f0895, and the window's own check): the
+     firmware gate again, one N3 alone on USB, a stop on an absent / disabled / Code 28 RNDIS adapter (INACTIVE).
      The root command channel runs over the STOCK RNDIS composition: the USB composition is never
      changed.
   3. read-only checks over that channel: the goggles really are an N3 (ro.build.product e3t_zv300) on

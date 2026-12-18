@@ -17,46 +17,32 @@ import n3_adb                                                                 # 
 import n3_firmware                                                            # noqa: E402
 import n3_onebutton                                                           # noqa: E402
 
-N3_USB = [('Goggles_N3 -XXXX', 'zv300')]
 ASSISTANT = [(7, 'DJI Assistant 2.exe', r'C:\Program Files\DJI Product\DJI Assistant 2\DJI Assistant 2.exe')]
 
 
-class _Link:
-    def close(self):
-        pass
-
-
 # ---- item 1: DJI Assistant 2 before the N3 activation -----------------------------------------------
-def _assistant_running(monkeypatch):
+def test_the_one_button_runs_behind_the_same_assistant_gate_as_every_n3_mode(monkeypatch):
+    # Item 1 was done on 14.12 (2d7f0895): main() runs assistant_gate before every N3 mode. The one-button flag
+    # is in that list too, so with DJI Assistant 2 open and nobody to ask, nothing of the N3 chain runs.
     import winpnp
-    monkeypatch.setattr(n3_adb.sys, 'platform', 'win32')
     monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda: list(ASSISTANT))
-    monkeypatch.setattr(winpnp, 'program_names', lambda procs: [p[1] for p in procs])
-
-
-@pytest.mark.parametrize('entry', ['run', 'run_sweep'])
-def test_the_n3_activation_opens_no_usb_while_dji_assistant_runs(monkeypatch, entry):
-    _assistant_running(monkeypatch)
-    opened, said = [], []
-    monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or _Link())
-    monkeypatch.setattr(n3_adb, 'activate', lambda link, log=None: 0)
-    monkeypatch.setattr(n3_adb, 'sweep_payloads', lambda link, log=None: 0)
-    assert getattr(n3_adb, entry)(log=said.append, usb=N3_USB, firmware='01.00.0900') == 1
-    assert not opened
-    assert 'DJI Assistant 2.exe' in '\n'.join(said) and 'd6' in '\n'.join(said)
-
-
-def test_the_console_n3_modes_recheck_assistant_with_the_goggles3_gate(monkeypatch):
-    # The Goggles 3 path re-checks Assistant at the top of every round (assistant_gate, no question); the N3
-    # modes now pass that same gate into n3_adb, which runs it right before the libusb open.
-    _assistant_running(monkeypatch)
-    opened = []
-    monkeypatch.setattr(n3_adb, 'refuse_usb', lambda usb=None: None)
-    monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or _Link())
-    monkeypatch.setattr(n3_adb, 'activate', lambda link, log=None: 0)
+    closed = []
+    monkeypatch.setattr(winpnp, 'close_dji_assistant', lambda *a, **k: closed.append(1) or 'window')
+    monkeypatch.setattr(winpnp, 'is_admin', lambda: False)
+    for name in ('say', 'log_only', 'start_log', 'show_start_notice', 'feedback_start', 'environment_report',
+                 'update_check_at_start', 'display_check_at_start', 'sim_cap_leftover'):
+        monkeypatch.setattr(sl, name, lambda *a, **k: '')
+    monkeypatch.setattr(sl, 'cli_console', lambda: sl.CONSOLE.update(state='had', stdout=False))
+    monkeypatch.setattr(sl, '_stdin_is_console', lambda: False)
+    monkeypatch.setattr(sl, 'take_instance_guard', lambda argv: object())
+    monkeypatch.setattr(sl, 'take_analog_lock', lambda: None)
+    ran = []
+    monkeypatch.setattr(sl, 'n3_analog_mode', lambda argv: ran.append(argv) or 0)
+    argv = ['--cli', sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.0900', '--analog-package=C:/pkg']
+    assert sl.check_argv(argv) is None
     with pytest.raises(sl.AssistantOpen):
-        sl.n3_adb_mode([sl.N3_ADB_FLAG, '--n3-firmware=01.00.0900'])
-    assert not opened
+        sl.main(argv)
+    assert ran == [] and closed == []
 
 
 # ---- item 3: the firmware preflight ---------------------------------------------------------------------
@@ -193,7 +179,7 @@ def test_the_console_one_button_wires_the_assistant_gate_and_the_runner_argument
     seen = {}
     monkeypatch.setattr(n3_adb, 'run', lambda **k: seen.update(k) or 0)
     got['activate']('01.00.0900')
-    assert seen['assistant'] is sl.assistant_gate and seen['firmware'] == '01.00.0900'
+    assert seen['firmware'] == '01.00.0900'          # the assistant gate already ran in main() (2d7f0895)
     ran = []
 
     class _Done:
@@ -205,6 +191,132 @@ def test_the_console_one_button_wires_the_assistant_gate_and_the_runner_argument
     for want in (['--expect-device', '192.168.60.2:5555'], ['--expect-incremental', '29024'], ['--adb', str(adb)]):
         assert args[args.index(want[0]) + 1] == want[1]
     assert '--no-service-mode' in args and '--accept-risk' in args
+
+
+# ---- the window's one button (gui/goggles.py n3_analog) -------------------------------------------------
+class _Session:
+    def __init__(self):
+        self.calls = []
+
+    def run_session(self, kind, options):
+        self.calls.append((kind, list(options)))
+        return {'ok': True, 'kind': kind}
+
+
+class _Panel:
+    def __init__(self, folder):
+        self.folder, self.asked = folder, 0
+
+    def n3_package(self):
+        self.asked += 1
+        return self.folder
+
+
+def _window(monkeypatch, folder='C:/pkg/analog-v0.6.1'):
+    from gui import analog, goggles
+    panel = _Panel(folder)
+    monkeypatch.setattr(analog, 'ACTIVE', panel)
+    api = goggles.GogglesApi.__new__(goggles.GogglesApi)
+    api._session = _Session()
+    return api, panel
+
+
+@pytest.mark.parametrize('fw', ['01.00.1000', '01.00.1300', '01.00.14.00'])
+def test_the_window_button_tells_1000_and_newer_to_downgrade_and_starts_nothing(monkeypatch, fw):
+    api, panel = _window(monkeypatch)
+    r = api.n3_analog(True, fw)
+    assert r['ok'] is False and r['downgrade'] is True and r['help'] is True
+    assert 'your own step' in r['error']['text']
+    assert api._session.calls == [] and panel.asked == 0
+
+
+def test_the_window_button_refuses_other_firmware_without_a_downgrade_hint(monkeypatch):
+    api, panel = _window(monkeypatch)
+    r = api.n3_analog(True, '01.00.0400')
+    assert r['ok'] is False and r['downgrade'] is False
+    assert api._session.calls == [] and panel.asked == 0
+    assert api.n3_analog(False, '01.00.0900')['ok'] is False and api._session.calls == []
+
+
+def test_the_window_button_chains_everything_in_one_session_on_0900(monkeypatch):
+    api, panel = _window(monkeypatch)
+    assert api.n3_analog(True, '01.00.09.00')['ok'] is True
+    assert api._session.calls == [('n3_analog', [sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.0900',
+                                                 '--analog-package=C:/pkg/analog-v0.6.1'])]
+    assert sl.check_argv(api._session.calls[0][1]) is None
+
+
+def test_the_window_button_without_the_panels_package_starts_nothing(monkeypatch):
+    api, _panel = _window(monkeypatch, folder=None)
+    r = api.n3_analog(True, '01.00.0900')
+    assert r['ok'] is False and r['error']['code'] == 'n3_no_package' and api._session.calls == []
+
+
+def test_the_panels_n3_package_comes_from_the_models_entry_and_leaves_the_panel_alone(tmp_path):
+    from gui import analog
+    entry = tmp_path / 'analog_cli.py'
+    entry.write_text('#\n', encoding='ascii')
+    asked = []
+
+    class View:
+        channel = True
+
+        def for_goggles(self, device, incremental):
+            asked.append((device, incremental))
+            return {'known': True, 'main': {'version': 'v0.6.1-alpha', 'cards': ['temporary']}, 'others': []}
+
+    class Store:
+        def prepare(self, offer, view=None, **k):
+            asked.append(offer['version'])
+            return type('Pkg', (), {'entry': entry})()
+
+    class Runner:
+        def busy(self):
+            return False
+
+    api = analog.AnalogApi.__new__(analog.AnalogApi)
+    api._runner, api._packages, api._channel = Runner(), Store(), View
+    api._view, api._read, api._state = 'g3-view', {'ok': True}, 'idle'
+    assert api.n3_package() == str(tmp_path)
+    assert asked == [('e3t_zv300', '29024'), 'v0.6.1-alpha']
+    assert (api._view, api._read, api._state) == ('g3-view', {'ok': True}, 'idle')
+
+
+# ---- the Goggles 3 analog panel is unchanged ---------------------------------------------------------------
+# sha256 (first 16 hex) of the source of every Goggles 3 panel / runner step, taken on origin/train-181 (6335de35).
+# The one-button N3 only ADDS (AnalogApi.n3_package, GogglesApi.n3_analog): if any of these changes, this fails.
+G3_PANEL_SOURCE = {
+    'AnalogApi.start': 'da49db4cf66688fe', 'AnalogApi._act': '386cf0c5aa15dc21',
+    'AnalogApi._spawn_checked': 'bf86352ef676b108', 'AnalogApi._offer_for': 'a7b5ccbffcd4eec0',
+    'AnalogApi.check': 'fbb1d7672a7494a1', 'AnalogApi._adb_devices': '2086e13143ff0bea',
+    'AnalogApi.stop': 'f8c04f1befdac79b', 'Runner.params': 'fb3cde825840640a', 'Runner.cli_args': '33e0cfbd2177b053',
+    'Runner.start': 'b5663d475e570e1a', 'window_api': 'd02eec4141c40930', '_model_run': '7e45d807dc6c945e',
+}
+
+
+def test_the_goggles3_analog_panel_code_is_unchanged():
+    import hashlib
+    import inspect
+    from gui import analog as a, analog_runner as ar
+    objs = (a.AnalogApi.start, a.AnalogApi._act, a.AnalogApi._spawn_checked, a.AnalogApi._offer_for,
+            a.AnalogApi.check, a.AnalogApi._adb_devices, a.AnalogApi.stop, ar.Runner.params, ar.Runner.cli_args,
+            ar.Runner.start, a.window_api, a._model_run)
+    got = {o.__qualname__: hashlib.sha256(inspect.getsource(o).encode()).hexdigest()[:16] for o in objs}
+    assert got == G3_PANEL_SOURCE
+
+
+def test_a_goggles3_try_still_gets_exactly_its_old_arguments(tmp_path):
+    from gui import analog_runner as ar
+    entry = tmp_path / 'analog_cli.py'
+    entry.write_text('#\n', encoding='ascii')
+    adb = tmp_path / 'adb.exe'
+    adb.write_bytes(b'')
+    p = ar.Runner.params('try', entry, adb=adb, expect_device='ABC123', expect_incremental='1600',
+                         accept_risk=True, label='gl-x')
+    assert 'model' not in p
+    assert ar.Runner.cli_args(None, 'try', p, tmp_path / 'run') == [
+        'try', '--json', '--adb', str(adb), '--out', str(tmp_path / 'run'), '--expect-device', 'ABC123',
+        '--expect-incremental', '1600', '--label', 'gl-x', '--no-service-mode', '--accept-risk']
 
 
 # ---- item 4: zv300 stays refused until an owner confirms the picture -------------------------------------

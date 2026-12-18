@@ -56,6 +56,7 @@ MODEL_NAMES = {'zv901': 'DJI Goggles Integra', 'zv900': 'DJI Goggles 2', 'zv300'
 # these tables, an empty or unread answer = 'unknown' = not a Goggles 3: nothing is offered (model_of, model_status).
 PRODUCT_MODELS = {'e3t_zv902': 'g3', 'e3t_zv300': 'n3', 'e3t_zv900': 'g2', 'e3t_zv901': 'integra'}
 MODEL_PRODUCTS = ('e3t_zv300', 'e3t_zv900', 'e3t_zv901')     # 1.8.1: the products model_key() facts may name
+N3_PRODUCT, N3_INCREMENTAL = 'e3t_zv300', '29024'   # 181-n3-onebutton: the one-button N3 Try's firmware (01.00.0900)
 CODE_MODELS = {'zv902': 'g3', 'zv300': 'n3', 'zv900': 'g2', 'zv901': 'integra'}
 N3_ANALOG_FW = '01.00.0900'         # the only N3 firmware the analog is being prepared for (analog lead 17.12)
 _PROP_LINE = re.compile(r'\s*\[([^\]]*)\]:\s*\[([^\]]*)\]')
@@ -1653,6 +1654,30 @@ class AnalogApi:
         unit serial, or none in the bus name: never taken for the same goggles)."""
         on = self._restore_on()
         return on is not None and self._usb.get('usb') == 'goggles3' and bus_key(self._bus) != on
+
+    def n3_package(self):
+        """181-n3-onebutton: the folder of the checked analog package for the one-button N3 Try (the channel's
+        `models` entry for e3t_zv300 on 01.00.0900, build 29024, a version with the temporary card), prepared by this
+        panel's own PackageStore with the same checks as every Goggles 3 package. None when this panel runs a verb or
+        the channel has no such Try. A new method only: it reads its own copy of the channel and leaves this panel's
+        view, read, state and runner as they were, so the Goggles 3 panel works exactly as before."""
+        if self._runner.busy():
+            return None
+        try:
+            v = self._channel()
+        except Exception:  # noqa: BLE001 - offline / no channel: no package, nothing started
+            return None
+        if v is None or not getattr(v, 'channel', None):
+            return None
+        g = v.for_goggles(N3_PRODUCT, N3_INCREMENTAL)
+        if not g.get('known'):
+            return None
+        pool = ([g['main']] if g.get('main') else []) + list(g.get('others') or [])
+        offer = next((o for o in pool if o is not None and 'temporary' in (o.get('cards') or ())), None)
+        if offer is None:
+            return None
+        pkg = self._packages.prepare(offer, v)
+        return str(Path(getattr(pkg, 'entry', pkg)).parent)
 
     def _offer_for(self, verb, version):
         r = self._read or {}

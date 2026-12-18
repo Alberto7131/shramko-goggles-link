@@ -11,15 +11,25 @@ firmware, bootloader, `/system`, `/vendor`.
 
 ## Status
 
-- [x] **Item 1 - DJI Assistant 2 before the N3 activation.** Finding: `main()` already ran `assistant_gate`
-      (asks the person, `winpnp.close_dji_assistant`) for the N3 flags, and the window checks before every
-      session. What was missing is the Goggles 3 path's re-check right before the goggles are touched: now
-      `n3_adb.run` / `run_sweep` call `assistant` (default `n3_adb.assistant_refusal`, the process list only) after
-      the firmware gate and before `refuse_usb` / `open_link`; the launcher passes its own `assistant_gate`
-      (`n3_adb_mode`, `n3_sweep_mode`, `n3_stream_mode`, `n3_analog_mode`). Tests
-      `tests/test_n3_onebutton.py::test_the_n3_activation_opens_no_usb_while_dji_assistant_runs[run|run_sweep]`,
-      `::test_the_console_n3_modes_recheck_assistant_with_the_goggles3_gate`. NEG OK on aa84d311 (4 failed:
-      the port was opened with Assistant running).
+- [x] **Item 1 - DJI Assistant 2 before the N3 activation: already done on 14.12 (2d7f0895)**, `main()` runs
+      `assistant_gate` before every N3 mode. Coordinator round 2: not duplicated (a first-round re-check inside
+      `n3_adb.run` was reverted to train-181's file). The one-button flag `--experimental-n3-analog` is in main()'s
+      `goggles_modes_first`, and the window's `run_session` checks Assistant before any session kind. Test
+      `tests/test_n3_onebutton.py::test_the_one_button_runs_behind_the_same_assistant_gate_as_every_n3_mode`
+      (NEG OK on origin/train-181: 3 failed with the launcher swapped).
+- [x] **Merged `origin/train-181` (6335de35, contains 7b68aef8)** into this branch, no conflicts.
+- [x] **The window's one button (backend).** `gui/goggles.py` `GogglesApi.n3_analog(risk_ack, firmware)`: risk ack ->
+      `onebutton_refusal` (1000+: `downgrade: true`, `help: true`, the downgrade text; nothing starts) -> the analog
+      panel's checked package `gui/analog.py` `AnalogApi.n3_package()` (its own channel copy, `for_goggles('e3t_zv300',
+      '29024')`, the temporary card, `PackageStore.prepare`) -> ONE `run_session('n3_analog', [--experimental-n3-analog,
+      --n3-firmware=01.00.0900, --analog-package=FOLDER])`. Contract `gui/jsapi.py` + `SESSION_KINDS`, pinned in
+      `tests/test_gui_contract.py`. `check_argv` now accepts `--analog-package=FOLDER` (the window test caught it).
+      Tests `test_n3_onebutton.py::test_the_window_button_*`, `::test_the_panels_n3_package_*` (NEG OK: 6 + 1 failed).
+- [x] **The Goggles 3 panel is unchanged.** `git diff origin/train-181 -- gui/analog.py gui/analog_runner.py`: 0 removed
+      lines (only `n3_package` and two constants added). Pinned by `::test_the_goggles3_analog_panel_code_is_unchanged`
+      (sha256 of the source of 12 G3 panel / runner steps, taken on train-181) and
+      `::test_a_goggles3_try_still_gets_exactly_its_old_arguments`. These two pass on the old code by design (they
+      pin, they do not add behaviour), so no negative control applies.
 - [x] **Item 2 - one start: temp-root -> the analog package's Try.** `orchestrator/n3_onebutton.py` `run()`:
       preflight -> `n3_adb.run` (root channel, stock RNDIS) -> identity over the channel (`ro.build.product`
       e3t_zv300, incremental 29024) -> Keep check (`n3_analog_kept`) -> old adb values read and logged ->
@@ -44,10 +54,12 @@ firmware, bootloader, `/system`, `/vendor`.
 
 ## What is left
 
-1. **The window button.** `gui/analog.py` reads models over USB adb (`usb_facts`, `one_adb` by transport id); the
-   N3's adb is on TCP over RNDIS here, so the panel's N3 Try cannot call this chain yet. Needed: a panel path for
-   a listed model with `needs: root-adb` that runs `n3_analog_mode` with the package the panel prepared
-   (`PackageStore.prepare` of the `models` offer) instead of the USB-adb identity.
+1. **The visible button in `gui/ui/screens/goggles.html`.** The backend `api.goggles.n3_analog(ack, fw)` is done
+   and contract-pinned; the N3 card needs a button next to `gg-n3stream` (same firmware picker `gg-n3fw`, its own
+   risk box, `MINE` gains `n3_analog`) and its label + the refusal texts as i18n keys in all 14 languages, synced
+   by `scripts/sync_shell_i18n.py`. Not done in this round (budget); the refusal texts are English for now.
+   Also: the launcher runs the analog verbs with the runner's `params` / `cli_args` but not through
+   `Runner.start` / `judge`, so the `models` entry's `writes` are not judged after the N3 Try yet.
 2. **Live check on an N3 on 01.00.0900** (owner, #73): that adbd listens on 192.168.60.2:5555 after the setprops
    without any USB composition change, that Windows keeps the RNDIS adapter up through the adbd restart (B-063
    class), and that the rollback leaves `service.adb.tcp.port` / adbd as before.
