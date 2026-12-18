@@ -140,7 +140,7 @@ def test_the_setup_button_shows_only_on_needs_setup_and_calls_setup_network(out)
 
 
 def test_start_sends_record_from_start_and_the_picture_is_set_once_per_url(out):
-    assert out['startCalls'] == ['start:{"record":true}'], out['startCalls']
+    assert out['startCalls'] == ['start:{"record":true,"consent":true}'], out['startCalls']   # after the consent card
     w, lv = out['waiting'], out['live']
     assert w['img'] == '/recv/live.mjpg?k=abc' and w['phShown'] and w['ph'] == EN['shell.rx_msg_waiting_picture'], w
     assert w['run'] == 'Stop' and w['runStop'] and w['runIcon'] == 'icons.svg#stop' and w['fromDisabled'], w
@@ -172,7 +172,7 @@ def test_stop_full_screen_folder_and_backend_messages(out):
     assert out['error']['status'] == EN['shell.rx_msg_no_ffmpeg'] + ' ffmpeg.exe', out['error']
     assert out['unknown']['status'] == EN['shell.rx_msg_error'] and 'shell.' not in out['unknown']['ph'], out['unknown']
     # a refused start (the PC -> goggles stream runs): the backend's words, not blocked by the window
-    assert out['refusedCalls'] == ['start:{"record":true}'] and out['refused'] == EN['shell.rx_msg_busy_pc'], out
+    assert out['refusedCalls'] == ['start:{"record":true,"consent":true}'] and out['refused'] == EN['shell.rx_msg_busy_pc'], out
     assert out['saySaved'] == EN['shell.rx_msg_saved'] + ' C:\\v\\a.ts', out['saySaved']
     assert out['folderCalls'] == ['choose_folder', 'open_folder'], out['folderCalls']
     assert not CLAIMS.search(out['panelText']), CLAIMS.search(out['panelText']).group(0)
@@ -184,3 +184,97 @@ def test_polling_stops_when_the_tab_or_the_window_is_hidden(out):
     assert out['pollsWinHidden'] == 0, out['pollsWinHidden']               # the window minimised / hidden
     assert out['pollsWinBack'] >= 1, out['pollsWinBack']
     assert out['pollsOffHome'] == 0, out['pollsOffHome']                   # another screen: the tab is closed
+
+
+# ---- 181-fixB (review 18.12): consent before the first Start, no drone promise -------------------------------------
+# Start changes the goggles (service mode until power-off, DJI's "Share Liveview" tile, our relay in /data/local/tmp):
+# the first Start of a window opens the consent card #rx-consent; only its Agree, once ticked, calls receive.start, and
+# always with consent: true. Cancel and Escape call nothing; Stop never asks; the yes lasts for this window only.
+
+CONSENT_KEYS = ['shell.rx_consent_' + k for k in ('t', 'service', 'share', 'relay', 'ack', 'yes', 'no')]
+CONSENT_MSG = 'shell.rx_msg_consent_needed'
+
+
+def _script():
+    html = SHELL.read_text(encoding='utf-8')
+    return html[html.index('<script>\n(function(){'):]
+
+
+def test_the_consent_texts_are_in_all_14_languages_in_their_own_words():
+    for lang in LANGS:
+        t = json.loads((I18N / (lang + '.json')).read_text(encoding='utf-8'))
+        missing = [k for k in CONSENT_KEYS + [CONSENT_MSG] if not (isinstance(t.get(k), str) and t[k].strip())]
+        assert not missing, (lang, missing)
+        # what changes and how it is undone: DJI's tile name stays English in quotes, our program and its folder named
+        assert '"Share Liveview to Mobile Device via Wi-Fi"' in t['shell.rx_consent_share'], lang
+        assert 'ggl_lvrelay' in t['shell.rx_consent_relay'] and '/data/local/tmp' in t['shell.rx_consent_relay'], lang
+        if lang != 'en':
+            same = [k for k in CONSENT_KEYS + [CONSENT_MSG] if t[k] == EN[k]]
+            assert not same, (lang, same)
+    assert EN['shell.rx_consent_relay'].endswith('Stop deletes it.') and 'power them off' in EN['shell.rx_consent_service']
+    assert 'Stop switches it back off if this program switched it on' in EN['shell.rx_consent_share']
+
+
+def test_the_lead_promises_no_drone_picture_only_what_was_seen_live():
+    lead = EN['shell.rx_lead']
+    assert 'drone' not in lead.lower(), lead
+    assert all(w in lead for w in ('menus', 'Album', "goggles' card", 'analog view', 'no re-encode')), lead
+
+
+def test_the_consent_card_is_the_analog_cards_markup_in_the_tab():
+    root = parse(SHELL)
+    card = _by_id(root, 'rx-consent')
+    assert card in list(_by_id(root, 'tp-recv').iter()) and 'hidden' in card.attrs, card.attrs
+    assert card.attrs.get('class') == 'anacard' and card.attrs.get('aria-labelledby') == 'rx-consent-t', card.attrs
+    keys = {n.attrs.get('data-i18n') for n in card.iter()}
+    assert set(CONSENT_KEYS) <= keys, keys
+    box = _by_id(root, 'rx-consent-ok')
+    assert box.attrs.get('type') == 'checkbox' and 'checked' not in box.attrs
+    assert any(n.tag == 'label' and n.attrs.get('class') == 'anaconsent' and box in list(n.iter()) for n in card.iter())
+    assert 'disabled' in _by_id(root, 'rx-consent-yes').attrs                # Agree waits for the tick
+    css = SHELL.read_text(encoding='utf-8')
+    assert '.rxconsent' not in css and 'rx-consent{' not in css               # no new dialog style
+
+
+def test_only_the_agreed_start_calls_receive_start_and_always_with_consent_true():
+    js = _script()
+    assert js.count('rx.start(') == 1, js.count('rx.start(')                  # one place starts ...
+    body = js[js.index('function rxStart(){'):]
+    body = body[:body.index('\n  }\n')]
+    assert 'o.consent = true;' in body and body.index('o.consent = true;') < body.index('rx.start(o)'), body
+    run = js[js.index("$('rx-run').addEventListener('click'"):]
+    run = run[:run.index('\n  });\n')]
+    assert 'rx.start' not in run and 'rx.stop()' in run, run                   # ... and the Start button is not it
+    assert run.index('rx.stop()') < run.index('rxConsent(true)') < run.index('rxStart()'), run   # Stop never asks
+    assert "if (!rxAgreed) { rxConsent(true); return; }" in run, run
+    assert js.count('rxAgreed = true') == 1, js.count('rxAgreed = true')
+    yes = js[js.index("$('rx-consent-yes').addEventListener('click'"):]
+    yes = yes[:yes.index('\n  });\n')]
+    assert "if (!$('rx-consent-ok').checked) return;" in yes and 'rxAgreed = true' in yes, yes
+    rx = js[js.index('// ---- 181-recv (owner 18.12): the Goggles -> PC panel'):js.index('const TABS = ')]
+    assert 'localStorage' not in rx and 'sessionStorage' not in rx and 'document.cookie' not in rx   # this window only
+
+
+def test_the_first_start_asks_first_cancel_and_escape_call_nothing(out):
+    o = out['consentOpen']
+    assert o['shown'] and o['calls'] == [] and o['yesDisabled'] and not o['ticked'], o
+    assert o['focus'] == 'rx-consent-ok', o                                    # the keyboard lands on the tick
+    assert out['consentUnticked']['calls'] == [] and out['consentUnticked']['shown'], out['consentUnticked']
+    assert not out['consentCancel']['shown'] and out['consentCancel']['calls'] == [], out['consentCancel']
+    assert out['consentAgain']['shown'] and not out['consentAgain']['ticked'], out['consentAgain']   # asks again
+    assert not out['consentEsc']['shown'] and out['consentEsc']['calls'] == [], out['consentEsc']
+    assert not out['consentTicked']['yesDisabled'], out['consentTicked']
+    assert out['startCalls'] == ['start:{"record":true,"consent":true}'], out['startCalls']
+    assert not out['consentAfterYes']['shown'], out['consentAfterYes']
+    for k in CONSENT_KEYS[:5]:
+        assert EN[k] in out['consentText'], k
+    assert not CLAIMS.search(out['consentText']), CLAIMS.search(out['consentText']).group(0)
+
+
+def test_stop_never_asks_and_a_second_start_in_this_window_does_not_ask_again(out):
+    assert out['stopCalls'] == ['stop'] and not out['consentOnStop']['shown'], out['consentOnStop']
+    assert not out['consentSecond']['shown'], out['consentSecond']
+    assert out['refusedCalls'] == ['start:{"record":true,"consent":true}'], out['refusedCalls']
+    # the backend refused for want of consent: its words show, and the next Start asks again
+    assert out['needCalls'] == ['start:{"record":true,"consent":true}'] and out['needSay'] == EN[CONSENT_MSG], out
+    assert out['needAgain']['shown'] and out['needAgain']['calls'] == [], out['needAgain']
