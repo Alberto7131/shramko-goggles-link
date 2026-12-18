@@ -43,6 +43,9 @@ Worker: Mac transport. Files owned: `gui/recv/usbnet.py`, `tests/test_recv_usbne
       gave f1024aa0... only because its clang adds its own ident to .comment (code identical). build.sh now passes
       `-fno-ident`, RELAY_SHA256 = 2a3f7c1b...; build.sh on Windows -> 2a3f7c1b..., "matches RELAY_SHA256".
       tests/test_mac_relay_ndk.py +2 (flags, pin read the same by build.sh/build_app.sh/spec), NEG OK x2.
+      `-k "mac or relay or recv or spec or bundle"`: 683 passed, 2 skipped, 1 failed — test_bridge_bundle
+      ::test_spec_bundles_only_the_manifest_files_under_goggles_bridge, NameError `re` in the exec'd spec at
+      line 25 (ffmpeg_pin); fails the same on 69a0e1bc, packaging/ untouched here: not this change.
 
 Open for others:
 - Wiring (session worker): on `sys.platform == 'darwin'` and `recv._link_address(...) is None`, use
