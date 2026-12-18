@@ -346,6 +346,10 @@ def start_notice():
     def acquire(name=instance_guard.DEFAULT_NAME, log=None, kernel32=None):
         return real_acquire(own_guard if name == instance_guard.DEFAULT_NAME and kernel32 is None else name, log,
                             kernel32)
+    # the start path refuses while DJI Assistant 2 runs on this PC (winpnp.dji_assistant_processes, the real process
+    # list): the scene's PC runs none, as in tests/conftest.py
+    import winpnp
+    real_dji = (winpnp.dji_assistant_processes, getattr(winpnp, 'dji_named_processes', None))
     update_notice = app._update_notice()     # the update check's cache refresh would ask GitHub: recorded, not sent
     saved = (sys.argv, getattr(update_notice, 'check_once', None), app.reach_service_mode, app.start_log,
              app.environment_report, deploy.Adb, deploy.find_adb, builtins.input, app.say,
@@ -378,6 +382,7 @@ def start_notice():
 
     os.environ.update(user_dirs)
     instance_guard.acquire = acquire
+    winpnp.dji_assistant_processes = winpnp.dji_named_processes = lambda: []
     sys.argv = ['shramko_goggles_link.py']
     if update_notice is not None:
         update_notice.check_once = lambda *a, **k: calls.append('update check')
@@ -402,6 +407,11 @@ def start_notice():
         if update_notice is not None:
             update_notice.check_once = check_once
         instance_guard.acquire = real_acquire
+        winpnp.dji_assistant_processes = real_dji[0]
+        if real_dji[1] is None:
+            del winpnp.dji_named_processes
+        else:
+            winpnp.dji_named_processes = real_dji[1]
     text = app.start_notice_text()
     printed = sum(s == text for s in shown)
     kept = old.read_text(encoding='utf-8') == '{"accepted": true, "text_sha256": "from-1.2.x"}'
