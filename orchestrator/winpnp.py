@@ -643,17 +643,23 @@ def run_elevated(args, wait_s=120):
     Returns the exit code, or one of ELEVATION_DECLINED / ELEVATION_NO_ANSWER / ELEVATION_UNFINISHED /
     ELEVATION_FAILED.
     """
+    if getattr(sys, 'frozen', False):
+        exe, params = sys.executable, subprocess.list2cmdline(args)
+    else:
+        exe = sys.executable
+        params = subprocess.list2cmdline([os.path.abspath(sys.argv[0])] + list(args))
+    return run_elevated_exe(exe, params, wait_s)
+
+
+def run_elevated_exe(exe, params, wait_s=120):
+    """Run `exe` with the command-line string `params` with administrator rights (one Windows prompt, hidden) and
+    wait for it; the same results as run_elevated (lane 181-recv: gui/recv/netsetup.py runs PowerShell with it)."""
     class SHELLEXECUTEINFO(C.Structure):
         _fields_ = [('cbSize', W.DWORD), ('fMask', W.ULONG), ('hwnd', W.HWND), ('lpVerb', C.c_wchar_p),
                     ('lpFile', C.c_wchar_p), ('lpParameters', C.c_wchar_p), ('lpDirectory', C.c_wchar_p),
                     ('nShow', C.c_int), ('hInstApp', W.HINSTANCE), ('lpIDList', C.c_void_p),
                     ('lpClass', C.c_wchar_p), ('hkeyClass', W.HKEY), ('dwHotKey', W.DWORD),
                     ('hIcon', W.HANDLE), ('hProcess', W.HANDLE)]
-    if getattr(sys, 'frozen', False):
-        exe, params = sys.executable, subprocess.list2cmdline(args)
-    else:
-        exe = sys.executable
-        params = subprocess.list2cmdline([os.path.abspath(sys.argv[0])] + list(args))
     sei = SHELLEXECUTEINFO()
     sei.cbSize = C.sizeof(sei)
     sei.fMask = 0x00000040  # SEE_MASK_NOCLOSEPROCESS

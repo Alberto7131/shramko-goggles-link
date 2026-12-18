@@ -37,6 +37,8 @@ PLANNED = {
                'stop': '(self)', 'remove': '(self)', 'boot': '(self, on, consent=False)', 'usb_off': '(self)',
                'clean_up': '(self)', 'retry_restore': '(self)', 'more': '(self)', 'report_context': '(self)',
                'snapshot': '(self)'},
+    'receive': {'state': '(self)', 'start': '(self, opts)', 'stop': '(self)', 'record': '(self, on)',   # 181-recv
+                'setup_network': '(self)', 'choose_folder': '(self)', 'open_folder': '(self)'},
 }
 SESSION = {'run_session': '(self, kind, options)', 'clean_stop': '(self, reason)', 'busy': '(self)'}
 

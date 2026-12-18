@@ -92,6 +92,9 @@ ANALOG_STDLIB = ['argparse', 'collections', 'contextlib', 'ctypes', 'hashlib', '
                  're', 'shutil', 'struct', 'subprocess', 'sys', 'tempfile', 'threading', 'time', 'uuid', 'zipfile']
 hiddenimports += ANALOG_STDLIB
 # --- end lane 171-analog ---
+# --- lane 181-recv: the Goggles -> PC tab (gui/recv/, host.receive_api imports it inside a function) ---
+hiddenimports += ['gui.recv', 'gui.recv.api', 'gui.recv.h264', 'gui.recv.live_protocol', 'gui.recv.netsetup',
+                  'gui.recv.preview', 'gui.recv.record', 'gui.recv.session', 'gui.recv.source']
 hiddenimports += collect_submodules('usb')
 # train GUI contract: pywebview (requirements-gui.txt) when the build Python has it; stage A0 measures what it adds.
 # Without it the build goes on and --gui says the window is not in this build.

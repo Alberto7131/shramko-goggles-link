@@ -71,6 +71,7 @@ STOP_LATE_TEXT = ('The stop did not finish in time. The goggles return to their 
 ENDED_TEXT = 'The session ended.'
 # FA2-2a (G8 A2, lead 26): the program's exit never ends the process while a session thread still runs.
 CLOSING_TEXT = 'The program is closing: nothing new is started.'
+RECEIVING_TEXT = 'The Goggles -> PC tab is receiving the goggles picture. Stop it there first.'   # lane 181-recv
 ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
 ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in '
                          'Analog FPV), then press Check my goggles and start again.')
@@ -244,6 +245,15 @@ def _language():
     if now - _LANG[0] > LANG_TTL_S or _LANG[0] == 0.0:
         _LANG[1], _LANG[0] = i18n.current(), now
     return _LANG[1]
+
+
+def _receiving():
+    """Lane 181-recv: True while the Goggles -> PC tab receives (gui/recv/session.receiving)."""
+    try:
+        from gui.recv import session as recv_session
+    except Exception:  # noqa: BLE001 - no receiver in this build: nothing receives
+        return False
+    return recv_session.receiving()
 
 
 def shown(text):
@@ -831,6 +841,8 @@ class Session(js.Session):
                 return js.fail('closing', shown(CLOSING_TEXT))
             if self._thread is not None:
                 return js.fail('busy', shown(STOPPING_BUSY_TEXT if self._stop_evt is not None else BUSY_TEXT))
+            if _receiving():        # lane 181-recv: the Goggles -> PC tab receives; one use of the goggles at a time
+                return js.fail('receiving', shown(RECEIVING_TEXT))
             import shramko_goggles_link  # noqa: F401 - puts orchestrator/ on sys.path
             import winpnp
             try:

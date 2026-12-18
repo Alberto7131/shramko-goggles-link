@@ -445,18 +445,62 @@ class AnalogApi:
         raise NotImplementedError
 
 
+class ReceiveApi:
+    """Lane 181-recv (gui/recv/api.py): the "Goggles -> PC" tab. Receives the DJI Goggles 3 liveview (OTG Wired
+    Connection + LiveView sharing: a RNDIS adapter, H.264 over UDP from 192.168.60.2:9003); sends the goggles only
+    the stream request and its acknowledgements, never adb or USB. One receive at a time; refused while
+    Session.busy() (and Session.run_session refuses with 'receiving' while this receives).
+    Every action answers {'ok': bool, 'message': i18n key, 'detail': plain text or ''}; message keys only
+    shell.rx_msg_idle|busy_pc|no_adapter|several|needs_setup|setup_cancelled|setup_failed|waiting_picture|live|
+    picture_stopped|no_ffmpeg|saved|record_failed|error."""
+
+    def state(self):
+        """{'phase': 'idle'|'preparing'|'waiting_link'|'waiting_picture'|'live'|'stopping'|'error', 'message': key,
+        'detail': str, 'preview_url': '/recv/live.mjpg?k=<token>' or '' (same origin, MJPEG multipart),
+        'recording': bool, 'record_file': str, 'folder': str, 'stats': {'width', 'height', 'fps', 'mbps',
+        'pictures', 'dropped', 'seconds'} (numbers or None), 'can_start': bool,
+        'net': 'no_adapter'|'several'|'needs_setup'|'ready'|'unknown'}. Never waits for the network read."""
+        raise NotImplementedError
+
+    def start(self, opts):
+        """Start receiving; `opts` = {'record': bool}. Refused (busy_pc) while the PC -> goggles session runs."""
+        raise NotImplementedError
+
+    def stop(self):
+        """Stop receiving; a recording is remuxed to .mp4 on the way out (state shows stopping, then idle/saved)."""
+        raise NotImplementedError
+
+    def record(self, on):
+        """Start (True) or end (anything else) recording while receiving: raw .h264, remuxed by copy to .mp4."""
+        raise NotImplementedError
+
+    def setup_network(self):
+        """Give the goggles' adapter (USB VID_2CA3&PID_0020 only) 192.168.60.1/24 with one Windows elevation
+        prompt. ok | setup_cancelled | setup_failed (detail = why)."""
+        raise NotImplementedError
+
+    def choose_folder(self):
+        """The recordings folder (pywebview folder dialog); detail = the chosen folder."""
+        raise NotImplementedError
+
+    def open_folder(self):
+        """Open the recordings folder in Explorer (made when missing)."""
+        raise NotImplementedError
+
+
 class Desktop:
     """The `js_api` object. Built by lane A's host with the lanes' handlers and lane A's Session. `sim` and
     `community` (lane D) default to the contract classes, which answer NotImplementedError like a missing lane."""
 
     def __init__(self, home, goggles, report, session, version='', sim=None, community=None, update=None,
-                 analog=None):
+                 analog=None, receive=None):
         self.home = home
         self.goggles = goggles
         self.report = report
         self.sim = sim if sim is not None else SimApi()
         self.community = community if community is not None else CommunityApi()
         self.update = update if update is not None else UpdateApi()
+        self.receive = receive if receive is not None else ReceiveApi()     # lane 181-recv: Goggles -> PC tab
         self._session = session
         self._version = version
         if analog is not None:
@@ -477,12 +521,18 @@ class Desktop:
     def closing(self):
         """S1: bound by the host to pywebview's window `closing` event. Returns True (let the window close) only
         after Session.clean_stop('window') returned."""
+        close_receive = getattr(self.receive, '_close', None)    # lane 181-recv: a recording is saved first
+        if close_receive is not None:
+            try:
+                close_receive()
+            except Exception:  # noqa: BLE001 - the S1 stop below runs in any case
+                pass
         self._session.clean_stop('window')
         return True
 
 
 NAMESPACES = {'home': HomeApi, 'goggles': GogglesApi, 'report': ReportApi, 'sim': SimApi, 'community': CommunityApi,
-              'update': UpdateApi, 'analog': AnalogApi}
+              'update': UpdateApi, 'analog': AnalogApi, 'receive': ReceiveApi}
 
 
 def public_methods(cls):
