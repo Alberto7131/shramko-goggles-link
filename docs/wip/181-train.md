@@ -20,7 +20,8 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
 - [x] all gates on `39c3a9f9` (`gates5.log`): G3 start_notice refused (DJI Assistant 2 open on this PC: the scene
       read the real process list; fixed in `1a2a6ecc`, NEG OK with a faked DJIBrowser.exe listing); G4 1 failed,
       8159 passed, 148 skipped, 3520 s: the web360 boundary again (14.156 s), set from measurement below
-- [ ] all gates `--base origin/main` on the final head, push
+- [x] all gates `--base origin/main` on `3b2e8796` (`gates6.log`): 7 run, 0 failed; G4 8160 passed, 148 skipped,
+      3439.5 s; G6 3 notices, all signed off above; push `train-181`
 
 ## Lead sign-off (G6 notices)
 
