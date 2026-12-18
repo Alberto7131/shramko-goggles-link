@@ -420,8 +420,9 @@ class FakeServiceGoggles:
 
     def shell(self, cmd, timeout=30):
         self.commands.append(cmd)
-        if cmd == share_switch.MENU_COMMAND:      # the menu DJI's test_binder printed on real goggles 18.12.2026
-            return 'please input cmd:\n 1: ...\n 5: ...\n 8: set param\n 9: get param\n x: exit\n'
+        if cmd == share_switch.MENU_COMMAND:      # as DJI's test_binder prints it (Goggles 3, 01.00.1600, 18.12.2026)
+            return ('            5 : Format storage dev with index   \r\n            8 : Set parameter       \r\n'
+                    '            9 : Get parameter       \r\n')
         if cmd == share_switch.READ_COMMAND:
             return 'get param succeed: valInt %d valBool %d\n' % (self.tile, self.tile)
         if cmd in (share_switch.ON_COMMAND, share_switch.OFF_COMMAND):

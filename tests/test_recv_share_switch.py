@@ -16,7 +16,22 @@ from gui.recv import share_switch as ss
 from gui.recv import source as src
 
 ROOT = Path(__file__).resolve().parents[1]
-MENU = ('please input cmd:\n 1: ...\n 5: ...\n 8: set param\n 9: get param\n x: exit\n')
+MENU = (  # the menu part of `(sleep 1; echo x) | /system/bin/test_binder` on DJI Goggles 3 firmware 01.00.1600,
+    # read 18.12.2026 in the live check of the review fixes (CRLF and the padding spaces are DJI's)
+    'dji_media_server connect done! context [0x0]\r\n'
+    '    Cmd table:                      \r\n'
+    '            x : Exit binder test    \r\n'
+    '            m : Switch workmode     \r\n'
+    '            h : Display help        \r\n'
+    '            1 : Start background rec            \r\n'
+    '            3 : Get all storage dev info        \r\n'
+    '            5 : Format storage dev with index   \r\n'
+    '            6 : Set mute state      \r\n'
+    '            8 : Set parameter       \r\n'
+    '            9 : Get parameter       \r\n'
+    'Event: display latency changed 85219\r\n')
+L8, L9 = '            8 : Set parameter       \r\n', '            9 : Get parameter       \r\n'
+L5 = '            5 : Format storage dev with index   \r\n'
 GARBAGE_STR = b'\x8f\xff\x00\x13'.decode('utf-8', errors='replace')
 
 
@@ -239,11 +254,12 @@ def test_only_the_program_own_goggles_lookup_switches_by_default(tmp_path, start
 # -- the menu is read before any 9 or 8 (review 18.12: they went blind; item 5 of that menu formats the storage) ------
 
 OTHER_MENUS = {
-    'no-8': MENU.replace(' 8: set param\n', ''),
-    'no-9': MENU.replace(' 9: get param\n', ''),
-    '8-is-format': MENU.replace('8: set param', '8: format'),
-    '5-and-8-swapped': MENU.replace(' 5: ...', ' 5: set param').replace('8: set param', '8: ...'),
-    'two-8s': MENU.replace(' 8: set param\n', ' 8: set param\n 8: format\n'),
+    'no-8': MENU.replace(L8, ''),
+    'no-9': MENU.replace(L9, ''),
+    '8-is-format': MENU.replace(L8, L5.replace('5 :', '8 :')),
+    '5-and-8-swapped': MENU.replace(L5, L8.replace('8 :', '5 :')).replace(L8, L5.replace('5 :', '8 :')),
+    'two-8s': MENU.replace(L8, L8 + L5.replace('5 :', '8 :')),
+    'other-wording': MENU.replace('Set parameter', 'set param').replace('Get parameter', 'get param'),
     'empty': '',
 }
 
