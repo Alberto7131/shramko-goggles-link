@@ -97,7 +97,14 @@ train-181; the INACTIVE and no-composition tests fail on train-181's `activate` 
 
 ## What is left (not done in this branch)
 
-1. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
+1. **Lead sign-off on the bundled receiver binary (gate G6).** `goggles-mods/dist-n3-video0/n3_video0_rx`
+   is OpenN3Display's prebuilt receiver; its SHA-256 (`ae4ce595…49eb`) matches OpenN3Display's own
+   `device/prebuilt/SHA256SUMS.txt` at commit `38f6c0d`. G6 (`scan_injection`) flags it as a new binary
+   (1 HARD) until the lead adds it to `scripts/reviewed-binaries.txt`, which that file reserves to the
+   lead after looking -- for `dist-n3/eyepiece_bridge` the lead's review was a CI reproducible-build proof
+   (Proof C). The worker cannot reproduce that build here (no Android NDK cross-compile), and must not add
+   itself to the lead-only list, so G6's single HARD is left for the lead. G1/G2/G5/LINKS pass.
+2. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
    N3), so the 11/13 wall can no longer be probed on hardware from this tool. Correct trade per decision 1.
 
 ## Cost notes
@@ -108,3 +115,10 @@ grep for the symbols across `tests/` up front (done late) would have saved two e
 Round 2 (picker + 14 languages): the most turns went to tests outside the obvious ones that pin the
 goggles screen and the firmware page (`test_gui_contract`, `test_gui_ui_rules_b`, `test_gui_168_building`).
 Grepping `tests/` up front for the screen's file name and the page path would have caught them at once.
+Round 3 (OpenN3Display transport): the most turns went to reading OpenN3Display's device/streamer code
+to separate its RNDIS-TCP video path from its session-ADB bring-up, then reconciling its `adb shell`
+steps with this branch's no-composition `nc` command channel. Reading `docs/SAFETY.md` + `device.py`
+`start_receiver`/`restore_stock_ui` and the `README` "how it works" diagram first (as done) was the
+cheap route; the few retried turns were the injected-`one_shot` test recorder needing phase-aware
+`getprop` (stopped before launch, running after) -- pinning that in the recorder up front would have
+saved two run cycles.
