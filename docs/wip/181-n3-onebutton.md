@@ -74,6 +74,11 @@ firmware, bootloader, `/system`, `/vendor`.
   `MODEL_WRITES_ALLOWED_DIRS` (`/data/shramko-analog`, `/vendor/shramko-analog`, ...). If its Try reports those paths
   in `result.wrote`, GL refuses and rolls back: the channel's `writes` and that rule must agree before a live run.
 
+- **PR #408 compared (read only).** Its one commit 412c1968 is a cherry-pick of this branch's b1f84347 with the same
+  `git patch-id` (d36a4f81) on base 6335de35, which this branch contains: nothing to bring over, same author. One
+  intended difference: #408 still has round 1's DJI Assistant 2 re-check inside `n3_adb.run` / `run_sweep`; this
+  branch removed it in c81dc598 (main()'s `assistant_gate` from 2d7f0895 covers it, coordinator: no duplicate).
+
 ## Hardware checks for the N3 tester (#73, firmware 01.00.0900, Windows, PowerShell)
 
 ```
@@ -111,9 +116,17 @@ adb connect 192.168.60.2:5555                                   # expect: failed
   flag / preflight / wiring 3 failed: all NEG OK. Round 1 vs aa84d311: preflight and chain NEG OK by collection error
   (the new symbols did not exist there).
 
+## Checks (round 3, on 3cf7bd2a)
+
+- N3 + analog + GUI + Assistant tests (the headless `tests/test_gui_i18n.py` included): 2142 passed, 7 skipped;
+  `tests/test_gui_i18n.py` alone 45 passed. Gates `G1,G2,G5,G6,LINKS --base origin/train-181`: 5 run, 0 failed.
+
 ## Cost notes
 
 - Round 1 + 2: the most turns went to reading the G3 analog panel (`gui/analog.py` `_spawn_checked`, `_adb_devices`,
   runner `params`/`cli_args`) to see that it only knows USB adb, and to the re-scope after the coordinator's message
   (item 1 already done in 2d7f0895). A line in `docs/agent-map.md` saying "assistant_gate covers every N3 mode in
   main()" and the analog panel's adb assumptions would have saved about eight turns.
+- Round 3: the most turns went to the 14-language texts (one script file with every translation, run once) and to
+  finding that `try` exits with analog left up, so the chain must wait for Stop. Reading `analog_runner.request_stop`
+  first would have shown that in round 1.
