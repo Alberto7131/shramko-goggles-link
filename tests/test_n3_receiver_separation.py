@@ -83,3 +83,36 @@ def test_openn3display_receiver_is_bundled_with_a_matching_sha256():
     assert rx.is_file(), "the OpenN3Display receiver is missing from the bundle"
     sums = (DIST_N3_VIDEO0 / "SHA256SUMS.txt").read_text(encoding="utf-8")
     assert f"{_sha256(rx)} *n3_video0_rx" in sums
+
+
+# OpenN3Display v0.4.2 receiver: rebuilt from source byte for byte with NDK r26b (lane 181-n3, 18.12.2026).
+N3_VIDEO0_RX_SHA = "ae4ce5954c2e276a8f70bfc94bfac1fafdebd27c56ab4fa68e697ab7f94949eb"
+OPENN3DISPLAY_PIN = "38f6c0dcd09d975707f760bfec55e35827adbafa"
+
+
+def test_n3_video0_receiver_has_its_source_and_build_script_next_to_it():
+    # Release rule: we ship only binaries we built from source, with the sources and the license next to them.
+    # dist-n3-video0/ holds the exact OpenN3Display sources (pinned in build.sh by SHA-256) and the build
+    # script that rebuilds the committed receiver byte for byte; gate G6 lists the same bytes.
+    import re
+    build = (DIST_N3_VIDEO0 / "build.sh").read_text(encoding="utf-8")
+    assert OPENN3DISPLAY_PIN in build
+    assert f"EXPECT={N3_VIDEO0_RX_SHA}" in build
+    assert "android-ndk-r26b" in build and "17453c61a59e848cffb8634f2c7b322417f1732e" in build
+    assert "-O2 -Wall -Wextra -fPIE -pie -Wl,--export-dynamic n3_video0_rx.c" in build
+    pins = dict((name, sha) for sha, name in re.findall(r"^([0-9a-f]{64})  (\S+)$", build, re.M))
+    assert set(pins) == {"n3_video0_rx.c", "v0_link.h"}
+    for name, sha in pins.items():
+        assert _sha256(DIST_N3_VIDEO0 / "src" / name) == sha, name
+    assert (DIST_N3_VIDEO0 / "LICENSE").read_text(encoding="utf-8").lstrip().startswith("GNU GENERAL PUBLIC LICENSE")
+    assert _sha256(DIST_N3_VIDEO0 / "n3_video0_rx") == N3_VIDEO0_RX_SHA
+    reviewed = (ROOT / "scripts" / "reviewed-binaries.txt").read_text(encoding="utf-8")
+    assert f"{N3_VIDEO0_RX_SHA}  goggles-mods/dist-n3-video0/n3_video0_rx" in reviewed.splitlines()
+
+
+def test_packaged_apps_carry_the_n3_video0_receiver_folder():
+    # deploy_goggles3.DIST_N3_VIDEO0 is resolved with resource_path(): the frozen apps must bundle the folder
+    # (receiver + LICENSE + src/ + build.sh), or --experimental-n3-stream finds no receiver.
+    entry = "(os.path.join(ROOT, 'goggles-mods', 'dist-n3-video0'), 'goggles-mods/dist-n3-video0')"
+    for spec in ("packaging/ShramkoGogglesLink-Setup.spec", "packaging/macos/ShramkoGogglesLink-mac.spec"):
+        assert entry in (ROOT / spec).read_text(encoding="utf-8"), spec

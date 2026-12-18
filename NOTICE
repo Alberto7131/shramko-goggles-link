@@ -45,7 +45,9 @@ software. Authorship and licenses are preserved. Pinned commits are in THIRD_PAR
   project for streaming a PC screen to the N3 over the stock RNDIS USB link (TCP 5572, fw 01.00.0900).
   orchestrator/n3_video0.py ports its streamer.py (Annex-B AU framing and FFmpeg settings) and follows
   its device.py steps; goggles-mods/dist-n3-video0/n3_video0_rx is its prebuilt receiver, shipped
-  unmodified. GPL-3.0 corresponding source: OpenN3Display at commit 38f6c0d (device/video0-rx/).
+  unmodified and rebuilt by us from source byte for byte (NDK r26b). GPL-3.0 corresponding source:
+  OpenN3Display at commit 38f6c0d (device/video0-rx/), copied next to the binary in
+  goggles-mods/dist-n3-video0/src/ with its build.sh.
 
 - dji-goggles3-pc-display — Copyright (c) suhocki — MIT License
   https://github.com/suhocki/dji-goggles3-pc-display

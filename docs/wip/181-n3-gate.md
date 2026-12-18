@@ -95,16 +95,28 @@ train-181; the INACTIVE and no-composition tests fail on train-181's `activate` 
       `tests/test_n3_adb.py::test_stop_device_script_stops_the_openn3display_receiver`,
       `::test_n3_stream_mode_follows_the_openn3display_path`. Not live-verified (no N3 on this PC).
 
+- [x] **Reproducible-build proof for the bundled receiver (gate G6), on the lead's order.** Fresh clone of
+      OpenN3Display at `38f6c0dcd09d975707f760bfec55e35827adbafa` (v0.4.2) in
+      `U:/Temp/quarantine/n3-src/OpenN3Display-build`; the shipped receiver's `.comment` / NDK note say
+      NDK r26b (clang 10552028, `r26b 10909125`), so the official `android-ndk-r26b-windows.zip` was
+      fetched from Google (661624075 B, SHA-1 `17453c61…732e` = Google's `repository2-3.xml`, SHA-256
+      `a478d43d…691e`). Upstream's compiler line only (no upstream script run):
+      `aarch64-linux-android28-clang -O2 -Wall -Wextra -fPIE -pie -Wl,--export-dynamic n3_video0_rx.c -o n3_video0_rx -ldl`
+      -> `ae4ce595…49eb`, **identical** byte for byte to the shipped file (NDK r26d builds other bytes,
+      same size 36800). Kept the binary; the exact sources (`src/n3_video0_rx.c`, `src/v0_link.h`), a
+      `build.sh` (checks source SHA-256, optional `UPSTREAM` compare, builds, fails unless identical) and a
+      `README.md` now sit in `goggles-mods/dist-n3-video0/`; entry with the proof in
+      `scripts/reviewed-binaries.txt`; OpenN3Display added to `scripts/fetch_upstreams.ps1`; CREDITS /
+      THIRD_PARTY / NOTICE say "rebuilt by us". Found on the way and fixed: neither packaging spec bundled
+      `goggles-mods/dist-n3-video0/` (the frozen app had no receiver), and `n3_firmware` / `n3_video0`
+      were missing from the Windows spec's hiddenimports (`tests/test_spec_hiddenimports.py` and
+      `tests/test_gui_spec_lane_modules.py` failed on 0750607f). Tests
+      `tests/test_n3_receiver_separation.py::test_n3_video0_receiver_has_its_source_and_build_script_next_to_it`,
+      `::test_packaged_apps_carry_the_n3_video0_receiver_folder` (NEG OK on 0750607f, with the hiddenimports test).
+
 ## What is left (not done in this branch)
 
-1. **Lead sign-off on the bundled receiver binary (gate G6).** `goggles-mods/dist-n3-video0/n3_video0_rx`
-   is OpenN3Display's prebuilt receiver; its SHA-256 (`ae4ce595…49eb`) matches OpenN3Display's own
-   `device/prebuilt/SHA256SUMS.txt` at commit `38f6c0d`. G6 (`scan_injection`) flags it as a new binary
-   (1 HARD) until the lead adds it to `scripts/reviewed-binaries.txt`, which that file reserves to the
-   lead after looking -- for `dist-n3/eyepiece_bridge` the lead's review was a CI reproducible-build proof
-   (Proof C). The worker cannot reproduce that build here (no Android NDK cross-compile), and must not add
-   itself to the lead-only list, so G6's single HARD is left for the lead. G1/G2/G5/LINKS pass.
-2. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
+1. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
    N3), so the 11/13 wall can no longer be probed on hardware from this tool. Correct trade per decision 1.
 
 ## Cost notes
@@ -122,3 +134,7 @@ steps with this branch's no-composition `nc` command channel. Reading `docs/SAFE
 cheap route; the few retried turns were the injected-`one_shot` test recorder needing phase-aware
 `getprop` (stopped before launch, running after) -- pinning that in the recorder up front would have
 saved two run cycles.
+Round 4 (G6 build proof): the most turns went to the toolchain: reading the shipped binary's `.comment`
+/ `.note.android.ident` first showed r26b, not the local r26d; Git Bash `unzip` with a member pattern
+silently extracted nothing, Python `zipfile` did it. Checking the binary's NDK note before any trial
+build, and extracting with Python at once, would have saved three turns.

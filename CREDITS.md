@@ -19,7 +19,8 @@ authorship is visible next to the files that reuse it. Licenses and pinned commi
     stock-RNDIS root command channel instead of `adb shell` (bug B-063: the USB composition is
     never changed).
   - `goggles-mods/dist-n3-video0/n3_video0_rx` is OpenN3Display's prebuilt standalone receiver
-    (`device/prebuilt/n3_video0_rx`, SHA-256 `ae4ce595…49eb`), shipped unmodified. Corresponding
-    source for this GPL binary is OpenN3Display at the pinned commit (`device/video0-rx/*.c`,
-    `device/video0-rx/v0_link.h`). It runs from `/data/local/tmp/odji/` with zero `/vendor` or
+    (`device/prebuilt/n3_video0_rx`, SHA-256 `ae4ce595…49eb`), shipped unmodified. We rebuilt it
+    from source byte for byte (NDK r26b, `goggles-mods/dist-n3-video0/build.sh`). Corresponding
+    source for this GPL binary sits next to it in `goggles-mods/dist-n3-video0/src/`
+    (OpenN3Display `device/video0-rx/n3_video0_rx.c` and `v0_link.h` at the pinned commit). It runs from `/data/local/tmp/odji/` with zero `/vendor` or
     `/system` writes and nothing starts it at boot.
