@@ -55,6 +55,7 @@ MODEL_NAMES = {'zv901': 'DJI Goggles Integra', 'zv900': 'DJI Goggles 2', 'zv300'
 # list over adb (read only), or the answer to the identity request (item 6). Never from the USB name. A model not in
 # these tables, an empty or unread answer = 'unknown' = not a Goggles 3: nothing is offered (model_of, model_status).
 PRODUCT_MODELS = {'e3t_zv902': 'g3', 'e3t_zv300': 'n3', 'e3t_zv900': 'g2', 'e3t_zv901': 'integra'}
+MODEL_PRODUCTS = ('e3t_zv300', 'e3t_zv900', 'e3t_zv901')     # 1.8.1: the products model_key() facts may name
 CODE_MODELS = {'zv902': 'g3', 'zv300': 'n3', 'zv900': 'g2', 'zv901': 'integra'}
 N3_ANALOG_FW = '01.00.0900'         # the only N3 firmware the analog is being prepared for (analog lead 17.12)
 _PROP_LINE = re.compile(r'\s*\[([^\]]*)\]:\s*\[([^\]]*)\]')
@@ -138,6 +139,12 @@ def keep_gate(saved, bus=None, pause_ok=False, key=None):
         return 'keep'
     key = bus_key(bus) if key is None else key      # 1.8.1: `key` = model_key() of N3 / Goggles 2 goggles
     keys = _facts(saved, KEEP_FACTS)
+    if keys is not None and key is None and isinstance(bus, str) and bus.strip() \
+            and any(model_key(p, bus) in keys for p in MODEL_PRODUCTS):
+        # 1.8.1 (lead 18.12): Keep on N3 / Goggles 2 goggles with this bus name (the product came from their getprop at
+        # Keep, never from the name). No record gives a way to pause it on these models, so even a yes to P1 does not
+        # pass it: the PC screen does not start over it ('keep_model', the window and the console say why)
+        return 'keep_model'
     if keys is None or ((saved.get('keep') is True or (keys and (key is None or key in keys))) and not pause_ok):
         return 'keep'
     if saved.get('try_up'):
@@ -539,6 +546,30 @@ def identity_model(adb, product):
     return serial, transport, product, incremental
 
 
+def model_kept_on(shell, view=None):
+    """1.8.1 "kept from another PC" on N3 / Goggles 2 goggles with a shell (the N3 PC screen, before its bridge): the
+    paths of the channel's `models` writes for the product they answer (`getprop ro.build.product`) that exist on them,
+    by one read-only `ls -d`. [] for a product no record lists, an unread product, no channel or no listed path.
+    `view`: the channel (default: the last good copy, ChannelStore.cached())."""
+    if view is None:
+        view = ch.ChannelStore().cached()
+    models = ((getattr(view, 'channel', None) or {}).get('models') or {}) if view is not None else {}
+    try:
+        product = strict_device((shell('getprop ro.build.product') or '').strip())
+    except Exception:  # noqa: BLE001 - an adb that fails answers nothing
+        return []
+    m = models.get(product) if product else None
+    paths = sorted({ch._bare(w)[0] for fw in (m or {}).get('firmwares', {}).values() for v in fw['versions']
+                    for w in v['writes'] if ch.model_write_allowed(w)})
+    if not paths:
+        return []
+    try:
+        out = shell('ls -d %s 2>/dev/null' % ' '.join(paths)) or ''
+    except Exception:  # noqa: BLE001
+        return []
+    return [ln.strip() for ln in out.splitlines() if ln.strip() in paths]
+
+
 def model_of(device=None, code=None):
     """T17-7: 'g3', 'n3', 'g2', 'integra' or 'unknown' from what the goggles answered: ro.product.device (`device`),
     else the identity answer's model code (`code`). Anything else, empty or unread is 'unknown' (not a Goggles 3)."""
@@ -815,7 +846,12 @@ def _choose_row(f):
             return row('installed_withdrawn', 'remove', reason=r['withdrawn'].get('reason'),
                        version=r['withdrawn'].get('next_version'))
         newer = r.get('newer')
-        if newer and not r.get('model'):    # 1.8.1: no Update on N3 / Goggles 2 (its power-cycle wait is Goggles 3's)
+        if newer and r.get('model') and not r['model'].get('update'):
+            # 1.8.1: a model whose restart this program cannot follow (N3: root ADB is opened again each power-on): no
+            # Update; the text says Remove, then Keep
+            return row('installed_newer_model', None, ['boot_switch', 'remove'], old=r.get('installed_version'),
+                       new=newer.get('version'))
+        if newer:
             return row('update', 'update', ['remove', 'boot_switch'], old=r.get('installed_version'),
                        new=newer.get('version'), headline=newer.get('headline'))
         return row('installed', None, ['boot_switch', 'remove'], version=r.get('installed_version'))
@@ -1329,8 +1365,9 @@ class AnalogApi:
             v = self._view
             info = v.model_info(other['product']) if v is not None and v.channel else None
             if info is not None:
+                info = dict(info, need=N3_ANALOG_FW, update=info['needs'] in ch.MODEL_UPDATE_NEEDS)
                 r = self._read_tail(serial, transport, other['product'], other['incremental'], False,
-                                    model_key(other['product'], self._usb.get('bus')), dict(info, need=N3_ANALOG_FW))
+                                    model_key(other['product'], self._usb.get('bus')), info)
                 return dict(r, usb_key=self._usb.get('key'))
         return dict(other or {'ok': False, 'why': 'model_unread', 'detail': device or '', 'guard': False},
                     usb_key=self._usb.get('key'))
@@ -1636,7 +1673,8 @@ class AnalogApi:
             if update:                  # the newer Keep version of the read firmware, else no Update
                 new = self._offer_for('install', None)
                 if r.get('state') not in INSTALLED or not r.get('newer') or new is None \
-                        or new['version'] != r['newer'].get('version'):
+                        or new['version'] != r['newer'].get('version') \
+                        or (r.get('model') and not r['model'].get('update')):     # 1.8.1: Remove, then Keep
                     return self._fail('not_startable')
                 plan = {'old': r.get('installed_version'), 'new': new['version'], 'offer': new}
             if verb in ('try', 'install') and (r.get('foreign') or r.get('state') == 'leftovers'
@@ -2117,7 +2155,7 @@ class AnalogApi:
                     self._slot.release(self)
                     self._set('removed')
                     return
-            if self._look_usb()['usb'] != 'goggles3':
+            if not self._back_on_usb():
                 seen_off = True
             elif seen_off:
                 break
@@ -2132,21 +2170,32 @@ class AnalogApi:
                 raise _Refused('usb_guard')
             # device safety (ADV-1): service mode only to the goggles the Update's read was made on; other goggles on
             # USB after the power cycle (no row chosen: "the only Goggles 3") get nothing, not even the switch
-            key = bus_key(self._bus)
+            key = self._key()           # 1.8.1: model_key (product + bus name) of a listed model, else bus_key
             if key is None or key != (self._read or {}).get('bus_key'):
                 self._read = None
                 raise _Refused('changed')
-            try:
-                self._reach_chosen(self._adb_obj())
-            except NotRead as e:
-                raise _Refused('dji_assistant' if e.why == 'dji_assistant' else 'not_read:' + e.why) from None
-            self._spawn_checked('install', plan['offer'], accept_risk=True)
+            if not (self._read or {}).get('model'):     # N3 / Goggles 2: no service mode; adb is already there
+                try:
+                    self._reach_chosen(self._adb_obj())
+                except NotRead as e:
+                    raise _Refused('dji_assistant' if e.why == 'dji_assistant' else 'not_read:' + e.why) from None
+            self._spawn_checked('install', plan['offer'], accept_risk=True)    # identity (by getprop) first
         except _Refused as e:
             with self._lock:
                 self._update = None
                 self._last_code = e.code
                 self._set('error')
                 self._slot.release(self)
+
+    def _back_on_usb(self):
+        """Update's wait: the goggles are on USB again. Goggles 3: the USB list says goggles3 (as before). 1.8.1, a
+        listed model: the device the read was made on (its USB key, the bus-name pick) in ADB mode; its product and
+        model key are checked by getprop right after (_key, identity_model in _spawn_checked)."""
+        usb = self._look_usb()
+        r = self._read or {}
+        if r.get('model'):
+            return usb['usb'] == 'model_unread' and bool(usb.get('adb')) and usb.get('key') == r.get('usb_key')
+        return usb['usb'] == 'goggles3'
 
     def _follow(self, verb):
         try:

@@ -325,6 +325,9 @@ def model_is_goggles3(entry):
 MODEL_STATUSES = STATUSES + ('experimental',)
 MODEL_NEEDS = ('root-adb', 'root-adb-openg2')        # N3 root ADB (fw 01.00.0900), Goggles 2 root ADB from OpenG2
 MODEL_MAIN_STATUSES = ('recommended', 'experimental')
+# Update on a model needs its goggles to come back after the power cycle with the same shell: root ADB from OpenG2 lives
+# on the Goggles 2 itself; the N3's root ADB (`root-adb`) is opened by Goggles Link's N3 step for one power-on only
+MODEL_UPDATE_NEEDS = ('root-adb-openg2',)
 # lead 18.12: Keep on N3 / Goggles 2 writes ONLY the paths the signed record lists (`writes` of the version, else of the
 # model), through the Goggles 3 machinery. /vendor/... and /data/... are allowed when listed (as G3's
 # /vendor/tinkerglass); /system, /dev/block, bootloader, radio never: such a record is set aside for that model.

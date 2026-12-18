@@ -235,10 +235,17 @@ def test_try_on_goggles2_runs_status_then_try_after_consent(tmp_path):
     assert w.fp.verbs[:3] == ['status', 'status', 'try'], w.fp.verbs
 
 
+def as_installed(w, ver='v0.6.0-alpha'):
+    """The fake package store records one fixed sha256 for every install; the real one records the offer's zip."""
+    rec = w.pk._installed.pop(w.pk.pkg.sha256)
+    w.pk._installed[kit.sha(ver)] = rec
+
+
 def test_installed_n3_shows_remove_and_on_off_and_no_update(tmp_path):
     w, r = checked(tmp_path, n3_adb())
     assert w.api.install(consent=True)['ok']
     w.wait_state('installed', 'error')
+    as_installed(w)
     row = w.api.check()['row']
     assert row['row'] == 'installed' and set(row['actions']) >= {'remove', 'boot_switch'} and 'update' not in row['actions']
 
@@ -273,4 +280,176 @@ def test_the_texts_are_in_all_14_languages_with_their_values():
         for k in KEYS:
             assert t.get(k), (f.name, k)
             for var in ('{model}', '{need}'):
+                assert (var in en[k]) == (var in t[k]), (f.name, k, var)
+
+
+# -- gap 1 (lead 18.12): the PC screen's start check knows the N3 / Goggles 2 Keep keys ------------------------------------
+G2_BUS = 'DJI Goggles 2-0A1B2C'
+
+
+def panel_file(tmp_path, monkeypatch, **facts):
+    """The window is not open: the gate reads panel-state.json from this folder (console, bridge)."""
+    monkeypatch.setattr(an, 'ACTIVE', None)
+    monkeypatch.setattr(an.ar, 'default_base', lambda: tmp_path)
+    (tmp_path / an.PANEL_STATE).write_text(json.dumps(facts), encoding='utf-8')
+
+
+def test_a_keep_on_n3_from_this_pc_stops_the_pc_screen_even_with_the_pause_yes(tmp_path):
+    """1.8.0 code read a model key as "unknown goggles": the window asked P1 and a yes (or --cli --pause-analog) passed
+    it, so the PC screen started over a running Analog FPV that nothing can pause on N3 / Goggles 2."""
+    w, r = checked(tmp_path, n3_adb())
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('installed', 'error')
+    assert w.api.pc_screen_gate(N3_BUS) == 'keep_model'
+    assert w.api.pc_screen_gate(N3_BUS, pause_ok=True) == 'keep_model'
+
+
+def test_the_console_start_check_refuses_a_model_keep_with_and_without_pause_analog(tmp_path, monkeypatch):
+    import shramko_goggles_link as sl
+    panel_file(tmp_path, monkeypatch, **{an.KEEP_FACTS: [an.model_key(N3, N3_BUS)]})
+    assert sl.start_gate(['--goggles', N3_BUS]) == 'keep_model'
+    assert sl.start_gate(['--goggles', N3_BUS, '--cli', sl.PAUSE_ANALOG_FLAG]) == 'keep_model'
+    assert 'cannot pause it on this model' in sl.ANALOG_GATE_TEXTS['keep_model']
+
+
+def test_a_goggles3_keep_still_takes_the_pause_question_and_a_g3_bus_never_reads_as_a_model():
+    g3_bus = 'Goggles3-1581F6Z9'
+    saved = {an.KEEP_FACTS: [an.bus_key(g3_bus), an.model_key(N3, N3_BUS)]}
+    assert an.keep_gate(saved, g3_bus) == 'keep' and an.keep_gate(saved, g3_bus, pause_ok=True) is None
+    assert an.keep_gate(saved, None) == 'keep' and an.keep_gate(saved, None, pause_ok=True) is None
+    assert an.keep_gate(saved, N3_BUS, pause_ok=True) == 'keep_model'
+
+
+def test_the_goggles2_bridge_does_not_start_over_a_keep_from_this_pc(tmp_path, monkeypatch):
+    import bridge_goggles2 as bridge
+    import device_profiles
+    import shramko_goggles_link as sl
+    panel_file(tmp_path, monkeypatch, **{an.KEEP_FACTS: [an.model_key(G2, G2_BUS)]})
+    monkeypatch.setattr(sl, 'bridge_import_stop', lambda: None)
+    monkeypatch.setattr(sl, 'say', lambda text='': None)
+    monkeypatch.setattr(sl, 'log_only', lambda text: None)
+    monkeypatch.setattr(bridge, 'wait_for_device', lambda *a, **k: {
+        'bus_name': G2_BUS, 'instance_id': 'USB\\VID_2CA3&PID_0020\\0A1B2C', 'code': 'zv900', 'verdict': 'zv900'})
+    monkeypatch.setattr(device_profiles, 'dispatch', lambda code, verdict, experimental=False: 'bridge')
+    # nothing past the gate may run in a test (no process list, no USB): it fails here instead
+    monkeypatch.setattr(sl, 'assistant_gate', lambda *a, **k: pytest.fail('the bridge went past the analog gate'))
+    monkeypatch.setattr(bridge, 'run_bridge', lambda *a, **k: pytest.fail('the bridge went past the analog gate'))
+    with pytest.raises(sl.Fatal) as e:
+        sl.bridge_path(['--experimental-bridge', sl.GOGGLES2_CONSENT_FLAG])
+    assert 'cannot pause it on this model' in str(e.value) and 'Nothing was sent' in str(e.value)
+
+
+class ShellFake:
+    def __init__(self, product, present):
+        self.product, self.present, self.calls = product, present, []
+
+    def __call__(self, cmd):
+        self.calls.append(cmd)
+        if cmd == 'getprop ro.build.product':
+            return self.product + '\r\n'
+        return ''.join(p + '\n' for p in self.present if p in cmd.split())
+
+
+def test_a_keep_from_another_pc_is_found_on_the_n3_by_the_record_paths_read_only():
+    view = trd.view(doc_with_models())
+    sh = ShellFake(N3, ['/vendor/tinkerglass'])
+    assert an.model_kept_on(sh, view) == ['/vendor/tinkerglass']
+    assert sh.calls == ['getprop ro.build.product', 'ls -d /data/shramko-analog /vendor/tinkerglass 2>/dev/null']
+    assert an.model_kept_on(ShellFake(N3, []), view) == []
+    assert an.model_kept_on(ShellFake(INTEGRA, ['/vendor/tinkerglass']), view) == []     # no record: 1.8.0
+    assert an.model_kept_on(ShellFake(G3, ['/vendor/tinkerglass']), view) == []          # Goggles 3: its own path
+
+
+def test_the_n3_pc_screen_stops_before_its_bridge_when_analog_is_kept_there(monkeypatch):
+    import shramko_goggles_link as sl
+    monkeypatch.setattr(ch.ChannelStore, 'cached', lambda self, problem=None: trd.view(doc_with_models()))
+
+    class Adb:
+        def __init__(self):
+            self.sh = ShellFake(N3, ['/data/shramko-analog'])
+
+        def shell(self, cmd):
+            return self.sh(cmd)
+
+    assert sl.n3_analog_kept(Adb()) == ['/data/shramko-analog']
+    assert 'cannot pause it on this model' in sl.N3_ANALOG_KEPT_TEXT
+
+
+# -- gap 2: Update per model ----------------------------------------------------------------------------------------------
+def newer_doc(old, new):
+    m = models(n3=old, g2=old)
+    for e in m:
+        e['firmwares'][0]['versions'] = [new, old]
+    return doc_with_models(m)
+
+
+def installed_then_newer(tmp_path, product, inc):
+    w, r = checked(tmp_path, n3_adb(product, product, inc))
+    assert w.api.install(consent=True)['ok']
+    w.wait_state('installed', 'error')
+    as_installed(w)
+    w.chan = trd.view(newer_doc(model_version('v0.6.0-alpha'), model_version('v0.6.1-alpha')))
+    return w, w.api.check()
+
+
+def test_goggles2_update_waits_for_the_same_goggles_to_come_back_then_installs(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(an, 'POLL_S', 0.005)
+    w, r = installed_then_newer(tmp_path, G2, G2_INC)
+    assert r['row']['row'] == 'update' and r['row']['params']['new'] == 'v0.6.1-alpha', r['row']
+    assert w.api.update(consent=True)['ok']
+    w.wait_state('power_cycle', 'error')
+    assert w.api.status()['state'] == 'power_cycle', w.api.snapshot()
+    before = list(w.fp.verbs)
+    assert before[-2:] == ['remove', 'status'] or before[-1] == 'remove', before
+    w.nodes[:] = []
+    time.sleep(0.05)
+    assert w.fp.verbs == before                     # nothing while the goggles are away
+    w.nodes[:] = list(t180.N3_ADB)
+    w.wait_state('installed', 'error')
+    assert w.api.snapshot()['state'] == 'installed', w.api.snapshot()
+    after = w.fp.verbs[len(before):]
+    assert after[-1] == 'install' and 'usb-off' not in w.fp.verbs, after
+    argv = [a for a, _kw in w.fp.calls if a[len(kit_program()) + 1] == 'install'][-1]
+    assert argv[argv.index('--expect-device') + 1] == trd.SERIAL
+
+
+def test_goggles2_update_installs_nothing_when_other_goggles_come_back(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(an, 'POLL_S', 0.005)
+    w, r = installed_then_newer(tmp_path, G2, G2_INC)
+    assert w.api.update(consent=True)['ok']
+    w.wait_state('power_cycle', 'error')
+    before = list(w.fp.verbs)
+    w.nodes[:] = []
+    time.sleep(0.05)
+    w.adb.answers['ro.build.product'] = N3 + '\r\n'         # same bus, another product by getprop
+    w.nodes[:] = list(t180.N3_ADB)
+    w.wait_state('error', 'installed')
+    assert w.api.snapshot()['state'] == 'error' and 'install' not in w.fp.verbs[len(before):]
+
+
+def test_n3_update_stays_hidden_and_says_remove_then_keep(tmp_path):
+    w, r = installed_then_newer(tmp_path, N3, N3_INC)
+    row = r['row']
+    assert row['row'] == 'installed_newer_model' and 'update' not in row['actions'], row
+    assert set(row['actions']) >= {'remove', 'boot_switch'} and row['params']['new'] == 'v0.6.1-alpha'
+    n = len(w.fp.verbs)
+    assert not w.api.update(consent=True)['ok'] and len(w.fp.verbs) == n
+
+
+GAP_KEYS = ('analog.row.installed_newer_model', 'py.stream.analog_keep_model')
+
+
+def test_the_gap_texts_are_in_all_14_languages():
+    folder = Path(an.__file__).parent / 'ui' / 'i18n'
+    en = json.loads((folder / 'en.json').read_text(encoding='utf-8'))
+    assert 'Remove, then Keep' in en['analog.row.installed_newer_model']
+    from gui import stream
+    assert en['py.stream.analog_keep_model'] == stream.ANALOG_KEEP_MODEL_TEXT == stream.ANALOG_GATE_TEXTS['keep_model']
+    for f in sorted(folder.glob('*.json')):
+        t = json.loads(f.read_text(encoding='utf-8'))
+        for k in GAP_KEYS:
+            assert t.get(k) and (f.stem == 'en' or t[k] != en[k]), (f.name, k)
+            for var in ('{old}', '{new}'):
                 assert (var in en[k]) == (var in t[k]), (f.name, k, var)

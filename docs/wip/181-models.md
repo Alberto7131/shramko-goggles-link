@@ -51,6 +51,37 @@ with the Goggles 3 fields, `modes`, `status: experimental`, `tested_live`, `writ
 - `tests/test_gui_181_models.py` (35 tests); `tests/test_gui_180_models.py`: the two getprop-list assertions now
   include the added `getprop ro.build.product` and `getprop ro.build.version.incremental` reads (rule 1).
 
+### Gaps closed after `cce3493a` (lead 18.12: PC screen gate, Update per model)
+- Gap 1, PC screen start check. No record and no v0.6.0 verb pauses a kept Analog FPV on N3 / Goggles 2 for one
+  power-on (`boot-off`/`boot-on` change the next boot, `end` ends a Try), so the honest answer is the refusal branch:
+  - `gui/analog.py:58` `MODEL_PRODUCTS`; :147 `keep_gate` returns `'keep_model'` when the bus name has no Goggles 3
+    key and a Keep fact is `model_key(product, bus)` of N3 / Goggles 2 / Integra. A yes to P1 (window) and
+    `--cli --pause-analog` (console) do not pass it. 1.8.0 code read such a bus as "unknown goggles": `'keep'`, and a
+    pause yes passed it, so the PC screen started over a running analog.
+  - `gui/stream.py:82` `ANALOG_KEEP_MODEL_TEXT` (window, `py.stream.analog_keep_model`, 14 languages) and
+    `shramko_goggles_link.py:3055` (console): "cannot pause it on this model yet, so the PC screen did not start;
+    remove Analog FPV in the panel first; you can Keep it again later".
+  - `shramko_goggles_link.py:1641` the Goggles 2 bridge path (it runs before `start_gate`) refuses a `keep_model`
+    fact of its PnP bus name before any packet.
+  - "Kept from another PC": `gui/analog.py:549` `model_kept_on(shell)` reads `getprop ro.build.product` and one
+    `ls -d` of the record's `writes` paths for that product (read-only); `shramko_goggles_link.py:3666`
+    `n3_analog_kept`, called at :3701 in `n3_video` before the bridge is pushed: found paths stop the N3 PC screen.
+    Goggles 2 from another PC: not done (its bridge path has no shell by design; see Not verified).
+  - Goggles 3: its bus names always have a key, so the new branch never runs for them; the tinkerglass handover in
+    `orchestrator/tg_coexist.py` is untouched.
+- Gap 2, Update per model: `gui/analog_channel.py:330` `MODEL_UPDATE_NEEDS = ('root-adb-openg2',)`: the Goggles 2's
+  root ADB lives on the goggles, so after a power cycle the same device comes back with a shell; the N3's root ADB is
+  opened by Goggles Link's N3 step for one power-on, so its restart cannot be followed safely.
+  - `gui/analog.py:1368` the model info carries `update`; :852 a model without it gets `installed_newer_model`
+    (Remove / On-Off, no Update; text "Remove, then Keep again", 14 languages); :1677 `update()` refuses it.
+  - :2190 `_back_on_usb`: a model is back when the USB list shows the same device (USB key of the read) in ADB mode;
+    :2173 then `_key()` (product by getprop + bus name) must equal the read's key, no service mode for a model, and
+    `_spawn_checked` re-reads the product by `identity_model` before `status` and `install`. Goggles 3 keeps
+    `usb == 'goggles3'` and `bus_key(self._bus)` (`_key()` returns exactly that for it).
+- Tests: 10 new in `tests/test_gui_181_models.py` (45 total). `as_installed()` maps the fake package store's fixed
+  sha256 to the installed version's zip (the real store records the offer's zip); without it every model install
+  read as "newer available", which the old hidden Update masked.
+
 ## Goggles 3 unchanged (diff review)
 Every G3 branch takes the old value: `_key()` = `bus_key(self._bus)` when the USB is not model_unread; `_on_usb(r)` =
 `usb == 'goggles3' and bus_key == r.bus_key` for G3; `for_goggles('e3t_zv902', ...)` reads the same top-level entry
@@ -67,6 +98,8 @@ the main PC key (the F2 signer rule, now covering `models`). Test proof below (G
   4 skipped, exit 0 (`tests.log`). The N3 needs text carries the firmware as `{need}` (the panel's banned-words test
   forbids firmware numbers in analog texts).
 - Gates `--only G1,G2,G5,G6,LINKS --base origin/train-181`: 5 run, 0 failed, exit 0 (`gates.log`).
+- Gaps (after `cce3493a`): `neg3.log` NEG vs `cce3493a` (gui/analog.py, analog_channel.py, stream.py,
+  shramko_goggles_link.py, shell.html, 14 i18n), the 10 new tests: NEG OK, 10 failed.
 
 ## Not verified live
 - N3 (root ADB on 01.00.0900) and Goggles 2 (OpenG2 root ADB): no goggles here (in use by another job), no adb run.
@@ -74,8 +107,13 @@ the main PC key (the F2 signer rule, now covering `models`). Test proof below (G
   origin on 18.12; tests use the fake CLI. The real signed serial 6 record (its `writes`) comes later.
 - Whether an N3 in its adb composition and a rooted Goggles 2 get a Windows bus name that `usb_facts` turns into
   `model_unread` (the 1.8.0 classification) is not verified live.
-- Not done here: Update on N3 / Goggles 2 (hidden; Remove then Keep again), the Mac app (`mac-app/`, Swift), the PC
-  screen gate (`pc_screen_gate`) for N3 / Goggles 2 Keep facts (it still reads the Goggles 3 bus key).
+- Not done here: the Mac app (`mac-app/`, Swift). Goggles 2 "kept from another PC": the bridge path sends only
+  heartbeat, identity, simulator mode and video and has no shell, so it cannot read the goggles' files; only this
+  PC's Keep fact stops it. Update on N3 stays hidden (Remove, then Keep) by design of gap 2.
+- Not verified live: that a Goggles 2 with OpenG2 root ADB keeps the same Windows instance id (USB key) and comes back
+  in ADB mode after a power cycle (the Update wait needs both; otherwise it times out and leaves the goggles as
+  `remove` left them). The window's bridge start passing `--goggles` with the Goggles 2 bus name (without it the gate
+  falls back to the 1.8.0 "unknown goggles" refusal).
 
 ## Cost notes
 - 18.12 lane 181-models: most turns went to reading the G3 machinery (`_spawn_checked`, `_finished`, facts keyed by
