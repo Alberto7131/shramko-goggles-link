@@ -629,6 +629,7 @@
  "shell.rx_consent_service": "Le goggles passano in modalità di servizio finché non le spegni. Spegnerle la chiude; nel sistema delle goggles non viene scritto nulla.",
  "shell.rx_consent_share": "Il riquadro \"Share Liveview to Mobile Device via Wi-Fi\" viene attivato. Stop lo disattiva di nuovo se l'aveva attivato questo programma.",
  "shell.rx_consent_relay": "Un nostro piccolo programma (ggl_lvrelay) viene copiato in /data/local/tmp sulle goggles. Stop lo elimina.",
+ "shell.rx_consent_left": "Se questo programma si blocca o il cavo viene staccato, ggl_lvrelay resta in /data/local/tmp sulle goggles fino al prossimo Avvia e Stop, o finché non lo elimini; spegnere le goggles chiude comunque la modalità di servizio e disattiva il riquadro.",
  "shell.rx_consent_ack": "Ho capito che cosa cambia Avvia sulle mie goggles e come si annulla ogni modifica.",
  "shell.rx_consent_yes": "Accetta e avvia",
  "shell.rx_consent_no": "Annulla",

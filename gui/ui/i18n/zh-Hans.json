@@ -650,6 +650,7 @@
  "shell.rx_consent_service": "眼镜会进入服务模式，直到关机为止。关机即结束；不会向眼镜系统写入任何内容。",
  "shell.rx_consent_share": "\"Share Liveview to Mobile Device via Wi-Fi\" 图块会被打开。如果是本程序打开的，按停止会把它关回去。",
  "shell.rx_consent_relay": "我们的一个小程序（ggl_lvrelay）会被复制到眼镜的 /data/local/tmp。按停止会删除它。",
+ "shell.rx_consent_left": "如果本程序崩溃或数据线被拔出，ggl_lvrelay 会留在眼镜的 /data/local/tmp 中，直到下一次按开始再按停止，或你自己删除它；关闭眼镜仍会结束服务模式并关闭该图块。",
  "shell.rx_consent_ack": "我明白开始会在我的眼镜上改变什么，以及每项改变如何撤销。",
  "shell.rx_consent_yes": "同意并开始",
  "shell.rx_consent_no": "取消",

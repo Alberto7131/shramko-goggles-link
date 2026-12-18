@@ -650,6 +650,7 @@
  "shell.rx_consent_service": "A szemüveg szervizmódba vált, amíg ki nem kapcsolod. A kikapcsolás véget vet neki; a szemüveg rendszerébe semmi sem íródik.",
  "shell.rx_consent_share": "A \"Share Liveview to Mobile Device via Wi-Fi\" csempe bekapcsol. A Leállítás kikapcsolja, ha ez a program kapcsolta be.",
  "shell.rx_consent_relay": "Egy kis programunk (ggl_lvrelay) a szemüvegen a /data/local/tmp mappába másolódik. A Leállítás törli.",
+ "shell.rx_consent_left": "Ha ez a program összeomlik vagy kihúzzák a kábelt, a ggl_lvrelay a következő Indításig és Leállításig a szemüveg /data/local/tmp mappájában marad, vagy amíg ki nem törlöd; a szemüveg kikapcsolása így is véget vet a szervizmódnak, és kikapcsolja a csempét.",
  "shell.rx_consent_ack": "Értem, mit változtat az Indítás a szemüvegemen, és hogyan vonható vissza minden változás.",
  "shell.rx_consent_yes": "Elfogadom, indítás",
  "shell.rx_consent_no": "Mégse",

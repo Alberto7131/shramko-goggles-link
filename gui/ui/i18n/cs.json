@@ -629,6 +629,7 @@
  "shell.rx_consent_service": "Brýle přejdou do servisního režimu, dokud je nevypnete. Vypnutím skončí; do systému brýlí se nic nezapisuje.",
  "shell.rx_consent_share": "Dlaždice \"Share Liveview to Mobile Device via Wi-Fi\" se zapne. Stop ji zase vypne, pokud ji zapnul tento program.",
  "shell.rx_consent_relay": "Malý program od nás (ggl_lvrelay) se zkopíruje do /data/local/tmp v brýlích. Stop ho smaže.",
+ "shell.rx_consent_left": "Když tento program spadne nebo se vytáhne kabel, ggl_lvrelay zůstane v /data/local/tmp v brýlích až do dalšího Start a Stop, nebo dokud ho nesmažete; vypnutí brýlí přesto ukončí servisní režim a vypne dlaždici.",
  "shell.rx_consent_ack": "Rozumím, co Start v mých brýlích změní a jak se každá změna vrátí.",
  "shell.rx_consent_yes": "Souhlasím, spustit",
  "shell.rx_consent_no": "Zrušit",

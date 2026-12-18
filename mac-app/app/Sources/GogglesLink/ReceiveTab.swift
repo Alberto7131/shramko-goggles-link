@@ -137,7 +137,9 @@ struct ReceiveTab: View {
                 Start changes three things on the goggles. Service mode: the goggles stay in it until you \
                 switch them off. The “Share Liveview to Mobile Device via Wi-Fi” tile is switched on; Stop \
                 switches it back off if this app switched it on. The small program ggl_lvrelay is copied to \
-                /data/local/tmp on the goggles; Stop deletes it.
+                /data/local/tmp on the goggles; Stop deletes it. If the app crashes or the cable is pulled, \
+                ggl_lvrelay stays on the goggles until the next Start and Stop, or until you delete it; \
+                switching the goggles off still ends service mode and switches the tile off.
                 """)
         }
     }

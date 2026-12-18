@@ -191,7 +191,7 @@ def test_polling_stops_when_the_tab_or_the_window_is_hidden(out):
 # the first Start of a window opens the consent card #rx-consent; only its Agree, once ticked, calls receive.start, and
 # always with consent: true. Cancel and Escape call nothing; Stop never asks; the yes lasts for this window only.
 
-CONSENT_KEYS = ['shell.rx_consent_' + k for k in ('t', 'service', 'share', 'relay', 'ack', 'yes', 'no')]
+CONSENT_KEYS = ['shell.rx_consent_' + k for k in ('t', 'service', 'share', 'relay', 'left', 'ack', 'yes', 'no')]
 CONSENT_MSG = 'shell.rx_msg_consent_needed'
 
 
@@ -208,11 +208,18 @@ def test_the_consent_texts_are_in_all_14_languages_in_their_own_words():
         # what changes and how it is undone: DJI's tile name stays English in quotes, our program and its folder named
         assert '"Share Liveview to Mobile Device via Wi-Fi"' in t['shell.rx_consent_share'], lang
         assert 'ggl_lvrelay' in t['shell.rx_consent_relay'] and '/data/local/tmp' in t['shell.rx_consent_relay'], lang
+        # 181 re-review (b): what a crash or a pulled cable leaves (the file, until the next Start and Stop), and
+        # that a power-off still ends service mode; the file and its folder named in every language
+        assert 'ggl_lvrelay' in t['shell.rx_consent_left'] and '/data/local/tmp' in t['shell.rx_consent_left'], lang
         if lang != 'en':
             same = [k for k in CONSENT_KEYS + [CONSENT_MSG] if t[k] == EN[k]]
             assert not same, (lang, same)
     assert EN['shell.rx_consent_relay'].endswith('Stop deletes it.') and 'power them off' in EN['shell.rx_consent_service']
     assert 'Stop switches it back off if this program switched it on' in EN['shell.rx_consent_share']
+    left = EN['shell.rx_consent_left']
+    assert all(w in left for w in ('crashes', 'cable is pulled', 'until the next Start and Stop',
+                                   'until you delete it', 'powering the goggles off still ends service mode')), left
+    assert left.count('.') == 1 and left.endswith('.'), left                  # one sentence
 
 
 def test_the_lead_promises_no_drone_picture_only_what_was_seen_live():
