@@ -17,6 +17,7 @@ may end before that GET goes. On a PC with SHRAMKO_GOGGLES_LINK_TEST_PC=1 (ours)
 apart from the people the program brings to DeoVR.
 """
 import http.client
+import json
 from pathlib import Path
 import os
 import subprocess
@@ -54,6 +55,13 @@ N3_FW_BLOCKED_TEXT = ('The experimental picture does not run on N3 firmware {fw}
                       'user on firmware 01.00.1100, and nobody has confirmed it is safe on yours. It runs only '
                       'on 01.00.0900 or 01.00.0400. How to check or roll back your firmware is on the N3 '
                       'firmware help page. Nothing was started.')
+N3_NO_PACKAGE_TEXT = ('The analog package for the N3 on 01.00.0900 is not available right now (no network, or the analog '
+                      'channel offers no Try for it yet). Nothing was started.')
+N3_ANALOG_DOWNGRADE_TEXT = ("The one-button N3 analog runs only on 01.00.0900; these goggles are on {fw}. DJI closed the way "
+                            "in on 01.00.1000 and newer. A one-time downgrade to 01.00.0900 in DJI Assistant 2 is your own "
+                            "step: this program never changes the goggles' firmware. Nothing was changed on the goggles.")
+N3_ANALOG_OTHER_TEXT = ('The one-button N3 analog runs only on 01.00.0900; these goggles are on {fw}. Nothing was changed '
+                        'on the goggles.')
 N3_FW_OTHER_TEXT = ('The experimental picture runs only on N3 firmware 01.00.0900 or 01.00.0400. On any other '
                     'firmware it is refused before anything is sent: it crashed Windows for a user on 01.00.1100, '
                     'and nobody has confirmed it is safe elsewhere. How to check or roll back your firmware is on '
@@ -771,6 +779,44 @@ class GogglesApi(js.GogglesApi):
             return dict(js.fail('n3_firmware_blocked', tr('py.goggles.n3_firmware_blocked', N3_FW_BLOCKED_TEXT, fw=key)),
                         help=True)
         return self._session.run_session('n3_stream', [launcher.N3_STREAM_FLAG, '%s=%s' % (launcher.N3_FW_FLAG, key)])
+
+    def n3_analog(self, risk_ack, firmware=None):
+        """181-n3-onebutton: ONE start for the N3 analog Try, as a Goggles 3 runs it. The firmware preflight first
+        (n3_firmware.onebutton_refusal: 01.00.0900 only; 1000 and newer get the text that a one-time downgrade in
+        DJI Assistant 2 is the user's own step, downgrade=True; nothing starts). Then the analog panel's checked
+        package for the N3 (AnalogApi.n3_package), then one Session: the window's DJI Assistant 2 check and the
+        launcher's assistant_gate, the temp-root (n3_adb), the analog package's Try and on every end its `end`
+        and the rollback (--experimental-n3-analog, orchestrator/n3_onebutton.py)."""
+        if risk_ack is not True:
+            return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
+        launcher = _launcher()             # puts orchestrator/ on the path for n3_firmware
+        import n3_firmware
+        fw = firmware.strip() if isinstance(firmware, str) else ''
+        if not fw:
+            return js.fail('n3_firmware_missing', tr('py.goggles.n3_firmware_ask', N3_FW_ASK_TEXT))
+        if n3_firmware.onebutton_refusal(fw):
+            down = n3_firmware.needs_downgrade(fw)
+            shown = n3_firmware.canonical(fw) or fw
+            text = (tr('py.goggles.n3_analog_downgrade', N3_ANALOG_DOWNGRADE_TEXT, fw=shown) if down
+                    else tr('py.goggles.n3_analog_other', N3_ANALOG_OTHER_TEXT, fw=shown))
+            return dict(js.fail('n3_firmware_blocked', text), help=True, downgrade=down)
+        from gui import analog
+        panel = analog.ACTIVE
+        try:
+            pkg = panel.n3_package() if panel is not None else None
+        except Exception:  # noqa: BLE001 - a package that cannot be prepared starts nothing
+            pkg = None
+        if not pkg or not pkg.get('folder'):
+            return js.fail('n3_no_package', tr('py.goggles.n3_analog_no_package', N3_NO_PACKAGE_TEXT))
+        # the channel's validated `writes` of that version: the launcher judges the Try's real writes against them
+        import tempfile
+        fd, writes_file = tempfile.mkstemp(prefix='gl-n3-writes-', suffix='.json')
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(list(pkg.get('writes') or []), f)
+        return self._session.run_session('n3_analog', [launcher.N3_ANALOG_FLAG,
+                                                       '%s=%s' % (launcher.N3_FW_FLAG, n3_firmware.ANALOG_FIRMWARE),
+                                                       '%s=%s' % (launcher.N3_ANALOG_PKG_FLAG, pkg['folder']),
+                                                       '%s=%s' % (launcher.N3_ANALOG_WRITES_FLAG, writes_file)])
 
     def n3_firmware_help(self):
         """181-n3: open the N3 firmware page (how to check, update or roll back) in the browser. The window shows

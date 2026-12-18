@@ -893,5 +893,14 @@
  "goggles.n3_choose_firmware": "Wybierz numer",
  "goggles.n3_another_firmware": "Inny numer",
  "goggles.n3_firmware_help_page": "Jak sprawdzić lub cofnąć firmware",
- "py.goggles.n3_firmware_other": "Eksperymentalny obraz działa tylko na firmware N3 01.00.0900 lub 01.00.0400. Na każdym innym firmware jest odrzucany, zanim cokolwiek zostanie wysłane: na 01.00.1100 u użytkownika Windows uległ awarii, a nikt nie potwierdził, że gdzie indziej jest bezpieczny. Jak sprawdzić lub cofnąć firmware, opisano na stronie pomocy firmware N3. Nic nie uruchomiono."
+ "py.goggles.n3_firmware_other": "Eksperymentalny obraz działa tylko na firmware N3 01.00.0900 lub 01.00.0400. Na każdym innym firmware jest odrzucany, zanim cokolwiek zostanie wysłane: na 01.00.1100 u użytkownika Windows uległ awarii, a nikt nie potwierdził, że gdzie indziej jest bezpieczny. Jak sprawdzić lub cofnąć firmware, opisano na stronie pomocy firmware N3. Nic nie uruchomiono.",
+ "goggles.n3_analog_heading": "Analogowe FPV na N3, jeden przycisk (beta)",
+ "goggles.n3_analog_what": "Jeden przycisk jak w Goggles 3, tylko na oprogramowaniu 01.00.0900. Na tę sesję otwiera kanał poleceń root i root adb przez sieciowe połączenie USB gogli oraz uruchamia próbę analogu: kopiuje swoje pliki do folderu tymczasowego gogli i dodaje ANALOG do menu do czasu wyłączenia gogli. Nic nie jest zapisywane w obszarze systemowym ani w oprogramowaniu, a tryb USB gogli się nie zmienia.",
+ "goggles.n3_analog_beta": "Beta: jeszcze niepotwierdzone na sprzęcie N3. Stop kończy analog, przywraca ustawienia adb i zamyka kanał poleceń; zamknięcie tego okna lub wyłączenie Windows próbuje zrobić to samo w ciągu kilku sekund. Jeśli to się nie uda (program zostanie zabity, komputer straci zasilanie, kabel zostanie wyciągnięty), analog, root adb przez kabel i kanał poleceń zostają włączone w goglach: wyłącz i włącz gogle, to kończy wszystkie trzy. Pliki skopiowane przez Try do /data/local/tmp/odji mogą tam zostać.",
+ "goggles.n3_analog_ack": "Rozumiem, że to beta, niepotwierdzona na sprzęcie N3, i wiem, jak ją wycofać.",
+ "goggles.n3_analog_start": "Uruchom analog na N3 (beta)",
+ "goggles.starting_n3_analog": "Uruchamianie analogu na N3",
+ "py.goggles.n3_analog_downgrade": "Analog jednym przyciskiem działa na N3 tylko z 01.00.0900; te gogle mają {fw}. Od 01.00.1000 DJI zamknęło tę drogę. Jednorazowy powrót do 01.00.0900 w DJI Assistant 2 to Twój własny krok: ten program nigdy nie zmienia oprogramowania gogli. Na goglach nic nie zostało zmienione.",
+ "py.goggles.n3_analog_other": "Analog jednym przyciskiem działa na N3 tylko z 01.00.0900; te gogle mają {fw}. Na goglach nic nie zostało zmienione.",
+ "py.goggles.n3_analog_no_package": "Pakiet analogowy dla N3 z 01.00.0900 nie jest teraz dostępny (brak sieci lub kanał analogowy nie oferuje jeszcze dla niego próby). Nic nie zostało uruchomione."
 }

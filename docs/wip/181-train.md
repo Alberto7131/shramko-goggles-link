@@ -23,6 +23,59 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
 - [x] all gates `--base origin/main` on `3b2e8796` (`gates6.log`): 7 run, 0 failed; G4 8160 passed, 148 skipped,
       3439.5 s; G6 3 notices, all signed off above; push `train-181`
 
+- [x] release.md section 0 before G7: `origin/main` had moved to d2c10e1e (PR #405, README.md only, not in the train):
+      merged clean `--no-ff`: `6335de35`, pushed. On `6335de35`: `gates.py --only G1,G2,G5,G6,LINKS --base origin/main`
+      5 run, 0 failed (G6 3 notices, the ones signed off below; `gates7-fast.log`); the 24 test files that read README.md:
+      519 passed, 43 skipped (`readme-tests.log`). G3 and G4 not run on `6335de35`: a live program window
+      (`shramko_goggles_link.py --gui`, another session, goggles lock) runs on this PC; the gates and a live run never
+      go together (SKILL.md). Lead: G3 and G4 on `6335de35` once the window is closed.
+- [ ] CI on `6335de35`: not green on Windows. `ci.yml` has no `workflow_dispatch` (push to main and pull_request
+      only), so draft PR #407 (train-181 into main, no review asked) runs it; `macos.yml` dispatched on train-181 (its
+      `app` and `package` jobs skip on pull_request); `native-helper.yml` dispatched.
+  - `ci` [50309832604](https://github.com/AndriiShramko/shramko-goggles-link/actions/runs/50309832604):
+    `gates (ubuntu-24.04)` success (G4 8080 passed, 222 skipped, 1228.6 s); `gates (windows-2022)` failure: G4 rc 124 at
+    CI's `--timeout 2700`, 97 % through the suite in order (the test running then:
+    `test_web360_u164q_slow_draw.py::test_not_before_ten_seconds_of_low_rate`); G1 G3 G6 LINKS pass; `dco` skipped (forks only).
+  - Cause: the Windows runner's time budget, not a failing test and not this train: the same rc 124 at 2700 s today on
+    `main` (run 50289506592) and on `instance-guard-sudo` (50266130195, at 99 %); passing Windows runs today took
+    2309 s (50282253368) and 2193 s (50289717215). No fix made: the log shows no hang, and `--timeout 2700` was kept by
+    the lead in this train (sign-off below); raising it is the lead's call, from measured runner times. Windows gate logs:
+    `U:/Temp/goggles-video/181/train/ci-art-50309832604/`. The push of these notes starts `ci` again on the PR (second
+    Windows sample, docs-only change).
+  - `macos` dispatch [50310618299](https://github.com/AndriiShramko/shramko-goggles-link/actions/runs/50310618299):
+    success (swift; app and package, arm64 and x86_64); on the PR [50309832726](https://github.com/AndriiShramko/shramko-goggles-link/actions/runs/50309832726): swift success.
+  - `native-helper` [50309999151](https://github.com/AndriiShramko/shramko-goggles-link/actions/runs/50309999151): success.
+- [ ] G7 on `6335de3`: not passed, no candidate. `build_release.sh --check-only`: CHECK-ONLY PASS. Full build: built,
+      bundle check ok (ffmpeg.exe = pin, no av*/sw* DLL, adb = `C:/dev/_tools/platform-tools`), then `--selfcheck`
+      refused, rc 3: "Shramko Goggles Link is running in another window" (another session's live window,
+      `pythonw shramko_goggles_link.py --gui`; closed at 15:41, reopened 15:43:09). No `manifest.json` = no candidate;
+      `installer_inventory.py --diff` not run. Attempts: 1 rc 3 (selfcheck), 2 rc 2 (worktree dirty: these notes,
+      uncommitted), 3 rc 3 (selfcheck). Attempt 3's exe, not a candidate: SHA-256
+      `da9ebea0f5d3356698aaa9deb3951a6af610e8f222dc14ad131b56a759b8bcf4`, 63332175 bytes, with its logs in
+      `U:/Temp/goggles-video/181/train/build-6335de3-no-selfcheck/` (moved off C:, so the script can build again).
+      Attempt 1's exe had SHA-256 `a5b1e94f…94c4`, 63333338 bytes: the PyInstaller output differs between runs.
+      Lead: run `build_release.sh` on the final head with no program window open and a clean worktree.
+- [ ] G8 (live goggles check): pending, not this lane: the goggles lock is held by another session.
+- [x] Lead decisions 18.12.2026 (same commit as this line):
+  - Windows CI limit: no sharding in CI (one pytest process; pytest-xdist is not a dependency), so the limit:
+    `ci.yml` Windows `--timeout 4200` (~2780 s + 50 %, the runs named in its comment), step 85 min, job 95 min;
+    Linux stays 2700 s / 55 / 65 min, `macos.yml` untouched. Test `tests/test_ci_windows_limit.py`, NEG OK.
+  - `--selfcheck` alone runs before the one-copy guard (`main()` in `shramko_goggles_link.py`): no guard, no
+    Assistant gate, no `sim_cap_leftover` (an open copy's frame cap is not a leftover); with an N3 mode or
+    `--restore-usb` it still takes the guard. Tests in `tests/test_launcher_131.py`: selfcheck beside a running copy
+    (NEG OK, rc 3 before) and plain start, `--cli`, `--selfcheck --restore-usb` still rc 3. Updated to the decision:
+    `test_int_pr73_order.py` (selfcheck order without the guard), `test_simcaps_put_back.py` (the put back is shown
+    on `--restore-usb`; `--selfcheck` leaves the cap). The 51 test files that name selfcheck or the guard: 4 failed
+    before these updates, the three files 62 passed after; G1 G5 G6 LINKS pass. G7 waits for the final head (lead).
+- [x] merged `origin/wip/181-n3-onebutton` 78bc4f1b (`--no-ff`): `48edbcf9`. One conflict, `main()` in
+      `shramko_goggles_link.py`: the train's `--selfcheck` before the guard kept, the branch's `N3_ANALOG_FLAG` added to
+      `goggles_modes_first` (so `--selfcheck` with it still takes the guard). The build path is touched
+      (`packaging/ShramkoGogglesLink-Setup.spec`): G7 and G8 again on the final head. On `48edbcf9`: G1 G2 G5 G6 LINKS
+      5 run, 0 failed (`gates8-fast.log`; G6 4 notices: the three signed off below and `.github/workflows/ci.yml`,
+      the lead's Windows-limit decision above); N3, analog and GUI tests plus the selfcheck and CI-limit tests
+      (114 files): 2127 passed, 7 skipped (`n3-analog-gui-tests.log`). G3 and G4 not run here (lead). PR #408 closed
+      without a comment (same patch as b1f84347, in this branch).
+
 ## Lead sign-off (G6 notices)
 
 G6 (`scripts/scan_injection.py`) prints a notice for a changed gate file and reads no sign-off; the lead's sign-off
@@ -52,3 +105,7 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 - Most turns: three course changes during one ~60 min gate run (a new merge, the flaky tests, the G3 guard); each
   forced a new full run. Cheaper: check for a live program window (`Global\ShramkoGogglesLink-1`) before the first
   gate run, and give a train its lane notes file at the start.
+- CI and G7 stage: most turns were 3-minute waits for the 45-minute Windows CI and two G7 builds lost to the live
+  program window and the dirty notes file. Cheaper: build G7 only when no program window runs (check the process
+  list first) and keep lane notes uncommitted outside the worktree until the build ends; `ci.yml` with
+  `workflow_dispatch` (or a standing draft PR per train) would start CI without a PR step.

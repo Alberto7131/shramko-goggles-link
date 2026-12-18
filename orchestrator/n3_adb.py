@@ -294,12 +294,38 @@ def activate(link, log=say, connector=None, one_shot=None, sleeper=time.sleep):
     about the USB composition (bug B-063: the `setprop sys.usb.config` teardown/rebuild under the
     one DJI VID/PID was the Windows RNDIS surprise-removal bluescreen). Returns 0 once the root
     channel answers, else 1. The PC picture over this stock RNDIS link is built on top of this
-    channel by n3_video0 (the OpenN3Display path); see docs/wip/181-n3-gate.md."""
+    channel by n3_video0 (the OpenN3Display path); see docs/wip/181-n3-gate.md.
+
+    181-n3-onebutton (review F2): spawn_shell has started the `nc -l` listener on the goggles, so a failure after it
+    (no RNDIS adapter / Code 28, no answer on the port, no reply) is not "nothing to undo": the same DUML stop
+    command spawn_shell sends first (`foo;pkill -f 'nc -l'`) goes once over the still-open log-export port before
+    it is closed, so no root listener is left behind. The RNDIS adapter is not probed again for it (B-063)."""
     spawn_shell(link, log=log, sleeper=sleeper)
+    code = 1
     try:
-        link.close()
-    except Exception:
-        pass
+        code = _after_spawn(log, connector, one_shot, sleeper)
+        return code
+    finally:
+        if code:
+            close_spawned_listener(link, log=log)
+        try:
+            link.close()
+        except Exception:
+            pass
+
+
+def close_spawned_listener(link, log=say):
+    """Review F2: one DUML stop command over the log-export port (the one spawn_shell sends before its start), so a
+    listener this activation started is closed when the channel did not come up. Best effort, one write."""
+    try:
+        link.write(duml.n3_cmd_pkt(duml.N3_STOP_CMD), timeout_ms=1500)
+        log('[n3] the command listener this start opened was closed again over the log-export port.')
+    except Exception as exc:  # noqa: BLE001 - the port may be gone already; a power-cycle closes it too
+        log('[n3] could not close the command listener (%s); switch the goggles off and on.' % type(exc).__name__)
+
+
+def _after_spawn(log, connector, one_shot, sleeper):
+    """activate's steps after the listener start: host address, the port, the uid. 0 = the root channel answers."""
     # NOTFOUND = no DJI network adapter; ERROR = the host IP could not be set; INACTIVE = the DJI
     # RNDIS adapter is absent, disabled or Device Manager Code 28, i.e. Windows could not start its
     # Remote NDIS driver for the goggles (bug B-063). All three are dead ends: stop here, do not
