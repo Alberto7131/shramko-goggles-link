@@ -302,6 +302,23 @@ log and shows the same file (`gui/recv/playback.py`):
   start line was before `-T 1`). Record stays live-only: it records the goggles' share,
   and during playback there is none, so nothing of the file is recorded.
 
+## Service mode on Start (Windows, 18.12)
+
+Service mode is gone at every goggles power-on, so right after it Start took the OTG
+network path, where DJI's share tile has to be switched on by hand in the goggles' menu.
+Now, when one DJI Goggles 3 is on USB in normal mode, Start first brings it into service
+mode and then takes the adb path, which switches the tile on itself: after power-on the
+person presses Start and gets the picture. It is the same reach as the PC -> goggles
+Start and the Analog FPV panel use (the launcher's `reach_service_mode`, through
+`reach_within`), only on the person's own Start, never in the background. Service mode is
+temporary root: nothing is installed by this step and it ends when the goggles are
+switched off. DJI Assistant 2 is never closed (`close_assistant=False`; open = the step is
+not tried). The step runs in a thread of its own and ends after 90 s at most (the same
+limit the PC -> goggles reconnect gives this reach; it covers the minute Windows may take
+to attach the service-mode interface the first time; without it goggles that are off but
+charging would keep the tab waiting). Two Goggles 3, tinkerglass' USB mode, the time limit
+or any failure: one run-log line and the OTG path, as before. Not on macOS.
+
 ## 7. Suggested next step
 
 A hardware session that runs `tools/goggles-recv`, confirms 6.1, and records one

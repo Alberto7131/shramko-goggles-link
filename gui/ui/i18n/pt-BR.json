@@ -623,6 +623,7 @@
  "shell.rx_msg_share_paused": "Os goggles pararam de compartilhar a imagem. A DJI pausa o compartilhamento durante a reprodução em tela cheia no Álbum dos goggles; ele volta sozinho quando você retorna à grade.",
  "shell.rx_msg_playback": "Mostrando o arquivo em reprodução nos goggles: {name}",
  "shell.rx_msg_playback_copy": "Copiando o arquivo dos goggles: {pct}%",
+ "shell.rx_msg_service_mode": "Colocando os Goggles no modo de serviço (até serem desligados)...",
  "shell.building_title": "Sendo construído agora",
  "shell.building_lead": "Não terminado, e não faz parte do que esta versão suporta. Cada item diz onde está; não há datas.",
  "shell.building_vista_t": "Imagem Vista / Air Unit no Goggles 3 — via DJI FPV Goggles V1 e um Mac (experimental)",

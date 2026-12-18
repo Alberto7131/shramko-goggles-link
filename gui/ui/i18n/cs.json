@@ -623,6 +623,7 @@
  "shell.rx_msg_share_paused": "Brýle přestaly sdílet obraz. DJI sdílení pozastaví, když se v Albu brýlí přehrává video na celou obrazovku; po návratu do mřížky se obnoví samo.",
  "shell.rx_msg_playback": "Zobrazuji soubor přehrávaný v brýlích: {name}",
  "shell.rx_msg_playback_copy": "Kopíruji soubor z brýlí: {pct} %",
+ "shell.rx_msg_service_mode": "Přepínám brýle do servisního režimu (do jejich vypnutí)...",
  "shell.building_title": "Právě se buduje",
  "shell.building_lead": "Nedokončeno a není součástí toho, co tato verze podporuje. Každá položka říká, kde je; žádné termíny.",
  "shell.building_vista_t": "Vista / Air Unit obraz na Goggles 3 — přes DJI FPV Goggles V1 a Mac (experimentální)",

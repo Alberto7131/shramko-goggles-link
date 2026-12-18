@@ -645,6 +645,7 @@
  "shell.rx_msg_share_paused": "Gözlük görüntüyü paylaşmayı durdurdu. DJI, gözlüğün Albüm'ünde tam ekran video oynarken paylaşımı duraklatır; ızgaraya döndüğünüzde kendiliğinden devam eder.",
  "shell.rx_msg_playback": "Gözlükte oynatılan dosya gösteriliyor: {name}",
  "shell.rx_msg_playback_copy": "Dosya gözlükten kopyalanıyor: %{pct}",
+ "shell.rx_msg_service_mode": "Gözlük servis moduna alınıyor (kapatılana kadar)...",
  "shell.building_title": "Şu an yapılıyor",
  "shell.building_lead": "Henüz bitmedi ve bu sürümün desteklediklerinin parçası değil. Her madde nerede olduğunu söylüyor; tarih yok.",
  "shell.building_vista_t": "Goggles 3'te Vista / Air Unit görüntüsü — DJI FPV Goggles V1 ve bir Mac üzerinden (deneysel)",

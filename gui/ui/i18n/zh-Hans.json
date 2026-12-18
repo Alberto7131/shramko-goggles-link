@@ -645,6 +645,7 @@
  "shell.rx_msg_share_paused": "眼镜停止了画面分享。在眼镜相册中全屏播放视频时，DJI 会暂停分享；回到缩略图网格后会自动恢复。",
  "shell.rx_msg_playback": "正在显示眼镜中播放的文件：{name}",
  "shell.rx_msg_playback_copy": "正在从眼镜复制文件：{pct}%",
+ "shell.rx_msg_service_mode": "正在将眼镜切换至服务模式（直到眼镜关机）...",
  "shell.building_title": "正在开发",
  "shell.building_lead": "尚未完成，也不属于本版本支持的功能。每一项都说明进展到哪一步；没有时间表。",
  "shell.building_vista_t": "在 Goggles 3 中显示 Vista / Air Unit 画面 — 经由 DJI FPV Goggles V1 和 Mac（实验性）",

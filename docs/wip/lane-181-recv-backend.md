@@ -251,6 +251,30 @@ workMode 8 and refuses to restart the share there, so the PC plays the same file
 - [ ] lead: live check (play a file in the Album: "copying NN%" then the same file on the PC in step; pause, seek,
       end holds the last frame, BACK -> live picture returns).
 
+## Service mode on Start (worker 18.12, from 22957fdd)
+
+Goal (lead): after the goggles are switched on, the tab's Start gives the picture with no hands in the goggles' menu.
+- [x] 1. `gui/recv/api.py`: `normal_goggles()` (Windows; `analog.usb_facts(usb_census(winpnp.usb_nodes()))` + DJI
+      Assistant process list; nothing sent) and `reach_service(bus, total_s)` (`analog.pinned(bus)` +
+      `sl.reach_within(adb, 1, {'close_assistant': False}, 90, total_s=90)`). `start()`: 'live', not in service mode,
+      not busy, one Goggles 3 in normal mode -> thread `recv-service-mode`, answer `shell.rx_msg_service_mode` at once;
+      `_Hold` claims "receiving" meanwhile (gui/stream.py refuses a PC -> goggles start); state() shows the message,
+      can_start false; then adb session, or one run-log line + `_network_first()` + UDP; a start that did not begin is
+      kept in `_late` for state() until the next Start. Two goggles / tinkerglass / Assistant open / e3t name / list
+      unreadable: one run-log line, the old path at once. None found: the old path, no line. darwin: never looked at.
+- [x] 2. `shramko_goggles_link.py`: `REACH_DEADLINE['until']` + `reach_total()` at the top of every round of
+      `reach_service_mode` (no-op unless set); `reach_within(..., total_s=None)` sets and clears it. Limit 90 s =
+      `deploy_goggles3.REACH_AGAIN_S` (the stream's reconnect limit for the same reach; covers the first-attach minute).
+- [x] 3. Key `shell.rx_msg_service_mode` in 14 languages ("Switching the goggles to service mode (until they are
+      switched off)..."; "ready" is banned by the tab's CLAIMS pin), shell.html synced (`scripts/sync_shell_i18n.py`);
+      MESSAGES pin 23 -> 24 (`tests/test_recv_api.py`); conftest autouse fakes `api.normal_goggles` / `api.reach_service`.
+- [x] 4. `tests/test_recv_service_reach.py` 13 passed. `pytest tests -q -k "recv or i18n or spec"`: 452 passed,
+      14 skipped, 1 failed = `test_bridge_bundle::test_spec_bundles_only...` (the spec's FFmpeg pin needs SHRAMKO_FFMPEG
+      = the pinned build; packaging untouched). ruff on changed files: All checks passed. RECEIVER-DESIGN.md paragraph.
+- [ ] lead: live check (goggles just switched on, normal mode: Start -> "Switching ... service mode" -> picture with the
+      tile switched on by the program; DJI Assistant 2 open -> network path, run-log line; goggles off but charging ->
+      network path after 90 s at most).
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

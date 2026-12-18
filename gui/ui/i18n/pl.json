@@ -645,6 +645,7 @@
  "shell.rx_msg_share_paused": "Gogle przestały udostępniać obraz. DJI wstrzymuje udostępnianie podczas odtwarzania wideo na pełnym ekranie w Albumie gogli; po powrocie do siatki wznawia się samo.",
  "shell.rx_msg_playback": "Pokazuję plik odtwarzany w goglach: {name}",
  "shell.rx_msg_playback_copy": "Kopiowanie pliku z gogli: {pct}%",
+ "shell.rx_msg_service_mode": "Przełączam gogle w tryb serwisowy (do ich wyłączenia)...",
  "shell.building_title": "W budowie",
  "shell.building_lead": "Jeszcze nie gotowe i nie wchodzi w to, co obsługuje ta wersja. Przy każdej pozycji napisano, na jakim jest etapie; bez terminów.",
  "shell.building_vista_t": "Obraz z Vista / Air Unit w Goggles 3 — przez DJI FPV Goggles V1 i Maca (eksperymentalnie)",

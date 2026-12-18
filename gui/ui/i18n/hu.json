@@ -645,6 +645,7 @@
  "shell.rx_msg_share_paused": "A szemüveg abbahagyta a kép megosztását. A DJI szünetelteti a megosztást, amíg a szemüveg Albumában teljes képernyőn megy egy videó; a rácsnézetre visszalépve magától folytatódik.",
  "shell.rx_msg_playback": "A szemüvegen lejátszott fájl látható: {name}",
  "shell.rx_msg_playback_copy": "A fájl másolása a szemüvegről: {pct}%",
+ "shell.rx_msg_service_mode": "Szemüveg szervizmódba kapcsolása (a kikapcsolásáig)...",
  "shell.building_title": "Most készül",
  "shell.building_lead": "Még nincs kész, és nem része annak, amit ez a verzió támogat. Minden tételnél ott áll, hol tart; határidő nincs.",
  "shell.building_vista_t": "Vista / Air Unit kép a Goggles 3-ban — DJI FPV Goggles V1-en és Macen keresztül (kísérleti)",
