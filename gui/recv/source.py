@@ -44,7 +44,7 @@ RELAY_REMOTE = '/data/local/tmp/ggl_lvrelay'
 RELAY_COMMAND = RELAY_REMOTE + ' - 0 2>/dev/null'
 #: SHA-256 of tools/goggles-recv/lvrelay/dist/ggl_lvrelay as build.sh makes it from lvrelay.c (Android NDK r26d,
 #: aarch64-linux-android24-clang -O2 -s; the same bytes in any output folder). The program copies no other file.
-RELAY_SHA256 = 'ae8059b60049d6eea39362490e00740ac2fbd464b7da2e975822e08d68e818b3'
+RELAY_SHA256 = 'f1024aa0f30f7b0a796cbd052606abbe9ecfa475a4253fec4ec20216a97025d2'
 #: Confirmed by the goggles but no video unit for this long: the share tile is off (message rx_msg_tile_off).
 TILE_HINT_S = 4.0
 

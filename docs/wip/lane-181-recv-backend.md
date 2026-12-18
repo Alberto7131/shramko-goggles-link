@@ -183,6 +183,33 @@ Facts from the lead's live run 18.12 (Goggles 3, service mode): no IDR even afte
 - [ ] lead: Record in service mode on the goggles (MP4 plays from the first frame; Album full screen shows the new
       message); the Mac app tab not changed.
 
+## The relay drops frames when the adb pipe blocks (worker 18.12, from cfb696ec)
+
+Measured live 18.12 by the lead (Goggles 3, service mode, same home screen, 10 s each, frame_num of every slice
+parsed with ffmpeg trace_headers; the SPS has gaps_in_frame_num_allowed_flag=0, so a gap = a frame DJI encoded but
+never delivered): lvrelay.c as of cfb696ec gave 260 slices with 29 frame_num gaps; inside the program window about
+35 units/s instead of about 50, and the Record file had 61 gaps in 393 slices. A probe with the same handshake and ack
+bytes but stdio-buffered fwrite: 289 slices, 0 gaps, 55 units/s. Cause: lvrelay write()s every datagram unbuffered
+to the adb exec-out pipe and acks the last part of a unit only after write_all returns; when the pipe blocks, the ack
+is late and DJI's sender (sw_uav "wl_tx ... succ 36 /s") drops whole frames (no partial units, so
+LiveProtocol.dropped_units stays 0). No device was touched by this worker, no adb run.
+
+- [x] 1. `lvrelay.c`: the last part of a unit is acked BEFORE the datagram goes to stdout; stdout through a 256 KiB
+      buffer (`stdout_put`/`stdout_flush`), written out when a unit is complete, when a non-video datagram comes
+      (type 0/1, so the session confirmation and the tile message are not delayed), when recv times out (250 ms),
+      when full, and before exit. EPIPE/SIGPIPE/stdout_gone still end the relay; handshake, session, filtering,
+      stderr stats, argv unchanged. Header comment carries the measurement.
+- [x] 2. `build.sh` twice (two output folders): the same SHA-256
+      `f1024aa0f30f7b0a796cbd052606abbe9ecfa475a4253fec4ec20216a97025d2`, pinned as `RELAY_SHA256` in
+      gui/recv/source.py (the spec and build.sh read the pin from there; no other file pins the value). dist/ ignored.
+- [x] 3. tests/test_recv_adb_relay.py (34): new source-order test (ack before the first write of buf in the loop, no
+      unbuffered write in the loop, flush after a complete unit / non-video, flush on recv timeout, flush before
+      close, 256 KiB buffer); the old `write_all(buf` check now `stdout_put(buf`. NEG check vs cfb696ec's lvrelay.c:
+      NEG OK. Touched set (test_recv_* + test_goggles_recv* + test_gui_181_recv_* + test_gui_u167_recv_tab):
+      286 passed, 12 skipped. ruff on touched .py: All checks passed. RECEIVER-DESIGN.md: one paragraph.
+- [ ] lead: live run of the new relay in service mode (frame_num gaps 0 in 10 s, about 50 units/s in the window,
+      Record without gaps; the tile-off message still after 4 s; a second Start copies the new relay once).
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

@@ -411,8 +411,27 @@ def test_the_relay_source_writes_nothing_on_the_goggles_and_ends_with_stdout():
     for banned in ('setprop', '/system', 'kill(', 'fopen', 'system(', 'exec'):
         assert banned not in code, banned
     assert 'strcmp(argv[1], "-")' in code and 'seconds == 0' in code
-    assert 'stdout_gone()' in code and 'write_all(buf' in code and 'SIGPIPE, SIG_DFL' in code
+    assert 'stdout_gone()' in code and 'stdout_put(buf' in code and 'SIGPIPE, SIG_DFL' in code
     assert 'INADDR_LOOPBACK' in code and '9003' in code
+
+
+def test_the_relay_acks_a_unit_before_it_writes_it_and_writes_stdout_out_per_unit():
+    # Live 18.12, Goggles 3, service mode, 10 s of the home screen: a relay that wrote every datagram unbuffered and
+    # acked after that write lost 29 frames in 260 slices (frame_num gaps); ack first + buffered output lost 0 of 289.
+    code = re.sub(r'//[^\n]*', '', RELAY_C.read_text(encoding='utf-8'))
+    loop = code[code.index('ssize_t len = recv('):code.index('close(s);')]
+    ack = loop.index('send(s, ack, sizeof ack, 0)')
+    first_write = re.search(r'(write_all|stdout_put|write|fwrite)\(\s*buf\b', loop)
+    assert first_write and ack < first_write.start(), 'the ack must not wait for the adb pipe'
+    assert not re.search(r'\bwrite\(|write_all\(', loop), 'no unbuffered write in the receive loop'
+    put = first_write.start()
+    after = loop[put:]
+    assert re.search(r'if \(\(last \|\| !video\) && stdout_flush\(\) < 0\) break;', after), 'a complete unit goes out'
+    timeout = re.search(r'if \(len <= 0\) \{(.*?)continue;', loop, re.S)
+    assert timeout and 'stdout_flush() < 0) break;' in timeout.group(1), 'a 250 ms silence writes the buffer out'
+    assert re.search(r'\}\s*stdout_flush\(\);\s*close\(s\);', code), 'the buffer goes out before the end'
+    assert 'static uint8_t out_buf[256 << 10];' in code
+    assert re.search(r'out_len \+ len > sizeof out_buf && stdout_flush\(\) < 0\) return -1;', code)
 
 
 def test_the_build_is_dynamic_android24_and_checks_the_pin():

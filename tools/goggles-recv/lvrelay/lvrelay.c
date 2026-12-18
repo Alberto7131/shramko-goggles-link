@@ -21,6 +21,15 @@
 //     1920x1080 High. The goggles switch the tile off at every power-on.
 //   - The picture is the goggles' own screen (menus, tile bar, OSD, Album grid); no aircraft is needed. During
 //     full-screen Album playback DJI stops the share (0 video datagrams); back on the grid it resumes.
+//   - The acknowledgement paces DJI's sender: an ack that comes late makes it drop whole frames (never part of a
+//     unit, so the PC sees no broken unit, only gaps in frame_num). Same home screen, 10 s, frame_num of every slice
+//     (ffmpeg trace_headers; the SPS has gaps_in_frame_num_allowed_flag 0, so a gap is a frame DJI encoded and never
+//     sent): a relay that wrote each datagram unbuffered to the adb pipe and acked a unit only after that write
+//     returned gave 260 slices with 29 gaps (inside the program about 35 units/s instead of 50; a Record file had 61
+//     gaps in 393 slices); the same request and ack bytes with buffered output gave 289 slices, 0 gaps, 55 units/s.
+//     So the last part of a unit is acknowledged BEFORE it is written, and stdout goes through a 256 KiB buffer that
+//     is written out when a unit is complete, when a datagram other than video comes, when nothing came for 250 ms,
+//     when it is full, and before the end.
 //
 // usage: ggl_lvrelay - SECONDS
 //   "-" = stdout (the only output there is); SECONDS 0 = no time limit. It ends when stdout closes (SIGPIPE, EPIPE,
@@ -80,6 +89,27 @@ static int write_all(const uint8_t *buf, size_t len) {
         buf += w;
         len -= (size_t)w;
     }
+    return 0;
+}
+
+// stdout through a buffer: one write per unit instead of one per datagram, and the adb pipe blocking for a moment
+// no longer holds back the acknowledgement (see the measurement above). A datagram is at most 0x7fff bytes.
+static uint8_t out_buf[256 << 10];
+static size_t out_len = 0;
+
+// What is buffered to stdout now; -1 as write_all (the reader is gone).
+static int stdout_flush(void) {
+    if (out_len == 0) return 0;
+    int r = write_all(out_buf, out_len);
+    out_len = 0;
+    return r;
+}
+
+// One datagram into the buffer (written out first when it would not fit); -1 as write_all.
+static int stdout_put(const uint8_t *b, size_t len) {
+    if (out_len + len > sizeof out_buf && stdout_flush() < 0) return -1;
+    memcpy(out_buf + out_len, b, len);
+    out_len += len;
     return 0;
 }
 
@@ -152,29 +182,41 @@ int main(int argc, char **argv) {
             last_request = now;
         }
         ssize_t len = recv(s, buf, sizeof buf, 0);
-        if (len <= 0) continue;
+        if (len <= 0) {
+            if (stdout_flush() < 0) break;   // nothing came for 250 ms: what is buffered goes out now
+            continue;
+        }
         // The PC finds each datagram by the length in its first 15 bits: only whole datagrams of this session.
         if (len < 8 || ((buf[0] | buf[1] << 8) & 0x7fff) != len || (buf[2] | buf[3] << 8) != session) continue;
         count[buf[6] & 7]++;
         bytes += len;
-        if (write_all(buf, (size_t)len) < 0) break;
-        if (buf[6] != 2 || len < 20) continue;
-        streaming = 1;
-        video_since++;
-        int parts = buf[17] & 0x7f;
-        int part = (buf[17] >> 7) | (buf[18] << 1) | (buf[19] << 9);
-        if (parts == 0 || part + 1 != parts) continue;
-        // goggle-3-liveview LiveProtocol.cs CreateAck: the last part of a unit is acknowledged by its sequence.
-        uint16_t seq = (uint16_t)(buf[4] | buf[5] << 8);
-        uint8_t ack[30] = {0x1e, 0x80, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd0,
-                           0xe9, 0xd0, 0xe9, 0x00, 0x00, 0xd0, 0xe9, 0xd8, 0xe9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-        ack[2] = (uint8_t)(session & 0xff);
-        ack[3] = (uint8_t)(session >> 8);
-        ack[8] = ack[10] = (uint8_t)(seq & 0xff);
-        ack[9] = ack[11] = (uint8_t)(seq >> 8);
-        ack[7] = header_xor(ack);
-        send(s, ack, sizeof ack, 0);
+        int video = buf[6] == 2 && len >= 20, last = 0;
+        if (video) {
+            streaming = 1;
+            video_since++;
+            int parts = buf[17] & 0x7f;
+            int part = (buf[17] >> 7) | (buf[18] << 1) | (buf[19] << 9);
+            last = parts != 0 && part + 1 == parts;
+        }
+        if (last) {
+            // goggle-3-liveview LiveProtocol.cs CreateAck: the last part of a unit is acknowledged by its sequence,
+            // at once, before the datagram goes to stdout (a late ack makes DJI drop whole frames).
+            uint16_t seq = (uint16_t)(buf[4] | buf[5] << 8);
+            uint8_t ack[30] = {0x1e, 0x80, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                               0xd0, 0xe9, 0xd0, 0xe9, 0x00, 0x00, 0xd0, 0xe9, 0xd8, 0xe9, 0x00, 0x00, 0x00, 0x00, 0x00,
+                               0x00};
+            ack[2] = (uint8_t)(session & 0xff);
+            ack[3] = (uint8_t)(session >> 8);
+            ack[8] = ack[10] = (uint8_t)(seq & 0xff);
+            ack[9] = ack[11] = (uint8_t)(seq >> 8);
+            ack[7] = header_xor(ack);
+            send(s, ack, sizeof ack, 0);
+        }
+        if (stdout_put(buf, (size_t)len) < 0) break;
+        // A complete unit, or a status/confirmation datagram (about 10 a second): out to the PC now.
+        if ((last || !video) && stdout_flush() < 0) break;
     }
+    stdout_flush();
     close(s);
     fprintf(stderr, "ggl_lvrelay session %u: type0 %ld type1 %ld type2 %ld other %ld, %ld bytes\n", session, count[0],
             count[1], count[2], count[3] + count[4] + count[5] + count[6] + count[7], bytes);

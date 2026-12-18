@@ -256,6 +256,13 @@ So the tab has two paths to the same service, and Start picks one (`gui/recv/api
    No PC network, no administrator permission, no reboot; nothing is written on the
    goggles outside `/data/local/tmp`, no property is set, no process is signalled. When
    the session is confirmed but no video comes for 4 s, the tab asks for the tile.
+   The relay acknowledges the last part of a unit before it writes it, and writes stdout
+   through a 256 KiB buffer, once per unit. Measured 18.12 (same home screen, 10 s,
+   frame_num of every slice): writing each datagram unbuffered and acking after the
+   write let the adb pipe delay the ack, and DJI's sender dropped whole frames (29 gaps
+   in 260 slices; about 35 units/s in the program instead of 50; a Record file had 61
+   gaps in 393 slices). Ack first with buffered output: 289 slices, 0 gaps, 55 units/s.
+   The dropped frames never show as broken units (`dropped_units` stays 0).
 
 ## 7. Suggested next step
 
