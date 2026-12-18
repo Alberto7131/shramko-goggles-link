@@ -154,6 +154,10 @@ Adversary report `lead-reports/review-39/adversary-181-n3-g2.md` (N3 part). All 
       every interface and that the N3 has only the USB RNDIS link in use is documented in `docs/n3-firmware.md`.
       No read-only pre-launch interface check is added on the PC side (no goggles to verify it): documented only.
 
+Seen in round 5, not caused by it: `tests/test_deploy_guard.py` + `tests/test_linux_adb_pin.py` give 12 failed /
+72 passed on this PC both on `0f668e2d` and on the fixed branch (launcher exits with `SystemExit: 3`); cause not
+investigated (environment on this PC is likely). Left to the lead's full-suite run.
+
 ## What is left (not done in this branch)
 
 1. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
