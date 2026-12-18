@@ -147,6 +147,7 @@ comments of gui/recv/source.py, preview.py and lvrelay.c. No device was touched 
       source choice, preview flag, C request/ack bytes = LiveProtocol, build flags, texts. NEG check vs 8eb3ee76:
       NEG OK. Touched set (new + live1812 + u167 + screencast + api + preview + session + steps + i18n + mac_source +
       contract + fixes): 246 passed, 10 skipped. ruff on touched .py: All checks passed. test_recv_api pin MESSAGES 19 -> 20.
+      `scripts/gates.py --only G6 --base origin/main` after the commit 112a78cb: G6 PASS, 0 hard, 0 notice.
 - [x] 6. RECEIVER-DESIGN.md section "the same stream inside the goggles, and the two paths"; agent-map row.
 - [ ] lead: live run in service mode (tile off -> message after 4 s; tile on -> picture; Album full screen pauses;
       a second Start does not copy the relay again); `bash tools/goggles-recv/lvrelay/build.sh` before the installer
@@ -166,3 +167,4 @@ comments of gui/recv/source.py, preview.py and lvrelay.c. No device was touched 
   and grep tests for `ReceiveApi(` before adding a default that reads hardware.
 - G6 binary fix 18.12: cheap (about 10 turns); one wasted scanner run because `--diff origin/main...HEAD` reads commits
   only, so commit before scanning. Cheaper: build test fixtures from text from the start (G6 refuses new binaries).
+- Service mode adb 18.12: about 25 turns; most went to reading api/session/source and the test pins (MESSAGES count, steps regex, conftest guards) before writing, and two reruns for test expectations (fake rm args, accented "Álbum"). Cheaper: an agent-map line "ReceiveApi defaults that touch hardware need a conftest autouse fake; tab texts pinned by test_gui_181_recv_steps/live1812".
