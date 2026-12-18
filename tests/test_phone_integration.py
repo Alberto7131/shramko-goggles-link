@@ -110,3 +110,5 @@ def test_phone_session_logs_the_experimental_label():
         e.phone_session(Args(), lines.append)
     assert e.PHONE_EXPERIMENTAL_LINE in lines
     assert lines[0] == e.PHONE_EXPERIMENTAL_LINE
+    # the words themselves are the point of #287: a reworded label must fail here
+    assert e.PHONE_EXPERIMENTAL_LINE == 'phone source: experimental, not tested on goggles.'
