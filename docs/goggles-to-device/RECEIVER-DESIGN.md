@@ -251,8 +251,8 @@ So the tab has two paths to the same service, and Start picks one (`gui/recv/api
 2. **Service mode: the adb relay.** When an adb Goggles 3 is found (the launcher's own
    `Adb.find_goggles`: `ro.product.device` must be `e3t_zv902`, never the first adb
    device), `AdbLiveSource` copies our relay `tools/goggles-recv/lvrelay/lvrelay.c`
-   (built by its `build.sh`, Android NDK r26d, dynamic; SHA-256 pinned as
-   `RELAY_SHA256` in `gui/recv/source.py`) to `/data/local/tmp/ggl_lvrelay` only when the
+   (built by its `build.sh`, Android NDK r26d, `-O2 -s -fno-ident`, dynamic; the same
+   bytes on Windows and macOS; SHA-256 pinned as `RELAY_SHA256` in `gui/recv/source.py`) to `/data/local/tmp/ggl_lvrelay` only when the
    goggles have other bytes there, and runs
    `adb exec-out "/data/local/tmp/ggl_lvrelay - 0 2>/dev/null"`. The relay sends the
    stream request and acknowledgements to 127.0.0.1:9003 and writes each datagram,

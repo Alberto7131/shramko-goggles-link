@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the goggles-side LiveView relay (lvrelay.c beside this file) with the Android NDK clang on Windows.
+# Build the goggles-side LiveView relay (lvrelay.c beside this file) with the Android NDK clang (Windows or macOS).
 # Part of Shramko Goggles Link (AGPL-3.0-or-later).
 #
 # Output: dist/ggl_lvrelay (git ignores dist/; nothing binary is committed, gate G6). The program checks the file
@@ -20,7 +20,10 @@ CLANG="$NDKBIN/aarch64-linux-android24-clang.cmd"
 OUT="${OUT:-$HERE/dist}"
 mkdir -p "$OUT"
 # Relative paths only: nothing of this PC's folders goes into the file.
-(cd "$HERE" && "$CLANG" -O2 -s -Wall -Wextra -o "$OUT/ggl_lvrelay" lvrelay.c)
+# -fno-ident: without it the Windows clang adds its own version string to .comment next to the crt objects' one
+# (macOS clang merges them), so the Windows and Mac builds differed while the machine code was identical
+# (measured 18.12.2026, NDK r26d, llvm-objdump -d equal). With it every host gives the same bytes.
+(cd "$HERE" && "$CLANG" -O2 -s -fno-ident -Wall -Wextra -o "$OUT/ggl_lvrelay" lvrelay.c)
 # sha256sum on Windows (Git Bash) and Linux; macOS may have only shasum.
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
 GOT="$(sha256 "$OUT/ggl_lvrelay" | cut -d' ' -f1)"

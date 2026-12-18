@@ -1,6 +1,7 @@
 """macOS CI: the goggles-side relay step gets NDK r26d only through the runner's sdkmanager and never fails the job.
 
-Text checks of .github/workflows/macos.yml and tools/goggles-recv/lvrelay/build.sh; nothing is run or downloaded."""
+Text checks of .github/workflows/macos.yml and tools/goggles-recv/lvrelay/build.sh (its clang flags give the same
+bytes on Windows and macOS) and of how the pin RELAY_SHA256 is read; nothing is run or downloaded."""
 import re
 from pathlib import Path
 
@@ -64,3 +65,34 @@ def test_build_sh_hashes_with_sha256sum_or_shasum():
     text = BUILD_SH.read_text(encoding='utf-8')
     assert 'command -v sha256sum' in text and 'shasum -a 256' in text
     assert 'matches RELAY_SHA256 in gui/recv/source.py' in text and 'exit 3' in text
+
+
+def _clang_flags():
+    """The flags of build.sh's one clang call (comments dropped)."""
+    code = _code(BUILD_SH.read_text(encoding='utf-8'))
+    calls = re.findall(r'"\$CLANG" (.*?) -o "\$OUT/ggl_lvrelay" lvrelay\.c', code)
+    assert len(calls) == 1, calls
+    return calls[0].split()
+
+
+def test_build_sh_drops_the_compiler_ident_so_windows_and_mac_match():
+    # 18.12.2026: without -fno-ident the Windows clang's own .comment string made its build differ from the Mac one
+    # (same machine code); CI run 50328072604 built 2a3f7c1b... on macOS arm64 and Intel, Windows now the same.
+    flags = _clang_flags()
+    assert flags == ['-O2', '-s', '-fno-ident', '-Wall', '-Wextra'], flags
+    source = (ROOT / 'gui' / 'recv' / 'source.py').read_text(encoding='utf-8')
+    assert 'aarch64-linux-android24-clang ' + ' '.join(flags) + ';' in source  # the pin's comment names the flags
+
+
+def test_relay_pin_is_read_the_same_way_by_build_sh_build_app_and_the_windows_spec():
+    from gui.recv import source as src
+    assert re.fullmatch(r'[0-9a-f]{64}', src.RELAY_SHA256)
+    sed = '''sed -n "s/^RELAY_SHA256 = '\\([0-9a-f]\\{64\\}\\)'.*/\\1/p"'''
+    assert sed in BUILD_SH.read_text(encoding='utf-8')
+    assert sed in (ROOT / 'mac-app' / 'scripts' / 'build_app.sh').read_text(encoding='utf-8')
+    spec = (ROOT / 'packaging' / 'ShramkoGogglesLink-Setup.spec').read_text(encoding='utf-8')
+    pattern = r"^RELAY_SHA256 = '([0-9a-f]{64})'"
+    assert 're.search(r"' + pattern + '", _f.read(), re.M).group(1)' in spec
+    # Python form of both readers: exactly one line, and it is the pin the program checks.
+    text = (ROOT / 'gui' / 'recv' / 'source.py').read_text(encoding='utf-8')
+    assert re.findall(pattern, text, re.M) == [src.RELAY_SHA256]

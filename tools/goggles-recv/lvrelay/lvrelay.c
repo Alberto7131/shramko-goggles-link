@@ -35,7 +35,7 @@
 //   "-" = stdout (the only output there is); SECONDS 0 = no time limit. It ends when stdout closes (SIGPIPE, EPIPE,
 //   or the reader hung up while nothing arrived), or after SECONDS. Counts go to stderr only.
 //
-// Build: build.sh beside this file (Android NDK r26d, aarch64-linux-android24-clang -O2 -s, dynamic).
+// Build: build.sh beside this file (Android NDK r26d, aarch64-linux-android24-clang -O2 -s -fno-ident, dynamic).
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>

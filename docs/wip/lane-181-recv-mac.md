@@ -39,6 +39,10 @@ Worker: Mac transport. Files owned: `gui/recv/usbnet.py`, `tests/test_recv_usbne
       NEG OK (sdkmanager --install line removed: 1 failed; neg_control vs 1248e2c1: 3 failed); step body under
       `bash -eo pipefail` with fake SDKs (no sdkmanager / install fails / build fails) exits 0; build.sh on Windows
       -> f1024aa0..., "matches RELAY_SHA256". Not verified on the runner yet (download, darwin clang byte-identity).
+- [x] Relay pin for Windows and Mac (18.12): CI run 50328072604 built 2a3f7c1b... on macos-15 arm64 and Intel, Windows
+      gave f1024aa0... only because its clang adds its own ident to .comment (code identical). build.sh now passes
+      `-fno-ident`, RELAY_SHA256 = 2a3f7c1b...; build.sh on Windows -> 2a3f7c1b..., "matches RELAY_SHA256".
+      tests/test_mac_relay_ndk.py +2 (flags, pin read the same by build.sh/build_app.sh/spec), NEG OK x2.
 
 Open for others:
 - Wiring (session worker): on `sys.platform == 'darwin'` and `recv._link_address(...) is None`, use
@@ -80,3 +84,5 @@ Open for others:
 - 2026-12-18 macndk worker: most turns went to text-test regexes tripping on echo lines that quote the command
   ("sdkmanager --install exit"); a shared helper in tests that returns one workflow step's code without comments and
   echo strings would have saved two runs.
+- 2026-12-18 macndk pin worker: one wasted turn on a neg_control run whose -k selected no test (exit 5 read as
+  NEG OK); neg_control should treat pytest exit 5 as NEG BAD.
