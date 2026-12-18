@@ -71,7 +71,7 @@ import struct
 from enum import Enum
 from typing import NamedTuple, Optional
 
-import rndis
+from gui.recv import rndis
 
 #: REMOTE_NDIS_PACKET_MSG. Exposed so a data-plane caller can bypass this object.
 PACKET_MESSAGE_TYPE = 0x00000001

@@ -16,7 +16,7 @@ import pytest
 import usb.core
 import usb.util
 
-import rndis
+from gui.recv import rndis
 from gui.recv import usbnet
 from gui.recv.live_protocol import LiveProtocol
 

@@ -44,10 +44,8 @@ import os
 import queue
 import socket
 import struct
-import sys
 import threading
 import time
-from pathlib import Path
 
 try:
     import usb.core
@@ -55,15 +53,7 @@ try:
 except ImportError:  # pyusb is needed only when a link is opened (the Mac package ships it)
     usb = None
 
-try:
-    import rndis
-    import rndis_framing
-    import rndis_session
-except ImportError:  # the window imports gui.recv.usbnet without tools/goggles-recv on sys.path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'goggles-recv'))
-    import rndis
-    import rndis_framing
-    import rndis_session
+from gui.recv import rndis, rndis_framing, rndis_session   # one copy, in the program (tools/ imports these)
 
 DJI_VENDOR_ID = 0x2CA3
 GOGGLES3_RNDIS_PRODUCT_ID = 0x0020
