@@ -49,7 +49,7 @@ No upstream code was copied: the path calls goggles-bridge's own pinned function
 - [x] `scripts/gates.py --only G1,G2,G5,G6,LINKS --base origin/train-181` on 3012f428: 5 run, 0 failed.
 - [x] Review 39 G2 fix (`GOGGLES_FFMPEG` scope): `tests/test_181_g2_bridge.py` 13 passed; the 8 new or changed FFmpeg
       tests fail on 7e80e700 (NEG OK, 8 failed). Bridge, Integra, Goggles 3, deploy tests (53 files): 1069 passed,
-      38 skipped.
+      38 skipped. Gates G1,G2,G5,G6,LINKS on 9a8c67ef: 5 run, 0 failed.
 - Left for the lead: whole suite, a live run on a Goggles 2 by an owner, a window text for old NVIDIA cards that names
   FFmpeg 8.1 and `GOGGLES_FFMPEG` (upstream's hint wording; not added here, texts are pinned by tests).
 
