@@ -601,7 +601,7 @@
  "shell.rx_quality_now": "Maintenant : {format}",
  "shell.rx_osd_h": "Télémétrie (OSD)",
  "shell.rx_osd": "Présente dans l'image ou non : ce sont les lunettes qui décident ; nous vérifions quel réglage des lunettes l'active ou la désactive.",
- "shell.rx_analog": "Drones analogiques et menus des lunettes : pas encore par cet onglet. Le Live View des lunettes n'envoie que l'image DJI O4 ; une voie par notre propre capture d'écran est en préparation.",
+ "shell.rx_analog": "Drones analogiques et menus des lunettes par cet onglet : nous le vérifions en ce moment sur les lunettes.",
  "shell.rx_msg_idle": "Pas de réception. Branchez les lunettes en USB et appuyez sur Démarrer.",
  "shell.rx_msg_busy_pc": "La diffusion PC → lunettes est en cours. Arrêtez-la d'abord.",
  "shell.rx_msg_no_adapter": "Aucune liaison USB avec les lunettes trouvée. Branchez le câble et vérifiez les étapes de Sur les lunettes.",

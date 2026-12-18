@@ -616,7 +616,7 @@
  "shell.rx_quality_now": "当前：{format}",
  "shell.rx_osd_h": "遥测 (OSD)",
  "shell.rx_osd": "是否出现在画面中由眼镜决定；我们正在确认眼镜的哪个设置能切换它。",
- "shell.rx_analog": "模拟无人机和眼镜菜单：暂时无法通过此页面。眼镜的 Live View 只发送 DJI O4 画面；我们正在开发通过自有屏幕捕获的方式。",
+ "shell.rx_analog": "通过此页面接收模拟无人机和眼镜菜单：我们正在眼镜上核实。",
  "shell.rx_msg_idle": "未在接收。用 USB 连接眼镜，然后按开始。",
  "shell.rx_msg_busy_pc": "电脑 → 眼镜的推流正在进行。请先停止它。",
  "shell.rx_msg_no_adapter": "未找到与眼镜的 USB 连接。插好线，并查看“在眼镜上”中的步骤。",

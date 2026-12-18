@@ -616,7 +616,7 @@
  "shell.rx_quality_now": "Teraz: {format}",
  "shell.rx_osd_h": "Telemetria (OSD)",
  "shell.rx_osd": "Czy jest na obrazie, decydują gogle; sprawdzamy, które ustawienie gogli ją przełącza.",
- "shell.rx_analog": "Drony analogowe i menu gogli: jeszcze nie przez tę kartę. Live View gogli wysyła tylko obraz DJI O4; budujemy drogę przez nasze własne przechwytywanie ekranu.",
+ "shell.rx_analog": "Drony analogowe i menu gogli przez tę kartę: właśnie sprawdzamy to na goglach.",
  "shell.rx_msg_idle": "Odbiór wyłączony. Podłącz gogle przez USB i naciśnij Start.",
  "shell.rx_msg_busy_pc": "Trwa przesyłanie PC → gogle. Najpierw je zatrzymaj.",
  "shell.rx_msg_no_adapter": "Nie znaleziono połączenia USB z goglami. Podłącz kabel i sprawdź kroki w sekcji W goglach.",

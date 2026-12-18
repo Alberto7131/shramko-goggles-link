@@ -616,7 +616,7 @@
  "shell.rx_quality_now": "Most: {format}",
  "shell.rx_osd_h": "Telemetria (OSD)",
  "shell.rx_osd": "Hogy a képen van-e, azt a szemüveg dönti el; vizsgáljuk, melyik szemüveg-beállítás kapcsolja.",
- "shell.rx_analog": "Analóg drónok és a szemüveg menüi: ezen a fülön még nem. A szemüveg Live View-ja csak a DJI O4 képét küldi; egy saját képernyőrögzítésen át vezető út készül.",
+ "shell.rx_analog": "Analóg drónok és a szemüveg menüi ezen a fülön: most ellenőrizzük a szemüvegen.",
  "shell.rx_msg_idle": "Nincs vétel. Csatlakoztasd a szemüveget USB-n, és nyomd meg az Indítás gombot.",
  "shell.rx_msg_busy_pc": "A PC → szemüveg adás fut. Előbb állítsd le.",
  "shell.rx_msg_no_adapter": "Nem található USB-kapcsolat a szemüveggel. Dugd be a kábelt, és nézd meg A szemüvegen rész lépéseit.",

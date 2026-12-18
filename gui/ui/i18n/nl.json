@@ -594,7 +594,7 @@
  "shell.rx_quality_now": "Nu: {format}",
  "shell.rx_osd_h": "Telemetrie (OSD)",
  "shell.rx_osd": "Of die in het beeld staat, bepalen de goggles; we zoeken uit welke instelling van de goggles het omzet.",
- "shell.rx_analog": "Analoge drones en de menu's van de goggles: nog niet via dit tabblad. Live View van de goggles stuurt alleen het DJI O4-beeld; een weg via onze eigen schermopname wordt gebouwd.",
+ "shell.rx_analog": "Analoge drones en de menu's van de goggles via dit tabblad: we controleren dat nu op de goggles.",
  "shell.rx_msg_idle": "Geen ontvangst. Sluit de goggles via USB aan en druk op Start.",
  "shell.rx_msg_busy_pc": "De stream PC → goggles loopt. Stop die eerst.",
  "shell.rx_msg_no_adapter": "Geen USB-verbinding met de goggles gevonden. Sluit de kabel aan en bekijk de stappen onder Op de goggles.",

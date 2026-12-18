@@ -5,8 +5,9 @@
    say so: Windows may ask once after each goggles power-on, because the goggles get a new network address each time.
 2. Two visual bugs in the window: the "On the goggles" disclosure showed two arrows (the browser's triangle marker plus
    the chevron icon), and the OSD row read "Telemetry (OSD) Telemetry (OSD) in the picture" (label repeated).
-3. DJI's Live View over USB carries only the O4 aircraft stream (analog on screen, or no drone: 0 pictures), so the
-   analog row says that analog and the goggles' menus do not come through it.
+3. Analog on screen and the home screen with no drone gave 0 pictures, but with Camera View Recording at its default
+   (state unknown; its entry is hidden without a linked aircraft). Public projects report CVR on = the goggles' own
+   screen (OSD, menus, no drone), so the analog row says it is being checked and does not rule analog or menus out.
 """
 import json
 import re
@@ -88,26 +89,66 @@ def test_the_osd_row_does_not_repeat_its_label(lang):
         assert 'OSD' not in _default('shell.rx_osd')
 
 
-# -- 3. the analog row is honest -------------------------------------------------------------------------------------
+# -- 3. the analog row does not rule analog or the goggles' menus out ------------------------------------------------
+# The 0 pictures of 18.12 were seen with Camera View Recording at its default; public projects report that with it on
+# the stream is the goggles' own screen. So no "only the DJI O4 picture" and no "not yet" in any language: being checked.
+RX_ANALOG_EN = "Analog drones and the goggles' menus through this tab: we are checking this on the goggles now."
+RULED_OUT = {
+    'en': (' not ', 'only', 'cannot', "can't"), 'cs': ('zatím ne', 'jen '), 'de': ('noch nicht', 'nur '),
+    'fr': ('pas encore', "n'envoie que"), 'hu': ('még nem', 'csak '), 'id': ('belum', 'hanya'),
+    'it': ('non ancora', 'solo '), 'nl': ('nog niet', 'alleen'), 'pl': ('jeszcze nie', 'tylko'),
+    'pt-BR': ('ainda não', 'só '), 'ru': ('пока нет', 'только'), 'tr': ('henüz yok', 'yalnızca'),
+    'uk': ('поки ні', 'лише'), 'zh-Hans': ('暂时无法', '只'),
+}
+CHECKING = {
+    'en': 'we are checking', 'cs': 'ověřujeme', 'de': 'prüfen', 'fr': 'vérifions', 'hu': 'ellenőrizzük',
+    'id': 'periksa', 'it': 'verificando', 'nl': 'controleren', 'pl': 'sprawdzamy', 'pt-BR': 'verificando',
+    'ru': 'проверяем', 'tr': 'kontrol', 'uk': 'перевіряємо', 'zh-Hans': '核实',
+}
+
+
 @pytest.mark.parametrize('lang', LANGS)
-def test_the_analog_row_says_live_view_carries_only_the_o4_picture(lang):
+def test_the_analog_row_does_not_rule_out_analog_or_the_goggles_menus(lang):
+    assert sorted(RULED_OUT) == sorted(CHECKING) == LANGS
     text = _table(lang)['shell.rx_analog']
-    assert 'DJI O4' in text or 'DJI-O4' in text, (lang, text)
-    assert 'Live View' in text, (lang, text)
+    assert 'O4' not in text and 'Live View' not in text, (lang, text)
+    low = ' %s ' % text.lower()
+    assert not [w for w in RULED_OUT[lang] if w in low], (lang, text)
+    assert CHECKING[lang] in low, (lang, text)
     if lang == 'en':
-        assert text == ("Analog drones and the goggles' menus: not through this tab yet. The goggles' Live View sends "
-                        "only the DJI O4 picture; a way through our own screen capture is being built.")
+        assert text == RX_ANALOG_EN
         assert _default('shell.rx_analog') == text and INLINE['shell.rx_analog'] == text
     else:
         assert text != EN['shell.rx_analog'], lang
 
 
+def _flat(rel):
+    return re.sub(r'\s+', ' ', (ROOT / rel).read_text(encoding='utf-8'))
+
+
 def test_the_design_doc_has_the_measured_facts_of_18_12():
-    doc = (ROOT / 'docs' / 'goggles-to-device' / 'RECEIVER-DESIGN.md').read_text(encoding='utf-8')
+    doc = _flat('docs/goggles-to-device/RECEIVER-DESIGN.md')
     part = doc.split('## Measured 18.12', 1)
     assert len(part) == 2, 'no "## Measured 18.12" section'
-    section = part[1].split('\n## ', 1)[0]
-    for fact in ('01.00.16.00', 'new MAC', 'needs_setup', '192.168.60.1', 'O4', '0 pictures', 'screen capture'):
+    section = part[1].split(' ## ', 1)[0]
+    for fact in ('01.00.16.00', 'new MAC', 'needs_setup', '192.168.60.1', '0 pictures', 'screen capture',
+                 'Camera View Recording was at its default', 'Air Unit Storage', 'not yet checked on our goggles'):
         assert fact in section, fact
-    readme = (ROOT / 'tools' / 'goggles-recv' / 'README.md').read_text(encoding='utf-8')
+    assert 'carries only the O4' not in section and 'do not come through' not in section
+    readme = _flat('tools/goggles-recv/README.md')
     assert 'power-on' in readme and 'Once, as Administrator' not in readme
+    assert 'only the O4' not in readme and 'not yet checked on our goggles' in readme
+
+
+CVR_DOCS = ('docs/goggles-to-device/PLAN.md', 'docs/goggles-to-device/RECEIVER-DESIGN.md',
+            'docs/goggles-to-device/AGENT_PROMPT.md', 'docs/research/goggles-clean-picture.md')
+
+
+@pytest.mark.parametrize('rel', CVR_DOCS)
+def test_the_docs_give_what_public_projects_report_about_camera_view_recording(rel):
+    doc = _flat(rel)
+    for fact in ('knpuma/goggle-3-liveview', 'aerocrafter/goggles3-toolkit', 'gogglecast', "goggles' own screen",
+                 'not yet checked on our goggles', 'air unit storage'):
+        assert fact in doc.lower(), (rel, fact)
+    if 'research' not in rel:      # the research note quotes the old PLAN line as history
+        assert 'the feed is clean' not in doc and 'Camera View Recording* is on' not in doc, rel

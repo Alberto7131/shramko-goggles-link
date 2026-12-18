@@ -56,6 +56,18 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
 - Not changed: the analog panel's `.anafold>summary` folds use the same chevron without hiding the marker, so they
   likely show two arrows too (not checked in the window; another lane's panel).
 
+## CVR correction 18.12 (public projects: CVR on = the goggles' own screen)
+- [x] shell.rx_analog in 14 files + shell.html (the `<li>` default by hand, the inline JSON by sync_shell_i18n.py): no
+      "only the DJI O4 picture"; analog and the goggles' menus through this tab are being checked on the goggles now
+- [x] docs: PLAN Track A, RECEIVER-DESIGN clean feed + Measured 18.12 (CVR at its default, state unknown), AGENT_PROMPT
+      step 3, research/goggles-clean-picture "Update 18.12", tools/goggles-recv/README: what knpuma/goggle-3-liveview,
+      AeroCrafter/Goggles3-Toolkit and gogglecast report, "not yet checked on our goggles", entry hidden without a
+      linked aircraft (list ends at "Air Unit Storage", 01.00.16.00)
+- [x] guards: live1812 analog row (no O4 / Live View / per-language "not yet" or "only"; says "checking"), design-doc
+      and README facts, the four CVR docs; u167 pin. NEG OK --ref 935c9fb6 (20 files swapped): 20 failed, 30 passed
+- [x] run: live1812 + 181 steps + 181 tab + u167 + gui_i18n + i18n_all_keys + ui_rules a/b/c: 231 passed
+- [ ] live check with the drone on: set CVR on, then analog / menus / home screen through the tab; row and docs follow
+
 ## Open (for the lead)
 - Not verified in the real pywebview window: the MJPEG <img> from the backend's /recv/live.mjpg, the Fullscreen API on
   the picture inside WebView2, and the real receive.* replies (backend not merged into this run; fake API only).
@@ -88,3 +100,5 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
   final wording (and open questions) before the worker starts translating.
 - Live fixes 18.12: one extra round because test_gui_u167_recv_tab pins exact English (OSD "the goggles decide it",
   the old analog line); cheaper: grep tests for the English strings to be changed before writing the translations.
+- CVR correction 18.12: ~12 replies; one extra test run because sync_shell_i18n.py updates only the inline JSON, not the
+  `<li data-i18n>` default text in shell.html; cheaper: grep shell.html for the old English before running tests.

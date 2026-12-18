@@ -36,9 +36,13 @@ address of the goggles' own network adapter; `-Restore` (below) takes it off aga
   the address the stream uses. Every power-on gives the goggles' USB adapter a new MAC,
   Windows makes a new network interface for it and the old address is gone (measured
   18.12, firmware 01.00.16.00).
-- What comes through: DJI's Live View over USB carries only the O4 aircraft picture.
-  With analog on the goggles' screen, or with no drone, the goggles confirm the session
-  and send 0 pictures; the goggles' menus do not come through either.
+- What comes through: on 18.12, with analog on the goggles' screen or with no drone, the
+  goggles confirmed the session and sent 0 pictures. Camera View Recording (Settings >
+  Camera > Advanced Camera Settings) was at its default, state unknown: on firmware
+  01.00.16.00 that entry shows only while an aircraft is linked. Public projects
+  (knpuma/goggle-3-liveview, AeroCrafter/Goggles3-Toolkit, gogglecast) report that with
+  it on the stream is the goggles' own screen (OSD, menus, no drone needed); not yet
+  checked on our goggles.
 
 ## How to run it
 

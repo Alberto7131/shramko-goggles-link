@@ -40,7 +40,7 @@ Licences. Our project is AGPL-3.0-or-later.
 
 Goggles 3 first. Use the public ways above: the RNDIS "OTG Wired Connection to Computer" path, the libusb protocol, the phone-role emulation, and for N3 the MFi-role protocol.
 
-What it gives: H.264, 1080p, about 30 fps (possibly up to 60). The OSD is baked into the picture unless the goggles' own setting Settings > Camera > Advanced Camera Settings > Camera View Recording is on; then the pilot still sees the OSD and the feed is clean (H, three independent READMEs).
+What it gives: H.264, 1080p, about 30 fps (possibly up to 60). What the picture holds is set by the goggles' own setting Settings > Camera > Advanced Camera Settings > Camera View Recording (CVR). Public projects report: knpuma/goggle-3-liveview says to keep CVR enabled when no aircraft is linked (with OTG and LiveView sharing); AeroCrafter/Goggles3-Toolkit and gogglecast report that with CVR on the stream is the goggles' own screen (OSD, menus, no drone needed), and with CVR off it is the clean drone camera. Not yet checked on our goggles. Seen 18.12 on firmware 01.00.16.00: the Advanced Camera Settings entry is not in Settings > Camera while no aircraft is linked (the list ends at "Air Unit Storage"), so CVR can be set only with the drone on.
 
 The goggles composite and encode this stream, so its ceiling is DJI's liveview ceiling. Whether it is a pass-through of the air unit or a re-encode in the goggles is unknown.
 

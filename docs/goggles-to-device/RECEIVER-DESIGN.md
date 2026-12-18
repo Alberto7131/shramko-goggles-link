@@ -132,11 +132,17 @@ Design notes:
   spans two transfers.
 - **Joining mid-stream** costs at most about one second (wait for the next
   SPS+IDR). The UI should say "waiting for a keyframe", as gogglecast does.
-- **Clean feed.** On Track A the OSD is baked in unless the goggles' own
-  *Settings > Camera > Advanced Camera Settings > Camera View Recording* is on.
-  A DUML switch for that setting was not found in the public sources; a candidate
-  is the `dji_sdrs_agent` settings (a PLAN open question). Until then the guide
-  is a one-line menu instruction.
+- **Clean feed and the goggles' screen.** On Track A the goggles' own
+  *Settings > Camera > Advanced Camera Settings > Camera View Recording* (CVR)
+  decides what the stream holds. Public projects report: knpuma/goggle-3-liveview
+  keeps CVR enabled when no aircraft is linked; AeroCrafter/Goggles3-Toolkit and
+  gogglecast report CVR on = the goggles' own screen (OSD, menus, no drone needed),
+  CVR off = the clean drone camera. Not yet checked on our goggles. On firmware
+  01.00.16.00 the Advanced Camera Settings entry is not in Settings > Camera while
+  no aircraft is linked (the list ends at "Air Unit Storage", seen 18.12), so CVR
+  can be set only with the drone on. A DUML switch for that setting was not found
+  in the public sources; a candidate is the `dji_sdrs_agent` settings (a PLAN open
+  question). Until then the guide is a one-line menu instruction.
 
 ## 5. Track B (read-only first)
 
@@ -183,11 +189,18 @@ On DJI Goggles 3, firmware 01.00.16.00, with the window's Goggles -> PC tab:
   is `needs_setup` (`gui/recv/api.py`). On a PC with the Windows default
   ConsentPromptBehaviorAdmin=5, the elevated Microsoft-signed powershell.exe
   auto-elevated with no prompt; other settings may ask once per power-on.
-- **Live View carries only the O4 picture.** DJI's Live View over USB carries only the
-  O4 aircraft stream. With analog on the goggles' screen (tinkerglass analog, stock
-  USB mode) and with no drone on the DJI home screen, the goggles confirm the session
-  but send 0 pictures. So analog and the goggles' own menus do not come through this
-  path; a way through our own screen capture on the goggles is being built.
+- **0 pictures from analog and from the home screen, with CVR at its default.** With
+  analog on the goggles' screen (tinkerglass analog, stock USB mode) and with no drone
+  on the DJI home screen, the goggles confirm the session but send 0 pictures.
+  Camera View Recording was at its default and its state is unknown: without a linked
+  aircraft the Advanced Camera Settings entry is not in Settings > Camera (the list
+  ends at "Air Unit Storage"), so it could not be read or set. Public projects
+  (knpuma/goggle-3-liveview, AeroCrafter/Goggles3-Toolkit, gogglecast) report that
+  with CVR on the stream is the goggles' own screen (OSD, menus, no drone needed),
+  not only the O4 aircraft picture; not yet checked on our goggles. So this result
+  does not show that analog or the goggles' menus cannot come through; the check with
+  CVR on (set with the drone on) is pending. A way through our own screen capture on
+  the goggles is being built as well.
 
 ## 7. Suggested next step
 

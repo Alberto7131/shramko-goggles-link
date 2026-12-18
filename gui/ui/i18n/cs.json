@@ -594,7 +594,7 @@
  "shell.rx_quality_now": "Teď: {format}",
  "shell.rx_osd_h": "Telemetrie (OSD)",
  "shell.rx_osd": "Zda je v obraze, rozhodují brýle; zjišťujeme, které nastavení brýlí ji přepíná.",
- "shell.rx_analog": "Analogové drony a nabídky brýlí: přes tuto kartu zatím ne. Live View brýlí posílá jen obraz DJI O4; připravujeme cestu přes vlastní záznam obrazovky.",
+ "shell.rx_analog": "Analogové drony a nabídky brýlí přes tuto kartu: právě to ověřujeme na brýlích.",
  "shell.rx_msg_idle": "Žádný příjem. Připojte brýle přes USB a stiskněte Start.",
  "shell.rx_msg_busy_pc": "Běží přenos PC → brýle. Nejdřív ho zastavte.",
  "shell.rx_msg_no_adapter": "Spojení USB s brýlemi nenalezeno. Připojte kabel a zkontrolujte kroky v části Na brýlích.",

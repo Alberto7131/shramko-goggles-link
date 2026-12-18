@@ -601,7 +601,7 @@
  "shell.rx_quality_now": "Now: {format}",
  "shell.rx_osd_h": "Telemetry (OSD)",
  "shell.rx_osd": "In the picture or not: the goggles decide it; we are checking which goggles setting switches it.",
- "shell.rx_analog": "Analog drones and the goggles' menus: not through this tab yet. The goggles' Live View sends only the DJI O4 picture; a way through our own screen capture is being built.",
+ "shell.rx_analog": "Analog drones and the goggles' menus through this tab: we are checking this on the goggles now.",
  "shell.rx_msg_idle": "Not receiving. Connect the goggles by USB and press Start.",
  "shell.rx_msg_busy_pc": "The PC → goggles stream is running. Stop it first.",
  "shell.rx_msg_no_adapter": "No USB link to the goggles found. Plug in the cable and check the steps under On the goggles.",

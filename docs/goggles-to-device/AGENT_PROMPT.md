@@ -42,8 +42,12 @@ STEP 2. Start READ-ONLY
   GPL-3.0-or-later (gogglecast): read only, copy nothing; no licence (dji_protocol): facts only.
 
 STEP 3. Measure, do not assume
-Record these numbers with the goggles OSD on and with Camera View Recording on
-(Settings > Camera > Advanced Camera Settings): resolution, fps, bitrate, GOP/IDR interval,
+Record these numbers with Camera View Recording on and off (Settings > Camera > Advanced
+Camera Settings > Camera View Recording; public projects knpuma/goggle-3-liveview,
+AeroCrafter/Goggles3-Toolkit and gogglecast report: on = the goggles' own screen with OSD
+and menus, no drone needed; off = the clean drone camera; not yet checked on our goggles.
+On firmware 01.00.16.00 the entry is not in Settings > Camera while no aircraft is linked,
+the list ends at "Air Unit Storage", seen 18.12): resolution, fps, bitrate, GOP/IDR interval,
 latency (photo of a stopwatch seen through the goggles next to the PC clock), CPU and GPU load,
 dropped frames over 10 minutes. Record by stream copy (no re-encode). Write real numbers only.
 If a number was not measured, write "not measured".

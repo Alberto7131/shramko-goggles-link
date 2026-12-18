@@ -594,7 +594,7 @@
  "shell.rx_quality_now": "Jetzt: {format}",
  "shell.rx_osd_h": "Telemetrie (OSD)",
  "shell.rx_osd": "Ob sie im Bild ist, entscheiden die Goggles; wir prüfen, welche Einstellung der Goggles sie umschaltet.",
- "shell.rx_analog": "Analoge Drohnen und die Menüs der Goggles: über diesen Tab noch nicht. Live View der Goggles sendet nur das DJI-O4-Bild; ein Weg über unsere eigene Bildschirmaufnahme wird gebaut.",
+ "shell.rx_analog": "Analoge Drohnen und die Menüs der Goggles über diesen Tab: wir prüfen das gerade an den Goggles.",
  "shell.rx_msg_idle": "Kein Empfang. Verbinde die Goggles per USB und drücke Start.",
  "shell.rx_msg_busy_pc": "Die Übertragung PC → Goggles läuft. Stoppe sie zuerst.",
  "shell.rx_msg_no_adapter": "Keine USB-Verbindung zu den Goggles gefunden. Stecke das Kabel ein und prüfe die Schritte unter An den Goggles.",

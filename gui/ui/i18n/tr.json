@@ -616,7 +616,7 @@
  "shell.rx_quality_now": "Şu an: {format}",
  "shell.rx_osd_h": "Telemetri (OSD)",
  "shell.rx_osd": "Görüntüde olup olmadığına gözlük karar verir; hangi gözlük ayarının bunu açıp kapattığını kontrol ediyoruz.",
- "shell.rx_analog": "Analog dronlar ve gözlük menüleri: bu sekmeden henüz yok. Gözlüğün Live View'i yalnızca DJI O4 görüntüsünü gönderir; kendi ekran yakalamamız üzerinden bir yol hazırlanıyor.",
+ "shell.rx_analog": "Bu sekme üzerinden analog dronlar ve gözlük menüleri: şu anda gözlükte kontrol ediyoruz.",
  "shell.rx_msg_idle": "Alım yok. Gözlüğü USB ile bağlayın ve Başlat'a basın.",
  "shell.rx_msg_busy_pc": "Bilgisayar → gözlük yayını sürüyor. Önce onu durdurun.",
  "shell.rx_msg_no_adapter": "Gözlükle USB bağlantısı bulunamadı. Kabloyu takın ve Gözlükte bölümündeki adımlara bakın.",

@@ -594,7 +594,7 @@
  "shell.rx_quality_now": "Sekarang: {format}",
  "shell.rx_osd_h": "Telemetri (OSD)",
  "shell.rx_osd": "Ada di gambar atau tidak, kacamata yang menentukan; kami sedang memeriksa pengaturan kacamata mana yang mengubahnya.",
- "shell.rx_analog": "Drone analog dan menu kacamata: belum lewat tab ini. Live View kacamata hanya mengirim gambar DJI O4; jalur lewat tangkapan layar kami sendiri sedang dibuat.",
+ "shell.rx_analog": "Drone analog dan menu kacamata lewat tab ini: sedang kami periksa di kacamata sekarang.",
  "shell.rx_msg_idle": "Tidak menerima. Hubungkan kacamata lewat USB lalu tekan Mulai.",
  "shell.rx_msg_busy_pc": "Siaran PC → kacamata sedang berjalan. Hentikan dulu.",
  "shell.rx_msg_no_adapter": "Tidak ada sambungan USB ke kacamata. Colokkan kabel dan periksa langkah di bagian Di kacamata.",
