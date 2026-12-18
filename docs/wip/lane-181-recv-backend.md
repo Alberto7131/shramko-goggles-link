@@ -179,6 +179,7 @@ Facts from the lead's live run 18.12 (Goggles 3, service mode): no IDR even afte
       test_gui_contract + test_gui_ui_rules*; SHRAMKO_FFMPEG = Shutter Encoder ffmpeg): 437 passed. ruff on touched
       .py: All checks passed.
 - [x] 6. RECEIVER-DESIGN.md (recording such a stream; the share-paused message), SCREENCAST-RECEIVE.md (one paragraph).
+      `scripts/gates.py --only G6 --base origin/main` after the commit f8fe4efc: G6 PASS, 0 hard, 0 notice.
 - [ ] lead: Record in service mode on the goggles (MP4 plays from the first frame; Album full screen shows the new
       message); the Mac app tab not changed.
 
