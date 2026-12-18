@@ -50,8 +50,8 @@ One fact decides the implementation: who is the USB host.
   is the device. third-eye therefore runs on a board with a USB Device
   Controller (Raspberry Pi 4B, `dwc2`). An ordinary Windows PC is a host too, so
   it **cannot** simply be plugged in on this path.
-- The goggles' **"OTG Wired Connection" + "LiveView sharing"** setting makes the
-  goggles a USB **device** that streams its liveview. goggle-3-liveview ships
+- The goggles' **"OTG Wired Connection to Computer"** setting (Settings → About, last
+  row) makes the goggles a USB **device** that streams its liveview. goggle-3-liveview ships
   Windows, macOS and Linux viewers on exactly this path (the goggles enumerates
   as a RNDIS network adapter). The computer stays the host — the role it already
   has for this project's PC-to-goggles feature.
@@ -59,7 +59,26 @@ One fact decides the implementation: who is the USB host.
   no dongle: H.264 passthrough decoded live, up to 59/60 fps, the raw stream
   recorded with no re-encode, and UDP MPEG-TS / RTMP / SRT / HLS output for OBS.
 
-**Recommendation.** Build the receiver on the OTG / LiveView-sharing device
+Seen on firmware 01.00.16.00, 18.12.2026 (a live look at a Goggles 3): "OTG Wired
+Connection to Computer" is a submenu (Settings → About, last row), and it is greyed out
+and cannot be changed while the USB cable is plugged into a computer: change it with the
+cable out, then plug in. gogglecast's README says the same ("Unplug the goggles before
+toggling it, then reconnect.").
+
+**Open question, live check pending: "Share Liveview to Mobile Device via Wi-Fi" on or
+off?** The sources disagree:
+
+- DJI: the shortcut tile (5D button backward, third tile) shows the note "sharing
+  liveview via USB not available when this enabled" (seen on firmware 01.00.16.00,
+  18.12.2026).
+- knpuma's working app: goggle-3-liveview's FPV-STUDIO.md says to turn it on; the name
+  is misleading, in OTG mode it shares over the cable.
+
+Until a live run settles it, the program's steps follow knpuma (turn it on; no picture
+after 10 seconds: switch the tile off and on again). Earlier notes here called the pair
+"OTG Wired Connection" + "LiveView sharing".
+
+**Recommendation.** Build the receiver on the OTG device
 path: the computer stays the USB host, the goggles is the device, and no gadget
 emulation or extra board is needed. This is what `tools/goggles-recv` does; the
 transport it uses is UDP (see the status note above), taken from goggle-3-liveview's
@@ -139,7 +158,7 @@ This design is written from public reverse-engineering and the repo's code. Thes
 need a real Goggles 3 (and ideally an O4 Pro air unit) and are **not** claimed
 here:
 
-1. That the OTG / LiveView-sharing mode streams to our recorder at all. The transport
+1. That the OTG mode ("OTG Wired Connection to Computer") streams to our recorder at all. The transport
    itself is known from goggle-3-liveview's source: UDP, port 9003.
 2. Whether the feed exceeds 1080p30 (gogglecast reports 59/60 fps "if the goggles
    send it"; third-eye measured 30). Whether that is the goggles' encoding mode

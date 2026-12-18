@@ -19,17 +19,26 @@ address of the goggles' own network adapter; `-Restore` (below) takes it off aga
   same to Windows.
 - Shramko Goggles Link and DJI Assistant closed: one program on the goggles' USB at a
   time.
-- On the goggles: **Settings > OTG Wired Connection** on, and **LiveView sharing**
-  on. (This is the mode that makes the goggles stream their liveview over USB.) Turn
-  it off when you are done: whether the other direction, PC to goggles, starts with it
-  on has not been checked.
+- On the goggles: **Settings > About > "OTG Wired Connection to Computer"** (a
+  submenu): open it and turn it on. DJI greys this setting out while the goggles are
+  plugged into a computer: change it with the cable out, then plug in. (This is the
+  mode that makes the goggles stream their liveview over USB.) Turn it off when you
+  are done: whether the other direction, PC to goggles, starts with it on has not
+  been checked.
+- **"Share Liveview to Mobile Device via Wi-Fi"** on (5D button backward, third tile):
+  knpuma's goggle-3-liveview says that in OTG mode it shares the picture over the
+  cable, despite the name. The tile itself shows DJI's note "sharing liveview via USB
+  not available when this enabled" (firmware 01.00.16.00): which one is right is not
+  checked on our goggles yet. No picture after 10 seconds: switch that tile off and
+  on again.
 - Windows, with Python 3.
 - Once, as Administrator: `setup-usb.ps1` below, so the PC gets the address the
   stream uses.
 
 ## How to run it
 
-1. Plug the goggles in and turn on *OTG Wired Connection* + *LiveView sharing*.
+1. With the cable out, turn on "OTG Wired Connection to Computer" and "Share Liveview
+   to Mobile Device via Wi-Fi" (see above). Then plug the goggles in.
 2. Open PowerShell **as Administrator** in this folder and give the goggles' adapter
    its address (once):
 
@@ -105,7 +114,7 @@ How it behaves:
 
 ## How it works
 
-In *OTG Wired Connection* + *LiveView sharing* mode the goggles appear as a RNDIS
+In *OTG Wired Connection to Computer* mode the goggles appear as a RNDIS
 network adapter and stream their liveview as H.264 Annex-B over UDP: the PC is
 `192.168.60.1`, the goggles `192.168.60.2:9003`. `recv.py` subscribes to that stream
 (`gui/recv/live_protocol.py`, the same code the program uses), reassembles it, and writes each piece of video to a file when all

@@ -54,7 +54,7 @@ function Done([string]$text, [int]$code) {
 }
 try {
     $devices = @(Get-CimInstance Win32_NetworkAdapter | Where-Object { $_.PNPDeviceID -match '%(match)s' })
-    if ($devices.Count -eq 0) { throw 'No DJI goggles network adapter was found (VID 2CA3, PID 0020). Plug the goggles in and turn on OTG Wired Connection + LiveView sharing.' }
+    if ($devices.Count -eq 0) { throw 'No DJI goggles network adapter was found (VID 2CA3, PID 0020). Plug the goggles in. On the goggles, "OTG Wired Connection to Computer" must be on (Settings > About; change it with the cable out) and "Share Liveview to Mobile Device via Wi-Fi" on (in OTG mode it shares over the cable).' }
     if ($devices.Count -gt 1) { throw "$($devices.Count) DJI network adapters were found and they all look the same. Unplug every DJI device except the goggles and try again. Nothing has been changed." }
     $device = $devices[0]
     if ($device.ConfigManagerErrorCode -ne 0) { throw "Windows could not activate the goggles USB device (code $($device.ConfigManagerErrorCode)). Reconnect the cable." }

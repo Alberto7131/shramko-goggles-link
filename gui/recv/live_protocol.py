@@ -2,7 +2,7 @@
 
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 
-When the goggles are set to *OTG Wired Connection* with *LiveView sharing*, they
+When the goggles are set to *OTG Wired Connection to Computer*, they
 enumerate as a RNDIS network adapter and stream their liveview to the computer over
 UDP: the computer is 192.168.60.1, the goggles 192.168.60.2:9003. This module is the
 session layer of that stream -- a faithful port of goggle-3-liveview's

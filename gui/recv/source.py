@@ -23,8 +23,8 @@ PC_ADDRESS = '192.168.60.1'
 #: With no video unit for this long the stream counts as stopped and is asked for again.
 STALL_SECONDS = 3.0
 
-#: What a UDP socket reports when the goggles are there but nothing listens on the port yet (LiveView sharing is
-#: off, or restarting). Not the end of the session.
+#: What a UDP socket reports when the goggles are there but nothing listens on the port yet ("Share Liveview
+#: to Mobile Device via Wi-Fi" is off, or restarting). Not the end of the session.
 NOT_LISTENING = (ConnectionResetError, ConnectionRefusedError)
 
 

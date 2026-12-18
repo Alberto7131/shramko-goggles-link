@@ -3,7 +3,7 @@
 
     gl_receive.py [--watch-parent] [--folder PATH] [--record]
 
-The goggles must be on *OTG Wired Connection* with *LiveView sharing*. macOS has no RNDIS driver, so the core's
+The goggles must be on *OTG Wired Connection to Computer*. macOS has no RNDIS driver, so the core's
 gui/recv/source.UdpLiveSource speaks RNDIS itself over libusb (gui/recv/usbnet.py) and runs the LiveView protocol
 (gui/recv/live_protocol.py): the stream request and one acknowledgement per video unit are all that go to the goggles.
 gui/recv/session.ReceiveSession runs it (phases, re-request after a stall, measured size / fps / Mbit/s, recording).

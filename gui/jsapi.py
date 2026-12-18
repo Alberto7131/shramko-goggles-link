@@ -448,7 +448,7 @@ class AnalogApi:
 
 class ReceiveApi:
     """Lane 181-recv (gui/recv/api.py): the "Goggles -> PC" tab. Receives the DJI Goggles 3 liveview (OTG Wired
-    Connection + LiveView sharing: a RNDIS adapter, H.264 over UDP from 192.168.60.2:9003); sends the goggles only
+    Connection to Computer: a RNDIS adapter, H.264 over UDP from 192.168.60.2:9003); sends the goggles only
     the stream request and its acknowledgements, never adb or USB. One receive at a time; refused while
     Session.busy() (and Session.run_session refuses with 'receiving' while this receives).
     Every action answers {'ok': bool, 'message': i18n key, 'detail': plain text or ''}; message keys only

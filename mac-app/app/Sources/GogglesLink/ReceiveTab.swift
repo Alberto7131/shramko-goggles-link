@@ -31,14 +31,23 @@ struct ReceiveTab: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "How to start")
-                Step(number: 1, text: "Plug the goggles into this Mac with a USB-C data cable.")
-                Step(number: 2, text: "On the goggles: Settings → About → turn on “OTG Wired Connection”.")
-                Step(number: 3, text: """
-                    Push the 5D button backward and turn on “LiveView sharing”. DJI calls it sharing to a phone \
-                    over Wi-Fi; here the picture goes over the cable.
+                Step(number: 1, text: """
+                    Unplug the goggles from the computer: DJI greys out the next setting while the cable \
+                    is in.
                     """)
-                Step(number: 4, text: "Turn the drone on.")
-                Step(number: 5, text: "Press Start.")
+                Step(number: 2, text: """
+                    On the goggles: “Settings” → “About” → “OTG Wired Connection to Computer”: open it and \
+                    turn it on.
+                    """)
+                Step(number: 3, text: """
+                    Turn on “Share Liveview to Mobile Device via Wi-Fi” (5D button backward, third tile): \
+                    in OTG mode it shares the picture over the cable, despite the name.
+                    """)
+                Step(number: 4, text: "Plug the goggles into this Mac with a USB-C data cable, then turn the drone on.")
+                Step(number: 5, text: "Close DJI Assistant, then press Start here.")
+                Text("No picture after 10 seconds: switch that tile off and on again, then press Start.")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Fact(text: """
@@ -154,12 +163,18 @@ struct ReceiveTab: View {
         case .preparing:
             return Text("Starting…")
         case .waitingLink:
-            return Text("Looking for the goggles on USB. Use a data cable and turn on OTG Wired Connection.")
+            return Text("""
+                Looking for the goggles on USB. Use a data cable. Is “OTG Wired Connection to Computer” on? \
+                DJI lets you change it only with the cable out.
+                """)
         case .waitingPicture:
             if status.message == "picture_stopped" {
                 return Text("The picture stopped. Asking the goggles for it again.")
             }
-            return Text("Goggles found. Waiting for the picture: is LiveView sharing on, and the drone on?")
+            return Text("""
+                Goggles found. Waiting for the picture: is the drone on, and “Share Liveview to Mobile \
+                Device via Wi-Fi” on?
+                """)
         case .live:
             return status.recording ? Text("Receiving and recording.") : Text("Receiving.")
         case .stopping:

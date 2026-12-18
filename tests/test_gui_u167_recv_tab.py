@@ -81,7 +81,8 @@ def test_the_panel_is_the_honest_beta_tab_with_three_doors():
     assert 'the goggles decide it' in EN['shell.rx_osd'] and 'we are checking' in EN['shell.rx_osd']
     assert EN['shell.rx_analog'] == 'Analog drones: being checked on the goggles.'
     steps = EN['shell.rx_help_steps'].split('\n')
-    assert len(steps) == 5 and '"OTG Wired Connection"' in steps[1] and '"LiveView sharing"' in steps[2], steps
+    assert (len(steps) == 5 and '"OTG Wired Connection to Computer"' in steps[1]
+            and '"Share Liveview to Mobile Device via Wi-Fi"' in steps[2]), steps
 
 
 RECV_LANGS = ['ru', 'uk', 'pl', 'tr', 'hu', 'zh-Hans', 'fr', 'es', 'id', 'de', 'it', 'pt-BR', 'nl', 'cs']

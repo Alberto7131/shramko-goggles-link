@@ -29,6 +29,17 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
       test_gui_168_building, test_gui_u161_s2: 156 passed. Note: the brief's `tests/*i18n*` glob also picks
       tests/u161_i18n_fake_api.js and pytest then printed "no tests ran"; list the two i18n test files by name.
 
+## Texts fix 18.12: DJI's real setting names (commit "recv texts:")
+- [x] `shell.rx_help_steps` 5 new steps + new `shell.rx_help_no_picture` in all 14 files, en synced into shell.html
+      (`scripts/sync_shell_i18n.py`), `<p class="rxnote">` under `#rx-steps`; Mac ReceiveTab steps + no-picture line +
+      two status lines, de.lproj (7 keys replaced, 1 added); netsetup.py / setup-usb.ps1 error, usbnet.py errors,
+      recv.py checklist, README, docstrings (gui/recv/*, jsapi, gl_receive), RECEIVER-DESIGN (fact + open question),
+      AGENT_PROMPT, PLAN, research/goggles-liveview-bitrate. Left as is: research/goggles-clean-picture.md:31 (a quote).
+- [x] guard tests/test_gui_181_recv_steps.py (27): NEG OK for all 5 tests (--ref ca6a200f, 27 files swapped)
+- [x] run: steps + 181 tab + u167 + ui_rules + gui_i18n + i18n_all_keys + mac_app_contract 175 passed; test_recv_* +
+      test_goggles_recv* 113 passed; mac-app/backend/tests unittest 141 OK (6 skipped)
+- [ ] live check: Wi-Fi tile on or off (knpuma vs DJI note); then fix step 3 and the no-picture line if DJI is right
+
 ## Open (for the lead)
 - Not verified in the real pywebview window: the MJPEG <img> from the backend's /recv/live.mjpg, the Fullscreen API on
   the picture inside WebView2, and the real receive.* replies (backend not merged into this run; fake API only).
@@ -40,7 +51,10 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
 ## Decisions
 - `rx_setup_note` dropped: the coordinator's `shell.rx_admin_note` (18.12) sits next to the setup button instead.
 - `shell.rx_help_steps`: the coordinator's exact 5 steps (18.12); DJI's English setting names stay in quotes untranslated
-  in every language ("Settings" → "About" → "OTG Wired Connection", "LiveView sharing").
+  in every language. Corrected 18.12 after the live look (firmware 01.00.16.00): "Settings" → "About" →
+  "OTG Wired Connection to Computer" (a submenu, greyed out while the cable is in: step 1 is now "unplug"), step 3
+  "Share Liveview to Mobile Device via Wi-Fi" ON per knpuma (DJI's tile note says the opposite: open question in
+  RECEIVER-DESIGN section 2), new key `shell.rx_help_no_picture` under the steps list.
 - Polling: setTimeout chain, one call in flight; runs only while `#tp-recv` is not hidden and `document.hidden` is false.
   Hiding the panel also drops the img src (the MJPEG stream stops loading) and leaves full screen.
 - preview_url is used only if it is a path of the local server (starts with one `/`); set once per URL.
@@ -53,3 +67,6 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
 
 ## Cost notes
 - UI worker 18.12: most turns went to writing 14 translations (one JSON data file + apply script in the scratchpad, then a patch file when the coordinator sent exact steps mid-task); cheaper: get the final help text and notes before writing languages. Tests passed first run because the fake records calls and the harness snapshots the DOM per step.
+- Texts fix 18.12: most turns went to the 14-language rewrite, done twice because the coordinator corrected steps 2-3
+  mid-task (one data file + one exact-replace script for all 27 files kept it to ~20 replies); cheaper: send the
+  final wording (and open questions) before the worker starts translating.

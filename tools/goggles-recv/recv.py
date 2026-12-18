@@ -2,7 +2,7 @@
 
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 
-With the goggles set to *OTG Wired Connection* and *LiveView sharing*, they appear
+With the goggles set to *OTG Wired Connection to Computer*, they appear
 as a RNDIS network adapter and stream their liveview as H.264 Annex-B over UDP
 (the computer is 192.168.60.1, the goggles 192.168.60.2:9003). This tool subscribes
 to that stream, reassembles it (see ``gui/recv/live_protocol.py``) and writes the video units
@@ -99,7 +99,8 @@ class _Recorder:
 
 
 def _print_checklist():
-    print('Check that the goggles are on *OTG Wired Connection* with *LiveView sharing*,')
+    print('Check that the goggles are on "OTG Wired Connection to Computer" (Settings > About;')
+    print('change it with the cable out), that "Share Liveview to Mobile Device via Wi-Fi" is on,')
     print('that the cable is plugged in, and that setup-usb.ps1 has been run once as')
     print('Administrator (this PC needs %s on the goggles\' adapter).' % PC_ADDRESS)
 

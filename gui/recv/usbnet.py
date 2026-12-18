@@ -2,7 +2,7 @@
 
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 
-DJI Goggles 3 on *OTG Wired Connection* + *LiveView sharing* expose a RNDIS network function on USB (VID 2CA3,
+DJI Goggles 3 on *OTG Wired Connection to Computer* expose a RNDIS network function on USB (VID 2CA3,
 PID 0020): interface 0 is the RNDIS communication interface (class E0/01/03, one interrupt IN endpoint), interface 1
 its CDC data interface (class 0A, one bulk IN and one bulk OUT endpoint). The same composite also carries mass
 storage (interface 2) and vendor bulk interfaces (3-7); this module never claims those. The goggles stream H.264
@@ -126,7 +126,8 @@ def find_rndis_interfaces(configuration):
                 comm = intf
                 break
     if comm is None:
-        raise UsbNetError(errno.ENODEV, 'The goggles show no RNDIS interface (is OTG Wired Connection on?)')
+        raise UsbNetError(errno.ENODEV, 'The goggles show no RNDIS interface '
+                                        '(is "OTG Wired Connection to Computer" on?)')
     number = comm.bInterfaceNumber
     candidates = sorted(
         (i for i in interfaces if i.bInterfaceClass == CDC_DATA_CLASS and i.bInterfaceNumber > number),
@@ -152,7 +153,8 @@ def find_goggles(backend=None):
         raise UsbNetError(errno.ENODEV, 'libusb was not found, so the goggles cannot be reached over USB') from exc
     if device is None:
         raise UsbNetError(errno.ENODEV, 'No DJI Goggles 3 network link on USB (2CA3:0020). '
-                                        'Turn on OTG Wired Connection and LiveView sharing.')
+                                        'Turn on "OTG Wired Connection to Computer" with the cable out, '
+                                        'then "Share Liveview to Mobile Device via Wi-Fi".')
     return device
 
 

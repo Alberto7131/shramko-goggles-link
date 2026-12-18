@@ -61,6 +61,12 @@ Worktree `C:/dev/ggl-wt/181-recv-mac`, branch `lane/181-recv-mac` from `lane/181
 - Swift tests `Tests/GogglesLinkCoreTests/ReceiveStreamTests.swift` (framing at every cut, broken length, NAL split,
   length prefix, status parse, every phase, other lines, receive command): not run, no Swift here; no NEG for them.
 
+## Texts fix 18.12
+
+- [x] ReceiveTab steps follow the goggles' real names ("OTG Wired Connection to Computer", "Share Liveview to Mobile
+      Device via Wi-Fi"), a no-picture line under the steps, two status lines; de.lproj in step (guard:
+      tests/test_gui_181_recv_steps.py checks every English line is a de.lproj key). Not compiled (no Swift here).
+
 ## Not verified
 
 - Nothing Swift is compiled (no toolchain on Windows): first macOS CI run will tell.

@@ -50,7 +50,8 @@ def test_every_backend_message_and_every_rx_key_is_in_all_14_languages_in_its_ow
         steps = t['shell.rx_help_steps'].split('\n')
         assert len(steps) == 5 and all(s.strip() for s in steps), lang
         # DJI's English setting names stay in quotes, untranslated, in the right steps
-        assert '"OTG Wired Connection"' in steps[1] and '"LiveView sharing"' in steps[2], (lang, steps)
+        assert ('"OTG Wired Connection to Computer"' in steps[1]
+                and '"Share Liveview to Mobile Device via Wi-Fi"' in steps[2]), (lang, steps)
         if lang != 'en':
             same = [k for k in RX_KEYS if t[k] == EN[k]]
             assert len(same) <= 7, (lang, same)          # REC, fps, Mbit/s, Start, Stop, Folder may match; text may not
