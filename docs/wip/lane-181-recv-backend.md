@@ -130,3 +130,5 @@ one combined run (passed alone and in the two later combined runs): looks timing
   test elsewhere built ReceiveApi without faking the new USB look. Cheaper: a line in docs/agent-map.md for
   "tinkerglass control link client = eyepiece-pc/goggles_link.ControlClient, fake = tests/fake_tg_bridge.FakeControlPipe",
   and grep tests for `ReceiveApi(` before adding a default that reads hardware.
+- G6 binary fix 18.12: cheap (about 10 turns); one wasted scanner run because `--diff origin/main...HEAD` reads commits
+  only, so commit before scanning. Cheaper: build test fixtures from text from the start (G6 refuses new binaries).
