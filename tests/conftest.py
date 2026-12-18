@@ -198,6 +198,27 @@ REAL_BUS_TEXT = 'REAL-USB-BUS-READ: this test read the PC\'s real USB bus (winpn
 
 
 @pytest.fixture(autouse=True)
+def _no_real_adb_for_the_receive_tab(monkeypatch):
+    """The Goggles -> PC tab asks adb at each Start whether goggles in service mode are there (gui/recv/source.py
+    find_service_goggles). No test reaches the real adb: by default none are found; a test passes its own fake."""
+    try:
+        from gui.recv import source
+    except Exception:  # noqa: BLE001 - a test without gui/ imports
+        return
+    monkeypatch.setattr(source, 'find_service_goggles', lambda: None)
+    try:
+        from gui.recv import api
+    except Exception:  # noqa: BLE001
+        return
+
+    def _no_real_reach(bus, total_s):
+        raise AssertionError('a test reached the real service-mode step (gui/recv/api.reach_service)')
+    # Start's service-mode step reads the PnP list (normal_goggles) and reaches the goggles: by default none are found
+    monkeypatch.setattr(api, 'normal_goggles', lambda: None)
+    monkeypatch.setattr(api, 'reach_service', _no_real_reach)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_usb_bus_read():
     """Review 26 round 2 (R2-1): no test reads this PC's real USB bus. With a real DJI Goggles Integra plugged in,
     Home's Start check (gui/home.py _start_path -> goggles_on_usb -> winpnp.list_goggles -> usb_nodes) refused every

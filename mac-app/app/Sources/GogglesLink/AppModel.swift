@@ -32,6 +32,8 @@ final class AppModel {
     private(set) var community: Community?
     /// The sheet that is open over the window.
     var sheet: WindowSheet?
+    /// The "Goggles to Mac" tab: never runs at the same time as a sending (or uninstall) helper.
+    let receiver: ReceiveModel
 
     private let defaults: UserDefaults
     private let locator: ToolLocator
@@ -50,6 +52,7 @@ final class AppModel {
         self.showsConnectGuide = !defaults.bool(forKey: Self.guideKey)
         self.settings = Self.loadSettings(from: defaults)
         self.community = community ?? Self.bundledCommunity()
+        self.receiver = ReceiveModel()
         refreshEnvironment()
         poller = Task { [weak self] in
             while !Task.isCancelled {
@@ -66,7 +69,7 @@ final class AppModel {
     private var isIdle: Bool { !snapshot.isRunning && backend == nil }
 
     var canStart: Bool {
-        hasAcceptedTerms && toolchain.isComplete && isIdle
+        hasAcceptedTerms && toolchain.isComplete && isIdle && !receiver.isRunning
             && (settings.source == .test || screenRecordingAllowed)
             && (settings.source != .window || chosenWindow != nil)
     }
@@ -140,12 +143,28 @@ final class AppModel {
     }
 
     func uninstallReceiver() {
-        guard hasAcceptedTerms, toolchain.isComplete, isIdle else { return }
+        guard hasAcceptedTerms, toolchain.isComplete, isIdle, !receiver.isRunning else { return }
         launch(kind: .uninstall, arguments: ["uninstall"])
     }
 
     func stop() {
         backend?.requestStop()
+        receiver.stop()
+    }
+
+    /// A sending (or uninstall) helper runs: the "Goggles to Mac" tab cannot start.
+    var isSending: Bool { !isIdle }
+
+    var canStartReceiving: Bool {
+        hasAcceptedTerms && toolchain.isComplete && isIdle && !receiver.isRunning
+    }
+
+    func startReceiving() {
+        guard canStartReceiving,
+              let command = toolchain.receiveCommand(arguments: ["--watch-parent", "--folder", ReceiveModel.folder],
+                                                     baseEnvironment: ProcessInfo.processInfo.environment)
+        else { return }
+        receiver.start(command: command)
     }
 
     func requestScreenRecording() {

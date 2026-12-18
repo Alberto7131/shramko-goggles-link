@@ -1760,6 +1760,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         # review 21 m1: once dead-man fired (only a --web360 session sets it) no adb query and no service-mode
         # switch; the thread waits for dead-man's exit. Without --web360 STOPPING is never set: a no-op.
         park_if_deadman_stopping()
+        reach_total()         # the Goggles -> PC tab's Start only (REACH_DEADLINE 'until'); else a no-op
         assistant_gate()      # no question in a round: it may have been opened after the start, to update the goggles
         if tinkerglass_guard.present(log=log_only):  # read-only; before every adb query and DUML packet of this round
             log_only('tinkerglass guard: the goggles are in its USB mode; nothing was sent and nothing installed')
@@ -2742,7 +2743,9 @@ RECONNECT = {'count': 0, 'in_row': 0, 'last_code': None}
 # is B-001's hang): reach_clock() starts it at the first service-mode command of such a stretch ('at') and checks it
 # before every later one. Goggles gone from USB, or on USB but silent (switched off, only charging), stop the clock:
 # the wait is 1.7.3's, without a limit and without a count; when they answer again the clock starts from the beginning.
-REACH_DEADLINE = {'at': None, 's': None}
+# 'until' (a time.monotonic value): the Goggles -> PC tab's Start (gui/recv/api.py) bounds the whole reach, whatever the
+# goggles do (switched off but charging answers nothing, and the wait for them has no end); None for every other caller.
+REACH_DEADLINE = {'at': None, 's': None, 'until': None}
 SERVICE_MODE_TIMEOUT_CODE = 'service_mode_timeout'     # the report's last code for such a round, never -1001
 SERVICE_MODE_TIMEOUT_LINE = 'The goggles are on USB but did not go into service mode within %d s.'
 # the stop when the last of LINK_DROP_MAX problems in a row was such a round: what happened and what helps (no cable)
@@ -2884,15 +2887,24 @@ def deploy_limit_s():
     return deploy_goggles3.REACH_AGAIN_S
 
 
-def reach_within(adb, rounds, bridge_kw, limit_s):
+def reach_total():
+    """REACH_DEADLINE 'until' passed: ServiceModeTimeout at the top of the next round of reach_service_mode, whatever
+    the goggles do. Not set (every caller but the Goggles -> PC tab's Start): a no-op."""
+    until = REACH_DEADLINE.get('until')
+    if until is not None and time.monotonic() >= until:
+        raise ServiceModeTimeout('Service mode was not reached within the time this step allows.')
+
+
+def reach_within(adb, rounds, bridge_kw, limit_s, total_s=None):
     """reach_service_mode as before; with `limit_s` (a round after a stream) it ends with ServiceModeTimeout once the
-    goggles answered that long on USB without going into service mode (reach_clock). The limit never outlives this
-    call, so no other caller of reach_service_mode ever sees it."""
-    REACH_DEADLINE.update(at=None, s=limit_s)
+    goggles answered that long on USB without going into service mode (reach_clock). With `total_s` (the Goggles -> PC
+    tab's Start) the whole call ends with ServiceModeTimeout after that many seconds (reach_total). The limits never
+    outlive this call, so no other caller of reach_service_mode ever sees them."""
+    REACH_DEADLINE.update(at=None, s=limit_s, until=None if total_s is None else time.monotonic() + total_s)
     try:
         reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
     finally:
-        REACH_DEADLINE.update(at=None, s=None)
+        REACH_DEADLINE.update(at=None, s=None, until=None)
 
 
 def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):

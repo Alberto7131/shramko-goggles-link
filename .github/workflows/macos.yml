@@ -211,6 +211,38 @@ jobs:
           cp "$(brew --prefix libusb)/lib/libusb-1.0.0.dylib" build/macos-deps/libusb-1.0.dylib
           cp "$(brew --prefix libusb)/COPYING" build/macos-deps/libusb-COPYING.txt
           echo "libusb $(brew list --versions libusb) sha256 $(shasum -a 256 build/macos-deps/libusb-1.0.dylib | cut -d' ' -f1)"
+      - name: Goggles-side relay (NDK r26d, installed by the runner's sdkmanager if missing; bundled only when it is the pinned build)
+        timeout-minutes: 20
+        # Never fails the job: without the relay the app still builds (Goggles -> Mac over RNDIS only).
+        continue-on-error: true
+        run: |
+          # The app copies the relay only when its SHA-256 is RELAY_SHA256 of gui/recv/source.py (build_app.sh);
+          # a different one is printed here and the app is built without it (Goggles -> Mac over RNDIS only).
+          SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+          NDK="$SDK/ndk/26.3.11579264"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -d "$NDK" ]; then
+            echo "NDK r26d is not on this runner ($NDK); NDKs it has: $(ls "$SDK/ndk" 2>/dev/null | tr '\n' ' ')"
+            if [ -x "$SDKMANAGER" ]; then
+              # Exactly r26d, from Google's repository through the runner's own sdkmanager; nothing else is fetched.
+              echo "installing ndk;26.3.11579264 with $SDKMANAGER"
+              set +e
+              yes | "$SDKMANAGER" --licenses > sdkmanager.log 2>&1
+              yes | "$SDKMANAGER" --install "ndk;26.3.11579264" >> sdkmanager.log 2>&1
+              RC=${PIPESTATUS[1]}
+              set -e
+              [ "$RC" = 0 ] || { echo "sdkmanager --install exit $RC:"; tail -15 sdkmanager.log; }
+            else
+              echo "no sdkmanager on this runner ($SDKMANAGER)"
+            fi
+          fi
+          if [ ! -d "$NDK" ]; then
+            echo "NDK r26d could not be installed ($NDK): the app is built without the relay"; exit 0
+          fi
+          NDKBIN="$NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin" bash tools/goggles-recv/lvrelay/build.sh \
+            || echo "build.sh exit $?"
+          RELAY=tools/goggles-recv/lvrelay/dist/ggl_lvrelay
+          [ ! -f "$RELAY" ] || echo "ggl_lvrelay built on $ARCH: sha256 $(shasum -a 256 "$RELAY" | cut -d' ' -f1)"
       - name: Build
         timeout-minutes: 20
         run: |
