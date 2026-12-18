@@ -1,6 +1,11 @@
 """Recording by copy: the received H.264 goes to a raw .h264 file as it arrives (a crash loses nothing written),
 and on stop it is put into an .mp4 without re-encoding (`ffmpeg -r <measured fps> -i x.h264 -c copy x.mp4`).
-The .h264 stays only when that remux fails or no ffmpeg is there.
+The .h264 stays when that remux fails, when the MP4 is less than half its size (ffmpeg dropped the video), or when
+no ffmpeg is there.
+
+A stream that joined DJI's running encoder has no IDR (measured 18.12.2026, Goggles 3, service mode): the first
+written unit then gets one standard recovery point SEI after its SPS/PPS (h264.with_recovery_point), so ffmpeg keeps
+the pictures from there; streams with an IDR are written byte for byte.
 
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
@@ -54,11 +59,16 @@ def new_path(folder, now=None):
     raise OSError('no free file name in %s' % folder)
 
 
+#: The MP4 must be at least this share of the .h264's size, else the remux counts as failed (the .h264 stays).
+MIN_MP4_SHARE = 0.5
+
+
 def remux_command(ffmpeg, source, target, fps):
-    """ffmpeg [-r fps] -i x.h264 -c copy x.mp4 (never over an existing file)."""
+    """ffmpeg [-r fps] -i x.h264 -c copy -copyinkf x.mp4 (never over an existing file). -copyinkf keeps the pictures
+    before the first keyframe too (a second safety next to the recovery point SEI)."""
     rate = ['-r', '%.3f' % fps] if fps else []
     return [ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-n',
-            *rate, '-f', 'h264', '-i', str(source), '-map', '0:v:0', '-c', 'copy', str(target)]
+            *rate, '-f', 'h264', '-i', str(source), '-map', '0:v:0', '-c', 'copy', '-copyinkf', str(target)]
 
 
 class Recording:
@@ -72,6 +82,7 @@ class Recording:
         self.seconds = 0.0
         self._last = None
         self.started = False
+        self.recovery_point = False     # the first unit had no IDR: a recovery point SEI was put in
 
     def write(self, unit, now):
         """Write one unit (OSError when the disk refuses it: the caller ends this recording)."""
@@ -79,6 +90,9 @@ class Recording:
             if not h264.has_sps(unit):
                 return
             self.started = True
+            marked = h264.with_recovery_point(unit)
+            self.recovery_point = marked is not unit
+            unit = marked
         self._file.write(unit)
         self.bytes += len(unit)
         self.units += 1
@@ -121,16 +135,26 @@ class Recording:
             code, err = done.returncode, (done.stderr or b'').decode('utf-8', 'replace').strip()
         except (OSError, subprocess.SubprocessError) as error:
             code, err = None, str(error)
-        if code == 0 and target.is_file() and target.stat().st_size > 0:
+        made = target.stat().st_size if target.is_file() else 0
+        try:
+            raw = self.path.stat().st_size
+        except OSError:
+            raw = self.bytes
+        if code == 0 and made > 0 and made >= raw * MIN_MP4_SHARE:
             try:
                 self.path.unlink()
             except OSError:
                 pass
             return 'saved', str(target), ''
-        if target.is_file() and code != 0:
+        if target.is_file() and (code != 0 or made < raw * MIN_MP4_SHARE):
             try:
-                target.unlink()             # a half-written MP4 is no recording; the .h264 has everything
+                target.unlink()             # a half-written or empty MP4 is no recording; the .h264 has everything
             except OSError:
                 pass
-        why = err.splitlines()[-1] if err else 'ffmpeg exit code %s' % code
+        if code == 0:
+            # 18.12.2026: ffmpeg ended with 0 but wrote a 262-byte MP4 (no keyframe in the stream, every packet
+            # dropped); deleting the .h264 then lost the recording
+            why = 'ffmpeg wrote %d bytes of MP4 from %d bytes of H.264: the video did not get into it' % (made, raw)
+        else:
+            why = err.splitlines()[-1] if err else 'ffmpeg exit code %s' % code
         return 'failed', str(self.path), 'the MP4 could not be made (%s); the raw H.264 file is kept' % why

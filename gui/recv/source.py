@@ -319,6 +319,10 @@ class AdbLiveSource(Source):
     via = 'adb'
     #: Not in service mode any more (cable out, goggles off): the window's "no USB link" message, not the network's.
     wait_key = 'no_adapter'
+    #: The picture stopped while adb still reaches the goggles: the cable is in, so the goggles paused the share.
+    #: Measured 18.12.2026: DJI pauses it during full-screen playback in the goggles' Album, and the same session
+    #: resumes by itself back on the grid. Not "check the cable" (a pulled cable ends adb: wait_key above).
+    stopped_key = 'share_paused'
     net = None
 
     def __init__(self, find=None, helper=None, helper_sha256=RELAY_SHA256, clock=time.monotonic,

@@ -79,10 +79,10 @@ def test_the_panel_is_the_honest_beta_tab_with_three_doors():
     assert not [k for k in EN if k.startswith('shell.recv_') and 'receives video' in EN[k]]
     assert 'no re-encode' in EN['shell.rx_lead'] and 'no re-encode' in EN['shell.rx_quality']
     assert 'the goggles decide it' in EN['shell.rx_osd'] and 'we are checking' in EN['shell.rx_osd']
-    # 18.12: analog and the goggles' menus are being checked (Camera View Recording); the row does not rule them out
-    # (tests/test_gui_181_recv_live1812.py)
+    # 18.12: analog and the goggles' menus checked in service mode (they come through); the row does not rule them
+    # out (tests/test_gui_181_recv_live1812.py)
     analog = EN['shell.rx_analog']
-    assert 'Analog drones' in analog and 'we are checking' in analog, analog
+    assert 'Analog drones' in analog and 'checked' in analog and 'we are checking' not in analog, analog
     assert not re.search(r"(?i)\bnot\b|\bonly\b|cannot|can't|\bO4\b", analog), analog
     steps = EN['shell.rx_help_steps'].split('\n')
     assert (len(steps) == 5 and '"OTG Wired Connection to Computer"' in steps[1]

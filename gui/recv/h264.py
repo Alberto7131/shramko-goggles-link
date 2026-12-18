@@ -4,23 +4,44 @@ Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
 
 #: NAL unit types used here.
-NAL_SLICE, NAL_IDR, NAL_SPS = 1, 5, 7
+NAL_SLICE, NAL_IDR, NAL_SEI, NAL_SPS, NAL_PPS = 1, 5, 6, 7, 8
+
+#: SEI payload type of a recovery point (H.264 D.1.8).
+SEI_RECOVERY_POINT = 6
+
+#: Pictures after a recovery point until the picture is whole: DJI's intra refresh measured 18.12.2026 on a Goggles 3
+#: (01.00.16.00) cleans the picture about 17 pictures after the first SPS; 20 leaves a margin.
+RECOVERY_FRAMES = 20
+
+#: A recovery point SEI NAL (start code first) for RECOVERY_FRAMES: payload type 6, size 2, recovery_frame_cnt
+#: ue(20) = 000010101, exact_match_flag 0, broken_link_flag 0, changing_slice_group_idc 00, the payload's alignment
+#: bits (a 1, then 0s), the rbsp trailing byte 0x80. Standard H.264 metadata that ffmpeg and players read as "the
+#: picture can be decoded from here"; the video bytes around it are not changed.
+RECOVERY_POINT_SEI = bytes.fromhex('00000001 06 06 02 0a84 80'.replace(' ', ''))
 
 _HIGH_PROFILES = (100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)
 
 
-def nal_units(data):
-    """Each NAL unit in Annex-B bytes, from its header byte on (start codes left out)."""
+def _nal_spans(data):
+    """(begin, start, end) of each NAL unit in Annex-B bytes: begin = its start code (the leading zero of a 4-byte
+    one included), start = its header byte, end = where its bytes end."""
     at = data.find(b'\x00\x00\x01')
     while at >= 0:
         start = at + 3
+        begin = at - 1 if at > 0 and data[at - 1] == 0 else at
         nxt = data.find(b'\x00\x00\x01', start)
         end = len(data) if nxt < 0 else nxt
         if nxt >= 0 and end > start and data[end - 1] == 0:
             end -= 1                        # the 4-byte start code's leading zero belongs to the next unit
         if end > start:
-            yield data[start:end]
+            yield begin, start, end
         at = nxt
+
+
+def nal_units(data):
+    """Each NAL unit in Annex-B bytes, from its header byte on (start codes left out)."""
+    for _begin, start, end in _nal_spans(data):
+        yield data[start:end]
 
 
 def pictures(unit):
@@ -36,6 +57,59 @@ def pictures(unit):
 def has_sps(unit):
     """True when these bytes carry a sequence parameter set (a point where a decoder or a file can start)."""
     return any(nal[0] & 0x1f == NAL_SPS for nal in nal_units(unit))
+
+
+def has_idr(unit):
+    """True when these bytes carry an IDR slice (NAL type 5)."""
+    return any(nal[0] & 0x1f == NAL_IDR for nal in nal_units(unit))
+
+
+def sei_payload_types(nal):
+    """The payload types of the SEI messages in one SEI NAL unit (header byte first); stops at unreadable bytes."""
+    if not nal or nal[0] & 0x1f != NAL_SEI:
+        return []
+    rbsp, at, types = _rbsp(nal[1:]), 0, []
+    while at < len(rbsp) and rbsp[at] != 0x80:
+        kind = size = 0
+        while at < len(rbsp) and rbsp[at] == 0xff:
+            kind, at = kind + 255, at + 1
+        if at >= len(rbsp):
+            break
+        kind, at = kind + rbsp[at], at + 1
+        while at < len(rbsp) and rbsp[at] == 0xff:
+            size, at = size + 255, at + 1
+        if at >= len(rbsp):
+            break
+        size, at = size + rbsp[at], at + 1
+        types.append(kind)
+        at += size
+    return types
+
+
+def has_recovery_point(unit):
+    """True when these bytes carry a recovery point SEI."""
+    return any(SEI_RECOVERY_POINT in sei_payload_types(nal) for nal in nal_units(unit)
+               if nal[0] & 0x1f == NAL_SEI)
+
+
+def with_recovery_point(unit):
+    """`unit` with RECOVERY_POINT_SEI right after its SPS/PPS run, when it has an SPS but no IDR and no recovery point
+    SEI; else `unit` itself, byte for byte.
+
+    Why: a session that joins DJI's running encoder gets no IDR at all (measured 18.12.2026, Goggles 3 in service
+    mode, 20 s), only non-IDR slices with intra refresh. `ffmpeg -c copy` to MP4 drops every packet before the first
+    keyframe, so the MP4 came out empty. With this SEI ffmpeg marks that picture as the keyframe and keeps the whole
+    stream; players start there and the picture is whole after RECOVERY_FRAMES pictures."""
+    if not has_sps(unit) or has_idr(unit) or has_recovery_point(unit):
+        return unit
+    after = None
+    for _begin, start, end in _nal_spans(unit):
+        kind = unit[start] & 0x1f
+        if kind in (NAL_SPS, NAL_PPS):
+            after = end
+        elif after is not None:
+            break                           # the end of the first SPS/PPS run
+    return unit[:after] + RECOVERY_POINT_SEI + unit[after:]
 
 
 class _Bits:

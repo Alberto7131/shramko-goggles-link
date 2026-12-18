@@ -90,9 +90,10 @@ def test_the_osd_row_does_not_repeat_its_label(lang):
 
 
 # -- 3. the analog row does not rule analog or the goggles' menus out ------------------------------------------------
-# The 0 pictures of 18.12 were seen with Camera View Recording at its default; public projects report that with it on
-# the stream is the goggles' own screen. So no "only the DJI O4 picture" and no "not yet" in any language: being checked.
-RX_ANALOG_EN = "Analog drones and the goggles' menus through this tab: we are checking this on the goggles now."
+# Checked 18.12 on a Goggles 3 in service mode (AdbLiveSource): the share is the goggles' own screen, menus and the
+# analog view come through. So no "only the DJI O4 picture" and no "not yet" in any language, and the row says checked.
+RX_ANALOG_EN = ("Analog drones and the goggles' menus come through this tab: checked on the goggles on 18 December in "
+                "service mode.")
 RULED_OUT = {
     'en': (' not ', 'only', 'cannot', "can't"), 'cs': ('zatím ne', 'jen '), 'de': ('noch nicht', 'nur '),
     'fr': ('pas encore', "n'envoie que"), 'hu': ('még nem', 'csak '), 'id': ('belum', 'hanya'),
@@ -101,10 +102,14 @@ RULED_OUT = {
     'uk': ('поки ні', 'лише'), 'zh-Hans': ('暂时无法', '只'),
 }
 CHECKING = {
-    'en': 'we are checking', 'cs': 'ověřujeme', 'de': 'prüfen', 'fr': 'vérifions', 'hu': 'ellenőrizzük',
-    'id': 'periksa', 'it': 'verificando', 'nl': 'controleren', 'pl': 'sprawdzamy', 'pt-BR': 'verificando',
-    'ru': 'проверяем', 'tr': 'kontrol', 'uk': 'перевіряємо', 'zh-Hans': '核实',
+    'en': 'checked', 'cs': 'ověřeno', 'de': 'geprüft', 'fr': 'vérifié', 'hu': 'ellenőrizve',
+    'id': 'diperiksa', 'it': 'verificato', 'nl': 'gecontroleerd', 'pl': 'sprawdzone', 'pt-BR': 'verificado',
+    'ru': 'проверено', 'tr': 'kontrol edildi', 'uk': 'перевірено', 'zh-Hans': '已于',
 }
+#: "we are checking" of the row before 18.12 is gone in every language
+STILL_CHECKING = ('we are checking', 'ověřujeme', 'prüfen das', 'vérifions', 'ellenőrizzük', 'sedang kami',
+                  'verificando', 'controleren', 'sprawdzamy', 'estamos', 'проверяем', 'ediyoruz', 'перевіряємо',
+                  '正在')
 
 
 @pytest.mark.parametrize('lang', LANGS)
@@ -115,6 +120,7 @@ def test_the_analog_row_does_not_rule_out_analog_or_the_goggles_menus(lang):
     low = ' %s ' % text.lower()
     assert not [w for w in RULED_OUT[lang] if w in low], (lang, text)
     assert CHECKING[lang] in low, (lang, text)
+    assert not [w for w in STILL_CHECKING if w in low], (lang, text)
     if lang == 'en':
         assert text == RX_ANALOG_EN
         assert _default('shell.rx_analog') == text and INLINE['shell.rx_analog'] == text

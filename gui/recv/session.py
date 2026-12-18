@@ -314,7 +314,9 @@ class ReceiveSession:
             key = hint() if callable(hint) else ''
             if key:                     # the source knows why no picture comes (AdbLiveSource: the share tile is off)
                 return _key(key), ''
-            return _key('picture_stopped' if self._stalled else 'waiting_picture'), ''
+            if self._stalled:           # a source that knows why the picture stops names it (AdbLiveSource)
+                return _key(getattr(self.source, 'stopped_key', '') or 'picture_stopped'), ''
+            return _key('waiting_picture'), ''
         if not self.ffmpeg:
             return _key('no_ffmpeg'), ''
         return _key('live'), self.preview_problem

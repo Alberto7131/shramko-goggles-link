@@ -153,6 +153,35 @@ comments of gui/recv/source.py, preview.py and lvrelay.c. No device was touched 
       a second Start does not copy the relay again); `bash tools/goggles-recv/lvrelay/build.sh` before the installer
       build (the spec stops without the pinned file); the Mac app tab is not changed.
 
+## Recording a stream with no IDR, the share-paused message, tab texts (worker 18.12, from 7464a3ce)
+
+Facts from the lead's live run 18.12 (Goggles 3, service mode): no IDR even after 20 s, intra refresh, Record made a
+262-byte MP4 with exit 0 and the old finish() deleted the .h264. No device was touched by this worker, no adb run.
+
+- [x] 1. `gui/recv/h264.py`: `RECOVERY_POINT_SEI` (00 00 00 01 06 06 02 0A 84 80, recovery_frame_cnt 20), `has_idr`,
+      `sei_payload_types`, `has_recovery_point`, `with_recovery_point` (after the first SPS/PPS run; IDR, an existing
+      recovery point or no SPS: the same object back). `Recording.write` applies it to the first written unit only;
+      `Recording.recovery_point` tells whether it did.
+- [x] 2. `Recording.finish`: 'saved' only when exit 0 and the MP4 >= `MIN_MP4_SHARE` (0.5) of the .h264; else the
+      MP4 is removed, the .h264 kept, 'failed' with "ffmpeg wrote N bytes of MP4 from M bytes of H.264". `remux_command`
+      has `-copyinkf` after `-c copy`.
+- [x] 3. `AdbLiveSource.stopped_key = 'share_paused'`; `ReceiveSession._message` uses a source's `stopped_key` when
+      stalled, else `picture_stopped`. New key `shell.rx_msg_share_paused` in 14 languages; api MESSAGES 20 -> 21.
+- [x] 4. `shell.rx_lead` (the goggles' screen: drone picture, menus, analog view; no re-encode) and `shell.rx_analog`
+      (checked 18.12 in service mode) in 14 languages; shell.html defaults + inline table synced
+      (scripts/sync_shell_i18n.py); Album row kept. Pins updated: test_gui_181_recv_live1812 (CHECKING -> checked words,
+      STILL_CHECKING gone), test_gui_u167_recv_tab, test_recv_api.
+- [x] 5. `tests/test_recv_record_keyframe.py` (24): stream from text (x264 SPS/PPS, P slices with a parsable header,
+      DJI's SEI 240), SEI bits, insert position, IDR stream byte for byte, finish guard (262 bytes, half-1, half+1),
+      -copyinkf, message choice, the key in 14 languages, and with ffmpeg + ffprobe: MP4 packets = pictures written,
+      first packet flag K. NEG check vs 7464a3ce: NEG OK (10 failed on the old code). Touched set (test_recv_* +
+      test_goggles_recv* + test_gui_i18n* + test_i18n_all_keys* + test_gui_181_recv_* + test_gui_u167_recv_tab +
+      test_gui_contract + test_gui_ui_rules*; SHRAMKO_FFMPEG = Shutter Encoder ffmpeg): 437 passed. ruff on touched
+      .py: All checks passed.
+- [x] 6. RECEIVER-DESIGN.md (recording such a stream; the share-paused message), SCREENCAST-RECEIVE.md (one paragraph).
+- [ ] lead: Record in service mode on the goggles (MP4 plays from the first frame; Album full screen shows the new
+      message); the Mac app tab not changed.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming
@@ -168,3 +197,4 @@ comments of gui/recv/source.py, preview.py and lvrelay.c. No device was touched 
 - G6 binary fix 18.12: cheap (about 10 turns); one wasted scanner run because `--diff origin/main...HEAD` reads commits
   only, so commit before scanning. Cheaper: build test fixtures from text from the start (G6 refuses new binaries).
 - Service mode adb 18.12: about 25 turns; most went to reading api/session/source and the test pins (MESSAGES count, steps regex, conftest guards) before writing, and two reruns for test expectations (fake rm args, accented "Álbum"). Cheaper: an agent-map line "ReceiveApi defaults that touch hardware need a conftest autouse fake; tab texts pinned by test_gui_181_recv_steps/live1812".
+- Recording no-IDR 18.12: about 25 turns; most went to finding where the tab texts are pinned (live1812 CHECKING, u167 CLAIMS, shell.html data-i18n defaults that sync_shell_i18n.py does not touch). Cheaper: sync_shell_i18n.py also rewriting the data-i18n default texts, and an agent-map line naming the text pins of the recv tab.

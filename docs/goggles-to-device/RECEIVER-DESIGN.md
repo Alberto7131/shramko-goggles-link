@@ -222,6 +222,22 @@ On the same DJI Goggles 3 (firmware 01.00.16.00), from an adb shell on the goggl
   already runs gets SPS/PPS about every 10 frames and non-IDR slices only. The preview
   command gave 0 pictures from 654 such units; with ffmpeg's `-flags2 +showall` it gave
   487 (`gui/recv/preview.py`). A session that starts the encoder gets an IDR first.
+  Measured later the same day in service mode: no IDR even after 20 s with no client.
+  The stream is intra refresh (the picture is whole about 17 frames after the first
+  SPS) with a private SEI (payload type 240) in every frame.
+- **Recording such a stream.** `ffmpeg -c copy` to MP4 drops every packet before the
+  first keyframe, and there is none: Record made a 262-byte MP4 with exit code 0, and
+  the old `Recording.finish` called it saved and deleted the .h264 (the recording was
+  lost). Now (`gui/recv/record.py`, `gui/recv/h264.py` `with_recovery_point`): when the
+  first written unit has no IDR and no recovery point SEI, one standard H.264 recovery
+  point SEI (`00 00 00 01 06 06 02 0A 84 80`, recovery_frame_cnt 20) goes right after
+  its SPS/PPS; the video bytes are unchanged and streams with an IDR stay byte for byte.
+  ffmpeg then marks that frame as the keyframe (measured: 18.5 MB, 15.8 s, 770 frames
+  that plain ffmpeg decodes, the first one clean). The remux also has `-copyinkf`, and
+  an MP4 smaller than half the .h264 counts as failed: the .h264 stays.
+- **When the picture stops in service mode** the cable is still in (adb answers), so
+  the tab says the goggles stopped sharing (`shell.rx_msg_share_paused`: full-screen
+  Album playback; the same session resumes on the grid), not "check the cable".
 
 So the tab has two paths to the same service, and Start picks one (`gui/recv/api.py`):
 

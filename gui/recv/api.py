@@ -35,7 +35,7 @@ from gui.recv.source import AdbLiveSource, UdpLiveSource
 MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
     'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
-    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off'))
+    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off', 'share_paused'))
 #: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
 SOURCES = ('live', 'screencast')
 

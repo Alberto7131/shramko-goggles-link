@@ -32,6 +32,9 @@ upstream's CLI uses control 0; `restart()` sends nothing (the bridge resumes at 
 `rx_msg_tg_no_goggles` (waits), `tg_not_installed`, `tg_busy` (local claim refused, or the bridge's log / DONE says
 "in use by"), `tg_no_frames`, `tg_ended` (DONE with the reason); others are `rx_msg_error` with the reason as detail.
 `TG_PIPE_TCP=127.0.0.1:<port>` reads a bridge on this PC without a launch (host tests).
+Record writes this stream byte for byte (it starts at an IDR); only a stream with no IDR in its first written unit
+gets one recovery point SEI (DJI's service-mode share, RECEIVER-DESIGN.md "Recording such a stream"), and the .h264
+stays whenever the MP4 is under half its size.
 
 ## Not verified on real goggles (no goggles were touched for this change)
 
