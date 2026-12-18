@@ -45,6 +45,15 @@ UNKNOWN_MODEL = 'DJI device (the model is read when a session starts)'
 E3T_MODEL = 'DJI Goggles 3 or Goggles Integra (the model is read when a session starts)'   # device_profiles.asks_model
 OTHER_MODEL = 'DJI device that is not goggles (drone, controller or camera)'
 RISK_TEXT = 'Tick the box first: this path is experimental. Nothing was started.'
+# 181-n3 (bug B-063): the firmware gate texts; English fallbacks for tr(). The N3 cannot report its
+# firmware over USB until the root channel is up, so the window asks for it before anything is sent.
+N3_FW_ASK_TEXT = ('First tell the program which firmware your N3 runs (goggles Settings > About, or DJI '
+                  'Assistant 2). The experimental picture runs only on 01.00.0900 or 01.00.0400, because it '
+                  'crashed Windows for a user on other firmware. Nothing was started.')
+N3_FW_BLOCKED_TEXT = ('The experimental picture does not run on N3 firmware {fw}: it crashed Windows for a '
+                      'user on firmware 01.00.1100, and nobody has confirmed it is safe on yours. It runs only '
+                      'on 01.00.0900 or 01.00.0400. How to check or roll back your firmware is on the N3 '
+                      'firmware help page. Nothing was started.')
 CHOOSE_TEXT = ('Several DJI devices are on USB. Click the Goggles 2 / Integra in the table first, then press the '
                'button again. Nothing was started.')
 NO_POSE_TEXT = 'No head pose yet.'
@@ -733,12 +742,22 @@ class GogglesApi(js.GogglesApi):
             return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
         return self._session.run_session('n3_report', [_launcher().N3_REPORT_FLAG])
 
-    def n3_stream(self, risk_ack):
-        """172-n3: the experimental N3 picture, from the window. Same session mechanism as n3_report and the
-        same flag the console uses (--experimental-n3-stream): no new device command, no new path. The launcher
-        (n3_adb.refuse_usb) refuses unless the one DJI device on USB is an N3 by its bus name, so a Goggles 3 /
-        Integra next to it is never touched. Stop is the normal Session stop: the launcher's n3_video `finally`
-        (n3_restore_stock) brings the DJI screen back."""
+    def n3_stream(self, risk_ack, firmware=None):
+        """172-n3 / 181-n3: the experimental N3 picture, from the window. Same session mechanism and the same
+        flag the console uses (--experimental-n3-stream). Before any session starts, the firmware gate (bug
+        B-063) refuses unless the user picked a firmware where a user got the picture (01.00.0900 / 01.00.0400):
+        the N3 cannot report its firmware over USB until the root channel is up, so the window asks for it and
+        the number is passed on as --n3-firmware=NUMBER. The launcher (n3_adb.refuse_usb) still refuses unless
+        the one DJI device on USB is an N3 by its bus name, so a Goggles 3 / Integra next to it is never
+        touched. Stop is the normal Session stop: the launcher's n3_video `finally` (n3_restore_stock) brings
+        the DJI screen back."""
         if risk_ack is not True:
             return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
-        return self._session.run_session('n3_stream', [_launcher().N3_STREAM_FLAG])
+        import n3_firmware
+        fw = (firmware or '').strip()
+        if not fw:
+            return js.fail('n3_firmware_missing', tr('py.goggles.n3_firmware_ask', N3_FW_ASK_TEXT))
+        if not n3_firmware.is_allowed(fw):
+            return js.fail('n3_firmware_blocked', tr('py.goggles.n3_firmware_blocked', N3_FW_BLOCKED_TEXT, fw=fw))
+        launcher = _launcher()
+        return self._session.run_session('n3_stream', [launcher.N3_STREAM_FLAG, '%s=%s' % (launcher.N3_FW_FLAG, fw)])

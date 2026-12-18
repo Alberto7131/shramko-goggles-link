@@ -98,6 +98,50 @@ def picture_firmwares():
     return sorted(k for k, v in FIRMWARE.items() if v[0] == 'picture')
 
 
+# --- the firmware gate (bug B-063) -------------------------------------------
+# The experimental N3 picture path is allowed only on the firmware where an independent
+# user actually got the picture: 01.00.0900 (#7) and 01.00.0400 (#293) -- the 'picture'
+# verdicts above. On EVERY other N3 firmware, unknown included, the path is refused BEFORE
+# any USB activity (no libusb open, no RNDIS traffic, no adb): it blue-screened Windows for
+# a user on 01.00.1100 (bug B-063), and nobody has confirmed it is safe on the firmware in
+# hand. The N3 cannot report its firmware over USB until the root channel is up, so the user
+# tells us the number (console --n3-firmware=, or the window's firmware pick) and the gate
+# runs on that before anything is sent.
+GATE_DOC = 'docs/n3-firmware.md'
+
+
+def allowed_firmwares():
+    """The N3 firmware the experimental picture path may run on, sorted. Same as the 'picture'
+    rows, so the gate and the evidence table never drift apart: ['01.00.0400', '01.00.0900']."""
+    return picture_firmwares()
+
+
+def is_allowed(fw):
+    """True only for a firmware with a confirmed-picture report (01.00.0900 / 01.00.0400)."""
+    key = canonical(fw)
+    return bool(key) and FIRMWARE[key][0] == 'picture'
+
+
+def gate_refusal(fw):
+    """None when the experimental N3 path may touch USB on this firmware; otherwise a plain-text,
+    ASCII reason the caller prints and stops on, before any libusb open / RNDIS traffic / adb.
+
+    `fw` is the number the user gave; an empty/None value is itself a refusal, because without a
+    confirmed-safe firmware we do not open the device at all."""
+    allowed = ', '.join(allowed_firmwares())
+    if not fw:
+        return ('The experimental N3 picture needs your firmware number first, so it is not tried on '
+                'a firmware where it crashed Windows for a user. Find it in the goggles (Settings > '
+                'About) or in DJI Assistant 2, then run again with that number '
+                '(console: --n3-firmware=01.00.0900). It runs only on %s. See %s' % (allowed, GATE_DOC))
+    if is_allowed(fw):
+        return None
+    return ('The experimental N3 picture is refused on firmware %s: it blue-screened Windows for a '
+            'user on 01.00.1100 (bug B-063) and nobody has confirmed it is safe on this firmware. It '
+            'runs only on %s, where a user got the picture. How to check or roll back your firmware: %s'
+            % (fw, allowed, GATE_DOC))
+
+
 def summary():
     """[(firmware, verdict, note, source)] sorted by firmware, for display tables and tests."""
     return [(k, FIRMWARE[k][0], FIRMWARE[k][1], FIRMWARE[k][2]) for k in sorted(FIRMWARE)]

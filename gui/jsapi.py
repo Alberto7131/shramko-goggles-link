@@ -254,9 +254,11 @@ class GogglesApi:
         Session.run_session('n3_report', ['--experimental-n3-report'])."""
         raise NotImplementedError
 
-    def n3_stream(self, risk_ack):
-        """Experimental N3 picture. fail('risk_not_accepted') unless risk_ack is True; else
-        Session.run_session('n3_stream', ['--experimental-n3-stream']). The launcher refuses unless the one DJI
+    def n3_stream(self, risk_ack, firmware=None):
+        """Experimental N3 picture. fail('risk_not_accepted') unless risk_ack is True; then the firmware gate
+        (bug B-063): fail('n3_firmware_missing') with no firmware, fail('n3_firmware_blocked') unless `firmware`
+        is one where a user got the picture (01.00.0900 / 01.00.0400); else Session.run_session('n3_stream',
+        ['--experimental-n3-stream', '--n3-firmware=' + firmware]). The launcher also refuses unless the one DJI
         device on USB is an N3 by name; Stop brings the DJI screen back (n3_video's finally, n3_restore_stock)."""
         raise NotImplementedError
 

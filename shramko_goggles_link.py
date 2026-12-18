@@ -216,15 +216,30 @@ N3_REPORT_FLAG = '--experimental-n3-report'     # lane n3-a: read-only N3 readin
 FLAGS.add(N3_REPORT_FLAG)
 N3_CHECK_FLAG = '--experimental-n3-check'       # lane n3-b: same read-only checks, but says first if the N3 is ready
 FLAGS.add(N3_CHECK_FLAG)
-N3_ADB_FLAG = '--experimental-n3-adb'           # lane n3-b: open the N3 command channel over DUML, switch the USB gadget to adb
+N3_ADB_FLAG = '--experimental-n3-adb'           # lane n3-b: open the N3 root command channel over DUML (stock RNDIS; no composition change)
 FLAGS.add(N3_ADB_FLAG)
 N3_STREAM_FLAG = '--experimental-n3-stream'     # lane n3-c: n3-b, then the PC screen to the N3 through the bridge (adb reverse + relay)
 FLAGS.add(N3_STREAM_FLAG)
 N3_SWEEP_FLAG = '--experimental-n3-sweep'       # lane n3-b probe: the fw 11/13 d6 wall payload sweep over the DUML port; read-only, writes nothing
 FLAGS.add(N3_SWEEP_FLAG)
+# 181-n3 (bug B-063): the N3 firmware the user tells us, so the gate can refuse before any USB
+# activity on a firmware where it crashed Windows. Accepts --n3-firmware=NUMBER and --n3-firmware NUMBER.
+N3_FW_FLAG = '--n3-firmware'
+VALUE_FLAGS.add(N3_FW_FLAG)
 # n3-b/n3-c use --stop to undo the activation; it has to be a known flag or check_argv refuses the
 # whole command line before those lanes ever see it (koderkolyok's v1.6.6-n3-test-2 report).
 FLAGS.add('--stop')
+
+
+def n3_firmware_arg(argv):
+    """The firmware number the user gave on the command line (--n3-firmware=NUMBER or
+    --n3-firmware NUMBER), or None. The gate (n3_firmware.gate_refusal) decides on it."""
+    for i, a in enumerate(argv):
+        if a.startswith(N3_FW_FLAG + '='):
+            return a.split('=', 1)[1].strip()
+        if a == N3_FW_FLAG and i + 1 < len(argv):
+            return argv[i + 1].strip()
+    return None
 STREAM_VALUE_FLAGS += WEB360_FLAGS[1:]
 VALUE_FLAGS |= set(WEB360_FLAGS[1:])
 STREAM_PREFIXES += WEB360_FLAGS
@@ -564,6 +579,9 @@ def check_argv(argv):
         if a in VALUE_FLAGS:
             k += 2
             continue
+        if a.startswith(N3_FW_FLAG + '='):      # --n3-firmware=NUMBER (one token, bug B-063 gate)
+            k += 1
+            continue
         if a not in flags and not stream_name(a) and not (bridge and bridge_name(a)):
             return a
         k += 1
@@ -646,11 +664,13 @@ def usage():
             '  --web360-display=keep     360 site: never change the monitor mode\n'
             '  --web360-predict-ms=0     360 site: send the raw head pose (no prediction)\n'
             '  --gui                     open the program window (the same as no options on Windows)\n'
-            '  --experimental-n3-adb     N3: open the command channel over USB and switch the goggles to the\n'
-            '                            USB composition that answers adb; --stop closes the channel again\n'
+            '  --n3-firmware=NUMBER      N3: your N3 firmware (Settings > About, or DJI Assistant 2); the\n'
+            '                            experimental N3 modes need it and run only on 01.00.0900 / 01.00.0400\n'
+            '  --experimental-n3-adb     N3: open a root command channel over USB on the stock composition\n'
+            '                            (it does not change the USB composition); --stop closes it again\n'
             '  --experimental-n3-stream  N3: activate (as --experimental-n3-adb), then put the PC screen on the\n'
-            '                            goggles through the verified bridge path; Ctrl+C stops it and the\n'
-            '                            goggles go back to their stock screen\n'
+            '                            goggles over the bridge path; Ctrl+C stops it and the goggles go\n'
+            '                            back to their stock screen\n'
             '  --experimental-n3-sweep   N3: probe the fw 11/13 activation wall (body=d6) by sending a short,\n'
             '                            read-only list of command strings and logging how each is answered\n'
             '  --about, --version, --help\n'
@@ -3595,38 +3615,54 @@ def n3_check_mode():
 
 
 def n3_adb_mode(argv):
-    """--experimental-n3-adb (lane n3-b): open the N3 log-export port over libusb, ask the log service
-    for a command channel, push the three readable scripts and switch the USB gadget to the composition
-    that answers adb. No video, no bridge, nothing written on the goggles outside /data/local/tmp."""
+    """--experimental-n3-adb (lane n3-b): open the N3 log-export port over libusb and ask the log
+    service for a root command channel on 192.168.60.2:4444 over the STOCK RNDIS composition. It no
+    longer changes the USB composition (bug B-063: the gadget teardown/rebuild was the Windows RNDIS
+    bluescreen). Refused before any USB unless --n3-firmware is one where a user got the picture."""
     import n3_adb
-    return n3_adb.run(log=say, stop='--stop' in argv)
+    return n3_adb.run(log=say, stop='--stop' in argv, firmware=n3_firmware_arg(argv))
 
 
 def n3_sweep_mode(argv):
     """--experimental-n3-sweep (lane n3-b probe): the fw 11/13 d6 wall probe. Opens the N3 log-export
     port and sends the payload sweep (E420Z's probe_payload_sweep, adapted) over the blackbox command
     channel, logging what each candidate is answered with. Read-only: every candidate is a no-op even
-    if the handler runs it, and nothing is written to the goggles."""
+    if the handler runs it, and nothing is written to the goggles. Gated by --n3-firmware (bug B-063)."""
     import n3_adb
-    return n3_adb.run_sweep(log=say)
+    return n3_adb.run_sweep(log=say, firmware=n3_firmware_arg(argv))
 
 
 def n3_stream_mode(argv):
-    """--experimental-n3-stream (lane n3-c): one command for the N3 picture. If the N3 is not yet in the USB
-    composition that answers adb it is activated first (n3_adb.run: the command channel, the helper scripts and
-    the composition switch); an already-activated pair skips that. Then the PC
-    screen goes to the goggles through the verified bridge path: the separate 0002-build eyepiece_bridge
-    (goggles-mods/dist-n3/, swdec -> ION NV12 -> VIDEO0) is pushed to /data/local/tmp and run with -R, so it connects out over `adb reverse
-    tcp:19000`, and reverse_relay pipes it to the sender (eyepiece_pc) on 127.0.0.1:19001. This is the path
-    koderkolyok verified the path on a real N3. Ctrl+C stops the picture and the goggles go back to
-    their stock screen."""
+    """--experimental-n3-stream (lane n3-c): one command for the N3 picture. Refused before any USB
+    activity unless --n3-firmware is one where a user got the picture (bug B-063). n3_adb.run opens the
+    root command channel over the STOCK RNDIS composition and no longer switches the composition to adb
+    (that gadget teardown/rebuild was the Windows RNDIS bluescreen). The PC picture over the stock RNDIS
+    link (the E420Z / plisek98 path) is not built in this branch yet, so the adb-reverse bridge path
+    below runs only when the user already had adb on their N3 (in_adb_composition true). Then the separate
+    0002-build eyepiece_bridge (goggles-mods/dist-n3/, swdec -> ION NV12 -> VIDEO0) is pushed and run with
+    -R over `adb reverse tcp:19000`, and reverse_relay pipes it to the sender on 127.0.0.1:19001. Ctrl+C
+    stops the picture and the goggles go back to their stock screen."""
     import n3_adb
+    import n3_firmware
     if '--stop' in argv:
         return n3_adb.run(log=say, stop=True)
+    # The firmware gate runs before ANY USB activity, including in_adb_composition's libusb open (bug B-063).
+    firmware = n3_firmware_arg(argv)
+    refusal = n3_firmware.gate_refusal(firmware)
+    if refusal:
+        say('[n3] %s' % refusal)
+        return 1
     if not n3_adb.in_adb_composition(log=say):
-        code = n3_adb.run(log=say)      # a fresh pair: the command channel, the scripts and the adb composition first
+        code = n3_adb.run(log=say, firmware=firmware)   # the root command channel over the stock RNDIS composition
         if code:
             return code
+        # run() no longer switches the composition to adb (bug B-063): unless the user already had
+        # adb on their N3, the adb-reverse video path below cannot run. Say so plainly and stop.
+        if not n3_adb.in_adb_composition(log=say):
+            say('[n3] the goggles are on their stock USB composition (not changed, bug B-063). The '
+                'root channel is up, but sending the PC picture over the stock RNDIS link is not built '
+                'in this branch yet; see docs/n3-firmware.md.')
+            return 0
     return n3_video()
 
 

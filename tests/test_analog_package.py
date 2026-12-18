@@ -170,8 +170,10 @@ def test_review_7m_every_name_goggles_link_writes_in_data_local_tmp_is_refused()
     # 'trip_point_': tinkerglass_mode.Health reads '%s/trip_point_%d_temp' % (thermal zone, j) under /sys/class/thermal
     # (a read, never /data/local/tmp); the '%s/' alternative of the sweep catches it since the #397 merge (train 1.8.0)
     found -= {'%s.b64', 'trip_point_'}
-    seen = {'natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', '.ggl_probe_', 'stock_usb.sh',
-            'stop_root.sh', 'stop_revert.sh', 'usb_adb.sh', 'natartos_watchdog.state'}
+    # 181-n3 (bug B-063): usb_adb.sh / stock_usb.sh are gone with the composition switch, so the sweep
+    # no longer sees them; the two stop scripts remain.
+    seen = {'natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', '.ggl_probe_',
+            'stop_root.sh', 'stop_revert.sh', 'natartos_watchdog.state'}
     assert seen <= found, seen - found                  # the sweep sees the names the review named, and the N3 scripts
     for n in sorted(found | set(dg.OUR_TMP_FILES)):
         for p in ('/data/local/tmp/' + n, '/data/local/tmp/' + n + '/', '/data/local/tmp/' + n + '.tmp',
@@ -183,7 +185,9 @@ def test_review_7m_every_name_goggles_link_writes_in_data_local_tmp_is_refused()
     launcher = (root / 'shramko_goggles_link.py').read_text(encoding='utf-8')
     assert "adb.push(bridge, '/data/local/tmp/eyepiece_bridge')" in launcher
     assert f'{dg.TMP}/.ggl_probe_$$' in dg.TMP_PROBE and n3_adb.TMP == ch.GGL_TMP
-    assert {n for n, _ in n3_adb.SCRIPTS} | {'stock_usb.sh', 'stop_root.sh', 'stop_revert.sh'} <= ch.GGL_TMP_MORE
+    # 181-n3 (bug B-063): n3_adb dropped the composition-switch scripts (usb_adb.sh / stock_usb.sh);
+    # it now pushes only the two stop scripts, both inside the temp allowlist.
+    assert {'stop_root.sh', 'stop_revert.sh'} <= ch.GGL_TMP_MORE
     for bad in ('/data/local/tmp/.ggl_probe_123', '/data/local/tmp/.ggl_probe_123.m',
                 '/data/local/tmp/natartos_watchdog.sh.tmp', '/data/local/tmp/stop_root.sh.b64'):
         assert ch.write_allowed(bad) is False, bad

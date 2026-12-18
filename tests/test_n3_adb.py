@@ -1,7 +1,6 @@
 """N3 activation lane: DUML packet bytes and the command-channel helpers."""
 import base64
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the repo root, for shramko_goggles_link
@@ -173,63 +172,54 @@ def test_run_detached_starts_script():
         cmds.append(cmd)
         return 'started'
 
-    path = '%s/usb_adb.sh' % n3_adb.TMP
+    path = '%s/stop_root.sh' % n3_adb.TMP
     assert n3_adb.run_detached(path, log=_log, one_shot=shot) is True
     assert cmds[0].startswith('setsid sh %s' % path)
 
 
-def test_verify_adb_confirms_running_daemon():
-    out = 'running\n%s\nep2' % n3_adb.USB_ADB
-    assert n3_adb.verify_adb(one_shot=lambda cmd: out, log=_log,
-                             sleeper=_noop) is True
-
-
-def test_verify_adb_times_out():
-    out = 'stopped\n%s' % n3_adb.USB_NO_ADB
-    when = time.monotonic() + 0.05
-    assert n3_adb.verify_adb(one_shot=lambda cmd: out, log=_log,
-                             sleeper=_noop, deadline=when) is False
+def test_the_module_never_changes_the_usb_composition():
+    # bug B-063, decision 3: the `setprop sys.usb.config none` -> rebuild of the gadget under the one
+    # DJI VID/PID was the Windows RNDIS surprise-removal bluescreen. It is gone from the whole module.
+    with open(n3_adb.__file__, encoding='utf-8') as f:
+        src = f.read()
+    # the surprise-removal teardown `setprop sys.usb.config none` (and the rebuild after it) is gone;
+    # only the doc comments still name the property, never as an executed command.
+    assert 'sys.usb.config none' not in src
+    assert not hasattr(n3_adb, 'USB_ADB_SH')
+    assert not hasattr(n3_adb, 'STOCK_USB_SH')
+    assert not hasattr(n3_adb, 'verify_adb')
+    assert not hasattr(n3_adb, 'revert')
+    # the one stock composition is kept for documentation, never written to the gadget
+    assert n3_adb.USB_NO_ADB == 'rndis,mass_storage,bulk,acm'
 
 
 def test_scripts_are_plain_readable_shell():
-    assert n3_adb.USB_ADB_SH.startswith('#!/system/bin/sh')
-    assert 'setprop sys.usb.config' in n3_adb.USB_ADB_SH
-    assert '"$USBADB"' in n3_adb.USB_ADB_SH
-    # the reference sets root adb + the tcp port before switching the composition
-    assert 'setprop service.adb.root 1' in n3_adb.USB_ADB_SH
-    assert 'setprop service.adb.tcp.port 5555' in n3_adb.USB_ADB_SH
-    assert 'setprop sys.usb.config %s' % n3_adb.USB_NO_ADB in n3_adb.STOCK_USB_SH
-    assert ',adb' not in n3_adb.STOCK_USB_SH
     # larynai's test-2 report: netstat -tlnp shows no PID for the listener (dji_services
     # namespace), so the stop scripts kill it by command line like the DUML stop command does.
     assert "pkill -9 -f 'nc -l'" in n3_adb.STOP_ROOT_SH and 'netstat' not in n3_adb.STOP_ROOT_SH
     assert '%s/stop_root.sh' % n3_adb.TMP in n3_adb.STOP_ROOT_SH
-    # --stop kills the listener (nc + its respawn wrapper) and restores the stock composition
+    # --stop kills the listener (nc + its respawn wrapper); it does NOT touch sys.usb.config (B-063)
+    assert n3_adb.STOP_REVERT_SH.startswith('#!/system/bin/sh')
     assert "pkill -9 -f 'nc -l'" in n3_adb.STOP_REVERT_SH and 'netstat' not in n3_adb.STOP_REVERT_SH
-    assert 'setprop sys.usb.config %s' % n3_adb.USB_NO_ADB in n3_adb.STOP_REVERT_SH
-    assert 'service.adb.root 0' in n3_adb.STOP_REVERT_SH
+    assert 'setprop sys.usb.config' not in n3_adb.STOP_REVERT_SH  # decision 3: no composition rebuild
     assert 'rm -f $D/stop_revert.sh' in n3_adb.STOP_REVERT_SH
-    # larynai's test-2 report: --stop must also remove the helper files the activation pushed
-    assert 'usb_adb.sh' in n3_adb.STOP_REVERT_SH and 'usb_adb.log' in n3_adb.STOP_REVERT_SH
     # review of #235: --stop must also restore the stock screen the video path took over
     assert 'busybox pkill -9 eyepiece_bridge' in n3_adb.STOP_REVERT_SH
     assert 'start dji_glasses' in n3_adb.STOP_REVERT_SH
     assert 'rm -f $D/eyepiece_bridge' in n3_adb.STOP_REVERT_SH
 
 
-def test_revert_and_stop_run_their_scripts():
-    for func, script in ((n3_adb.revert, 'stock_usb.sh'),
-                         (n3_adb.stop_listener, 'stop_root.sh')):
-        cmds = []
+def test_stop_listener_runs_its_script():
+    cmds = []
 
-        def shot(cmd):
-            cmds.append(cmd)
-            return 'started'
+    def shot(cmd):
+        cmds.append(cmd)
+        return 'started'
 
-        assert func(log=_log, one_shot=shot) == 0
-        path = '%s/%s' % (n3_adb.TMP, script)
-        assert any(path in c for c in cmds)
-        assert any(c.startswith('setsid sh %s' % path) for c in cmds)
+    assert n3_adb.stop_listener(log=_log, one_shot=shot) == 0
+    path = '%s/stop_root.sh' % n3_adb.TMP
+    assert any(path in c for c in cmds)
+    assert any(c.startswith('setsid sh %s' % path) for c in cmds)
 
 
 def test_stop_and_revert_kills_listener_and_restores_stock():
@@ -333,12 +323,60 @@ class _Opened(Exception):
     pass
 
 
-def _run_with(monkeypatch, usb):
-    """n3_adb.run over this USB list: (exit code, what it said, whether the port was opened)."""
+def _run_with(monkeypatch, usb, firmware='01.00.0900'):
+    """n3_adb.run over this USB list: (exit code, what it said, whether the port was opened).
+    firmware defaults to an allowed one so these device-selection tests reach open_link."""
     opened, said = [], []
     monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or FakeLink())
     monkeypatch.setattr(n3_adb, 'activate', lambda link, log=None: 0)
-    return n3_adb.run(log=said.append, usb=usb), '\n'.join(said), bool(opened)
+    return n3_adb.run(log=said.append, usb=usb, firmware=firmware), '\n'.join(said), bool(opened)
+
+
+# ---- the firmware gate (bug B-063): nothing on USB until the firmware is a confirmed-safe one ------
+def test_blocked_firmware_refused_before_any_usb(monkeypatch):
+    # 01.00.1100 is the firmware that blue-screened Windows for the user (B-063); the gate must refuse
+    # it before open_link is ever called. On train-181 run() took no firmware and opened the port.
+    opened = []
+    monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or FakeLink())
+    said = []
+    assert n3_adb.run(log=said.append, usb=[('Goggles_N3 -XXXX', 'zv300')], firmware='01.00.1100') == 1
+    assert not opened
+    joined = '\n'.join(said)
+    assert 'B-063' in joined and '01.00.1100' in joined
+
+
+def test_no_firmware_number_is_refused_before_any_usb(monkeypatch):
+    opened = []
+    monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or FakeLink())
+    said = []
+    assert n3_adb.run(log=said.append, usb=[('Goggles_N3 -XXXX', 'zv300')], firmware=None) == 1
+    assert not opened
+    assert '--n3-firmware' in '\n'.join(said)
+
+
+def test_allowed_firmware_reaches_the_port(monkeypatch):
+    code, _said, opened = _run_with(monkeypatch, [('Goggles_N3 -XXXX', 'zv300')], firmware='01.00.0400')
+    assert code == 0 and opened
+
+
+def test_sweep_is_gated_too(monkeypatch):
+    opened = []
+    monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or FakeLink())
+    assert n3_adb.run_sweep(log=_log, usb=[('Goggles_N3 -XXXX', 'zv300')], firmware='01.00.1300') == 1
+    assert not opened
+
+
+# ---- decision 2: stop on an absent / disabled / Code-28 (INACTIVE) RNDIS adapter --------------------
+def test_activate_stops_on_an_inactive_code28_adapter(monkeypatch):
+    # The B-063 tester had Device Manager Code 28 on the RNDIS adapter (ensure_host_ip -> 'INACTIVE').
+    # train-181 stopped only on NOTFOUND/ERROR and kept probing (wait_for_shell) a Code-28 adapter.
+    reached = {'wait': False}
+    monkeypatch.setattr(n3_adb, 'spawn_shell', lambda *a, **k: True)
+    monkeypatch.setattr(n3_adb, 'ensure_host_ip', lambda log=None: 'INACTIVE')
+    monkeypatch.setattr(n3_adb, 'wait_for_shell',
+                        lambda **k: reached.__setitem__('wait', True) or True)
+    assert n3_adb.activate(FakeLink(), log=_log, one_shot=lambda c: 'uid=0', sleeper=_noop) == 1
+    assert reached['wait'] is False          # it never probed the Code-28 adapter
 
 
 def test_the_port_is_opened_for_one_n3(monkeypatch):
@@ -402,7 +440,7 @@ def test_run_sweep_goes_to_an_n3_and_to_nothing_else(monkeypatch):
     opened = []
     monkeypatch.setattr(n3_adb, 'open_link', lambda log: opened.append(1) or FakeLink())
     monkeypatch.setattr(n3_adb, 'sweep_payloads', lambda link, log=None: ([], []))
-    assert n3_adb.run_sweep(log=_log, usb=[('Goggles_N3 -XXXX', 'zv300')]) == 0
+    assert n3_adb.run_sweep(log=_log, usb=[('Goggles_N3 -XXXX', 'zv300')], firmware='01.00.0900') == 0
     assert len(opened) == 1
-    assert n3_adb.run_sweep(log=_log, usb=[('Goggles3', 'zv902')]) == 1
+    assert n3_adb.run_sweep(log=_log, usb=[('Goggles3', 'zv902')], firmware='01.00.0900') == 1
     assert len(opened) == 1          # the Goggles 3 was refused before the port was opened
