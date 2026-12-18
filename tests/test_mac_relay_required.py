@@ -130,11 +130,12 @@ BASH = _bash()
 def _has_tools():
     if not BASH:
         return False
-    done = subprocess.run([BASH, '-c', 'command -v sed shasum cut'], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([BASH, '-c', 'command -v sed && command -v cut && { command -v sha256sum || command -v shasum; }'],
+                          capture_output=True, text=True, timeout=60)
     return done.returncode == 0
 
 
-pytestmark_bash = pytest.mark.skipif(not _has_tools(), reason='no bash with sed and shasum here')
+pytestmark_bash = pytest.mark.skipif(not _has_tools(), reason='no bash with sed, cut and sha256sum or shasum here')
 
 RELAY = b'\x7fELF fake relay\n'
 
@@ -190,6 +191,50 @@ def test_check_relay_fails_with_one_line_naming_the_relay(tmp_path, case, expect
     code, out, err = _run(res)
     assert code == 1 and out == '', (code, out, err)
     assert err.startswith(expect) and err.count('\n') == 1, err
+
+
+# check_relay.sh with only the tools named here on PATH (CI's Windows runner has sha256sum but no shasum, 18.12).
+
+def _tool_dir(tmp_path, tools):
+    """A folder with one wrapper per tool that runs the real one by its absolute path; None when one is missing."""
+    found = subprocess.run([BASH, '-c', 'for t; do command -v "$t" || exit 1; done', '_'] + list(tools),
+                           capture_output=True, text=True, timeout=60)
+    if found.returncode != 0:
+        return None
+    bin_dir = tmp_path / 'only-bin'
+    bin_dir.mkdir()
+    for tool, real in zip(tools, found.stdout.split()):
+        wrapper = bin_dir / tool
+        wrapper.write_bytes(('#!/bin/sh\nexec "%s" "$@"\n' % real).encode('utf-8'))
+        wrapper.chmod(0o755)
+    return bin_dir
+
+
+def _run_with_only(res, bin_dir):
+    """check_relay.sh under the same bash, PATH = that folder alone (cd + $PWD gives bash's own form of the path)."""
+    done = subprocess.run([BASH, '-c', 'cd "$1" && PATH="$PWD" && cd / && exec "$BASH" "$2" "$3"', '_',
+                           bin_dir.as_posix(), CHECK_RELAY.as_posix(), res.as_posix()], capture_output=True, timeout=60)
+    return done.returncode, done.stdout.decode('utf-8'), done.stderr.decode('utf-8')
+
+
+@pytestmark_bash
+def test_check_relay_passes_with_only_sha256sum_on_path(tmp_path):
+    bin_dir = _tool_dir(tmp_path, ('sed', 'cut', 'sha256sum'))
+    if bin_dir is None:
+        pytest.skip('no sha256sum here (macOS has shasum only)')
+    code, out, err = _run_with_only(_fake_res(tmp_path), bin_dir)
+    assert (code, err) == (0, '')
+    assert out == 'ok  goggles-side relay in the app is the pinned build (sha256 %s)\n' % hashlib.sha256(RELAY).hexdigest()
+
+
+@pytestmark_bash
+def test_check_relay_refuses_with_neither_sha256sum_nor_shasum(tmp_path):
+    bin_dir = _tool_dir(tmp_path, ('sed', 'cut'))
+    assert bin_dir is not None
+    code, out, err = _run_with_only(_fake_res(tmp_path), bin_dir)
+    assert code == 1 and out == '', (code, out, err)
+    assert err == ('ERROR: goggles-side relay: no sha256sum or shasum here, so ggl_lvrelay cannot be checked against '
+                   'RELAY_SHA256\n'), err
 
 
 @pytestmark_bash

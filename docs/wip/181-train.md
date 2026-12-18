@@ -200,6 +200,15 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       `/usr/bin/core_perl`, so the local G4 passed). Expected again on `e0ebb376` (run 50405328028, in progress).
       Fix (not made: it changes the head after G7, lead's call): the `sha256sum`-or-`shasum` helper of
       `tools/goggles-recv/lvrelay/build.sh`, then the four tests, G7 again on the new head.
+- [x] Lead decision: fixed. `mac-app/scripts/check_relay.sh` hashes with `sha256sum`, else `shasum -a 256`, and with
+      neither refuses (exit 1, one ERROR line). `tests/test_mac_relay_required.py`: the tool probe of the skip now
+      asks for sed, cut and one of the two; new `test_check_relay_passes_with_only_sha256sum_on_path` and
+      `test_check_relay_refuses_with_neither_sha256sum_nor_shasum` run the script under its bash with PATH = a folder
+      of wrappers for the named tools only. `test_mac_relay_required.py`, `test_mac_relay_ndk.py`,
+      `test_recv_relay_spec.py`: 26 passed. NEG against the old script: both new tests fail, rc 127 "shasum: command
+      not found" (the CI failure) at the tests' asserts (`neg-check-relay.log`); `neg_control.py` printed "NEG ERROR:
+      the test command did not run" because its guard matches "command not found" in that very failure text; files
+      restored. The e0ebb376 installer is superseded by the G7 of the head with this fix.
 
 ## Lead sign-off (G6 notices)
 
@@ -220,6 +229,9 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
   Checked before the line was added: `git diff a8e0bbb7 efa60552` touches no other G6-notice file (ci.yml, gates.py,
   reviewed-binaries.txt, n3_video0_rx unchanged); macos.yml there +26/-7, against main +51/-0, two named steps
   (the relay step, the NEG step), no `uses:`, `permissions`, trigger, `secrets` or `${{ }}` in the added lines.
+- G6 notice 6 (llms.txt): lead 39 signed off 18.12. Only the version line 1.8.0→1.8.1.
+  Checked before the line was added: `git diff origin/main...HEAD -- llms.txt` is +1/-0, the one new line
+  "Version 1.8.1" (release-notes link and summary) above the kept 1.8.0 line; nothing else in the file changed.
 
 ## Known boundary
 
