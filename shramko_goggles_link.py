@@ -3755,13 +3755,14 @@ N3_WRITES_TEXT = ('The analog Try wrote files on the goggles that the analog cha
                   'so it is refused: it is ended now and everything is put back.')
 
 
-def _n3_analog_verb(adb, package, verb, serial, incremental, writes=()):
+def _n3_analog_verb(adb, package, verb, serial, incremental, writes=(), timeout=None):
     """One verb of the analog package with the arguments the analog panel's runner passes on a Goggles 3
     (analog_runner.Runner.params validates them, cli_args builds them; --no-service-mode, --accept-risk), in
     this program's hidden mode, with the analog lock environment. After `try` its real writes (the CLI's final
     `result.wrote`) are judged against the channel's `writes` with the N3's own rule (analog_runner.judge, model
     e3t_zv300; the panel's check for N3 / Goggles 2 runs): a mismatch returns N3_WRITES_RC, any other outcome but
-    'done' its exit code (or 1), so n3_onebutton ends the Try and rolls back. Returns the exit code."""
+    'done' its exit code (or 1), so n3_onebutton ends the Try and rolls back. Returns the exit code.
+    timeout: seconds for the verb (the dead man's emergency `end`, review F1); None = no limit."""
     import json
     import tempfile
     from gui import analog_runner as ar
@@ -3771,7 +3772,7 @@ def _n3_analog_verb(adb, package, verb, serial, incremental, writes=()):
     run_dir = Path(tempfile.mkdtemp(prefix='gl-n3-analog-%s-' % verb))
     args = ar.program_command() + [str(package)] + ar.Runner.cli_args(None, verb, params, run_dir)
     say('[n3] analog %s: log in %s' % (verb, run_dir))
-    rc = subprocess.run(args, env=ar.child_env(ar.default_lock_path())).returncode
+    rc = subprocess.run(args, env=ar.child_env(ar.default_lock_path()), timeout=timeout).returncode
     if verb != 'try':
         return rc
     try:
@@ -3822,8 +3823,34 @@ def n3_analog_mode(argv):
             time.sleep(1.0)
         return False
 
+    # Review F1 (as n3_stream_mode, lead decision 3 of review 39): closing the console or the window, or Windows
+    # logging off or shutting down, ends the process and skips run()'s finally. The dead man then runs the same
+    # rollback within its short budget (n3_onebutton.emergency_stop): the analog package's `end`, the adb settings
+    # put back, the command channel closed (n3_adb.stop_and_revert). Installed only after the preflight and the
+    # package check, so a refused start installs nothing.
+    import deadman
+    state = n3_onebutton.new_state()
+    session = {'active': True}
+    deadman.install(None, active=lambda: session['active'], log=say,
+                    request_stop=lambda _adb, timeout: n3_onebutton.emergency_stop(
+                        state, timeout, log=say, shot=lambda cmd: n3_adb.one_shot(cmd),
+                        analog_end=lambda serial, inc, limit: _n3_analog_verb(adb, package, 'end', serial, inc,
+                                                                              writes, timeout=limit),
+                        close_channel=lambda: n3_adb.stop_and_revert(log=say)),
+                    keep_alive=lambda _adb: None)
+    try:
+        return _n3_onebutton_run(firmware, adb, package, writes, adb_connect, state)
+    finally:
+        session['active'] = False
+
+
+def _n3_onebutton_run(firmware, adb, package, writes, adb_connect, state):
+    """n3_analog_mode's chain with the real steps (n3_onebutton.run with this program's adb, package and writes)."""
+    import subprocess
+    import n3_adb
+    import n3_onebutton
     return n3_onebutton.run(
-        firmware, log=say,
+        firmware, log=say, state=state,
         activate=lambda fw: n3_adb.run(log=say, firmware=fw),   # main() ran assistant_gate first (2d7f0895)
         shot=lambda cmd: n3_adb.one_shot(cmd),
         kept=n3_analog_kept,

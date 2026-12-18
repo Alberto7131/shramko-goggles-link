@@ -16,6 +16,16 @@ import device_profiles                                                       # n
 import n3_adb                                                                 # noqa: E402
 import n3_firmware                                                            # noqa: E402
 import n3_onebutton                                                           # noqa: E402
+import deadman                                                                # noqa: E402
+import duml                                                                   # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def dead_man(monkeypatch):
+    """Review F1: the launcher's dead man is recorded, not installed (no console or signal handler in a test run)."""
+    got = []
+    monkeypatch.setattr(deadman, 'install', lambda adb, **k: got.append(k))
+    return got
 
 ASSISTANT = [(7, 'DJI Assistant 2.exe', r'C:\Program Files\DJI Product\DJI Assistant 2\DJI Assistant 2.exe')]
 
@@ -396,3 +406,134 @@ def test_a_goggles3_try_still_gets_exactly_its_old_arguments(tmp_path):
 # ---- item 4: zv300 stays refused until an owner confirms the picture -------------------------------------
 def test_the_n3_profile_stays_refused_until_hardware_confirms():
     assert device_profiles.lookup('zv300').path == 'refused'
+
+
+# ---- review F1: a window close / log-off / shutdown mid-analog runs the rollback through the dead man ---------
+def _console_session(monkeypatch, tmp_path, on_wait):
+    """n3_analog_mode with fakes for every goggles step; on_wait(calls) runs where the session waits for Stop."""
+    pkg = tmp_path / 'pkg'
+    pkg.mkdir()
+    (pkg / 'analog_cli.py').write_text('# fake\n', encoding='ascii')
+    adb = tmp_path / 'adb.exe'
+    adb.write_bytes(b'')
+    import deploy_goggles3
+    monkeypatch.setattr(deploy_goggles3, 'find_adb', lambda **k: str(adb))
+    chain = Chain()
+    rec = chain.calls.append
+    monkeypatch.setattr(n3_adb, 'run', lambda **k: rec('activate') or 0)
+    monkeypatch.setattr(n3_adb, 'one_shot', chain.shot)
+    monkeypatch.setattr(n3_adb, 'stop_and_revert', lambda **k: rec('close') or 0)
+    monkeypatch.setattr(sl, 'n3_analog_kept', lambda shot: [])
+
+    class _Out:
+        stdout = 'connected to 192.168.60.2:5555'
+    monkeypatch.setattr(sl.subprocess, 'run', lambda args, **k: rec(' '.join(args[1:])) or _Out())
+    monkeypatch.setattr(sl, '_n3_analog_verb', lambda adb, package, verb, serial, inc, writes=(), timeout=None:
+                        rec('%s %s' % (verb, timeout)) or 0)
+    monkeypatch.setattr(n3_onebutton, '_wait_for_stop', lambda: on_wait(chain.calls))
+    code = sl.n3_analog_mode([sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.0900', '--analog-package=%s' % pkg])
+    return code, chain.calls
+
+
+EMERGENCY = ['end 1.25', 'shot:stop adbd; setprop service.adb.root 0; setprop service.adb.tcp.port -1', 'close']
+
+
+def test_a_window_close_while_analog_runs_ends_it_puts_adb_back_and_closes_the_channel(monkeypatch, tmp_path,
+                                                                                       dead_man):
+    seen = {}
+
+    def window_closed(calls):
+        assert len(dead_man) == 1 and dead_man[0]['active']() is True
+        seen['before'] = len(calls)
+        dead_man[0]['request_stop'](None, timeout=2.5)        # what the dead man sends on the close event
+    code, calls = _console_session(monkeypatch, tmp_path, window_closed)
+    assert code == 0
+    assert calls[seen['before'] - 1] == 'try None'
+    assert calls[seen['before']:] == EMERGENCY                 # end bounded to half the budget, then adb, then nc
+    assert calls.count('close') == 1 and calls.count('end 1.25') == 1 and not any(
+        c.startswith('end None') for c in calls)                  # run()'s finally did not undo a second time
+    assert dead_man[0]['active']() is False                     # cleared once the session is over
+    assert dead_man[0]['keep_alive'](None) is None
+
+
+def test_a_normal_stop_rolls_back_once_and_leaves_the_dead_man_inactive(monkeypatch, tmp_path, dead_man):
+    def stopped(_calls):
+        raise KeyboardInterrupt
+    code, calls = _console_session(monkeypatch, tmp_path, stopped)
+    assert code == 0 and calls[-4:] == ['end None', 'disconnect 192.168.60.2:5555', EMERGENCY[1], 'close']
+    assert dead_man[0]['active']() is False
+    assert dead_man[0]['request_stop'](None, timeout=2.5) is False and calls.count('close') == 1
+
+
+def test_a_refused_start_installs_no_dead_man(monkeypatch, tmp_path, dead_man):
+    assert sl.n3_analog_mode([sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.1300',
+                              '--analog-package=%s' % tmp_path]) == 1
+    assert dead_man == []
+
+
+def test_the_emergency_stop_runs_every_step_once_even_when_the_end_times_out():
+    import subprocess
+    calls = []
+    state = n3_onebutton.new_state()
+    kw = dict(log=lambda _t: None, shot=lambda cmd: calls.append('shot:' + cmd),
+              close_channel=lambda: calls.append('close'))
+
+    def slow_end(serial, inc, limit):
+        calls.append('end %s %s %s' % (serial, inc, limit))
+        raise subprocess.TimeoutExpired('end', limit)
+    assert n3_onebutton.emergency_stop(state, 2.5, analog_end=slow_end, **kw) is False   # nothing started yet
+    assert calls == []
+    state.update(started=True, tried=True, saved={'service.adb.root': '1', 'service.adb.tcp.port': '5555',
+                                                    'init.svc.adbd': 'running'})
+    assert n3_onebutton.emergency_stop(state, 2.5, analog_end=slow_end, **kw) is True
+    assert calls == ['end 192.168.60.2:5555 29024 1.25', 'shot:stop adbd; setprop service.adb.root 1; '
+                     'setprop service.adb.tcp.port 5555; start adbd', 'close']
+    assert n3_onebutton.emergency_stop(state, 2.5, analog_end=slow_end, **kw) is False and len(calls) == 3
+
+
+# ---- review F2: an activation that fails after the listener start closes that listener again -----------------
+STOP_PKT = bytes(duml.n3_cmd_pkt(duml.N3_STOP_CMD))
+
+
+class _Link:
+    def __init__(self):
+        self.written, self.closed = [], False
+
+    def read(self, size, timeout_ms=None):
+        return b''
+
+    def write(self, pkt, timeout_ms=None):
+        self.written.append(bytes(pkt))
+
+    def close(self):
+        self.closed = True
+
+
+def _activate(monkeypatch, host='SET', answers=True, who='uid=0(root) gid=0(root)'):
+    monkeypatch.setattr(n3_adb, 'spawn_shell', lambda link, **k: None)
+    monkeypatch.setattr(n3_adb, 'ensure_host_ip', lambda log=None: host)
+    monkeypatch.setattr(n3_adb, 'wait_for_shell', lambda **k: answers)
+    link = _Link()
+    code = n3_adb.activate(link, log=lambda _t: None, one_shot=lambda c: who, sleeper=lambda _s: None)
+    return code, link
+
+
+@pytest.mark.parametrize('host,answers,who', [('INACTIVE', True, 'uid=0'), ('NOTFOUND', True, 'uid=0'),
+                                              ('ERROR', True, 'uid=0'), ('SET', False, 'uid=0'), ('SET', True, '')])
+def test_an_activation_that_fails_after_the_listener_start_closes_the_listener(monkeypatch, host, answers, who):
+    code, link = _activate(monkeypatch, host, answers, who)
+    assert code == 1 and link.written == [STOP_PKT] and link.closed
+
+
+def test_an_error_after_the_listener_start_sends_the_stop_before_it_propagates(monkeypatch):
+    link = _Link()
+    monkeypatch.setattr(n3_adb, 'spawn_shell', lambda link, **k: None)
+    monkeypatch.setattr(n3_adb, 'ensure_host_ip', lambda log=None: (_ for _ in ()).throw(RuntimeError('netsh')))
+    with pytest.raises(RuntimeError):
+        n3_adb.activate(link, log=lambda _t: None, one_shot=lambda c: 'uid=0', sleeper=lambda _s: None)
+    assert link.written == [STOP_PKT] and link.closed
+
+
+def test_a_working_activation_keeps_its_listener(monkeypatch):
+    code, link = _activate(monkeypatch)
+    assert code == 0 and link.written == [] and link.closed
