@@ -100,6 +100,36 @@ the main PC key (the F2 signer rule, now covering `models`). Test proof below (G
 - Gates `--only G1,G2,G5,G6,LINKS --base origin/train-181`: 5 run, 0 failed, exit 0 (`gates.log`).
 - Gaps (after `cce3493a`): `neg3.log` NEG vs `cce3493a` (gui/analog.py, analog_channel.py, stream.py,
   shramko_goggles_link.py, shell.html, 14 i18n), the 10 new tests: NEG OK, 10 failed.
+- On `59252980`: affected tests (the set above plus `test_console_pause_gate_172b.py`, `test_assistant_adversary.py`,
+  `test_bridge_goggles2.py`, `test_n3_adb.py`, `test_tg_adversary_intake.py`, `test_gui_stream*.py`): 906 passed,
+  8 skipped, exit 0 (`tests2.log`). Gates `--only G1,G2,G5,G6,LINKS --base origin/train-181`: 5 run, 0 failed
+  (`gates2.log`).
+
+## Left for the next worker: adversary verdict FIX on `cce3493a` (coordinator 18.12)
+Full proofs: vault `01 - Projects/Shramko Goggles Link/lead-reports/review-39/adversary-181-models.md` (data, read it
+first). Each fix needs a test that fails before it (neg_control `--ref 59252980`), then the touched + wider G3 and
+translation tests, gates, push, this file. Line numbers below are the reviewer's (on `cce3493a`).
+1. HIGH: a model version without `writes` gives `writes=None`, which skips the post-run check (`gui/analog.py:1762`,
+   `gui/analog_runner.py:385`). Lead: the post-run check always runs; a model version with no `writes` is not runnable
+   at all (no Keep, no Try; panel text "no analog for this model yet", 14 languages); `None` never means "skip".
+   Today `_offer` (analog_channel) still allows Try with no writes on a model: change that too.
+2. A product listed twice in `models` (`gui/analog_channel.py` `other_models`): set the product aside entirely, never
+   keep a clean copy (check what `other_models` does now: it drops a duplicate product, verify both copies go).
+3. Write rule (`gui/analog_channel.py` `MODEL_WRITES_ROOTS`, `model_write_allowed`): a deny list that wins over any
+   record: `/system`, `/dev/block`, bootloader, radio/modem, `/vendor/firmware/`, `/vendor/etc/init/`,
+   `/vendor/lib*/modules`, `/data/adb/`, `/data/local/tmp/` (ours), anything outside `/vendor` and `/data`. A model
+   may write only (a) under a dedicated project folder segment (like G3's `/vendor/tinkerglass/`) or (b) an exact
+   file in a code-side per-product boot-hook table (empty for N3/G2 until serial 6 is reviewed). Mirror the G3
+   allowlist structure. Tests' `WRITES` (`/data/shramko-analog`) and `model_kept_on` follow the new rule.
+4. The post-run check uses the G3 allowlist (`gui/analog_channel.py` ~:534-542): use the model's validated `writes`.
+5. `model_key` (`gui/analog.py:110`) must require the unit serial part of the bus name (as `bus_key`); without it
+   None, so the unknown-key guard refuses. Note: `keep_gate`'s `keep_model` branch (:147) then needs the same rule.
+6. `update()` on N3/G2: done by gap 2 (`_act` refuses a model without `update`, :1677; tested by
+   `test_n3_update_stays_hidden_and_says_remove_then_keep`). Tell the reviewer it is guarded in `_act`, not only hidden.
+7. Tests for the wrong-device checks at `gui/analog.py:1211` (`_adb_devices` model branch) and `:1354`
+   (`_read_model_only` product check): break each, a test must fail.
+8. `tested_live`: show "not checked live by us" (`analog.model_note`) only when the version's `tested_live` is false
+   (pass it in `model_info` / the read; shell.html `ana-model-note`).
 
 ## Not verified live
 - N3 (root ADB on 01.00.0900) and Goggles 2 (OpenG2 root ADB): no goggles here (in use by another job), no adb run.
@@ -116,6 +146,10 @@ the main PC key (the F2 signer rule, now covering `models`). Test proof below (G
   falls back to the 1.8.0 "unknown goggles" refusal).
 
 ## Cost notes
+- 18.12 gaps part: ~45 turns. Most went to mapping where the PC screen gate is asked (window, console `start_gate`,
+  the bridge and N3 paths run before it) and to a fake package store that records one fixed sha256 (every model
+  install read as "newer"). Cheaper: an agent-map line listing every PC screen entry and whether it passes
+  `start_gate`; a fixture note on `FakePackages.mark_installed`. Stopped before the adversary fixes (turn budget).
 - 18.12 lane 181-models: most turns went to reading the G3 machinery (`_spawn_checked`, `_finished`, facts keyed by
   `bus_key`) to build a parallel Try path, then the correction (Keep on N3/G2) made the parallel path the wrong shape.
   Cheaper: settle "Try-only or full G3 panel" with the analog lead before the lane starts; an agent-map line "analog
