@@ -166,6 +166,34 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       **Version: `__version__` is still '1.8.0'** (no 1.8.1 bump in the train; 1.8.0 had its own commit caba59ff:
       version, release notes, README/STATUS/llms.txt). This exe is a build check of the head, not a 1.8.1 candidate:
       after the bump commit, G7 again on that head.
+- [x] Lead accepted the relay steps of `build_release.sh`. NEG of the tool change on the pushed head `6b4bd001`, with
+      scratch copies of the script that differ by one line after the relay's `build.sh` (made by
+      `U:/Temp/claude/s/655603013387/scratchpad/neg/make_neg.py`), full build mode, not `--check-only`:
+      one byte of the relay in the export changed: rc 2, 75 s, "FAIL: the relay built in the export is 2b0bdb54…e423,
+      RELAY_SHA256 is 2a3f7c1b…dfa7e" (`g7-neg-byte.log`); the relay removed: rc 2, 81 s, "FAIL: build.sh left no
+      dist/ggl_lvrelay in the export" (`g7-neg-missing.log`); both before PyInstaller, no `build-6b4bd00/` and no
+      export left. The right-relay run on `6b4bd001` refused at the clean-tree check (the bump was being written,
+      `g7-neg-right.log`); the right-relay pass is the G7 on `e0ebb376` below. The bundle check of step 9 has no NEG
+      of its own (step 7b stops a wrong relay before it can be bundled).
+- [x] Canonical copy: neither `build_release.sh` nor `ffhash.py` lives in the vault (`find .claude`; the skill names
+      `C:/dev/ggl-wt/lead-tools/` only), so nothing was committed there. Backups `*.bak-pre181relay` kept.
+- [x] Bump to 1.8.1 (`e0ebb376`, signed, as caba59ff did for 1.8.0): `__version__`, README status line and "What
+      1.8.1 changes", `docs/STATUS.md`, `llms.txt`, `docs/i18n/README.ko.md`, new `docs/releases/1.8.1.md` (Live
+      check: pending; Not verified: the final Goggles → PC build on goggles, everything N3 / Goggles 2 / Mac). No Pi
+      bridge for Goggles 2 or Integra is in this train (only research mentions of a Raspberry Pi), none claimed.
+      AGENTS.md names no version. The 38 test files that read the version, README, STATUS, llms.txt or the release
+      notes: 955 passed, 43 skipped, 0 failed, 132 s (`bump-tests.log`). Gates after the bump (release.md section 1:
+      G1, G5, G6, LINKS; plus G2): 5 run, 0 failed (`gates13-bump-fast.log`); G6 6 notices: the five signed off
+      below and **`llms.txt` (agent-steering file, the 1.8.1 line): not signed, lead**. G3 and G4 not run on
+      `e0ebb376` (it changes the version string and docs only); CI on PR #407 runs G4 on this head. Pushed.
+- [x] G7 on `e0ebb376` (C: 21 GB free): `--check-only` CHECK-ONLY PASS, 65 s (`g7-check-e0ebb37.log`); full build
+      PASS, rc 0, 126 s (`g7-build-e0ebb37.log`): relay built in the export = `RELAY_SHA256`, bundle ffmpeg = pin, no
+      av*/sw* DLL, adb = folder, `bundle: ggl_lvrelay = RELAY_SHA256 2a3f7c1b…dfa7e`, selfcheck PASS.
+      Installer `C:/dev/ggl-wt/builds/build-e0ebb37/ShramkoGogglesLink-Setup-1.8.1.exe`, SHA-256
+      `a8ad44f8e7e9817e38acc989242c090862874cf5ab0a2418e70cc210d151d007`, 63558113 bytes; manifest
+      `C:/dev/ggl-wt/builds/build-e0ebb37/manifest.json` (commit e0ebb376, version 1.8.1, `relay.sha256` and the
+      bundled `goggles-recv\ggl_lvrelay` both `2a3f7c1b…dfa7e`). `installer_inventory.py --diff` against 1.8.0 not run.
+      G8 not run (no goggles in this lane).
 
 ## Lead sign-off (G6 notices)
 
@@ -221,3 +249,6 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
   the missing version bump were found only by reading `build_release.sh` and the check-only line. Cheaper: a lane
   that adds a build input outside git names the release tool's step for it in its done-when, and the train plan
   lists the version bump as a step before G7.
+- NEG + bump + G7: most turns went to collecting the lanes' facts for the release notes (six lane files read by
+  slices). Cheaper: each lane writes its two release-note lines (what is new, what is not verified) at the top of
+  its notes file. One NEG run was lost because the bump was written while it ran (clean-tree check).
