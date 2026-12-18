@@ -318,11 +318,77 @@ def model_is_goggles3(entry):
     return isinstance(m, str) and re.sub(r'[\s_\-]', '', m).lower() in GOGGLES3_MODELS
 
 
-def other_models(doc):
-    """T17-7: THE one place where the channel's own section for goggles other than Goggles 3 will be read (its format
-    comes from the analog lead, due 19.12). Until then nothing of it is read and nothing is offered from it: validate()
-    reads only the keys it knows, every other top-level section and field is ignored."""
-    return {}
+# 1.8.1 (analog lead 18.12, analog v0.6.0): the channel's top-level `models` section lists goggles other than Goggles 3,
+# each by the `product` its goggles answer to `getprop ro.build.product`. 1.7.x-1.8.0 ignore the key. Here it is read
+# into channel['models'] and only ever offers Try ('temporary'): never Keep, Install or Remove. The top-level
+# `firmwares` stays Goggles 3 (e3t_zv902) only (rule 2 of 18.12) and a `models` entry for e3t_zv902 is ignored.
+MODEL_STATUSES = STATUSES + ('experimental',)
+MODEL_NEEDS = ('root-adb', 'root-adb-openg2')        # N3 root ADB (fw 01.00.0900), Goggles 2 root ADB from OpenG2
+MODEL_TRY_STATUSES = ('experimental', 'recommended', 'test')
+MODEL_WRITES_DENIED = ('/system', '/vendor')        # 18.12 goggles safety: never on N3 / Goggles 2
+
+
+def _model_fws(doc):
+    """Every firmware object of every `models` entry, as published (nothing checked yet): the signer rule and the
+    withdrawals read them like the Goggles 3 ones (T17-7 F2)."""
+    ms = doc.get('models') if isinstance(doc, dict) else None
+    return [fw for m in (ms if isinstance(ms, list) else ()) if isinstance(m, dict)
+            and isinstance(m.get('firmwares'), list) for fw in m['firmwares']]
+
+
+def _model_version(v, signer, where):
+    """A `models` version: the Goggles 3 version rules (_version_entry) with one more status, `experimental`, and the
+    `tested_live` flag (False when missing: not checked live is the default claim)."""
+    _need(isinstance(v, dict) and v.get('status') in MODEL_STATUSES, where + '.status')
+    out = _version_entry(dict(v, status='test' if v['status'] == 'experimental' else v['status']), signer, where)
+    out['status'] = v['status']
+    if 'tested_live' in v:
+        _need(isinstance(v['tested_live'], bool), where + '.tested_live')
+    out['tested_live'] = bool(v.get('tested_live', False))
+    return out
+
+
+def _model_entry(m, signer, where):
+    _need(isinstance(m, dict), where)
+    product = m.get('product')
+    _need(isinstance(product, str) and _DEVICE.match(product) and product != DEFAULT_DEVICE, where + '.product')
+    out = {'product': product, 'name': _text(m.get('name'), 40, where + '.name'),
+           'needs': _text(m.get('needs', ''), 40, where + '.needs'), 'firmwares': {}}
+    fws = m.get('firmwares')
+    _need(isinstance(fws, list) and len(fws) <= 20, where + '.firmwares')
+    for i, fw in enumerate(fws):
+        w = '%s.firmwares[%d]' % (where, i)
+        _need(isinstance(fw, dict), w)
+        inc = fw.get('incremental')
+        _need(isinstance(inc, str) and _INCREMENTAL.match(inc) and inc not in out['firmwares'], w + '.incremental')
+        vs = fw.get('versions')
+        _need(isinstance(vs, list) and len(vs) <= 30, w + '.versions')
+        out['firmwares'][inc] = {'incremental': inc, 'name': _text(fw.get('name'), 40, w + '.name'),
+                                 'versions': [_model_version(v, signer, '%s.versions[%d]' % (w, j))
+                                              for j, v in enumerate(vs)]}
+    return out
+
+
+def other_models(doc, signer=None):
+    """THE one place where the channel's section for goggles other than Goggles 3 is read (1.8.1: top-level `models`).
+    {product: entry}. An entry that does not pass the checks, a product listed twice or e3t_zv902 is set aside (never
+    offered, never an error), so the Goggles 3 part of the channel works whatever this section holds."""
+    ms = doc.get('models') if isinstance(doc, dict) else None
+    out, twice = {}, set()
+    for i, m in enumerate(ms if isinstance(ms, list) and len(ms) <= 20 else ()):
+        try:
+            e = _model_entry(m, signer, 'models[%d]' % i)
+        except ChannelError:
+            continue
+        if e['product'] in out:
+            twice.add(e['product'])
+        out[e['product']] = e
+    return {k: v for k, v in out.items() if k not in twice}
+
+
+def model_writes_ok(writes):
+    """The Goggles 3 allowlist (writes_ok) and, on N3 / Goggles 2, nothing under /system or /vendor."""
+    return writes_ok(writes) and not any(_under(_bare(w)[0].lower(), d) for w in writes for d in MODEL_WRITES_DENIED)
 
 
 def validate(doc, signer):
@@ -342,14 +408,14 @@ def validate(doc, signer):
     fws = doc.get('firmwares')
     _need(isinstance(fws, list) and len(fws) <= 20, 'firmwares')
     firmwares = {}
-    raw = _raw_versions(fws)
+    raw = _raw_versions(fws) + _raw_versions(_model_fws(doc))      # 1.8.1: the `models` versions count too (F2)
     if signer is not None and signer not in PERMANENT_SIGNERS and any(_claims_permanent(v) for v in raw):
         # contract (analog lead 13.12 ~16:00): a channel offering a non-withdrawn `permanent` version is accepted
         # only under mainpc-2026-12; the laptop key may publish Temporary versions and withdrawals only. Lead 17.12
         # (F2): before the model filter, so it covers every model's entries
         raise ChannelError('signature', 'a permanent version signed by %s, not by the main PC' % signer)
     withdrawn = sorted({s for s in map(_withdrawn_sha, raw) if s})      # F2: a withdrawal of any model counts
-    other_models(doc)                   # T17-7: reads nothing yet; the non-Goggles 3 section is never offered
+    models = other_models(doc, signer)  # 1.8.1: Try only, by ro.build.product; never the top-level firmwares
     for i, fw in enumerate(fws):
         where = 'firmwares[%d]' % i
         _need(isinstance(fw, dict), where)
@@ -360,6 +426,8 @@ def validate(doc, signer):
         _need(isinstance(inc, str) and _INCREMENTAL.match(inc), where + '.incremental')
         device = fw.get('device', DEFAULT_DEVICE)
         _need(isinstance(device, str) and _DEVICE.match(device), where + '.device')
+        if device != DEFAULT_DEVICE:
+            continue                    # 1.8.1 rule 2: the top-level firmwares are Goggles 3 only, never another model
         key = '%s/%s' % (device, inc)
         _need(key not in firmwares, where + ': %s listed twice' % key)
         vs = fw.get('versions')
@@ -368,7 +436,7 @@ def validate(doc, signer):
                           'versions': [_version_entry(v, signer, '%s.versions[%d]' % (where, j))
                                        for j, v in enumerate(vs) if model_is_goggles3(v)]}
     return {'contract': contract, 'serial': serial, 'published': published, 'questions': questions,
-            'firmwares': firmwares, 'signer': signer, 'withdrawn': withdrawn}
+            'firmwares': firmwares, 'signer': signer, 'withdrawn': withdrawn, 'models': models}
 
 
 def check_bytes(data, sig, keys=None):
@@ -579,6 +647,43 @@ class ChannelView:
         main = self.for_goggles(device, incremental).get('main')
         return {'reason': mine['reason'] if mine else '', 'remover': self.maintenance_entry(device, incremental),
                 'next_version': main['version'] if main else None}
+
+    def for_model(self, product, incremental):
+        """1.8.1: what the panel offers goggles other than Goggles 3 that answered `product` (ro.build.product) and
+        `incremental`. {'listed': False} when the channel's `models` has no such product (or product is e3t_zv902:
+        Goggles 3 never comes from `models`). Else name, needs, the firmware names listed, 'known' for this firmware
+        and 'try': the one Try offer (cards ['temporary'] or [] with why_not), never a Keep card."""
+        m = (self.channel or {}).get('models', {}).get(product) if product != DEFAULT_DEVICE else None
+        if m is None:
+            return {'listed': False, 'product': product}
+        fws = sorted(m['firmwares'].values(), key=lambda f: int(f['incremental']), reverse=True)
+        out = {'listed': True, 'product': product, 'name': m['name'], 'needs': m['needs'],
+               'fw_list': [f['name'] for f in fws], 'known': False, 'try': None}
+        fw = m['firmwares'].get(incremental) if isinstance(incremental, str) else None
+        if fw is None:
+            return out
+        out['known'], out['fw_name'] = True, fw['name']
+        live = [v for v in fw['versions'] if not self._is_withdrawn(v) and v['status'] in MODEL_TRY_STATUSES]
+        v = next((x for x in live if 'temporary' in x['modes']), None)
+        if v is None:
+            return out
+        key = '%s/%s' % (product, incremental)
+        e = self._offer(v, False, key)
+        e['tested_live'] = v['tested_live']
+        e['needs'] = m['needs']
+        why = list(e['why_not'])
+        if m['needs'] not in MODEL_NEEDS:
+            why.append('needs')         # a need this program cannot name: never a button
+        if not model_writes_ok(v.get('writes')):
+            why.append('writes_model')
+        if v['modes'] != ['temporary']:
+            why.append('modes')         # Try only on N3 / Goggles 2: an entry that also asks for Keep is not run
+        e['why_not'] = why
+        e['runnable'] = not why
+        e['cards'] = ['temporary'] if not why else []
+        e['startable'] = bool(e['cards'])
+        out['try'] = e
+        return out
 
 
 # -- the store ---------------------------------------------------------------------------------------------------------

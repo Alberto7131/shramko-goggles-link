@@ -553,7 +553,12 @@ def read_other_model(adb, device, guard=False):
     except Exception:  # noqa: BLE001 - an adb that fails: the firmware is not read
         listing = ''
     code = device.strip().lower().split('_')[-1]
-    return {'ok': False, 'why': 'not_goggles3', 'detail': code, 'firmware': firmware_in(listing), 'guard': guard}
+    # 1.8.1 rule 1: the analog offer goes by `getprop ro.build.product` (the analog dispatcher's key), read in a shell on
+    # the goggles; it counts only when it names the same model as ro.product.device. Read-only, like the list above
+    product = strict_device(getprop(adb, 'ro.build.product'))
+    product = product if product and model_of(device=product) == model else None
+    return {'ok': False, 'why': 'not_goggles3', 'detail': code, 'firmware': firmware_in(listing), 'guard': guard,
+            'product': product, 'incremental': strict_incremental(getprop(adb, 'ro.build.version.incremental'))}
 
 
 class NotRead(Exception):
@@ -713,10 +718,15 @@ def _choose_row(f):
     if usb == 'model_unread':           # T17-7: not a Goggles 3 by its USB name; the model only by Check's getprop
         r = f.get('read') or {}
         r = r if r.get('usb_key') == f.get('key') else {}   # a read of this very device only
+        if f.get('model_run') and f.get('runner') == 'try':
+            return row('model_running', 'stop', model=(r.get('model') or {}).get('name'))   # 1.8.1: our Try on it
         if r.get('why') == 'not_goggles3':
             return _other_row(row, r)
         if r.get('why') == 'adb_other':
             return row('adb_other', 'check')
+        if not f.get('adb') and f.get('model_needs'):
+            # 1.8.1 rule 4: no shell (stock N3 / Goggles 2, no root): what is needed, nothing sent to the goggles
+            return row('model_no_shell', None, need=N3_ANALOG_FW, needs=list(f['model_needs']))
         return row('model_unread', 'check' if f.get('adb') else None, need=N3_ANALOG_FW)
     if usb != 'goggles3':
         return row('other_dji')
@@ -808,8 +818,21 @@ def _choose_row(f):
 
 def _other_row(row, r):
     """T17-7: goggles that answered a model other than Goggles 3 (getprop or the identity answer): the honest status of
-    that model (model_status) and the firmware read, only Ask for analog; never Keep, Try, Update or Remove."""
+    that model (model_status) and the firmware read, only Ask for analog; never Keep, Update or Remove.
+    1.8.1: when the channel's `models` lists the product they answered (r['model'], ChannelView.for_model), row
+    model_try (Try only, its own consent and the `needs` line), model_fw_other (another firmware) or
+    model_not_startable; not listed: the 1.8.0 row as it was."""
     code = r.get('detail')
+    m = r.get('model') or {}
+    if m.get('listed'):
+        p = {'model': m.get('name') or MODEL_NAMES.get(code), 'code': code, 'fw': r.get('firmware'),
+             'needs': m.get('needs')}
+        if not m.get('known'):
+            return row('model_fw_other', 'ask_analog', fw_list=list(m.get('fw_list') or []), **p)
+        t = m.get('try') or {}
+        if not t.get('cards'):
+            return row('model_not_startable', 'ask_analog', **p)
+        return row('model_try', 'try_model', ['ask_analog'], version=t.get('version'), **p)
     return row('other_goggles', 'ask_analog', model=MODEL_NAMES.get(code), code=code,
                status=model_status(model_of(code=code), r.get('firmware')), fw=r.get('firmware'), need=N3_ANALOG_FW)
 
@@ -1038,6 +1061,11 @@ class AnalogApi:
                   'removed': self._saved.get('last') == 'remove',
                   'held': keep_gate(self._saved, self._bus) is not None,
                   'size_mb': self._size_mb(), 'read': self._read})
+        # 1.8.1: our Try on goggles of another model runs (row model_running); the needs the channel's `models` names
+        # (row model_no_shell for goggles with no shell yet)
+        f['model_run'] = bool(getattr(self, '_model_run', False))
+        models = (v.channel or {}).get('models') or {} if v is not None else {}
+        f['model_needs'] = sorted({m['needs'] for m in models.values() if m.get('needs') in ch.MODEL_NEEDS})
         return f
 
     def _size_mb(self):
@@ -1273,8 +1301,105 @@ class AnalogApi:
         adb.serial, adb.transport = serial, transport
         device = strict_device(getprop(adb, 'ro.product.device'))
         other = read_other_model(adb, device) if device else None
+        if other is not None and other.get('product'):
+            # 1.8.1: the channel's `models` entry of the product they answered (the list from the net, adb's version)
+            self._refresh_channel()
+            self._bundled_version()
+            v = self._view
+            m = v.for_model(other['product'], other.get('incremental')) if v is not None and v.channel else None
+            other['model'] = _model_card(m)
+            other['serial'], other['transport'] = serial, transport
         return dict(other or {'ok': False, 'why': 'model_unread', 'detail': device or '', 'guard': False},
                     usb_key=self._usb.get('key'))
+
+    # -- 1.8.1: Try on goggles of another model (channel `models`) -----------------------------------------------------
+    def try_model(self, consent=False):
+        """Try analog on goggles other than Goggles 3 that the channel's `models` lists (row model_try). Only after
+        the consent; only on the one DJI device on USB the read was made on (its USB key, the bus-name pick), in ADB
+        mode, re-read right before (ro.build.product, firmware, adb serial), the channel again, the package checked;
+        then the package's read-only `status` and `try` with --expect-device / --expect-incremental /
+        --no-service-mode (gui/analog_runner.py). No service mode, no USB packet, nothing written by this window."""
+        with self._lock:
+            if self._state in BUSY_STATES or self._runner.busy():
+                return self._fail('busy')
+            r = self._read or {}
+            t = (r.get('model') or {}).get('try') or {}
+            if r.get('why') != 'not_goggles3' or not r.get('product') or 'temporary' not in (t.get('cards') or ()):
+                return self._fail('not_startable')
+            if not consent:
+                return self._fail('consent')
+            self._cancel.clear()
+            self._pending_stop = False
+            self._step = {'n': 1, 'm': 1, 'verb': 'try', 'flow': 'try'}
+            self._set('starting')
+        try:
+            run = self._spawn_model_try(r)
+        except _Refused as e:
+            with self._lock:
+                self._last_code = e.code
+                self._model_run = False
+                self._set('idle' if e.code in ('changed', 'cancelled') else 'error')
+                self._slot.release(self)
+            return self._fail(e.code)
+        return ok(label=run.label, **self.snapshot())
+
+    def _spawn_model_try(self, r):
+        why = self._gate()
+        if why is not None:
+            raise _Refused(why)
+        if not self._slot.take(self, self._session_busy):
+            self._gates['pc_screen'] = True
+            raise _Refused('pc_screen')
+        self._look_usb()                # the USB list first (no adb): the very device the read was made on
+        if self._usb.get('usb') != 'model_unread' or not self._usb.get('adb') or self._usb.get('key') != r.get('usb_key'):
+            self._read = None
+            raise _Refused('changed')
+        adb = self._adb_obj()
+        try:
+            serial, transport = one_adb(adb)
+        except NotRead as e:
+            raise _Refused('not_read:' + e.why) from None
+        adb.serial, adb.transport = serial, transport
+        product = strict_device(getprop(adb, 'ro.build.product'))
+        incremental = strict_incremental(getprop(adb, 'ro.build.version.incremental'))
+        if serial != r.get('serial') or product != r.get('product') or incremental != r.get('incremental') \
+                or not ar.serial_ok(serial):
+            self._read = None
+            raise _Refused('changed')
+        self._refresh_channel()         # a withdrawal or a changed zip since the Check refuses the press
+        self._bundled_version()
+        v = self._view
+        m = v.for_model(product, incremental) if v is not None and v.channel else {}
+        new = (m or {}).get('try') or {}
+        old = (r.get('model') or {}).get('try') or {}
+        if 'temporary' not in (new.get('cards') or ()) or new.get('zip_sha256') != old.get('zip_sha256'):
+            raise _Refused('offer_changed')
+        back, step = self._state, self._step
+        self._state = 'downloading'     # Cancel works here: nothing has run on the goggles yet
+        try:
+            pkg = self._packages.prepare(new, v, progress=self._progress, cancel=self._cancel.is_set)
+        except (ch.PackageError, ch.ChannelError, OSError) as e:
+            why = getattr(e, 'why', 'os')
+            raise _Refused('cancelled' if why == 'cancelled' else 'package:%s' % why) from None
+        finally:
+            self._state, self._step = back, step
+        cli_adb = self._cli_adb(self._adb_path, self._bundled_version())
+        st = self._start_run('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental)
+        st.wait()
+        fin = st.final if isinstance(st.final, dict) else {}
+        if st.outcome != 'done':
+            self._last = run_facts(st)
+            code = panel_code(st)
+            raise _Refused(code if code in CLI_REFUSALS else 'status:%s' % (st.code or st.outcome))
+        if fin.get('state') not in TRY_OK_STATES:
+            raise _Refused('state:%s' % fin.get('state'))
+        self._run_key, self._pre = None, None      # no Goggles 3 facts (Keep, power cycle) are set for these goggles
+        self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
+        self._run_version = new.get('version')
+        self._writes = list(new.get('writes') or [])
+        self._model_run = True
+        return self._start_run('try', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
+                               writes=self._writes, accept_risk=True)
 
     def _read_goggles(self):
         adb = self._adb_obj()
@@ -1884,7 +2009,8 @@ class AnalogApi:
                 self._slot.release(self)
                 self._set('removed')
         older = bool((self._read or {}).get('known')) and not (self._read or {}).get('main_fw')
-        return self._runner.close(timeout, stop_session=older)
+        # 1.8.1: a Try on goggles of another model is ended with the window too (nothing of it outlives the program)
+        return self._runner.close(timeout, stop_session=older or bool(getattr(self, '_model_run', False)))
 
     # -- runner events -----------------------------------------------------------------------------------------------------
     def _on_event(self, kind, run, data):
@@ -1913,6 +2039,16 @@ class AnalogApi:
             self._last_code = panel_code(last)
             self._last = run_facts(last)
             out = last.outcome
+            if getattr(self, '_model_run', False):
+                # 1.8.1: our Try on goggles of another model (try_model): no Goggles 3 fact (Keep, power cycle, restore,
+                # try_up) is read or set from it; a running Try keeps the row model_running, anything else ends it
+                if last.verb == 'try' and out == 'done':
+                    self._set('running')
+                else:
+                    self._model_run = False
+                    self._set('restored' if out == 'restored' else 'error')
+                self._slot.release(self)
+                return
             # the goggles this verb ran on, by the bus key taken at its spawn (D2; never the shared adb serial)
             ran_on = getattr(self, '_run_key', None)
             self._absorb(last)
@@ -2113,6 +2249,9 @@ class AnalogPage(_page_base()):
     def start(self, version=None, consent=False):
         return self._api.start(version, consent)
 
+    def try_model(self, consent=False):
+        return self._api.try_model(consent)
+
     def install(self, consent=False):
         return self._api.install(consent)
 
@@ -2158,6 +2297,17 @@ class _Refused(Exception):
 
 class _Cancelled(Exception):
     """Cancel during the check's download."""
+
+
+def _model_card(m):
+    """1.8.1: ChannelView.for_model's answer for the panel's read (texts and the Try offer only)."""
+    if not m:
+        return None
+    out = {k: m.get(k) for k in ('listed', 'product', 'name', 'needs', 'known', 'fw_name')}
+    out['fw_list'] = list(m.get('fw_list') or [])
+    t = m.get('try')
+    out['try'] = dict(_card(t), zip_sha256=t['zip_sha256'], tested_live=bool(t.get('tested_live'))) if t else None
+    return out
 
 
 def _card(o):

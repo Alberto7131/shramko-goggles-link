@@ -396,6 +396,10 @@ class AnalogApi:
         """Check my goggles (the chosen Goggles 3): service mode, identity, the package's read-only status."""
         raise NotImplementedError
 
+    def try_model(self, consent=False):
+        """1.8.1: Try on goggles of another model the channel's `models` lists (row model_try), after its consent."""
+        raise NotImplementedError
+
     def start(self, version=None, consent=False):
         """Try (Temporary) of the read firmware's main or an Other version."""
         raise NotImplementedError
