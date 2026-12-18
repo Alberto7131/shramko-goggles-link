@@ -89,8 +89,15 @@ one combined run (passed alone and in the two later combined runs): looks timing
       the outcome). New test: passes unchanged and with the 2.5 s late reader; fails with the "not reported" mutant
       (`_fail` = no-op), so it still proves the link end. Lesson: a mutation run must not rewrite files of a worktree
       another worker is testing in (use a copy, or neg_control.py, which restores at once).
+- Runs after F1-F5: the lost-device test alone in a shell loop 30 times: 30 passed, 0 failed. Lane test set (brief's
+  list, SHRAMKO_FFMPEG = Shutter Encoder ffmpeg): 652 passed in 65.62s. `ruff check` on every touched .py: All checks passed.
+- Not verified: the folder dialog and settings write in the real pywebview window (faked); the cause of the single old
+  failure is inferred (its log is gone): the mutant timing fits, CPU load did not reproduce it.
 
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming
   "adding a jsapi namespace = also tests/test_gui_contract.py PLANNED + spec hiddenimports" would have saved two turns.
+- Fixes worker 18.12: most turns went to the flake (reading usbnet's threads, a stress run that did not reproduce
+  it); the cause showed up only in an old scratchpad mutation script. Cheaper: workers sharing a worktree write in the
+  status file when they rewrite source files on disk (mutation runs), and keep the log of any failed run.
