@@ -72,21 +72,33 @@ Each new behaviour was proven to fail on `origin/train-181` with
 worker reply). The firmware-gate tests import `n3_firmware.gate_refusal`, which does not exist on
 train-181; the INACTIVE and no-composition tests fail on train-181's `activate` / module source.
 
+- [x] **Decision 5 - the PC picture over the stock RNDIS link follows OpenN3Display (user-confirmed).**
+      `orchestrator/n3_video0.py` replaces the old `n3_video` (adb reverse + eyepiece_bridge). It does
+      exactly what `nitinbngowda/OpenN3Display` (GPL-3.0-or-later, commit `38f6c0d` / v0.4.2) does on a
+      user's N3 on fw `01.00.0900`: push a small standalone receiver `n3_video0_rx` to
+      `/data/local/tmp/odji/` (chmod 755, SHA-256 verified; zero `/vendor` / `/system` writes, nothing
+      at boot), stop the DJI screen (`setprop dji.glasses_service 0`), launch
+      `n3_video0_rx --port 5572 --width W --height H --nframes 8 --max-queued 3`, and stream the desktop
+      as `[u32 LE len][Annex-B AU]` over **TCP 5572** on the stock RNDIS link (`192.168.60.2`), with
+      OpenN3Display's exact low-latency FFmpeg settings (h264_nvenc p1/ull/zerolatency, cbr 12M, g 120,
+      aud 1; 1080p60 default). On stop: SIGKILL the receiver, `setprop dji.glasses_service 1`, remove the
+      receiver + log (the receiver also self-restores the DJI screen if the PC link drops). The only
+      change from OpenN3Display is HOW the root commands are issued: over this branch's stock-RNDIS `nc`
+      command channel (`n3_adb.one_shot`, 192.168.60.2:4444), never `adb shell`, so the USB composition
+      is never changed (bug B-063). Ported code (AU framing, FFmpeg settings) credited in the file header,
+      `CREDITS.md`, `THIRD_PARTY.md`, `NOTICE`; receiver binary bundled in `goggles-mods/dist-n3-video0/`
+      (SHA-256 `ae4ce595…49eb`, matches upstream manifest). `n3_stream_mode` now: gate -> `n3_adb.run`
+      (channel up) -> `n3_video0.run`; `--stop` via `n3_adb.STOP_REVERT_SH` (stops `n3_video0_rx`,
+      restores the screen). Tests `tests/test_n3_video0.py` (framing, FFmpeg settings, the full push ->
+      stop-UI -> launch-5572 -> stream -> restore order and the no-LISTEN restore path),
+      `tests/test_n3_screen_restore.py`, `tests/test_n3_receiver_separation.py`,
+      `tests/test_n3_adb.py::test_stop_device_script_stops_the_openn3display_receiver`,
+      `::test_n3_stream_mode_follows_the_openn3display_path`. Not live-verified (no N3 on this PC).
+
 ## What is left (not done in this branch)
 
-1. **Sending the PC picture over the stock RNDIS link.** Following E420Z/plisek98 fully (push the
-   receiver over the `nc` command channel and have it stream to the PC over `192.168.60.1` TCP,
-   replacing the `adb reverse` path) is a rewrite of `n3_video` that cannot be verified without an
-   N3. For now `--experimental-n3-stream` opens the root channel and, unless the user already had
-   ADB on their N3 (`in_adb_composition` true), says plainly that the picture over RNDIS is not
-   built yet and stops. This is the main remaining engineering piece.
-   The coordinator holds this until a second research round on proven N3 code finishes.
-2. **The N3 card's risk note** `goggles.this_turns_on_root_adb_on_the_n3` still says "This turns on
-   root ADB on the goggles". The activation no longer changes the USB composition, so that sentence is
-   stale; it should be rewritten together with the RNDIS video change (item 1), in all 14 languages.
-3. **The `--experimental-n3-sweep` d6-wall probe** is now behind the firmware gate too (it opens
-   libusb on the N3), so the 11/13 wall can no longer be probed on hardware from this tool. That is
-   the correct trade per decision 1 (no USB activity on an unconfirmed firmware).
+1. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
+   N3), so the 11/13 wall can no longer be probed on hardware from this tool. Correct trade per decision 1.
 
 ## Cost notes
 

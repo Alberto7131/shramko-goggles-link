@@ -259,7 +259,7 @@ class GogglesApi:
         (bug B-063): fail('n3_firmware_missing') with no firmware, fail('n3_firmware_blocked') unless `firmware`
         is one where a user got the picture (01.00.0900 / 01.00.0400); else Session.run_session('n3_stream',
         ['--experimental-n3-stream', '--n3-firmware=' + firmware]). The launcher also refuses unless the one DJI
-        device on USB is an N3 by name; Stop brings the DJI screen back (n3_video's finally, n3_restore_stock).
+        device on USB is an N3 by name; Stop brings the DJI screen back and removes the receiver (n3_video0.run).
         A refusal of a picked firmware carries help=True: the window then offers n3_firmware_help()."""
         raise NotImplementedError
 

@@ -69,18 +69,19 @@ while [ "$i" -lt 3 ]; do
     sleep 1
     i=$((i + 1))
 done
-# The video path (--experimental-n3-stream) leaves the bridge holding the screen: kill it
-# (busybox pkill without -f, review of #235), remove its binary, and bring the stock screen
-# back -- --stop never started dji_glasses before, so it could not recover a stopped video.
-busybox pkill -9 eyepiece_bridge 2>/dev/null
-rm -f $D/eyepiece_bridge
-start dji_glasses
-# Confirm the stock screen came back (review of #235; larynai: --stop must not leave a black eye).
-# pkill ran WITHOUT -f above, so this shell is still alive to run the check. If dji_glasses is not
+# The video path (--experimental-n3-stream) leaves the OpenN3Display receiver holding the screen:
+# SIGKILL it by its exact name, bring the DJI screen back the way OpenN3Display does (set the
+# dji.glasses_service property back to 1, not the old service start), and remove the receiver + its
+# log so nothing is left behind. --stop never stopped the DJI service before, so it could not recover
+# a stopped video.
+pkill -9 -x n3_video0_rx 2>/dev/null
+setprop dji.glasses_service 1
+rm -f $D/odji/n3_video0_rx $D/odji/v0.log
+# Confirm the DJI screen came back (larynai: --stop must not leave a black eye). If dji_glasses is not
 # "running", leave a one-line verdict an N3 tester can read that tells the user to power-cycle.
 sleep 1
 if [ "$(getprop init.svc.dji_glasses)" != "running" ]; then
-    echo "the stock screen did not come back; switch the goggles off and on" >> $D/stop_revert.log
+    echo "the DJI screen did not come back; switch the goggles off and on" >> $D/stop_revert.log
 fi
 # leave no helper files behind (larynai's test-2 report): everything the activation pushed
 rm -f $D/stop_root.sh $D/stop_root.sh.b64 $D/stop_revert.sh.b64 $D/stop_revert.out

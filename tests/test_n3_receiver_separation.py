@@ -19,6 +19,7 @@ FIXES = MODS / "patches" / "natartos-f51ba1d-fixes"
 N3FIXES = MODS / "patches-n3"
 DIST = MODS / "dist"
 DIST_N3 = MODS / "dist-n3"
+DIST_N3_VIDEO0 = MODS / "dist-n3-video0"
 
 # The receiver bytes the v1.6.7 release shipped (git show v1.6.7:goggles-mods/dist/SHA256SUMS.txt).
 V167_BRIDGE_SHA = "e7bae1f726a9b5140e99f090fd8fd314b296929f9aafa56eeb7bb62ee9aebc43"
@@ -63,13 +64,22 @@ def test_build_script_has_a_separate_n3_path():
     assert "N3" in script
 
 
-def test_n3_stream_pushes_the_bridge_from_dist_n3_not_the_shared_dist():
+def test_n3_stream_uses_the_openn3display_receiver_not_the_shared_goggles3_bridge():
+    # The N3 picture path is now OpenN3Display's standalone receiver (n3_video0_rx), bundled in its own
+    # dist-n3-video0/ dir. The shared Goggles 3 receiver (dist/, pinned above) is never touched by it.
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "orchestrator"))
     import deploy_goggles3 as deploy
-    import shramko_goggles_link as sl
-    assert hasattr(deploy, "DIST_N3"), "deploy_goggles3 has no DIST_N3"
-    assert str(deploy.DIST_N3).replace("\\", "/").endswith("goggles-mods/dist-n3")
-    src = inspect.getsource(sl.n3_video)
-    assert "DIST_N3 / 'eyepiece_bridge'" in src, "n3_video must push the bridge from dist-n3/"
-    assert "DIST / 'eyepiece_bridge'" not in src, "n3_video must not push the shared dist/ bridge"
+    import n3_video0
+    assert hasattr(deploy, "DIST_N3_VIDEO0"), "deploy_goggles3 has no DIST_N3_VIDEO0"
+    assert str(deploy.DIST_N3_VIDEO0).replace("\\", "/").endswith("goggles-mods/dist-n3-video0")
+    src = inspect.getsource(n3_video0)
+    assert "n3_video0_rx" in src
+    assert "eyepiece_bridge" not in src, "the N3 picture path must not use the shared Goggles 3 bridge"
+
+
+def test_openn3display_receiver_is_bundled_with_a_matching_sha256():
+    rx = DIST_N3_VIDEO0 / "n3_video0_rx"
+    assert rx.is_file(), "the OpenN3Display receiver is missing from the bundle"
+    sums = (DIST_N3_VIDEO0 / "SHA256SUMS.txt").read_text(encoding="utf-8")
+    assert f"{_sha256(rx)} *n3_video0_rx" in sums

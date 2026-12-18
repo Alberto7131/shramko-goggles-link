@@ -755,8 +755,8 @@ class GogglesApi(js.GogglesApi):
         the N3 cannot report its firmware over USB until the root channel is up, so the window asks for it and
         the number is passed on as --n3-firmware=NUMBER. The launcher (n3_adb.refuse_usb) still refuses unless
         the one DJI device on USB is an N3 by its bus name, so a Goggles 3 / Integra next to it is never
-        touched. Stop is the normal Session stop: the launcher's n3_video `finally` (n3_restore_stock) brings
-        the DJI screen back."""
+        touched. Stop is the normal Session stop: the launcher's n3_video0.run `finally` brings the DJI screen
+        back and removes the receiver; the receiver also restores the DJI screen itself if the PC link drops."""
         if risk_ack is not True:
             return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
         launcher = _launcher()             # puts orchestrator/ on the path for n3_firmware
