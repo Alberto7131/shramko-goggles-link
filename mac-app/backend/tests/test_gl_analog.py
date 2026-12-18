@@ -97,10 +97,9 @@ def test_a_chosen_bus_name_that_is_not_on_usb_is_refused():
 
 
 def test_assistant_from_ps_names_only():
-    ps = SimpleNamespace(stdout='/sbin/launchd\n/Applications/DJI Assistant 2.app/Contents/MacOS/DJI Assistant 2\n')
-    assert gl_analog.mac_assistant(run=lambda *a, **k: ps) == [
-        '/Applications/DJI Assistant 2.app/Contents/MacOS/DJI Assistant 2']
-    assert gl_analog.mac_assistant(run=lambda *a, **k: SimpleNamespace(stdout='/bin/zsh\n')) == []
+    names = ['/sbin/launchd', '/Applications/DJI Assistant 2.app/Contents/MacOS/DJI Assistant 2']
+    assert gl_analog.mac_assistant(names=lambda: names) == [names[1]]
+    assert gl_analog.mac_assistant(names=lambda: ['/bin/zsh']) == []
 
 
 def test_reach_refusal_is_the_panels_not_read(monkeypatch):

@@ -195,6 +195,11 @@ final class AppModel {
 
     // MARK: - Backend
 
+    /// The helper's Analog FPV panel (`gl_backend.py analog`); nil while the toolchain is incomplete.
+    var analogCommand: BackendCommand? {
+        toolchain.command(backendArguments: ["analog"], baseEnvironment: ProcessInfo.processInfo.environment)
+    }
+
     private func launch(kind: SessionKind, arguments: [String]) {
         guard let command = toolchain.command(backendArguments: ["--watch-parent"] + arguments,
                                               baseEnvironment: ProcessInfo.processInfo.environment)

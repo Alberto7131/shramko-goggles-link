@@ -224,6 +224,18 @@ def process_start_time(pid):
         return None
 
 
+def process_names(run=None):
+    """POSIX: the command name of every process (`ps -axo comm=`, read only), [] when ps cannot be read. The Mac
+    panel looks for DJI Assistant 2 in it (mac-app/backend/gl_analog.py mac_assistant)."""
+    run = run or subprocess.run
+    try:
+        r = run(['/bin/ps', '-axo', 'comm='], capture_output=True, text=True, timeout=10,
+                env={'LC_ALL': 'C', 'PATH': '/bin:/usr/bin'})
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [line.strip() for line in (r.stdout or '').splitlines() if line.strip()]
+
+
 def _ps_start_time(pid, run=None):
     """macOS: the start time `ps` reports for `pid`, in seconds since the epoch (C locale), or None when no such
     process runs. Without it a run of the Mac panel would never count as live (journal, lock L, kill-server rule)."""

@@ -63,9 +63,24 @@ never counted as live). Windows path unchanged (checked before the `nt` branch o
 - [x] Python tests: `mac-app/backend/tests/test_gl_analog.py` (25), `tests/test_mac_analog_bundle.py` (4).
   NEG vs origin/wip/181-models: NEG OK for both (the bundle file: 3 of 4 fail on old code; the 4th, "no such
   process -> None", pins kept behaviour).
-- [ ] Swift: Core model of the panel (snapshot, verbs, consent gate, texts), the panel view, AnalogSheet wiring,
-  German strings, Swift tests.
-- [ ] Gates `--only G1,G2,G5,G6,LINKS --base origin/wip/181-models`; push; CI (none on branch push).
+  `process_names()` (ps -axo comm=) also moved into the shared runner: `tests/test_mac_app_contract.py` forbids
+  `subprocess` in the helper (5 tests in the bundle file now; NEG OK, 4 failed / 1 passed on old code).
+- [x] Swift, written but NOT compiled here: `GogglesLinkCore/AnalogPanel.swift` (AnalogVerb with the page's calls
+  and consent keys, AnalogSnapshot, AnalogMessage, AnalogPanelState: consent gate, busy gate, consent reset on a
+  new row; AnalogTexts from `gui/ui/i18n/<lang>.json`), `GogglesLink/AnalogPanelView.swift` (model + view, embedded
+  in `AnalogSheet`), `BackendProcess` gained `init(command:onLine:onEnd:)`, `send(line:)`, `closeInput()` (the
+  contract allows only BackendProcess.swift to start programs), `AppModel.analogCommand`, CommunityBar wiring,
+  de.lproj: 2 new keys, 4 removed with the texts they translated. Tests
+  `Tests/GogglesLinkCoreTests/AnalogPanelTests.swift` (9).
+- [x] Python on head: helper + contract + bundle 174 passed, 6 skipped; earlier wide run (mac, analog, gui analog,
+  180/181 models) 956 passed, 10 skipped, the 1 contract failure fixed since. Gates `--only G1,G2,G5,G6,LINKS
+  --base origin/wip/181-models`: 5 run, 0 failed (`U:/Temp/goggles-video/181/mac/gates.log`).
+- [ ] On a Mac (lead): `cd mac-app/app && swift build && swift test`, `mac-app/scripts/check_localization.sh`,
+  `mac-app/scripts/build_app.sh`; or workflow `macos` by `workflow_dispatch` on this branch / a pull request
+  (job `swift`). No workflow runs on a push to `wip/181-mac-analog`.
+- [ ] Then: the analog banner (`row.banner`) and the row variants the page picks in JS (`goggles3_nosize`,
+  `model_n3_fw`, ...) are not rendered yet (the base `analog.row.<row>` text is); Try of a non-main version and
+  the report / PC-screen buttons are Windows-only for now; the Mac PC screen's analog gate.
 
 ## Not verified
 - Anything on a Mac: no Swift build or test here, no macOS run of the helper, no goggles, no adb.
@@ -79,4 +94,7 @@ never counted as live). Windows path unchanged (checked before the `nt` branch o
 ## Cost notes
 - 18.12 lane 181-mac-analog: most turns went to mapping three layers (Swift app -> Python helper -> shared gui/)
   and the Windows-only seams of AnalogApi. Cheaper: an agent-map line "Mac helper = gl_backend.py, imports
-  upstream/ modules; AnalogApi seams usb_nodes/assistant/reach are the only Windows parts".
+  upstream/ modules; AnalogApi seams usb_nodes/assistant/reach are the only Windows parts". Two turns went to
+  `tests/test_mac_app_contract.py` rules (no subprocess in the helper, Process() only in BackendProcess.swift):
+  reading that file's asserts before writing Mac code would have saved them. No Swift compiler here means the
+  Swift part ships unverified; a Mac runner on branch pushes (or a dispatch allowed to workers) would close that.

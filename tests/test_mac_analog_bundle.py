@@ -40,6 +40,20 @@ def test_process_start_time_on_macos_no_such_process(monkeypatch):
     assert ar.process_start_time(4242) is None
 
 
+def test_process_names_reads_ps_for_the_mac_panel():
+    seen = []
+
+    def ps(argv, **kw):
+        seen.append(argv)
+        return SimpleNamespace(returncode=0, stdout='/sbin/launchd\n\n  /Applications/DJI Assistant 2.app/x  \n')
+    assert ar.process_names(run=ps) == ['/sbin/launchd', '/Applications/DJI Assistant 2.app/x']
+    assert seen == [['/bin/ps', '-axo', 'comm=']]
+
+    def broken(*_a, **_k):
+        raise OSError('no ps')
+    assert ar.process_names(run=broken) == []
+
+
 def analog_core():
     m = re.search(r'^ANALOG_CORE="([^"]+)"$', BUILD.read_text(encoding='utf-8'), re.MULTILINE)
     assert m, 'ANALOG_CORE missing in build_app.sh'

@@ -27,7 +27,6 @@ Part of Goggles Link for Mac (AGPL-3.0-or-later), built on Shramko Goggles Link.
 """
 import json
 import os
-import subprocess
 import threading
 from pathlib import Path
 
@@ -96,14 +95,13 @@ def mac_usb_nodes(devices=None, string=None):
     return nodes
 
 
-def mac_assistant(run=None):
-    """The DJI Assistant 2 processes of this Mac (names only, read from `ps`; the panel never closes them)."""
-    run = run or subprocess.run
-    try:
-        r = run(['/bin/ps', '-axo', 'comm='], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    return [line.strip() for line in (r.stdout or '').splitlines() if ASSISTANT_NAME in line.lower()]
+def mac_assistant(names=None):
+    """The DJI Assistant 2 processes of this Mac (names only, from `ps` through the shared
+    gui/analog_runner.process_names: this helper starts no program itself; the panel never closes them)."""
+    if names is None:
+        from gui import analog_runner as ar
+        names = ar.process_names
+    return [name for name in names() if ASSISTANT_NAME in name.lower()]
 
 
 def mac_reach(deps, adb, events, assistant=None):
