@@ -156,6 +156,15 @@ else
       "Goggles -> Mac over RNDIS only" >&2
   fi
 fi
+# lane 181-mac-analog: the Analog FPV panel is the Windows window's own code (gui/analog*.py, its signed built-in
+# channel, the texts) and the launcher's hidden --analog-run entry; tests/test_mac_analog_bundle.py imports the panel
+# from exactly this list.
+ANALOG_CORE="gui/__init__.py gui/_ed25519.py gui/jsapi.py gui/analog.py gui/analog_channel.py gui/analog_runner.py gui/analog_channel_builtin.json gui/analog_channel_builtin.json.sig shramko_goggles_link.py"
+mkdir -p "$RES/upstream/gui/ui"
+for part in $ANALOG_CORE; do
+  cp "$CORE/$part" "$RES/upstream/$part"
+done
+rsync -a "$CORE/gui/ui/i18n" "$RES/upstream/gui/ui/"
 rsync -a "$CORE/goggles-mods/dist" "$RES/upstream/goggles-mods/"
 cp "$CORE"/{LICENSE,NOTICE,THIRD_PARTY.md} "$RES/upstream/"
 printf 'Shramko Goggles Link %s, commit %s of https://github.com/AndriiShramko/shramko-goggles-link\n' \

@@ -79,7 +79,11 @@ ANALOG_KEEP_TEXT = ('Analog FPV (Keep) is installed on goggles used with this PC
                     ' and agree to pause Analog FPV until you switch the goggles off. Or open Analog FPV, press Remove, then switch the goggles off and on.')
 ANALOG_POWER_CYCLE_TEXT = ('Analog FPV may still run on the goggles until they are switched off. Switch the goggles '
                            'off and on, then press Check my goggles and start again.')
-ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEXT,
+# 1.8.1: Keep on N3 / Goggles 2 (gui/analog.py keep_gate 'keep_model'): no record gives a way to pause it there
+ANALOG_KEEP_MODEL_TEXT = ('Analog FPV (Keep) is installed on these goggles, and this program cannot pause it on this '
+                          'model yet, so the PC screen did not start. To use the PC screen, remove Analog FPV in the '
+                          'Analog FPV panel first; you can Keep it again later.')
+ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEXT, 'keep_model': ANALOG_KEEP_MODEL_TEXT,
                      'power_cycle': ANALOG_POWER_CYCLE_TEXT}   # gui/analog.py pc_screen_gate(); else ANALOG_BUSY_TEXT
 # 172-keep-screen: a PC screen start on goggles with Analog FPV (Keep) asks P1 (orchestrator/tg_coexist.py TEXTS['P1'],
 # the same words; tests/test_gui_keep_screen_172.py pins them) instead of the Remove text. The page (shell.html
@@ -227,7 +231,8 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           PROBLEM_TEXT: 'problem',
           NOT_STARTED_TEXT: 'nothing_started',
           ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
-          ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_POWER_CYCLE_TEXT: 'analog_power_cycle',   # lane 171-analog 6a item 1
+          ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_KEEP_MODEL_TEXT: 'analog_keep_model',
+          ANALOG_POWER_CYCLE_TEXT: 'analog_power_cycle',   # lane 171-analog 6a item 1
           ANALOG_PAUSE_TEXT: 'analog_pause',                                                  # 172-keep-screen
           ANALOG_PAUSE_END_TEXT: 'analog_pause_end',                                          # 172-c m5
           RECEIVING_TEXT: 'receiving'}                                                        # lane 181-recv

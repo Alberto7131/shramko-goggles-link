@@ -13,13 +13,19 @@ final class BackendProcess {
 
     private let process = Process()
     private let stdinPipe = Pipe()
-    private let onEvent: (BackendEvent) -> Void
+    private let onLine: (String) -> Void
     private let onEnd: (Int) -> Void
     private var reader: Task<Void, Never>?
     private var stopRequested = false
 
-    init(command: BackendCommand, onEvent: @escaping (BackendEvent) -> Void, onEnd: @escaping (Int) -> Void) {
-        self.onEvent = onEvent
+    convenience init(command: BackendCommand, onEvent: @escaping (BackendEvent) -> Void,
+                     onEnd: @escaping (Int) -> Void) {
+        self.init(command: command, onLine: { onEvent(BackendEvent.parse(line: $0)) }, onEnd: onEnd)
+    }
+
+    /// Every output line as it comes (the Analog FPV panel parses its own: AnalogMessage).
+    init(command: BackendCommand, onLine: @escaping (String) -> Void, onEnd: @escaping (Int) -> Void) {
+        self.onLine = onLine
         self.onEnd = onEnd
         process.executableURL = URL(fileURLWithPath: command.executable)
         process.arguments = command.arguments
@@ -78,15 +84,32 @@ final class BackendProcess {
         kill(process.processIdentifier, SIGINT)
     }
 
+    /// The Analog FPV panel's requests (`gl_backend.py analog` reads them on stdin, one per line). False when the
+    /// helper is gone. The stream runs never get anything written: for them stdin is only the parent watch.
+    func send(line: String) -> Bool {
+        guard process.isRunning else { return false }
+        do {
+            try stdinPipe.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// The end of the requests: the panel's helper then runs its own closing() and exits.
+    func closeInput() {
+        try? stdinPipe.fileHandleForWriting.close()
+    }
+
     private func consume(_ chunks: AsyncStream<Data>) async {
         var buffer = LineBuffer()
         for await chunk in chunks {
             let result = buffer.appending(chunk)
             buffer = result.buffer
-            result.lines.forEach { onEvent(BackendEvent.parse(line: $0)) }
+            result.lines.forEach { onLine($0) }
         }
         if let rest = buffer.remainder {
-            onEvent(BackendEvent.parse(line: rest))
+            onLine(rest)
         }
         while process.isRunning {
             try? await Task.sleep(for: Self.exitPoll)
