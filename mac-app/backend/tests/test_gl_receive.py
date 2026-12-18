@@ -1,8 +1,10 @@
 """Goggles -> Mac: gl_receive.py against pretend goggles behind a fake USB link (what usbnet.open_usb_udp_socket
 gives on a Mac). The units reach the app framed and unchanged, the status lines carry the measured numbers, a slow
 app never holds up the receiver, recording is a copy, and a running sender blocks receiving. No USB, no goggles."""
+import hashlib
 import io
 import json
+import queue
 import socket
 import struct
 import sys
@@ -21,9 +23,10 @@ sys.path.insert(0, str(REPO))
 
 import gl_events  # noqa: E402
 import gl_receive  # noqa: E402
-from gui.recv import h264  # noqa: E402
+import gl_session  # noqa: E402
+from gui.recv import h264, share_switch  # noqa: E402
 from gui.recv.live_protocol import LiveProtocol  # noqa: E402
-from gui.recv.source import UdpLiveSource  # noqa: E402
+from gui.recv.source import RELAY_REMOTE, AdbLiveSource, ServiceGoggles, UdpLiveSource  # noqa: E402
 
 PART = 1200
 START = b'\x00\x00\x00\x01'
@@ -310,6 +313,291 @@ class Setup(unittest.TestCase):
         self.assertFalse(args.record)
         args = gl_receive.parse_cli(['--watch-parent', '--record', '--folder', '/x'])
         self.assertEqual((args.watch_parent, args.record, args.folder), (True, True, '/x'))
+
+
+def confirm_datagram(session):
+    b = bytearray(8)
+    struct.pack_into('<HH', b, 0, 8 | 0x8000, session)
+    b[7] = LiveProtocol.header_xor(b)
+    return bytes(b)
+
+
+class FakePipe:
+    """The stdout of `adb exec-out` (blocks until a chunk comes; b'' when the process ended)."""
+
+    def __init__(self):
+        self.chunks = queue.Queue()
+
+    def read(self, _size):
+        return self.chunks.get()
+
+    def close(self):
+        pass
+
+
+class FakeProc:
+    def __init__(self):
+        self.stdout = FakePipe()
+
+    def terminate(self):
+        self.stdout.chunks.put(b'')
+
+    kill = terminate
+
+    def wait(self, timeout=None):
+        return 0
+
+
+class FakeServiceGoggles:
+    """What service_finder's `wrap` gives: the goggles in service mode as the relay and the share tile see them.
+    test_binder answers like DJI's (tile off after power-on), the relay sends `units` paced at 50 a second."""
+
+    def __init__(self, units, want, tile=0):
+        self.units, self.want, self.tile = list(units), want, tile
+        self.commands, self.pushed, self.relays = [], [], []
+        self.fed = 0
+        self._remote = ''
+
+    def shell(self, cmd, timeout=30):
+        self.commands.append(cmd)
+        if cmd == share_switch.READ_COMMAND:
+            return 'get param succeed: valInt %d valBool %d\n' % (self.tile, self.tile)
+        if cmd in (share_switch.ON_COMMAND, share_switch.OFF_COMMAND):
+            self.tile = 1 if cmd == share_switch.ON_COMMAND else 0
+            return 'cmd excute succeed\n'
+        if cmd.startswith('sha256sum '):
+            return '%s  file\n' % self.want if cmd.split()[1].endswith('.tmp') or self._remote else ''
+        if cmd.startswith('mv -f '):
+            self._remote = self.want
+        return ''
+
+    def push(self, local, remote):
+        self.pushed.append((local, remote))
+
+    def exec_out(self, cmd):
+        proc = FakeProc()
+        self.relays.append(cmd)
+        if len(self.relays) == 1:       # the first relay sends the picture; one started after a stall sends nothing
+            threading.Thread(target=self._feed, args=(proc.stdout.chunks,), daemon=True).start()
+        return proc
+
+    def _feed(self, chunks):
+        session = 0x1234
+        chunks.put(confirm_datagram(session))
+        for n, unit in enumerate(self.units):
+            time.sleep(0.02)
+            chunks.put(b''.join(packets(session, n * 256, unit)))
+            self.fed += 1
+
+
+class FakeAdb:
+    """deploy_goggles3.Adb as the finder uses it: find_goggles answers while the goggles are in service mode."""
+
+    def __init__(self, path, service=False):
+        self.adb, self.service = path, service
+
+    def find_goggles(self):
+        return 'goggles' if self.service else None
+
+
+class Refused(Exception):
+    def __init__(self, code, text):
+        super().__init__(text)
+        self.code = code
+
+
+class FakeLinkEnd:
+    closed = False
+
+    def close(self):
+        self.closed = True
+
+
+def fake_deps(reach, adb):
+    """gl_session.Deps with the parts the way to service mode uses; `reach` stands for service_mode.reach."""
+    usb = types.SimpleNamespace(
+        Goggles=types.SimpleNamespace(open=lambda: types.SimpleNamespace(links=[FakeLinkEnd()], adb_mode=False)),
+        NotConnected=type('NotConnected', (Exception,), {}), UsbBusy=type('UsbBusy', (Exception,), {}),
+        NotGoggles3=type('NotGoggles3', (Exception,), {}))
+    service_mode = types.SimpleNamespace(reach=reach, Refused=Refused, BusyWait=lambda *a: None)
+    deploy = types.SimpleNamespace(Adb=lambda path: adb, find_adb=lambda log=None: adb.adb, ADB_ENV={}, NO_WINDOW=0)
+    return gl_session.Deps(goggles_usb=usb, deploy=deploy, eyepiece_pc=None, deadman=None,
+                           device_profiles=types.SimpleNamespace(TwoGoggles=type('TwoGoggles', (Exception,), {})),
+                           service_mode=service_mode, tinkerglass_guard=None)
+
+
+class ServiceMode(unittest.TestCase):
+    """Start: service mode (reached first from normal mode) -> the adb relay with DJI's share tile switched on by
+    the program; anything missing on that way -> RNDIS exactly as before, with one line that says why."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = tmp.name
+        self.relay = Path(tmp.name) / 'ggl_lvrelay'
+        self.relay.write_bytes(b'relay build for the test')
+        self.want = hashlib.sha256(self.relay.read_bytes()).hexdigest()
+        self.err = io.StringIO()
+        self.events = gl_events.Emitter(stream=self.err)
+        self.controls = gl_receive.Controls()
+        self.reached = []
+        patch = mock.patch.object(share_switch, 'run_log', share_switch.run_log)   # choose_source re-points it
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def choose(self, reach, adb, goggles=None, **kw):
+        kw.setdefault('relay', str(self.relay))
+        kw.setdefault('want', self.want)
+        return gl_receive.choose_source(self.events, self.controls, load=lambda: fake_deps(reach, adb),
+                                        wrap=lambda pinned: goggles, sleep=lambda s: None, **kw)
+
+    def already(self, adb, wait, say, **kw):
+        self.reached.append('already')
+        wait()
+        say('Already in service mode.')
+        return None
+
+    def fallback_lines(self):
+        return [e for e in events_of(self.err, 'receive') if e['message'] == 'usb_fallback']
+
+    def test_in_service_mode_the_picture_comes_through_adb_with_the_tile_switched_on(self):
+        units = make_units(40)
+        adb = FakeAdb('/app/bin/adb', service=True)
+        goggles = FakeServiceGoggles(units, self.want, tile=0)
+        source = self.choose(self.already, adb, goggles)
+        self.assertIsInstance(source, AdbLiveSource)
+        self.assertEqual(self.fallback_lines(), [])
+        out = Output()
+        args = gl_receive.parse_cli(['--folder', self.folder])
+        thread = threading.Thread(target=lambda: gl_receive.run(args, out, self.events, source, None, self.controls,
+                                                                tick_s=0.1, stop_wait_s=20), daemon=True)
+        thread.start()
+        end = time.monotonic() + 15
+        while goggles.fed < len(units) and time.monotonic() < end:
+            time.sleep(0.05)
+        time.sleep(0.4)
+        self.controls.request_stop()
+        thread.join(30)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(frames(out.data), units)                     # every unit, in order, byte for byte
+        self.assertEqual(goggles.pushed, [(str(self.relay), RELAY_REMOTE + '.tmp')])
+        tile = [c for c in goggles.commands if 'test_binder' in c]
+        self.assertEqual(tile, [share_switch.READ_COMMAND, share_switch.ON_COMMAND, share_switch.READ_COMMAND,
+                                share_switch.OFF_COMMAND])            # on at Start, back off at the end (it was off)
+        self.assertEqual(goggles.tile, 0)
+        live = [e for e in events_of(self.err, 'receive') if e['phase'] == 'live']
+        self.assertTrue(live)
+        self.assertEqual(live[-1]['via'], 'adb')
+        tile_logs = [e['text'] for e in events_of(self.err, 'log') if e['text'].startswith('share tile:')]
+        self.assertEqual(tile_logs, ['share tile: switched on by this program (it was off)',
+                                     'share tile: switched back off'])
+
+    def test_the_tile_commands_are_exactly_the_fixed_ones(self):
+        goggles = FakeServiceGoggles([], self.want, tile=0)
+        source = self.choose(self.already, FakeAdb('/app/bin/adb', service=True), goggles)
+        self.assertTrue(source.ready())
+        source.open()
+        source.close()
+        tile = [c for c in goggles.commands if 'test_binder' in c]
+        self.assertTrue(tile)
+        self.assertTrue(set(tile) <= set(share_switch.COMMANDS), tile)
+        self.assertEqual(set(tile), set(share_switch.COMMANDS))
+        others = [c for c in goggles.commands if c not in share_switch.COMMANDS]
+        self.assertTrue(all(c.split()[0] in ('sha256sum', 'mv', 'chmod') for c in others), others)
+
+    def test_normal_mode_is_switched_to_service_mode_first_then_adb(self):
+        adb = FakeAdb('/app/bin/adb', service=False)
+        opened = []
+
+        def enable(adb_, wait, say, on_state, on_device, sleep, clock, usb, guard):
+            opened.append(wait())
+            on_device({'model': 'DJI Goggles 3', 'firmware': '01.00.16.00'})
+            on_state('enabling_service')
+            say('Enabling temporary service mode (undone by rebooting the goggles)...')
+            on_state('waiting_adb')
+            adb.service = True
+            self.reached.append('enabled')
+            return {'model': 'DJI Goggles 3'}
+
+        goggles = FakeServiceGoggles([], self.want)
+        source = self.choose(enable, adb, goggles)
+        self.assertEqual(self.reached, ['enabled'])
+        self.assertIsInstance(source, AdbLiveSource)
+        self.assertTrue(source.ready())                               # adb finds them after the switch
+        states = [(e['phase'], e['message']) for e in events_of(self.err, 'receive')]
+        self.assertEqual(states, [('preparing', 'enabling_service'), ('preparing', 'waiting_adb')])
+        self.assertIn('service mode', events_of(self.err, 'receive')[-1]['detail'])
+        self.assertTrue(opened[0].links[0].closed)                    # the DUML link is not left open
+        self.assertEqual(self.fallback_lines(), [])
+
+    def test_service_mode_not_reached_falls_back_to_rndis(self):
+        def refuse(*a, **k):
+            raise Refused('service_mode_failed', 'The goggles did not switch to service mode.')
+
+        source = self.choose(refuse, FakeAdb('/app/bin/adb'), udp=lambda: 'rndis')
+        self.assertEqual(source, 'rndis')
+        lines = self.fallback_lines()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]['phase'], 'preparing')
+        self.assertIn('did not switch to service mode', lines[0]['detail'])
+
+    def test_the_way_to_service_mode_has_a_time_limit(self):
+        now = [0.0]
+
+        def forever(adb, wait, say, on_state, on_device, sleep, clock, usb, guard):
+            while True:                                               # goggles that stay silent
+                sleep(2)
+                now[0] += 2
+
+        source = self.choose(forever, FakeAdb('/app/bin/adb'), udp=lambda: 'rndis', limit_s=10, clock=lambda: now[0])
+        self.assertEqual(source, 'rndis')
+        self.assertLessEqual(now[0], 12)
+        self.assertIn('not reached within 10 s', self.fallback_lines()[0]['detail'])
+
+    def test_stop_on_the_way_ends_it_without_a_fallback_line(self):
+        def forever(adb, wait, say, on_state, on_device, sleep, clock, usb, guard):
+            self.controls.request_stop()
+            while True:
+                sleep(2)
+
+        self.assertEqual(self.choose(forever, FakeAdb('/app/bin/adb'), udp=lambda: 'rndis'), 'rndis')
+        self.assertEqual(self.fallback_lines(), [])
+
+    def test_a_missing_or_other_relay_falls_back_before_any_goggles_contact(self):
+        for relay, want, text in ((str(self.relay) + '.missing', self.want, 'not in this app'),
+                                  (str(self.relay), '0' * 64, 'not the pinned build')):
+            self.reached.clear()
+            source = self.choose(self.already, FakeAdb('/app/bin/adb', service=True), relay=relay, want=want,
+                                 udp=lambda: 'rndis')
+            self.assertEqual(source, 'rndis')
+            self.assertEqual(self.reached, [])                       # service mode never asked for
+            self.assertIn(text, self.fallback_lines()[-1]['detail'])
+
+    def test_no_adb_falls_back(self):
+        deps = fake_deps(self.already, FakeAdb('/app/bin/adb'))
+
+        def no_adb(log=None):
+            raise SystemExit('no adb')
+
+        deps.deploy.find_adb = no_adb
+        source = gl_receive.choose_source(self.events, self.controls, load=lambda: deps, relay=str(self.relay),
+                                          want=self.want, udp=lambda: 'rndis')
+        self.assertEqual(source, 'rndis')
+        self.assertIn('no adb', self.fallback_lines()[0]['detail'])
+
+    def test_the_mac_finder_pins_the_goggles_adb_finds(self):
+        deploy = types.SimpleNamespace(ADB_ENV={'ADB_MDNS': '0'}, NO_WINDOW=0)
+        adb = FakeAdb('/app/bin/adb', service=False)
+        find = gl_receive.service_finder(deploy, adb)
+        self.assertIsNone(find())
+        adb.service = True
+        found = find()
+        self.assertIsInstance(found, ServiceGoggles)
+        self.assertIs(found._adb, adb)
+
+    def test_the_session_sees_the_sources_own_wait_reasons(self):
+        tee = gl_receive.tee_source(types.SimpleNamespace(name='adb', dropped=0, stopped_key='share_paused'), None)
+        self.assertEqual(tee.stopped_key, 'share_paused')
 
 
 if __name__ == '__main__':

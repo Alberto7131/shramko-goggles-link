@@ -3,10 +3,22 @@
 
     gl_receive.py [--watch-parent] [--folder PATH] [--record]
 
-The goggles must be on *OTG Wired Connection to Computer*. macOS has no RNDIS driver, so the core's
-gui/recv/source.UdpLiveSource speaks RNDIS itself over libusb (gui/recv/usbnet.py) and runs the LiveView protocol
-(gui/recv/live_protocol.py): the stream request and one acknowledgement per video unit are all that go to the goggles.
-gui/recv/session.ReceiveSession runs it (phases, re-request after a stall, measured size / fps / Mbit/s, recording).
+Two ways to the picture, chosen once at Start (choose_source):
+
+1. Service mode, no hands in the goggles' menu (as the Windows program does): the goggles are put into this
+   program's temporary service mode the way the sending helper does it (gl_session.reach_service_mode, within
+   REACH_LIMIT_S; already in service mode = nothing to do), then the core's gui/recv/source.AdbLiveSource streams
+   DJI's live view through the goggles-side relay (tools/goggles-recv/lvrelay, bundled by scripts/build_app.sh only
+   when its SHA-256 is RELAY_SHA256) over the app's adb, and switches DJI's tile "Share Liveview to Mobile Device via
+   Wi-Fi" on with DJI's own test_binder (gui/recv/share_switch.py; back off at the end only when it switched it on).
+2. Otherwise (no relay in the app, or another one; no adb; service mode not reached), exactly as before, with one
+   `receive` line (message 'usb_fallback') that says why: the goggles must be on *OTG Wired Connection to Computer*.
+   macOS has no RNDIS driver, so gui/recv/source.UdpLiveSource speaks RNDIS itself over libusb (gui/recv/usbnet.py)
+   and runs the LiveView protocol (gui/recv/live_protocol.py): the stream request and one acknowledgement per video
+   unit are all that go to the goggles.
+
+gui/recv/session.ReceiveSession runs either (phases, re-request after a stall, measured size / fps / Mbit/s,
+recording).
 
 stdout  the picture, copied: for each video unit of the goggles a 4-byte big-endian length, then the unit's H.264
         Annex-B bytes exactly as they came. Nothing is decoded or re-encoded here. A length in front of each unit
@@ -22,7 +34,7 @@ Recording: the raw .h264 is written while it arrives and put into an .mp4 by cop
 --watch-parent stop (a recording is finished first).
 
 Paths come from the environment, like gl_backend.py: GL_UPSTREAM (the core; default this repository), GL_PYDEPS,
-GL_LIBUSB, SHRAMKO_FFMPEG.
+GL_LIBUSB, SHRAMKO_FFMPEG, SHRAMKO_ADB (the app's adb, found by the core's deploy_goggles3.find_adb).
 
 Exit codes: 0 ok, 1 problem (the last `receive` line has phase 'error' and the reason), 3 Goggles Link already runs
 on this Mac (sending to the goggles and receiving from them never run at the same time).
@@ -30,6 +42,8 @@ on this Mac (sending to the goggles and receiving from them never run at the sam
 Part of Goggles Link for Mac (AGPL-3.0-or-later), built on Shramko Goggles Link.
 """
 import argparse
+import dataclasses
+import hashlib
 import os
 import queue
 import shutil
@@ -46,8 +60,14 @@ sys.path.insert(0, str(HERE))
 
 import gl_backend  # noqa: E402
 import gl_events  # noqa: E402
+import gl_session  # noqa: E402
 
 EXIT_OK, EXIT_PROBLEM, EXIT_BUSY = 0, 1, 3
+
+#: Longest way to service mode at Start (goggles found and asked, switched, adb sees them); then RNDIS as before.
+REACH_LIMIT_S = 90.0
+
+FALLBACK_TEXT = 'Receiving over the USB network (RNDIS) as before: %s'
 
 #: Units waiting for the app. Small on purpose: a slow reader loses units, never adds delay.
 PIPE_DEPTH = 8
@@ -175,7 +195,159 @@ def tee_source(inner, pipe):
         def close(self):
             inner.close()
 
+        def __getattr__(self, attr):    # what the session asks a source for (wait_key, waiting_key, stopped_key)
+            return getattr(inner, attr)
+
     return TeeSource()
+
+
+# -- the way to the picture: service mode (adb relay) when it can be had, else RNDIS as before ----------------------
+
+class GiveUp(Exception):
+    """The way to service mode ended early: its time limit, or Stop."""
+
+
+class ReachStatus:
+    """gl_session's events on the way to service mode, as the tab's lines: each state a `receive` line (phase
+    'waiting_link' while no goggles are on USB, else 'preparing'; message = the state; detail = the last text), each
+    text a `log` line. The app reads both already (GogglesLinkCore/ReceiveStream.swift)."""
+
+    def __init__(self, events):
+        self._events = events
+        self.detail = ''
+        self.states = []
+
+    def log(self, text='', level='info'):
+        text = str(text)
+        if text.strip():
+            self.detail = text.strip().splitlines()[-1]
+        self._events.log(text, level=level)
+
+    def warn(self, text=''):
+        self.log(text, level='warn')
+
+    def state(self, name, detail=None):
+        self.states.append(name)
+        self._events.emit('receive', phase='waiting_link' if name == 'waiting_usb' else 'preparing', message=name,
+                          detail=detail or self.detail)
+
+    def emit(self, event, **fields):    # 'device' (model, firmware): a log line, not a line the tab would not know
+        self.log('%s: %s' % (event, ', '.join('%s %s' % pair for pair in fields.items())))
+
+
+class TrackedUsb:
+    """goggles_usb with every Goggles it opens remembered, so their DUML links are closed after the way to service
+    mode (the RNDIS fallback then finds the device as it did before)."""
+
+    def __init__(self, module):
+        self._module = module
+        self.opened = []
+        tracked = self
+
+        class Goggles:
+            @staticmethod
+            def open(*a, **k):
+                goggles = module.Goggles.open(*a, **k)
+                tracked.opened.append(goggles)
+                return goggles
+
+        self.Goggles = Goggles
+
+    def __getattr__(self, attr):        # NotConnected, UsbBusy, NotGoggles3, ...
+        return getattr(self._module, attr)
+
+    def close_all(self):
+        for goggles in self.opened:
+            for link in getattr(goggles, 'links', None) or ():
+                try:
+                    link.close()
+                except Exception:  # noqa: BLE001 - already gone with the switch to service mode
+                    pass
+        self.opened = []
+
+
+def relay_problem(path, want):
+    """'' when the goggles-side relay file is there with the pinned SHA-256, else why not (one line)."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return 'the goggles-side relay is not in this app (%s)' % Path(path).name
+    if hashlib.sha256(data).hexdigest() != want:
+        return 'the goggles-side relay in this app is not the pinned build (its SHA-256 differs)'
+    return ''
+
+
+def service_finder(deploy, adb, wrap=None):
+    """`find` for AdbLiveSource on a Mac (the core's find_service_goggles imports the Windows launcher): the goggles
+    adb pins (Adb.find_goggles: only a Goggles 3, two refused, its transport id) as the ServiceGoggles the relay
+    needs, or None. `adb` runs the adb find_adb chose: SHRAMKO_ADB, the app's own."""
+    if wrap is None:
+        from gui.recv.source import ServiceGoggles
+
+        def wrap(pinned):
+            return ServiceGoggles(pinned, env=deploy.ADB_ENV, flags=deploy.NO_WINDOW)
+
+    def find():
+        return wrap(adb) if adb.find_goggles() else None
+    return find
+
+
+def service_source(events, controls, load=None, relay=None, want=None, wrap=None, limit_s=REACH_LIMIT_S,
+                   clock=time.monotonic, sleep=time.sleep):
+    """(AdbLiveSource, '') for goggles in service mode, put into it first when they are in normal mode; (None, why)
+    when that cannot be had. Nothing touches the goggles before the relay file has passed its check."""
+    from gui.recv import share_switch
+    from gui.recv import source as recv
+    relay = relay or recv.relay_path()
+    want = want or recv.RELAY_SHA256
+    why = relay_problem(relay, want)
+    if why:
+        return None, why
+    try:
+        deps = (load or gl_backend.load_deps)()
+        adb = deps.deploy.Adb(deps.deploy.find_adb(log=events.log))
+    except SystemExit:                  # find_adb: no adb answers
+        return None, 'no adb answers on this Mac'
+    except Exception as e:  # noqa: BLE001 - pyusb missing, the core not there: RNDIS as before
+        return None, 'the service-mode part did not load (%s: %s)' % (type(e).__name__, e)
+    deadline = clock() + limit_s
+
+    def limited_sleep(seconds):
+        if controls.stop:
+            raise GiveUp('Stop was pressed')
+        left = deadline - clock()
+        if left <= 0:
+            raise GiveUp('service mode was not reached within %d s' % limit_s)
+        sleep(min(seconds, left))
+
+    usb = TrackedUsb(deps.goggles_usb)
+    try:
+        gl_session.reach_service_mode(dataclasses.replace(deps, goggles_usb=usb, sleep=limited_sleep, clock=clock),
+                                      adb, ReachStatus(events))
+    except (GiveUp, gl_session.Fatal) as e:
+        return None, str(e)
+    except Exception as e:  # noqa: BLE001 - any other failure on the way: RNDIS as before
+        return None, '%s: %s' % (type(e).__name__, e)
+    finally:
+        usb.close_all()
+    share_switch.run_log = events.log   # the tile's lines to the app's log (the default is the Windows run log)
+    events.log('Service mode: the picture comes through adb and the relay on the goggles; the share tile is '
+               'switched on by this program when it is off.')
+    return recv.AdbLiveSource(find=service_finder(deps.deploy, adb, wrap), helper=relay, helper_sha256=want,
+                              switch_share=True), ''
+
+
+def choose_source(events, controls, udp=None, **service):
+    """The source for this run: service mode when it can be had (service_source), else RNDIS exactly as before, with
+    one `receive` line that says why. After Stop during the way there: RNDIS too, the run then ends at once."""
+    source, why = service_source(events, controls, **service)
+    if source is not None:
+        return source
+    if not controls.stop:
+        events.emit('receive', phase='preparing', message='usb_fallback', detail=FALLBACK_TEXT % why)
+    if udp is None:
+        from gui.recv.source import UdpLiveSource as udp
+    return udp()
 
 
 class NoPreview:
@@ -275,7 +447,6 @@ def main(argv=None, events=None):
     except OSError as e:
         return fail(events, str(e))
     import instance_guard
-    from gui.recv.source import UdpLiveSource
     guard = take_guard(instance_guard, events.log)
     if guard is None:
         return fail(events, BUSY_TEXT, EXIT_BUSY)
@@ -287,7 +458,7 @@ def main(argv=None, events=None):
     if args.watch_parent:
         gl_backend.watch_parent(gl_backend.parent_pipe(), controls.request_stop)
     try:
-        code = run(args, sys.stdout.buffer, events, UdpLiveSource(), find_ffmpeg(), controls)
+        code = run(args, sys.stdout.buffer, events, choose_source(events, controls), find_ffmpeg(), controls)
     except Exception as e:  # noqa: BLE001 - the app must always get a reason, never a silent end
         return fail(events, '%s: %s' % (type(e).__name__, e))
     finally:
