@@ -194,6 +194,8 @@ def process_start_time(pid):
         return None
     if pid <= 0:
         return None
+    if sys.platform == 'darwin':
+        return _ps_start_time(pid)          # macOS has no /proc (lane 181-mac-analog)
     if os.name == 'nt':
         k32 = ctypes.WinDLL('kernel32', use_last_error=True)
         k32.OpenProcess.restype = ctypes.c_void_p
@@ -219,6 +221,24 @@ def process_start_time(pid):
         stat = Path('/proc/%d/stat' % pid).read_text(encoding='ascii', errors='replace')
         return int(stat.rsplit(')', 1)[1].split()[19])
     except (OSError, ValueError, IndexError):
+        return None
+
+
+def _ps_start_time(pid, run=None):
+    """macOS: the start time `ps` reports for `pid`, in seconds since the epoch (C locale), or None when no such
+    process runs. Without it a run of the Mac panel would never count as live (journal, lock L, kill-server rule)."""
+    run = run or subprocess.run
+    try:
+        r = run(['/bin/ps', '-o', 'lstart=', '-p', str(int(pid))], capture_output=True, text=True, timeout=10,
+                env={'LC_ALL': 'C', 'PATH': '/bin:/usr/bin'})
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    text = ' '.join((r.stdout or '').split())
+    if r.returncode != 0 or not text:
+        return None
+    try:
+        return int(time.mktime(time.strptime(text, '%a %b %d %H:%M:%S %Y')))
+    except (ValueError, OverflowError):
         return None
 
 
