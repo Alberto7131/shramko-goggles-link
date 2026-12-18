@@ -40,6 +40,7 @@ sys.path.insert(0, str(REPO / 'eyepiece-pc'))
 import duml
 import goggles_usb  # noqa: E402
 import shramko_goggles_link as app  # noqa: E402
+import tinkerglass_guard  # noqa: E402
 import winpnp  # noqa: E402
 
 REAL_NODES = winpnp.usb_nodes
@@ -542,6 +543,11 @@ def run_scene(name):
     real_winusb = (winpnp.interface_guids, winpnp.interface_path, goggles_usb.WinUsbLink)
     real_assistant = winpnp.dji_assistant_processes
     winpnp.dji_assistant_processes = lambda: []        # the scenes do not depend on what runs on this PC
+    # nor on what is plugged into it: the tinkerglass guard (top of every reach_service_mode round) reads the real
+    # interfaces under tinkerglass' GUID (SetupAPI), so real goggles in tinkerglass' USB mode stopped every scene.
+    # The scene's PC publishes none; the guard's hardware-ID check still runs, on the scene's nodes (fake_nodes).
+    real_tg_paths = tinkerglass_guard._windows_paths
+    tinkerglass_guard._windows_paths = lambda guid=tinkerglass_guard.TG_GUID: []
     winpnp.interface_guids = lambda inst: ['{SIMULATED}']
     winpnp.interface_path = lambda guid, inst: inst
     goggles_usb.WinUsbLink = fake_winusb_link
@@ -579,6 +585,7 @@ def run_scene(name):
         time.sleep = real_sleep
         winpnp.usb_nodes = REAL_NODES
         winpnp.dji_assistant_processes = real_assistant
+        tinkerglass_guard._windows_paths = real_tg_paths
         goggles_usb.Goggles.open = REAL_OPEN
         winpnp.interface_guids, winpnp.interface_path, goggles_usb.WinUsbLink = real_winusb
         (usb.core.find, usb.util.get_string, goggles_usb._libusb0_backend, goggles_usb._system32,

@@ -122,6 +122,14 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       16 skipped, 0 failed, 309 s (`tests10-i18n-gui-recv.log`). G3 and G4 not run on this head. Pushed `train-181`;
       CI on PR #407 not awaited. G7 not built (lead): the head changes again with the recv fixes from the adversary
       review.
+- [x] G3 on `a8e0bbb7` failed 6 scenes (`g3-a8e0bbb.log`, rc 1): the bench, not the code. The real goggles on this PC
+      are in tinkerglass' USB mode, and the tinkerglass guard (top of every `reach_service_mode` round) read the real
+      interfaces under tinkerglass' GUID (`tinkerglass_guard._windows_paths`, SetupAPI: 3 with `VID_2CA3&PID_0020`);
+      `fake_nodes` hid the real DJI nodes only from the hardware-ID check. 15 of 17 scenes were refused, and the nine
+      with no device to check counted that as PASS. Fix in `scripts/simulate_waiting.py` `run_scene` (as 1a2a6ecc did
+      for the process list): `_windows_paths` returns no interface during a scene and is put back after; the program
+      is unchanged. NEG OK (the six scenes fail on the old file, exit 1; `g3-neg.log`); full G3 with the stub: rc 0,
+      234 s, 0 refusals (`g3-stub.log`).
 
 ## Lead sign-off (G6 notices)
 
