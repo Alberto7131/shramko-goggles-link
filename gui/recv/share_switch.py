@@ -9,21 +9,27 @@ menu tool /system/bin/test_binder reads and sets the parameter behind the tile, 
 liveview_wifi_share_enable_state). Off: 0 video units in 7 s; after the set: about 55 units a second from 0.1 s,
 starting with an IDR. During full-screen Album playback DJI refuses the set ("Liveview workmode is not started yet").
 
-Safety (public-surface-security.md item 9, goggles): only the three fixed command strings below are ever sent, all
+Safety (public-surface-security.md item 9, goggles): only the four fixed command strings below are ever sent, all
 literals, none built from any input. Menu items 9 (get) and 8 (set) only; never any other item of test_binder (item
-5 formats the storage). No write to /system, no property set, no process signalled. Any failure (no test_binder,
-output that does not parse, a refusal, a timeout) leaves the tile as it is and writes one line to the run log.
+5 formats the storage). Before any 9 or 8 the menu itself is read (MENU_COMMAND sends no item number) and must list
+exactly "8: set param" and "9: get param": another firmware could number its items differently. No write to /system,
+no property set, no process signalled. Any failure (no test_binder, another menu, output that does not parse, a
+refusal, a timeout) leaves the tile as it is and writes one line to the run log.
 """
 import re
 
 TEST_BINDER = '/system/bin/test_binder'
+#: The menu only: test_binder prints it, then gets "x" (exit) and no item number.
+MENU_COMMAND = '(sleep 1; echo x) | /system/bin/test_binder'
+#: What the menu must list (stripped lines; captured from real goggles 18.12.2026) before item 9 or 8 is sent.
+MENU_ITEMS = {'8': '8: set param', '9': '9: get param'}
 #: Read: menu item 9 (get param), parameter type 1 (bool); the answer line carries valBool.
 READ_COMMAND = '(echo 9; echo "liveview_wifi_share_enable_state 1"; sleep 1; echo x) | /system/bin/test_binder'
 #: Set on / off: menu item 8 (set param), type 1 (bool), value 1 / 0; the answer is "cmd excute succeed" (DJI's sic).
 ON_COMMAND = '(echo 8; echo "liveview_wifi_share_enable_state 1 1"; sleep 2; echo x) | /system/bin/test_binder'
 OFF_COMMAND = '(echo 8; echo "liveview_wifi_share_enable_state 1 0"; sleep 2; echo x) | /system/bin/test_binder'
 #: Everything this module may send to the goggles.
-COMMANDS = (READ_COMMAND, ON_COMMAND, OFF_COMMAND)
+COMMANDS = (MENU_COMMAND, READ_COMMAND, ON_COMMAND, OFF_COMMAND)
 TIMEOUT_S = 10
 
 _STATE = re.compile(r'get param succeed: valInt -?\d+ valBool ([01])\b')
@@ -72,6 +78,18 @@ class ShareSwitch:
         except Exception as error:  # noqa: BLE001 - adb gone or timed out: the caller logs and leaves the tile
             return 'adb failed: %s' % type(error).__name__
 
+    def _menu_ok(self):
+        """True when test_binder's menu has item 8 exactly as MENU_ITEMS['8'] and 9 as MENU_ITEMS['9'] (one line
+        each, nothing else numbered 8 or 9); else one run-log line and False, and nothing more is sent."""
+        text = self._send(MENU_COMMAND)
+        lines = [line.strip() for line in text.splitlines()]
+        found = {n: [line for line in lines if line.startswith(n + ':')] for n in MENU_ITEMS}
+        if found == {n: [item] for n, item in MENU_ITEMS.items()}:
+            return True
+        self._log('share tile: the test_binder menu does not list "8: set param" and "9: get param" (%s); left as '
+                  'it is' % _reason(text))
+        return False
+
     def _read(self):
         """(state, answer): 1 on, 0 off, None not known."""
         text = self._send(READ_COMMAND)
@@ -84,6 +102,8 @@ class ShareSwitch:
 
     def switch_on(self):
         """Switch the tile on when it is off. True when it is on now (it was, or this call switched it)."""
+        if not self._menu_ok():
+            return False
         state, text = self._read()
         if state is None:
             self._log('share tile: state not read (%s); left as it is' % _reason(text))
@@ -107,6 +127,8 @@ class ShareSwitch:
         if not self.switched:
             return
         self.switched = False
+        if not self._menu_ok():
+            return
         ok, text = self._set(OFF_COMMAND)
         self._log('share tile: switched back off' if ok else
                   'share tile: switching back off failed (%s); left on' % _reason(text))

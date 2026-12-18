@@ -284,3 +284,5 @@
 "What works and what does not" = "Was geht und was nicht";
 "Tasks" = "Aufgaben";
 "Everything that is open" = "Alles, was offen ist";
+"Start receiving from the goggles?" = "Empfang von der Brille starten?";
+"Start changes three things on the goggles. Service mode: the goggles stay in it until you switch them off. The “Share Liveview to Mobile Device via Wi-Fi” tile is switched on; Stop switches it back off if this app switched it on. The small program ggl_lvrelay is copied to /data/local/tmp on the goggles; Stop deletes it." = "Starten ändert drei Dinge an der Brille. Servicemodus: Die Brille bleibt darin, bis du sie ausschaltest. Die Kachel „Share Liveview to Mobile Device via Wi-Fi“ wird eingeschaltet; Stoppen schaltet sie wieder aus, wenn diese App sie eingeschaltet hat. Das kleine Programm ggl_lvrelay wird nach /data/local/tmp auf die Brille kopiert; Stoppen löscht es.";

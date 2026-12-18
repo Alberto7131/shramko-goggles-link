@@ -24,6 +24,7 @@ import threading
 import time
 from collections import deque
 
+from gui.recv import share_switch
 from gui.recv.live_protocol import LiveProtocol
 from gui.recv.share_switch import ShareSwitch
 
@@ -41,6 +42,12 @@ NOT_LISTENING = (ConnectionResetError, ConnectionRefusedError)
 
 #: Service mode (adb): the relay on the goggles. Writes on the goggles go only to /data/local/tmp.
 RELAY_REMOTE = '/data/local/tmp/ggl_lvrelay'
+#: Where a copy goes first (checked, then moved to RELAY_REMOTE).
+RELAY_TMP = RELAY_REMOTE + '.tmp'
+#: The only deletions on the goggles, exact paths, no masks: a .tmp left by a failed push or a damaged copy, and at
+#: close() the relay and its .tmp (the next open() copies the relay again: a missing file has no matching SHA-256).
+REMOVE_TMP_COMMAND = 'rm -f ' + RELAY_TMP
+REMOVE_COMMAND = 'rm -f %s %s' % (RELAY_REMOTE, RELAY_TMP)
 #: `- 0` = every datagram to stdout until stdout closes; its counts (stderr) are not wanted on the PC.
 RELAY_COMMAND = RELAY_REMOTE + ' - 0 2>/dev/null'
 #: SHA-256 of tools/goggles-recv/lvrelay/dist/ggl_lvrelay as build.sh makes it from lvrelay.c (Android NDK r26d,
@@ -308,6 +315,23 @@ def _remote_sha(adb, path):
     return words[0].lower() if words else ''
 
 
+def _remove_quietly(adb, command):
+    """One of the two fixed rm lines on the goggles. Anything it answers (rm -f of a missing file says nothing) or an
+    adb failure is one run-log line, never an exception: a relay left behind is copied over at the next Start."""
+    if command not in (REMOVE_TMP_COMMAND, REMOVE_COMMAND):
+        raise ValueError('not one of the fixed rm lines')
+    try:
+        out = adb.shell(command)
+    except Exception as error:  # noqa: BLE001 - adb gone (cable out) or timed out: logged, never raised
+        out = 'adb failed: %s' % type(error).__name__
+    if isinstance(out, bytes):
+        out = out.decode('utf-8', errors='replace')
+    out = (out if isinstance(out, str) else '').strip()
+    if out:
+        out = ''.join(ch if ' ' <= ch <= '~' else '?' for ch in ' '.join(out.split()))
+        share_switch.run_log('relay: "%s" on the goggles answered: %s' % (command, out[:120]))
+
+
 class AdbLiveSource(Source):
     """The Goggles 3 liveview in this program's service mode, through the relay on the goggles (no PC network).
 
@@ -315,7 +339,8 @@ class AdbLiveSource(Source):
     copied to RELAY_REMOTE only when the goggles have other bytes there (to .tmp, checked, then moved), chmod 755,
     and started with `adb exec-out`. read(): the pipe split into datagrams, reassembled by LiveProtocol with the
     session of the first datagram (the relay picks it and acknowledges the units itself; the PC sends nothing).
-    close(): the local adb process ends, the relay on the goggles ends with its stdout (never a kill by PID).
+    close(): the local adb process ends, the relay on the goggles ends with its stdout (never a kill by PID), the
+    tile goes back (below), then REMOVE_COMMAND deletes the relay and its .tmp (a failure is a log line only).
     The share tile (gui/recv/share_switch.py): open() switches it on when it is off, close() switches it back off
     only when open() did; on any failure the tile stays as it is (the tile-off and share-paused messages remain)."""
 
@@ -351,6 +376,7 @@ class AdbLiveSource(Source):
         self.dropped = 0
         self.confirmed = False
         self.copied = False             # open() copied the relay to the goggles (it was missing or other bytes)
+        self._placed = False            # open() reached the relay file on the goggles: close() removes it
 
     def ready(self):
         find = self._find or find_service_goggles
@@ -377,15 +403,19 @@ class AdbLiveSource(Source):
             raise OSError('the goggles are not in service mode')
         helper = self._helper or relay_path()
         self._relay_bytes_ok(helper)
+        self._placed = True             # from here on close() removes the relay from the goggles
         try:
             if _remote_sha(adb, RELAY_REMOTE) != self._want:
-                tmp = RELAY_REMOTE + '.tmp'
-                adb.push(helper, tmp)
-                got = _remote_sha(adb, tmp)
+                try:
+                    adb.push(helper, RELAY_TMP)
+                except Exception:
+                    _remove_quietly(adb, REMOVE_TMP_COMMAND)    # a push that broke off can leave part of the file
+                    raise
+                got = _remote_sha(adb, RELAY_TMP)
                 if got != self._want:
-                    adb.shell('rm -f %s' % tmp)
+                    adb.shell(REMOVE_TMP_COMMAND)
                     raise OSError('the relay arrived damaged on the goggles (sha256 %s)' % (got or 'not readable'))
-                adb.shell('mv -f %s %s' % (tmp, RELAY_REMOTE))
+                adb.shell('mv -f %s %s' % (RELAY_TMP, RELAY_REMOTE))
                 self.copied = True
             adb.shell('chmod 755 %s' % RELAY_REMOTE)
         except RuntimeError as error:       # Adb.push: adb's own reason
@@ -399,6 +429,7 @@ class AdbLiveSource(Source):
             self.restart()
         except Exception:
             self._share_back()          # the session does not close() a source whose open() failed
+            self._remove_relay()
             raise
 
     def _share_back(self):
@@ -495,6 +526,13 @@ class AdbLiveSource(Source):
         except Exception:  # noqa: BLE001
             pass
 
+    def _remove_relay(self):
+        """The relay and a .tmp off the goggles (REMOVE_COMMAND), once per open() that reached the goggles."""
+        adb, self._placed = (self._adb if self._placed else None), False
+        if adb is not None:
+            _remove_quietly(adb, REMOVE_COMMAND)
+
     def close(self):
-        self._stop_relay()
+        self._stop_relay()              # first the relay ends (with its stdout), then the tile, then its file
         self._share_back()
+        self._remove_relay()

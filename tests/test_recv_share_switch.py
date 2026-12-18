@@ -31,13 +31,14 @@ class FakeGoggles(src.ServiceGoggles):
         super().__init__(adb=None)
         self.state, self.missing, self.garbage, self.refuse, self.timeout = state, missing, garbage, refuse, timeout
         self.relay_sha = relay_sha
+        self.menu = MENU
         self.calls = []
 
     def shell(self, cmd, timeout=30):
         self.calls.append((cmd, timeout))
         if cmd.startswith('sha256sum %s' % src.RELAY_REMOTE):
             return '%s  %s\n' % (self.relay_sha, src.RELAY_REMOTE)
-        if cmd == 'chmod 755 %s' % src.RELAY_REMOTE:
+        if cmd in ('chmod 755 %s' % src.RELAY_REMOTE, src.REMOVE_COMMAND):
             return ''
         assert cmd in ss.COMMANDS, 'a command outside the fixed set reached the goggles: %r' % cmd
         assert timeout == ss.TIMEOUT_S == 10
@@ -47,6 +48,8 @@ class FakeGoggles(src.ServiceGoggles):
             return '/system/bin/sh: /system/bin/test_binder: inaccessible or not found\n'
         if self.garbage:
             return b'\x00\x9c\xfe binder \xff\x01\n'.decode('utf-8', errors='replace')
+        if cmd == ss.MENU_COMMAND:
+            return self.menu
         if cmd == ss.READ_COMMAND:
             return got(self.state)
         if self.refuse:
@@ -103,7 +106,8 @@ def test_the_three_commands_are_exactly_these_strings():
                              '| /system/bin/test_binder')
     assert ss.OFF_COMMAND == ('(echo 8; echo "liveview_wifi_share_enable_state 1 0"; sleep 2; echo x) '
                               '| /system/bin/test_binder')
-    assert ss.COMMANDS == (ss.READ_COMMAND, ss.ON_COMMAND, ss.OFF_COMMAND)
+    assert ss.MENU_COMMAND == '(sleep 1; echo x) | /system/bin/test_binder'
+    assert ss.COMMANDS == (ss.MENU_COMMAND, ss.READ_COMMAND, ss.ON_COMMAND, ss.OFF_COMMAND)
     assert ss.TIMEOUT_S == 10
 
 
@@ -150,13 +154,14 @@ def test_off_is_switched_on_at_start_and_back_off_at_stop(tmp_path, log, started
     goggles = FakeGoggles(state=0)
     source = adb_source(tmp_path, goggles)
     run(source)
-    assert goggles.share_calls() == [ss.READ_COMMAND, ss.ON_COMMAND, ss.READ_COMMAND]
+    assert goggles.share_calls() == [ss.MENU_COMMAND, ss.READ_COMMAND, ss.ON_COMMAND, ss.READ_COMMAND]
     assert goggles.state == 1 and started == [1]
     source.close()
-    assert goggles.share_calls() == [ss.READ_COMMAND, ss.ON_COMMAND, ss.READ_COMMAND, ss.OFF_COMMAND]
+    assert goggles.share_calls() == [ss.MENU_COMMAND, ss.READ_COMMAND, ss.ON_COMMAND, ss.READ_COMMAND,
+                                     ss.MENU_COMMAND, ss.OFF_COMMAND]
     assert goggles.state == 0
     source.close()                                  # a second close sends nothing more
-    assert len(goggles.share_calls()) == 4
+    assert len(goggles.share_calls()) == 6
     assert log == ['share tile: switched on by this program (it was off)', 'share tile: switched back off']
 
 
@@ -165,7 +170,7 @@ def test_already_on_is_left_untouched_at_stop(tmp_path, log, started):
     source = adb_source(tmp_path, goggles)
     run(source)
     source.close()
-    assert goggles.share_calls() == [ss.READ_COMMAND]
+    assert goggles.share_calls() == [ss.MENU_COMMAND, ss.READ_COMMAND]
     assert goggles.state == 1 and log == []
 
 
@@ -174,7 +179,7 @@ def test_no_test_binder_leaves_everything_and_logs_one_line(tmp_path, log, start
     source = adb_source(tmp_path, goggles)
     run(source)
     source.close()
-    assert goggles.share_calls() == [ss.READ_COMMAND] and started == [1]
+    assert goggles.share_calls() == [ss.MENU_COMMAND] and started == [1]
     assert len(log) == 1 and 'not found' in log[0] and 'left as it is' in log[0]
 
 
@@ -183,7 +188,7 @@ def test_garbage_answer_is_not_a_state(tmp_path, log, started):
     source = adb_source(tmp_path, goggles)
     run(source)
     source.close()
-    assert goggles.share_calls() == [ss.READ_COMMAND]
+    assert goggles.share_calls() == [ss.MENU_COMMAND]
     assert len(log) == 1 and 'does not parse' in log[0]
     assert all(' ' <= ch <= '~' for ch in log[0])
 
@@ -193,7 +198,7 @@ def test_set_refused_in_album_playback_is_logged_and_not_undone(tmp_path, log, s
     source = adb_source(tmp_path, goggles)
     run(source)
     source.close()
-    assert goggles.share_calls() == [ss.READ_COMMAND, ss.ON_COMMAND]
+    assert goggles.share_calls() == [ss.MENU_COMMAND, ss.READ_COMMAND, ss.ON_COMMAND]
     assert goggles.state == 0
     assert len(log) == 1 and 'refused' in log[0] and 'workmode is not started' in log[0]
 
@@ -203,7 +208,7 @@ def test_adb_timeout_leaves_the_tile(tmp_path, log, started):
     source = adb_source(tmp_path, goggles)
     run(source)
     source.close()
-    assert goggles.share_calls() == [ss.READ_COMMAND]
+    assert goggles.share_calls() == [ss.MENU_COMMAND]
     assert len(log) == 1 and 'TimeoutExpired' in log[0]
 
 
@@ -229,3 +234,62 @@ def test_only_the_program_own_goggles_lookup_switches_by_default(tmp_path, start
     run(source)
     source.close()
     assert goggles.share_calls() == []
+
+
+# -- the menu is read before any 9 or 8 (review 18.12: they went blind; item 5 of that menu formats the storage) ------
+
+OTHER_MENUS = {
+    'no-8': MENU.replace(' 8: set param\n', ''),
+    'no-9': MENU.replace(' 9: get param\n', ''),
+    '8-is-format': MENU.replace('8: set param', '8: format'),
+    '5-and-8-swapped': MENU.replace(' 5: ...', ' 5: set param').replace('8: set param', '8: ...'),
+    'two-8s': MENU.replace(' 8: set param\n', ' 8: set param\n 8: format\n'),
+    'empty': '',
+}
+
+
+def test_the_real_menu_lets_items_9_and_8_through(log):
+    goggles = FakeGoggles(state=0)
+    switch = ss.ShareSwitch(goggles)
+    assert switch.switch_on() is True and goggles.state == 1
+    switch.switch_back()
+    assert goggles.share_calls() == [ss.MENU_COMMAND, ss.READ_COMMAND, ss.ON_COMMAND, ss.READ_COMMAND,
+                                     ss.MENU_COMMAND, ss.OFF_COMMAND]
+    assert goggles.state == 0
+
+
+@pytest.mark.parametrize('menu', list(OTHER_MENUS.values()), ids=list(OTHER_MENUS))
+def test_another_menu_sends_nothing_but_the_menu_read(menu, log):
+    goggles = FakeGoggles(state=0)
+    goggles.menu = menu
+    switch = ss.ShareSwitch(goggles)
+    assert switch.switch_on() is False              # what a tile that cannot be switched gives: the tile-off text
+    switch.switch_back()
+    assert goggles.share_calls() == [ss.MENU_COMMAND] and goggles.state == 0
+    assert len(log) == 1 and 'menu' in log[0] and 'left as it is' in log[0]
+
+
+@pytest.mark.parametrize('trouble', ['timeout', 'missing', 'garbage'])
+def test_a_failed_menu_read_sends_nothing_more(trouble, log):
+    goggles = FakeGoggles(state=0, **{trouble: True})
+    assert ss.ShareSwitch(goggles).switch_on() is False
+    assert goggles.share_calls() == [ss.MENU_COMMAND] and len(log) == 1
+
+
+def test_another_menu_through_the_source_still_starts_the_relay(tmp_path, log, started):
+    goggles = FakeGoggles(state=0)
+    goggles.menu = OTHER_MENUS['8-is-format']
+    source = adb_source(tmp_path, goggles)
+    run(source)
+    source.close()
+    assert goggles.share_calls() == [ss.MENU_COMMAND] and started == [1] and goggles.state == 0
+    assert len(log) == 1
+
+
+def test_the_relay_file_is_removed_after_the_tile_went_back(tmp_path, log, started):
+    goggles = FakeGoggles(state=0)
+    source = adb_source(tmp_path, goggles)
+    run(source)
+    source.close()
+    assert [c for c, _t in goggles.calls][-2:] == [
+        ss.OFF_COMMAND, 'rm -f /data/local/tmp/ggl_lvrelay /data/local/tmp/ggl_lvrelay.tmp']
