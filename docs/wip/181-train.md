@@ -79,6 +79,40 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       green. windows-2022: G1 G3 (227.7 s) G4 G6 LINKS pass, G4 8216 passed, 141 skipped, 2863.1 s (over the old
       2700 s, under the new 4200 s); ubuntu-24.04: G4 8145 passed, 222 skipped, 1224.6 s; `macos` on the PR
       (50323325727, swift): success. The push of this line starts `ci` again on a docs-only commit.
+- [x] merged `origin/lane/181-recv` 140ef830 (goggles-to-PC whole-screen tab) into `9365c2dd`, `--no-ff`, clean:
+      merge commit `49397b31b2dd35bb4bcda99434d4b4b963df7d99` (tree `47480366`, equal to `git merge-tree`). Not pushed:
+      the adversary review of the lane runs in parallel; the lead says when.
+- [x] relay: `bash tools/goggles-recv/lvrelay/build.sh` (NDK r26d) on `49397b31`: `dist/ggl_lvrelay` 8392 bytes,
+      SHA-256 `2a3f7c1bbb192fd6bef8479ae4d759b70fc3106d9049eaaf9a4694e2e35dfa7e`, matches `RELAY_SHA256` in
+      `gui/recv/source.py` (rc 0; `dist/` is git-ignored, the tree stays clean).
+- [x] all gates `--base origin/main` on `49397b31` (`gates9-49397b3.log`, per-gate logs `gates9-logs/`), 18:05 to
+      19:08, no program window open (only DJI Studio ran): 7 run, 0 failed.
+
+      | gate | result | counts | duration |
+      |---|---|---|---|
+      | G1 | PASS | duml self-test | 0.1 s |
+      | G2 | PASS | 300 frames, no B-frames | 7.1 s |
+      | G3 | PASS | window_closed: PC side ok, goggles side ok | 234.7 s |
+      | G4 | PASS | 8535 passed, 0 failed, 159 skipped, 1456 subtests passed | 3534.6 s |
+      | G5 | PASS | ruff: all checks passed | 0.2 s |
+      | G6 | PASS | 0 hard, 5 notices (below) | 1.0 s |
+      | LINKS | PASS | 0 missing relative links | 0.9 s |
+
+      G6 notices: four are the ones signed off below and unchanged by this merge (`n3_video0_rx`,
+      `scripts/reviewed-binaries.txt`, `scripts/gates.py`, `.github/workflows/ci.yml`); one is new and not signed:
+      `.github/workflows/macos.yml` (from the lane, 2161158d and 69a0e1bc, +32/-0): one new step in the `app` job,
+      "Goggles-side relay", `timeout-minutes: 20`, `continue-on-error: true`; if the runner has no NDK r26d it installs
+      `ndk;26.3.11579264` with the runner's own `sdkmanager` (licences accepted with `yes`; a download from Google's
+      repository), then runs `tools/goggles-recv/lvrelay/build.sh` and prints the relay's SHA-256. No new action,
+      permission, trigger, secret or `${{ }}` expression; the app is built without the relay when the step fails.
+- [ ] G7 on `49397b31`: not built. `build_release.sh C:/dev/ggl-wt/train-181 --check-only` (`g7-check-49397b3.log`,
+      55 s): rc 2, "49397b3 is on no branch or tag of origin ... a local-only commit is not built (push it first)";
+      every check before it ok (tree clean, `git fsck` clean). No installer, no SHA-256, no `manifest.json`. Next,
+      after the lead's push: `--check-only`, then the full build with no program window open; output goes to
+      `C:/dev/ggl-wt/builds/build-49397b3/` (`OUTROOT` fixed in the script; past builds there are 61 MB each; the
+      temporary export also sits under that folder and its size was not measured).
+- Note for the lead: `origin/main` moved to `52c0b482` (PR #406: `README.md`, `tests/test_305_analog_site_note.py`),
+  not in the train; `git merge-tree` of it with `49397b31` is clean. Release section 0 merges it before G7.
 
 ## Lead sign-off (G6 notices)
 
@@ -118,3 +152,7 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 - Lead decisions + n3-onebutton stage: most turns again were 3-minute waits on the ~55-minute Windows CI (now ~48 min
   of G4 alone). Cheaper: a waiter that blocks until the run ends and wakes the worker once (Monitor tool), instead of
   a reply per 3 minutes.
+- recv merge + gates stage: 18 of ~35 turns were 3-minute polls of the 59-minute G4 (foreground commands are moved
+  to the background after 180 s), and G7 could not run because the merge is held local. Cheaper: start G7's
+  `--check-only` before the gates to learn of the origin rule at once, and let the push and the gates go in one order
+  the lead fixes in advance (push to a scratch branch on origin would let G7 build without touching `train-181`).
