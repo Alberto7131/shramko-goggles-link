@@ -202,6 +202,45 @@ On DJI Goggles 3, firmware 01.00.16.00, with the window's Goggles -> PC tab:
   CVR on (set with the drone on) is pending. A way through our own screen capture on
   the goggles is being built as well.
 
+## Measured 18.12: the same stream inside the goggles, and the two paths
+
+On the same DJI Goggles 3 (firmware 01.00.16.00), from an adb shell on the goggles:
+
+- **Port 9003 is open inside the goggles too.** UDP 9003 belongs to `dji_sw_uav`, bound
+  to 0.0.0.0, on stock goggles and in this program's service mode alike. Our stream
+  request (`gui/recv/live_protocol.py`) sent from the goggles themselves to
+  127.0.0.1:9003 gets the same answers as over the USB network.
+- **The tile decides.** "Share Liveview to Mobile Device via Wi-Fi" off: the session is
+  confirmed (type 0) and about 10 status datagrams a second come (type 1), no video.
+  On: about 570 video datagrams a second, about 7 Mbit/s, 1920x1080 High. DJI's own
+  dialog says USB sharing is unavailable while the tile is on; that is not so for this
+  path. The goggles switch the tile off at every power-on.
+- **It is the goggles' own screen.** Menus, the tile bar, the OSD and the Album grid
+  come through, no aircraft needed. During full-screen Album playback DJI stops the
+  share (0 video datagrams); back on the grid it resumes.
+- **Joining a running encoder gives no IDR.** A session that joins while DJI's encoder
+  already runs gets SPS/PPS about every 10 frames and non-IDR slices only. The preview
+  command gave 0 pictures from 654 such units; with ffmpeg's `-flags2 +showall` it gave
+  487 (`gui/recv/preview.py`). A session that starts the encoder gets an IDR first.
+
+So the tab has two paths to the same service, and Start picks one (`gui/recv/api.py`):
+
+1. **Stock goggles: the USB network.** "OTG Wired Connection to Computer" on, the PC on
+   192.168.60.1, UDP to 192.168.60.2:9003 (`UdpLiveSource`). Needs the network step,
+   which Windows may confirm once per goggles power-on.
+2. **Service mode: the adb relay.** When an adb Goggles 3 is found (the launcher's own
+   `Adb.find_goggles`: `ro.product.device` must be `e3t_zv902`, never the first adb
+   device), `AdbLiveSource` copies our relay `tools/goggles-recv/lvrelay/lvrelay.c`
+   (built by its `build.sh`, Android NDK r26d, dynamic; SHA-256 pinned as
+   `RELAY_SHA256` in `gui/recv/source.py`) to `/data/local/tmp/ggl_lvrelay` only when the
+   goggles have other bytes there, and runs
+   `adb exec-out "/data/local/tmp/ggl_lvrelay - 0 2>/dev/null"`. The relay sends the
+   stream request and acknowledgements to 127.0.0.1:9003 and writes each datagram,
+   unchanged, to its stdout; the PC splits the pipe by the 15-bit length in each header.
+   No PC network, no administrator permission, no reboot; nothing is written on the
+   goggles outside `/data/local/tmp`, no property is set, no process is signalled. When
+   the session is confirmed but no video comes for 4 s, the tab asks for the tile.
+
 ## 7. Suggested next step
 
 A hardware session that runs `tools/goggles-recv`, confirms 6.1, and records one

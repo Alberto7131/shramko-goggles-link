@@ -118,6 +118,40 @@ one combined run (passed alone and in the two later combined runs): looks timing
 - [ ] lead: live check on goggles in tinkerglass USB mode with Screen Cast (list in SCREENCAST-RECEIVE.md);
       headless browser run of the tab tests; the Mac app has no source picker (not touched)
 
+## Service mode: the goggles' screen over adb (worker 18.12, from 8eb3ee76)
+
+Facts measured 18.12 by the lead on a Goggles 3 (01.00.16.00) are in RECEIVER-DESIGN.md "the two paths" and in the
+comments of gui/recv/source.py, preview.py and lvrelay.c. No device was touched by this worker, no adb run.
+
+- [x] 1. `preview_command`: `-flags2 +showall` before `-i` (0 -> 487 pictures of 654 units on a joined encoder).
+- [x] 2. `tools/goggles-recv/lvrelay/lvrelay.c` (our C from the lvprobe prototype; AGPL header, credits knpuma MIT
+      for the request/ack bytes; only `-` = stdout; SECONDS 0 = no limit; ends on SIGPIPE/EPIPE or POLLERR/POLLHUP of
+      stdout even when nothing arrives; stats on stderr only; no file write, no setprop, no signals) and `build.sh`
+      (NDK r26d `aarch64-linux-android24-clang -O2 -s`, dynamic; prints the SHA-256 and compares it with the pin).
+      Built twice in two folders: the same SHA-256 `ae8059b6...e818b3`, pinned as `RELAY_SHA256` in
+      gui/recv/source.py; no PC path strings in the file. `dist/` is git-ignored: no binary committed (G6).
+      packaging spec: bundles `dist/ggl_lvrelay` as `goggles-recv/ggl_lvrelay` and stops the build unless it has the pin.
+      THIRD_PARTY.md goggle-3-liveview row names lvrelay.c (and the moved gui/recv/live_protocol.py).
+- [x] 3. `gui/recv/source.py`: `split_datagrams`, `ServiceGoggles` (adb `shell`/`push`/`exec_out`),
+      `find_service_goggles()` (= `deploy_goggles3.Adb.find_goggles`, cached adb path), `AdbLiveSource` (ready, open:
+      local SHA check, remote `sha256sum`, push to `.tmp` + check + `mv` only on other bytes, `chmod 755`, exec-out;
+      read: datagrams -> LiveProtocol with the first datagram's session; restart = new relay; close = end the local
+      adb process; `waiting_key()` -> 'tile_off' when confirmed and no video 4 s since open).
+- [x] 4. `ReceiveApi.start`: 'live' + adb Goggles 3 -> AdbLiveSource, no network step; else UDP as before; adb not
+      asked while the PC -> goggles Session is busy. state()['net'] = 'ready' while an adb source runs. Session shows a
+      source's `waiting_key`. New keys `shell.rx_msg_tile_off`, `shell.rx_help_album` (14 languages, li in the tab help),
+      step 3 of `rx_help_steps` says "after each power-on" in 14 languages; shell.html synced; jsapi docstring.
+      conftest: autouse fake `find_service_goggles -> None` (no test reaches adb).
+- [x] 5. `tests/test_recv_adb_relay.py` (33): hex-built stream splitting, fake adb (copy only on other bytes, damaged
+      copy removed, unpinned file never copied, only /data/local/tmp writes, exact exec-out command), tile message,
+      source choice, preview flag, C request/ack bytes = LiveProtocol, build flags, texts. NEG check vs 8eb3ee76:
+      NEG OK. Touched set (new + live1812 + u167 + screencast + api + preview + session + steps + i18n + mac_source +
+      contract + fixes): 246 passed, 10 skipped. ruff on touched .py: All checks passed. test_recv_api pin MESSAGES 19 -> 20.
+- [x] 6. RECEIVER-DESIGN.md section "the same stream inside the goggles, and the two paths"; agent-map row.
+- [ ] lead: live run in service mode (tile off -> message after 4 s; tile on -> picture; Album full screen pauses;
+      a second Start does not copy the relay again); `bash tools/goggles-recv/lvrelay/build.sh` before the installer
+      build (the spec stops without the pinned file); the Mac app tab is not changed.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

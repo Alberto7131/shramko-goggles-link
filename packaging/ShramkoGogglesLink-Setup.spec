@@ -132,6 +132,22 @@ except _bridge.BridgeError as _e:
 # lane 171-analog: the built-in analog channel copy (serial floor and offline texts) and its signature
 ANALOG_DATAS = [(os.path.join(ROOT, 'gui', 'analog_channel_builtin.json'), 'gui'),
                 (os.path.join(ROOT, 'gui', 'analog_channel_builtin.json.sig'), 'gui')]
+# lane 181-recv: the goggles-side LiveView relay of the Goggles -> PC tab in service mode. Built from our own
+# tools/goggles-recv/lvrelay/lvrelay.c by its build.sh (Android NDK r26d; dist/ is not committed, gate G6). The build
+# stops unless the file has RELAY_SHA256 of gui/recv/source.py, the pin the program checks before copying it.
+import hashlib
+_LVRELAY = os.path.join(ROOT, 'tools', 'goggles-recv', 'lvrelay', 'dist', 'ggl_lvrelay')
+with open(os.path.join(ROOT, 'gui', 'recv', 'source.py'), encoding='utf-8') as _f:
+    _LVRELAY_PIN = re.search(r"^RELAY_SHA256 = '([0-9a-f]{64})'", _f.read(), re.M).group(1)
+try:
+    with open(_LVRELAY, 'rb') as _f:
+        _lvrelay_ok = hashlib.sha256(_f.read()).hexdigest() == _LVRELAY_PIN
+except OSError:
+    _lvrelay_ok = False
+if not _lvrelay_ok:
+    raise SystemExit('build stopped: tools/goggles-recv/lvrelay/dist/ggl_lvrelay is missing or not the pinned build '
+                     '(RELAY_SHA256 in gui/recv/source.py); run: bash tools/goggles-recv/lvrelay/build.sh')
+ANALOG_DATAS += [(_LVRELAY, 'goggles-recv')]
 
 
 def _importable(name):

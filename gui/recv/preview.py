@@ -38,9 +38,14 @@ def find_ffmpeg():
 
 
 def preview_command(ffmpeg, width=MAX_WIDTH):
-    """Annex-B on stdin -> MJPEG multipart on stdout, every decoded picture, as soon as it is decoded."""
+    """Annex-B on stdin -> MJPEG multipart on stdout, every decoded picture, as soon as it is decoded.
+
+    '-flags2 +showall': measured 18.12.2026 (DJI Goggles 3, firmware 01.00.16.00), a session that joins DJI's encoder
+    while it already runs gets no IDR, only SPS/PPS about every 10 frames and non-IDR slices. Without the flag this
+    command gave 0 pictures from 654 units of such a stream, with it 487. A session that starts the encoder gets an IDR first and is not changed by the flag."""
     return [ffmpeg, '-hide_banner', '-loglevel', 'fatal', '-nostdin',
-            '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-thread_type', 'slice',
+            '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-flags2', '+showall',
+            '-thread_type', 'slice',
             '-use_wallclock_as_timestamps', '1',
             '-f', 'h264', '-i', 'pipe:0',
             '-map', '0:v:0', '-an', '-fps_mode', 'passthrough',

@@ -449,11 +449,13 @@ class AnalogApi:
 class ReceiveApi:
     """Lane 181-recv (gui/recv/api.py): the "Goggles -> PC" tab. Receives the DJI Goggles 3 liveview (OTG Wired
     Connection to Computer: a RNDIS adapter, H.264 over UDP from 192.168.60.2:9003); sends the goggles only
-    the stream request and its acknowledgements, never adb or USB. One receive at a time; refused while
+    the stream request and its acknowledgements. Goggles in this program's service mode (adb) instead: the relay
+    /data/local/tmp/ggl_lvrelay (tools/goggles-recv/lvrelay, SHA-256 pinned) reads the same service on the goggles
+    and its output comes over `adb exec-out`; no network step. One receive at a time; refused while
     Session.busy() (and Session.run_session refuses with 'receiving' while this receives).
     Every action answers {'ok': bool, 'message': i18n key, 'detail': plain text or ''}; message keys only
     shell.rx_msg_idle|busy_pc|no_adapter|several|needs_setup|setup_cancelled|setup_failed|waiting_picture|live|
-    picture_stopped|no_ffmpeg|saved|record_failed|error, and for the Screen Cast source
+    picture_stopped|no_ffmpeg|saved|record_failed|error|tile_off, and for the Screen Cast source
     tg_no_goggles|tg_not_installed|tg_busy|tg_no_frames|tg_ended. Second source 'screencast' (gui/recv/screencast.py):
     tinkerglass' Screen Cast mod over tinkerglass' USB mode, the whole goggles screen; it launches the mod's bridge
     over the control link and never switches the goggles' USB mode or installs anything."""

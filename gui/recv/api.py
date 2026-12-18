@@ -11,6 +11,10 @@ Two sources: 'live' (DJI's Live View over the OTG network, gui/recv/source.py) a
 Cast mod over tinkerglass' USB mode, gui/recv/screencast.py: the whole goggles screen). state()['sources'] lists
 'screencast' only while goggles in tinkerglass' USB mode are found (read in a thread of its own, like the network);
 start({'source': 'screencast'}) uses it and skips the network step.
+
+The 'live' source has two paths. Goggles in this program's service mode (an adb Goggles 3, gui/recv/source.py
+find_service_goggles): AdbLiveSource, the relay on the goggles reads DJI's service on 127.0.0.1:9003, so no network
+step, no administrator permission, no reboot. Else: UdpLiveSource over the OTG network, as before. Start decides.
 """
 import os
 import sys
@@ -22,15 +26,16 @@ from gui import jsapi as js
 from gui.recv import netsetup
 from gui.recv import screencast
 from gui.recv import record as record_mod
+from gui.recv import source as source_mod
 from gui.recv.preview import find_ffmpeg
 from gui.recv.session import ReceiveSession
-from gui.recv.source import UdpLiveSource
+from gui.recv.source import AdbLiveSource, UdpLiveSource
 
 #: The only message keys the window gets (gui/ui/i18n has their texts).
 MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
     'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
-    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended'))
+    'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off'))
 #: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
 SOURCES = ('live', 'screencast')
 
@@ -85,8 +90,11 @@ def open_in_explorer(folder):
 class ReceiveApi(js.ReceiveApi):
     def __init__(self, session=None, emit=None, net_status=None, net_setup=None, make_source=None, ffmpeg=None,
                  folder=None, dialog=None, opener=None, net_every_s=NET_EVERY_S, clock=time.monotonic,
-                 session_options=None, platform=None, settings_base=None, make_screencast=None, tg_present=None):
+                 session_options=None, platform=None, settings_base=None, make_screencast=None, tg_present=None,
+                 service_goggles=None, make_adb_source=None):
         self._pc = session
+        self._service_goggles = service_goggles     # None: source_mod.find_service_goggles, looked up at each Start
+        self._make_adb_source = make_adb_source or AdbLiveSource
         self._settings_base = settings_base     # None: the program's settings.json; tests pass a folder
         self._platform = sys.platform if platform is None else platform
         self._mac_net = 'no_adapter'    # macOS: what the last source learned (RNDIS over libusb, gui/recv/usbnet)
@@ -186,6 +194,8 @@ class ReceiveApi(js.ReceiveApi):
         elif self._platform != 'darwin':
             self._refresh_net()
         out['net'] = 'ready' if out['phase'] == 'live' else self._current_net()
+        if rx is not None and self._running() and getattr(rx.source, 'name', '') == 'adb':
+            out['net'] = 'ready'        # service mode: adb is the link, the OTG network is not used
         if not self._running():
             self._refresh_tg()
         out['source'] = self._source
@@ -221,20 +231,36 @@ class ReceiveApi(js.ReceiveApi):
         out = self.setup_network()
         return None if out['ok'] else out
 
+    def _in_service_mode(self):
+        """True when goggles in this program's service mode are on adb (runs adb; Start only, never state())."""
+        if self._pc_busy():
+            return False                # the start is refused below anyway; adb stays the Session's
+        find = self._service_goggles or source_mod.find_service_goggles
+        try:
+            return find() is not None
+        except Exception:  # noqa: BLE001 - not known: the OTG path, as before
+            return False
+
     def start(self, opts):
         opts = opts if isinstance(opts, dict) else {}
         source = opts.get('source') if opts.get('source') in SOURCES else 'live'
         with self._lock:
             refused = self._refused()
+        adb_mode = False
         if refused is None and source == 'live':
-            refused = self._network_first()
+            adb_mode = self._in_service_mode()
+            if not adb_mode:            # service mode needs no network step (no administrator permission)
+                refused = self._network_first()
         if refused is not None:
             return refused
         with self._lock:
             refused = self._refused()
             if refused is not None:
                 return refused
-            make = self._make_screencast if source == 'screencast' else self._make_source
+            if source == 'screencast':
+                make = self._make_screencast
+            else:
+                make = self._make_adb_source if adb_mode else self._make_source
             rx = ReceiveSession(make(), ffmpeg=self._find_ffmpeg(), folder=self.folder,
                                 record=bool(opts.get('record')), net=self._current_net, **self._session_options)
             rx.claim()                      # before the busy check: gui/stream.py sees it from here on

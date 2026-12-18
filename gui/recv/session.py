@@ -310,6 +310,10 @@ class ReceiveSession:
                 return _key(net), ''
             return _key('no_adapter'), ''
         if phase in ('preparing', 'waiting_picture'):
+            hint = getattr(self.source, 'waiting_key', None)
+            key = hint() if callable(hint) else ''
+            if key:                     # the source knows why no picture comes (AdbLiveSource: the share tile is off)
+                return _key(key), ''
             return _key('picture_stopped' if self._stalled else 'waiting_picture'), ''
         if not self.ffmpeg:
             return _key('no_ffmpeg'), ''
