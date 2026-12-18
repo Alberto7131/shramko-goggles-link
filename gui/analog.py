@@ -108,13 +108,21 @@ def bus_key(bus_name):
     return goggles_key(m.group(1)) if m else None
 
 
+# 1.8.1 review 39 M4: the unit serial at the end of an N3 / Goggles 2 bus name (`<name>-<SN>`, 6-64 letters and digits,
+# at least one digit), as _BUS_UNIT is for a Goggles 3; a name without one gives the unknown key
+_MODEL_BUS_UNIT = re.compile(r'.*-(?=[A-Za-z]*[0-9])([A-Za-z0-9]{6,64})\s*\Z', re.DOTALL)
+
+
 def model_key(product, bus_name):
     """1.8.1 (lead 18.12): the facts' key of N3 / Goggles 2 goggles of a model the channel's `models` lists: the sha256
-    of the product they answered (ro.build.product) and the Windows bus name of that device; None with either missing
-    (the unknown key, under which every stored fact blocks). Never a Goggles 3 key (bus_key stays theirs)."""
-    if not (isinstance(product, str) and product and isinstance(bus_name, str) and bus_name.strip()):
+    of the product they answered (ro.build.product) and the UNIT serial inside the Windows bus name of that device
+    (the serial itself is never stored); None with either missing (review 39 M4: a bus name without a unit serial is
+    the unknown key, under which every stored fact blocks and Try / Keep are refused: two N3 units never share facts).
+    Never a Goggles 3 key (bus_key stays theirs)."""
+    m = _MODEL_BUS_UNIT.match(bus_name) if isinstance(bus_name, str) else None
+    if not (isinstance(product, str) and product and m):
         return None
-    return hashlib.sha256(('%s|%s' % (product, bus_name.strip().upper())).encode('utf-8')).hexdigest()
+    return hashlib.sha256(('%s|%s' % (product, m.group(1).upper())).encode('utf-8')).hexdigest()
 
 
 def _facts(saved, name):
@@ -560,7 +568,7 @@ def model_kept_on(shell, view=None):
         return []
     m = models.get(product) if product else None
     paths = sorted({ch._bare(w)[0] for fw in (m or {}).get('firmwares', {}).values() for v in fw['versions']
-                    for w in v['writes'] if ch.model_write_allowed(w)})
+                    for w in v['writes'] if ch.model_write_allowed(w, product)})
     if not paths:
         return []
     try:
@@ -866,6 +874,10 @@ def _choose_row(f):
     held = ['remove'] if f.get('held') else []
     cards = list((r.get('main') or {}).get('cards') or [])
     if not cards:
+        if r.get('model'):
+            # 1.8.1 review 39 H1: no runnable version of this model (no `writes` in the record, or writes outside its
+            # rule): no Keep and no Try, the text says there is no analog for this model yet
+            return row('model_no_analog', None, held)
         if older:
             return row('older_not_startable', None, held, fw_name=r.get('fw_name'))
         return row('nothing_startable', 'tell_firmware', held, fw_name=r.get('fw_name'))
@@ -1419,12 +1431,12 @@ class AnalogApi:
             return {'ok': False, 'why': 'serial', 'detail': '', 'guard': guard}
         r = {'ok': True, 'serial': serial, 'transport': transport, 'device': device, 'incremental': incremental,
              'guard': guard, 'state': None, 'known': False, 'bus_key': key}
-        if model is not None:
-            r['model'] = dict(model)
         self._usb['guard'] = guard
         self._bundled_version()
         v = self._view
         g = v.for_goggles(device, incremental) if v is not None and v.channel else {'known': False, 'fw_list': []}
+        if model is not None:       # review 39 L3: `tested_live` of the model's main version (the note shows when False)
+            r['model'] = dict(model, tested_live=bool((g.get('model') or {}).get('tested_live')))
         r['known'], r['fw_name'] = g['known'], g.get('fw_name')
         r['fw_list'] = g.get('fw_list') or []
         r['key'] = g.get('key') or '%s/%s' % (device, incremental)
@@ -1436,7 +1448,8 @@ class AnalogApi:
             r['status_why'] = 'not_known'
             return r
         run = self._runner.start('status', pkg, adb=self._cli_adb(self._adb_path, self._adb_ver),
-                                 expect_device=serial, expect_incremental=incremental)
+                                 expect_device=serial, expect_incremental=incremental,
+                                 **_model_run(r, offer, self._packages, pkg))     # 1.8.1 review 39: {} for a G3
         run.wait()
         fin = run.final if isinstance(run.final, dict) else {}
         r['status_outcome'] = run.outcome
@@ -1760,7 +1773,8 @@ class AnalogApi:
             if pkg is None:
                 raise _Refused('no_package')
         cli_adb = self._cli_adb(self._adb_path, self._bundled_version())
-        st = self._start_run('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental)
+        mw = _model_run(r, offer, self._packages, pkg)  # 1.8.1 review 39: {} for a Goggles 3 (its runs as before)
+        st = self._start_run('status', pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental, **mw)
         st.wait()
         fin = st.final if isinstance(st.final, dict) else {}
         if st.outcome != 'done':
@@ -1797,9 +1811,12 @@ class AnalogApi:
             self._power_cycle(key, True)            # these goggles wait for a stock read-back of them
         self._pkg, self._serial, self._incremental, self._cli = pkg, serial, incremental, cli_adb
         self._run_version = (offer or {}).get('version')
-        self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
+        if mw:      # 1.8.1 review 39 H1/M4: the model's own validated writes, never None (never "skip the check")
+            self._writes = mw['writes']
+        else:
+            self._writes = (offer or {}).get('writes') or _installed_writes(self._packages, pkg)
         return self._start_run(verb, pkg, adb=cli_adb, expect_device=serial, expect_incremental=incremental,
-                               writes=self._writes, accept_risk=accept_risk)
+                               writes=self._writes, accept_risk=accept_risk, **({'model': mw['model']} if mw else {}))
 
     def _needed_now(self, verb, fresh, gate):
         """172-c M1: does the write gate's fresh read pass the rule of this press? (see _act)"""
@@ -2323,3 +2340,15 @@ def _installed_writes(packages, pkg):
     sha = getattr(pkg, 'sha256', None)
     rec = packages.installed().get(sha) if sha else None
     return list(rec.get('writes') or []) if rec else None
+
+
+def _model_run(read, offer, packages, pkg):
+    """1.8.1 review 39 H1/M3: the runner's extra arguments for a run on N3 / Goggles 2 goggles (`read` has `model`):
+    {'model': product, 'writes': [...]} with the paths the run is judged by: the offer's validated writes, else the
+    installed package's, each kept only when the model's rule takes it (analog_channel.model_write_allowed), else []
+    (nothing declared: any reported write fails). Never None, so the post-run check always runs. {} for a Goggles 3."""
+    product = ((read or {}).get('model') or {}).get('product')
+    if not product:
+        return {}
+    writes = offer.get('writes') if offer is not None else _installed_writes(packages, pkg)
+    return {'model': product, 'writes': [w for w in (writes or []) if ch.model_write_allowed(w, product)]}

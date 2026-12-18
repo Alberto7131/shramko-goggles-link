@@ -751,6 +751,7 @@
  "analog.row.model_fw_unread": "okunmadı",
  "analog.row.model_unread": "Analog FPV yalnızca DJI Goggles 3'e kurulur. Bu program diğer gözlüklerin modelini yalnızca gözlüğün kendi yanıtından alır, Windows'un gösterdiği addan asla almaz; bu gözlük yanıt vermedi, bu yüzden hiçbir şey önerilmiyor. Şu an: DJI Goggles N3, yalnızca {need} yazılımı için hazırlanıyor; Goggles 2, araştırma; Integra, henüz mümkün değil.",
  "analog.row.model_no_shell": "Bu gözlükte Analog FPV için önce açık bir kabuk (ADB) gerekir. Program modeli yalnızca gözlüğün kendi cevabından alır, asla Windows'un gösterdiği addan almaz ve o zamana kadar gözlüğe hiçbir şey göndermez.",
+ "analog.row.model_no_analog": "Bu gözlük modeli için henüz Analog FPV yok. Gözlükte hiçbir şey değiştirilmedi.",
  "analog.row.installed_newer_model": "Analog FPV {old} kurulu kalıyor (Keep). {new} sürümü çıktı. Bu gözlükte program kapatıp açmayı takip edemiyor, bu yüzden güncellemek için: Kaldır, sonra yeniden Keep.",
  "analog.model_note": "{model} üzerinde deneysel: bu modelde tarafımızdan canlı denenmedi. Bu gözlüklerin sahipleri test ediyor.",
  "analog.needs.root_adb": "DJI Goggles N3: root ADB gerekir, yalnızca {need} donanım yazılımında. Goggles Link'in deneysel N3 adımı onu açar (--experimental-n3-adb).",

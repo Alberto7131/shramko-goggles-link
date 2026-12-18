@@ -735,6 +735,7 @@
  "analog.row.model_fw_unread": "nepřečteno",
  "analog.row.model_unread": "Analogové FPV se instaluje jen na DJI Goggles 3. Model jiných brýlí tento program bere jen z odpovědi samotných brýlí, nikdy z názvu, který ukazuje Windows, a tyto brýle neodpověděly, proto se nic nenabízí. Dnes: DJI Goggles N3, připravuje se jen pro firmware {need}; Goggles 2, výzkum; Integra, zatím není možné.",
  "analog.row.model_no_shell": "Analog FPV na těchto brýlích nejdřív potřebuje otevřený shell (ADB). Program bere model jen z odpovědi samotných brýlí, nikdy z názvu, který ukazují Windows, a do té doby jim nic neposílá.",
+ "analog.row.model_no_analog": "Pro tento model brýlí zatím Analog FPV není. Na brýlích se nic nezměnilo.",
  "analog.row.installed_newer_model": "Analog FPV {old} zůstává nainstalovaný (Keep). Vyšla verze {new}. Na těchto brýlích program nedokáže sledovat vypnutí a zapnutí, takže pro aktualizaci: odebrat, pak znovu Keep.",
  "analog.model_note": "Experimentální na {model}: na tomto modelu jsme to sami živě neověřili. Testují to majitelé těchto brýlí.",
  "analog.needs.root_adb": "DJI Goggles N3: potřebuje root ADB, jen na firmwaru {need}. Otevře ho experimentální krok Goggles Link pro N3 (--experimental-n3-adb).",

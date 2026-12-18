@@ -370,19 +370,24 @@ def _not_fully(final, log_text=''):
     return any(isinstance(t, str) and NOT_FULLY in t for t in texts)
 
 
-def judge(verb, rc, final, *, writes=None, log_text=''):
+def judge(verb, rc, final, *, writes=None, log_text='', model=None):
     """(outcome, code) of one verb from its exit code, its final JSON and its log. Outcomes: 'done', 'restored' (the
     verb's own answer only: the caller still needs status_agrees), 'not_restored', 'not_as_declared', 'needs_risk',
-    'refused', 'failed'."""
+    'refused', 'failed'. `model`: 1.8.1, the product of N3 / Goggles 2 goggles the run was on (None: Goggles 3, as
+    before); review 39 H1/M3: then the write check always runs (writes None = nothing declared, any reported write
+    fails) against that model's own rule (analog_channel.model_write_allowed)."""
     speaks = _speaks(final, verb)
     code = final.get('code') if speaks and isinstance(final.get('code'), str) else None
     if rc == USAGE_RC:
         # exit 64 (usage): the CLI took none of it and ran nothing; a refusal, never "failed on the goggles"
         return ('not_restored' if verb in RESTORE_VERBS else 'refused'), 'usage'
+    if model is not None and writes is None:
+        writes = []
     if speaks and writes is not None:
         result = final.get('result')
         wrote = result.get('wrote') if isinstance(result, dict) else None
-        if not ch.wrote_as_declared(list(writes), wrote):
+        allowed = ch.write_allowed if model is None else (lambda p: ch.model_write_allowed(p, model))
+        if not ch.wrote_as_declared(list(writes), wrote, allowed):
             return 'not_as_declared', code
     good = (rc == 0 and speaks and final.get('ok') is True and final.get('state') in EXPECTED_STATES[verb]
             and not _not_fully(final, log_text))
@@ -487,17 +492,19 @@ class Runner:
         return dict(self._session) if self._session else None
 
     def start(self, verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False,
-              label=None):
+              label=None, model=None):
         """Starts `verb` of `package` (analog_channel.Package, checked just before by PackageStore.prepare) and returns
         its Run once the process is up (or refused). Raises RunError (bad arguments) or Busy; nothing is started then.
-        menu-cli/1 has no `--channel` or `--band` (contract 1): nothing here can pass one."""
+        menu-cli/1 has no `--channel` or `--band` (contract 1): nothing here can pass one. `model`: 1.8.1, the product
+        of N3 / Goggles 2 goggles (judge's write check by their rule); never passed for a Goggles 3."""
         params = self.params(verb, package, adb=adb, expect_device=expect_device,
                              expect_incremental=expect_incremental, writes=writes, accept_risk=accept_risk,
-                             label=label)
+                             label=label, model=model)
         return self._launch(verb, params)
 
     @staticmethod
-    def params(verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False, label=None):
+    def params(verb, package, *, adb, expect_device, expect_incremental, writes=None, accept_risk=False, label=None,
+               model=None):
         if verb not in VERBS:
             raise RunError('unknown verb %r' % (verb,))
         entry = Path(getattr(package, 'entry', package))
@@ -515,9 +522,14 @@ class Runner:
             raise RunError('--label must be 1-40 of A-Z a-z 0-9 . _ -')
         if writes is not None and not (isinstance(writes, (list, tuple)) and all(isinstance(w, str) for w in writes)):
             raise RunError('writes must be a list of goggles paths')
-        return {'entry': str(entry), 'adb': str(adb), 'expect_device': expect_device,
-                'expect_incremental': expect_incremental, 'writes': list(writes) if writes is not None else None,
-                'accept_risk': bool(accept_risk) and verb != 'status', 'label': label}
+        if model is not None and not (isinstance(model, str) and ch._DEVICE.match(model)):
+            raise RunError('model must be the product the goggles answered')
+        p = {'entry': str(entry), 'adb': str(adb), 'expect_device': expect_device,
+             'expect_incremental': expect_incremental, 'writes': list(writes) if writes is not None else None,
+             'accept_risk': bool(accept_risk) and verb != 'status', 'label': label}
+        if model is not None:       # 1.8.1: only on N3 / Goggles 2 runs; a Goggles 3 run's params stay as before
+            p['model'] = model
+        return p
 
     def cli_args(self, verb, params, run_dir):
         args = [verb, '--json', '--adb', params['adb'], '--out', str(run_dir), '--expect-device',
@@ -652,7 +664,8 @@ class Runner:
             run.code = run.code or 'spawn'
             return
         log_text = self._log_text(run)
-        run.outcome, run.code = judge(run.verb, run.rc, run.final, writes=run.params['writes'], log_text=log_text)
+        run.outcome, run.code = judge(run.verb, run.rc, run.final, writes=run.params['writes'], log_text=log_text,
+                                      model=run.params.get('model'))
         if run.verb in RESTORE_VERBS and run.outcome == 'restored':
             st = self._new_run('status', dict(run.params, accept_risk=False))
             run.status = st

@@ -751,6 +751,7 @@
  "analog.row.model_fw_unread": "未读取",
  "analog.row.model_unread": "模拟 FPV 只安装在 DJI Goggles 3 上。本程序只根据眼镜自己的回答判断其他眼镜的型号，从不根据 Windows 显示的名称；这副眼镜还没有回答，所以不提供任何东西。目前：DJI Goggles N3，只为固件 {need} 准备；Goggles 2，研究中；Integra，暂时不可能。",
  "analog.row.model_no_shell": "这副眼镜上的模拟图传需要先打开 shell（ADB）。本程序只根据眼镜自己的回答判断型号，从不根据 Windows 显示的名称，在此之前不会向眼镜发送任何内容。",
+ "analog.row.model_no_analog": "此眼镜型号还没有 Analog FPV。眼镜上没有做任何更改。",
  "analog.row.installed_newer_model": "Analog FPV {old} 仍保持安装（Keep）。版本 {new} 已发布。在这副眼镜上本程序无法跟踪关机再开机，所以要更新：先移除，再重新 Keep。",
  "analog.model_note": "{model} 上为实验性功能：我们未在此型号上实机验证。由这款眼镜的用户测试。",
  "analog.needs.root_adb": "DJI Goggles N3：需要 root ADB，仅限固件 {need}。由 Goggles Link 的实验性 N3 步骤打开（--experimental-n3-adb）。",

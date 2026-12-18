@@ -329,9 +329,23 @@ MODEL_MAIN_STATUSES = ('recommended', 'experimental')
 # on the Goggles 2 itself; the N3's root ADB (`root-adb`) is opened by Goggles Link's N3 step for one power-on only
 MODEL_UPDATE_NEEDS = ('root-adb-openg2',)
 # lead 18.12: Keep on N3 / Goggles 2 writes ONLY the paths the signed record lists (`writes` of the version, else of the
-# model), through the Goggles 3 machinery. /vendor/... and /data/... are allowed when listed (as G3's
-# /vendor/tinkerglass); /system, /dev/block, bootloader, radio never: such a record is set aside for that model.
+# model), through the Goggles 3 machinery. Review 39 (lead 18.12) narrowed the rule; it is built like the Goggles 3
+# allowlist above (WRITES_ALLOWED_DIRS / WRITES_ALLOWED_FILES / WRITES_DENIED_*), and widening it is a Goggles Link
+# release and the goggles-safety review, never a record:
+# - the deny list wins over any record, and a record listing one of its paths is set aside for that model
+#   (_never_written): anything outside /vendor/... and /data/..., /system, /dev/block, bootloader, radio, modem,
+#   /vendor/firmware, /vendor/etc/init, /vendor/lib*/modules, /data/adb, /data/local/tmp (Goggles Link's own files),
+#   a folder that holds one of them, a path with '.', '..' or '//' in it;
+# - a model may write only (a) at or under a dedicated project folder (MODEL_WRITES_ALLOWED_DIRS, the way Goggles 3
+#   writes /vendor/tinkerglass/), or (b) an exact file of its product's boot hook (MODEL_BOOT_HOOK_FILES, empty for
+#   N3 and Goggles 2 until the signed serial 6 record and its hook are reviewed).
 MODEL_WRITES_ROOTS = ('/vendor', '/data')
+MODEL_WRITES_DENIED_DIRS = ('/system', '/dev/block', '/vendor/firmware', '/vendor/etc/init', '/data/adb', GGL_TMP)
+MODEL_WRITES_DENIED_WORDS = WRITES_DENIED_WORDS + ('modem',)
+_MODEL_DENIED_MODULES = re.compile(r'/vendor/lib[^/]*(/modules(/.*)?)?\Z')     # /vendor/lib*/modules and its folders
+MODEL_WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/vendor/shramko-analog', '/data/tinkerglass',
+                             '/data/shramko-analog')
+MODEL_BOOT_HOOK_FILES = {'e3t_zv300': (), 'e3t_zv900': ()}
 
 
 def _model_fws(doc):
@@ -343,9 +357,18 @@ def _model_fws(doc):
 
 
 def _never_written(path):
-    """A path no record may ever list for N3 / Goggles 2: /system, /dev/block, bootloader, radio (WRITES_DENIED_*)."""
-    low = _bare(path)[0].lower() if isinstance(path, str) else ''
-    return any(_under(low, d) for d in WRITES_DENIED_DIRS) or any(w in low for w in WRITES_DENIED_WORDS)
+    """True for a path no record may ever list for N3 / Goggles 2 (the deny list, MODEL_WRITES_DENIED_*, read in lower
+    case): outside /vendor/... and /data/..., in or holding a denied folder, a denied word, or not a clean path."""
+    if not isinstance(path, str):
+        return True
+    low = _bare(path)[0].lower()
+    if not _GOGGLES_PATH.match(low) or any(x in ('.', '..') for x in low.split('/')[1:]):
+        return True
+    if not any(low.startswith(r + '/') for r in MODEL_WRITES_ROOTS):
+        return True
+    if any(_under(low, d) or _under(d, low) for d in MODEL_WRITES_DENIED_DIRS) or _MODEL_DENIED_MODULES.match(low):
+        return True
+    return any(w in low for w in MODEL_WRITES_DENIED_WORDS)
 
 
 def _model_version(v, signer, where, model_writes=()):
@@ -360,7 +383,7 @@ def _model_version(v, signer, where, model_writes=()):
     out['tested_live'] = bool(v.get('tested_live', False))
     if 'writes' not in v:
         out['writes'] = list(model_writes)
-    _need(not any(_never_written(w) for w in out['writes']), where + '.writes: /system, bootloader or radio')
+    _need(not any(_never_written(w) for w in out['writes']), where + '.writes: a path of the deny list')
     out['for_model'] = True
     return out
 
@@ -370,7 +393,7 @@ def _model_entry(m, signer, where):
     product = m.get('product')
     _need(isinstance(product, str) and _DEVICE.match(product) and product != DEFAULT_DEVICE, where + '.product')
     model_writes = _lines(m.get('writes', []), 20, 200, where + '.writes')
-    _need(not any(_never_written(w) for w in model_writes), where + '.writes: /system, bootloader or radio')
+    _need(not any(_never_written(w) for w in model_writes), where + '.writes: a path of the deny list')
     out = {'product': product, 'name': _text(m.get('name'), 40, where + '.name'),
            'needs': _text(m.get('needs', ''), 40, where + '.needs'), 'firmwares': {}}
     fws = m.get('firmwares')
@@ -394,37 +417,35 @@ def other_models(doc, signer=None):
     {product: entry}. An entry that does not pass the checks, a product listed twice or e3t_zv902 is set aside (never
     offered, never an error), so the Goggles 3 part of the channel works whatever this section holds."""
     ms = doc.get('models') if isinstance(doc, dict) else None
-    out, twice = {}, set()
-    for i, m in enumerate(ms if isinstance(ms, list) and len(ms) <= 20 else ()):
+    ms = ms if isinstance(ms, list) and len(ms) <= 20 else ()
+    # review 39 M1: a product named by more than one raw entry is set aside whole, also when one of them fails the
+    # checks (a refused copy listing /system never leaves a clean copy offered)
+    named = [m['product'].strip().lower() for m in ms if isinstance(m, dict) and isinstance(m.get('product'), str)]
+    out = {}
+    for i, m in enumerate(ms):
         try:
             e = _model_entry(m, signer, 'models[%d]' % i)
         except ChannelError:
             continue
-        if e['product'] in out:
-            twice.add(e['product'])
         out[e['product']] = e
-    return {k: v for k, v in out.items() if k not in twice}
+    return {k: v for k, v in out.items() if named.count(k) == 1}
 
 
-def model_write_allowed(path):
-    """N3 / Goggles 2: a path the record lists may be written when the Goggles 3 allowlist takes it, or it lies inside
-    /vendor/... or /data/... (never the root folder itself), and it is no path that is never written and none of
-    Goggles Link's own files in /data/local/tmp (write_allowed's rules)."""
+def model_write_allowed(path, product=None):
+    """N3 / Goggles 2: True when goggles path `path` may be written by a model whose goggles answer `product`: outside
+    the deny list (_never_written, which wins over anything), and at or under a project folder of
+    MODEL_WRITES_ALLOWED_DIRS, or (a file, never a folder) one of that product's MODEL_BOOT_HOOK_FILES."""
+    if _never_written(path):
+        return False
     p, folder = _bare(path)
-    if not isinstance(p, str) or not _GOGGLES_PATH.match(p) or any(x in ('.', '..') for x in p.split('/')[1:]):
-        return False
-    if _never_written(p):
-        return False
-    if write_allowed(path):
-        return True
-    if _under(p, GGL_TMP) and _ggl_tmp_name(p.rsplit('/', 1)[-1]):
-        return False
-    return any(p.startswith(r + '/') for r in MODEL_WRITES_ROOTS)
+    return any(_under(p, d) for d in MODEL_WRITES_ALLOWED_DIRS) \
+        or (not folder and p in MODEL_BOOT_HOOK_FILES.get(product, ()))
 
 
-def model_writes_ok(writes):
-    """N3 / Goggles 2 Keep: `writes` declared (not empty) and every path allowed (model_write_allowed)."""
-    return isinstance(writes, list) and bool(writes) and all(model_write_allowed(w) for w in writes)
+def model_writes_ok(writes, product=None):
+    """N3 / Goggles 2: `writes` declared (not empty) and every path allowed (model_write_allowed); False: the version
+    is not runnable at all (no Keep, no Try; review 39 H1)."""
+    return isinstance(writes, list) and bool(writes) and all(model_write_allowed(w, product) for w in writes)
 
 
 def validate(doc, signer):
@@ -534,15 +555,16 @@ def tmp_folder_ok(v):
     return not whole or (v.get('version'), v.get('zip_sha256')) in GGL_TMP_WHOLE_OK
 
 
-def wrote_as_declared(writes, wrote):
+def wrote_as_declared(writes, wrote, allowed=write_allowed):
     """False when a run's `result.wrote` names a path outside the entry's declared `writes` or the allowlist (spec A3
-    "not as declared"). A run that reports no `wrote` (None) gives nothing to compare."""
+    "not as declared"). A run that reports no `wrote` (None) gives nothing to compare. `allowed`: the allowlist
+    (Goggles 3: write_allowed; 1.8.1 review 39 M3: N3 / Goggles 2 runs pass their model's model_write_allowed)."""
     if wrote is None:
         return True
     if not isinstance(wrote, list) or not isinstance(writes, list):
         return False
     declared = [_bare(w)[0] for w in writes if isinstance(w, str)]
-    return all(write_allowed(p) and any(_under(_bare(p)[0], w) for w in declared) for p in wrote)
+    return all(allowed(p) and any(_under(_bare(p)[0], w) for w in declared) for p in wrote)
 
 
 def parse_adb_version(text):
@@ -655,10 +677,10 @@ class ChannelView:
         e['protocol_ok'] = protocol_ok
         why = start_problems(v, self.adb_version)
         if v.get('for_model'):
-            # 1.8.1 (lead 18.12): N3 / Goggles 2 write only what the record lists, by model_write_allowed; a version
-            # with no `writes` may still Try (cards below drop Keep for it), never Keep
+            # 1.8.1 (lead 18.12): N3 / Goggles 2 write only what the record lists, by model_write_allowed of their
+            # product; review 39 H1: a version with no `writes` is not runnable at all (no Keep, no Try)
             why = [w for w in why if w != 'writes']
-            if v['writes'] and (not model_writes_ok(v['writes']) or not tmp_folder_ok(v)):
+            if not model_writes_ok(v['writes'], key.split('/')[0]) or not tmp_folder_ok(v):
                 why.append('writes')
         if not e['can_download']:
             why.append('program' if e['needs_newer_program'] else 'download')
@@ -693,7 +715,9 @@ class ChannelView:
              'main': self._offer(main, True, key) if main else None,
              'others': [self._offer(v, False, key) for v in others]}
         if device != DEFAULT_DEVICE:
-            g['model'] = self.model_info(device)    # 1.8.1: the panel's main firmware of that model, its texts
+            # 1.8.1: the panel's main firmware of that model, its texts; review 39 L3: `tested_live` of its main version
+            # (the "not checked live by us" note shows only when it is False)
+            g['model'] = dict(self.model_info(device), tested_live=bool(main and main.get('tested_live')))
         return g
 
     def maintenance_entry(self, device, incremental):

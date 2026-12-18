@@ -735,6 +735,7 @@
  "analog.row.model_fw_unread": "non letto",
  "analog.row.model_unread": "L'FPV analogico si installa solo sui DJI Goggles 3. Questo programma prende il modello degli altri visori solo dalla risposta del visore stesso, mai dal nome mostrato da Windows, e questo visore non ha risposto, quindi non viene offerto nulla. Oggi: DJI Goggles N3, in preparazione solo per il firmware {need}; Goggles 2, ricerca; Integra, non ancora possibile.",
  "analog.row.model_no_shell": "Analog FPV su questi visori richiede prima una shell (ADB) aperta. Il programma prende il modello solo dalla risposta dei visori stessi, mai dal nome mostrato da Windows, e fino ad allora non invia loro nulla.",
+ "analog.row.model_no_analog": "Per questo modello di visore non c'è ancora Analog FPV. Sul visore non è stato cambiato nulla.",
  "analog.row.installed_newer_model": "Analog FPV {old} resta installato (Keep). È uscita la versione {new}. Su questi visori il programma non può seguire uno spegnimento e una riaccensione, quindi per aggiornare: Rimuovi, poi di nuovo Keep.",
  "analog.model_note": "Sperimentale su {model}: non verificato dal vivo da noi su questo modello. Lo provano i proprietari di questi visori.",
  "analog.needs.root_adb": "DJI Goggles N3: serve il root ADB, solo con il firmware {need}. Lo apre il passo N3 sperimentale di Goggles Link (--experimental-n3-adb).",

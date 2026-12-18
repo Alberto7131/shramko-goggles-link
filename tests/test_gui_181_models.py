@@ -122,17 +122,17 @@ def test_n3_and_goggles2_get_keep_and_try_from_their_modes():
 
 
 def test_the_model_writes_come_from_the_record_version_else_model():
-    m = models(n3={k: v for k, v in model_version().items() if k != 'writes'}, writes=['/vendor/bin/n3_analog'])
+    m = models(n3={k: v for k, v in model_version().items() if k != 'writes'}, writes=['/vendor/shramko-analog/'])
     g = trd.view(doc_with_models(m)).for_goggles(N3, N3_INC)
-    assert g['main']['writes'] == ['/vendor/bin/n3_analog'] and 'permanent' in g['main']['cards']
+    assert g['main']['writes'] == ['/vendor/shramko-analog/'] and 'permanent' in g['main']['cards']
 
 
 @pytest.mark.parametrize('n3, cards', [
-    (model_version(writes=[]), ['temporary']),                              # no writes: no Keep, Try stays
+    (model_version(writes=[]), []),                                          # review 39 H1: no writes, no Try either
     (model_version(writes=[], modes=['permanent']), []),                     # no writes, no Try in modes: nothing
     (model_version(modes=['permanent']), ['permanent']),                     # Try missing: only Keep
-    (model_version(writes=['/etc/analog']), []),                             # outside /vendor and /data: no button
-    (model_version(writes=['/data/local/tmp/eyepiece_bridge']), []),         # Goggles Link's own file
+    (model_version(writes=['/vendor/bin/n3_analog']), []),                   # review 39 M2: not a project folder
+    (model_version(writes=['/data/property/']), []),                         # not a project folder
 ])
 def test_keep_only_with_listed_writes_and_try_only_with_temporary(n3, cards):
     g = trd.view(doc_with_models(models(n3=n3))).for_goggles(N3, N3_INC)
@@ -453,3 +453,176 @@ def test_the_gap_texts_are_in_all_14_languages():
             assert t.get(k) and (f.stem == 'en' or t[k] != en[k]), (f.name, k)
             for var in ('{old}', '{new}'):
                 assert (var in en[k]) == (var in t[k]), (f.name, k, var)
+
+
+# -- review 39 (adversary on cce3493a, lead 18.12): the safety fixes --------------------------------------------------------
+def model_final(verb, wrote):
+    import test_analog_runner as tr
+    state = tr.NEXT.get(verb, 'not_installed')
+    return tr.final(verb, state, result={'state': state, 'wrote': list(wrote)})
+
+
+def n3_nodes(name):
+    """The N3 of tests/test_gui_180_models.py in ADB mode under the same Windows instance id, with bus name `name`."""
+    return [trd.node(t180.N3_ID, name)] + list(t180.N3_ADB[1:])
+
+
+def checked_on(tmp_path, nodes, adb=None, doc=None):
+    w = t180.e3.world(tmp_path, nodes, adb=adb or n3_adb())
+    w.chan = trd.view(doc or doc_with_models())
+    w.api.open()
+    return w, w.api.check()
+
+
+NO_WRITES = [model_version(writes=[], modes=['temporary']),
+             {k: v for k, v in model_version(modes=['temporary']).items() if k != 'writes'}]
+
+
+def test_h1_a_model_version_without_writes_is_not_runnable_and_the_panel_says_no_analog_yet(tmp_path):
+    for n3 in NO_WRITES:
+        g = trd.view(doc_with_models(models(n3=n3))).for_goggles(N3, N3_INC)
+        assert g['main']['runnable'] is False and g['main']['cards'] == [] and 'writes' in g['main']['why_not'], g
+    w, r = checked(tmp_path, n3_adb(), doc=doc_with_models(models(n3=NO_WRITES[0])))
+    assert r['row']['row'] == 'model_no_analog' and r['row']['primary'] is None and r['row']['actions'] == [], r['row']
+    assert not w.api.start(consent=True)['ok'] and not w.api.install(consent=True)['ok']
+    assert 'try' not in w.fp.verbs and 'install' not in w.fp.verbs, w.fp.verbs
+
+
+def test_h1_the_write_check_of_a_model_run_always_runs_and_none_never_skips_it(tmp_path):
+    from gui import analog_runner as ar
+    bad = model_final('try', ['/system/bin/x'])
+    assert ar.judge('try', 0, bad, writes=None, model=N3)[0] == 'not_as_declared'
+    assert ar.judge('try', 0, bad, writes=[], model=N3)[0] == 'not_as_declared'
+    assert ar.judge('try', 0, model_final('try', []), writes=None, model=N3)[0] == 'done'
+    assert ar.judge('try', 0, bad, writes=None)[0] == 'done'      # Goggles 3 exactly as before
+    w, r = checked(tmp_path, n3_adb(G2, G2, G2_INC))
+    assert an._model_run(r['read'], None, w.pk, w.pk.pkg) == {'model': G2, 'writes': []}   # nothing installed: []
+    assert an._model_run({'device': G3}, None, w.pk, w.pk.pkg) == {}
+    assert w.api.start(consent=True)['ok']
+    w.wait_state('running', 'error', 'idle')
+    s = w.runner.session
+    assert s['model'] == G2 and s['writes'] == WRITES, s      # the Try (and its Stop's end) are judged by them
+
+
+def test_m3_the_post_run_check_of_a_model_uses_its_own_rule_not_the_goggles3_allowlist(tmp_path):
+    from gui import analog_runner as ar
+    good = model_final('install', ['/vendor/shramko-analog/n3_analog'])
+    assert ar.judge('install', 0, good, writes=['/vendor/shramko-analog'], model=N3)[0] == 'done'
+    assert ar.judge('install', 0, good, writes=['/vendor/shramko-analog'])[0] == 'not_as_declared'    # the G3 rule
+    for wrote in (['/system/bin/x'], ['/vendor/tinkerglass/x'], ['/data/local/tmp/eyepiece_bridge']):
+        got = ar.judge('install', 0, model_final('install', wrote), writes=['/vendor/shramko-analog'], model=N3)
+        assert got[0] == 'not_as_declared', wrote
+    w, r = checked(tmp_path, n3_adb(), doc=doc_with_models(models(n3=model_version(writes=['/vendor/shramko-analog/']))))
+    w.fp.script['install'] = {'final': good}
+    assert w.api.install(consent=True)['ok']
+    assert w.wait_state('installed', 'error', 'not_restored', 'not_as_declared') == 'installed', w.api.snapshot()
+
+
+@pytest.mark.parametrize('order', ['bad_first', 'good_first', 'case'])
+def test_m1_a_product_listed_twice_is_set_aside_also_when_one_copy_fails(order):
+    m = models()
+    bad = dict(m[0], writes=['/system/bin/analog']) if order != 'case' else dict(m[0], product='E3T_ZV300')
+    pair = [m[0], bad] if order == 'good_first' else [bad, m[0]]
+    assert set(checked_doc(pair + [m[1]])['models']) == {G2}
+    assert trd.view(doc_with_models(pair + [m[1]])).for_goggles(N3, N3_INC)['known'] is False
+
+
+@pytest.mark.parametrize('path', [
+    '/etc/analog', '/cache/upgrade_test', '/tmp/odji_rows.shm', '/mnt/media_rw/sdcard0/DCIM',     # outside the two
+    '/vendor', '/vendor/', '/data/', '/data/local/', '/data/local/tmp/x', '/data/local/tmp/eyepiece_bridge',
+    '/data/adb/service.d/', '/vendor/etc/init/x.rc', '/vendor/etc/', '/vendor/lib/modules/x.ko',
+    '/vendor/lib64/modules/', '/vendor/lib/', '/vendor/firmware/', '/data/modem_cfg', '/vendor/../system/bin/x',
+    '/vendor//x', '/data/./shramko-analog'])
+def test_m2_the_deny_list_wins_over_any_record_and_sets_the_model_aside(path):
+    assert ch._never_written(path) and not ch.model_write_allowed(path, N3)
+    for m in (models(n3=model_version(writes=WRITES + [path])),
+              models(n3={k: v for k, v in model_version().items() if k != 'writes'}, writes=WRITES + [path])):
+        got = checked_doc(m)
+        assert set(got['models']) == {G2} and got['firmwares'] == G3_ONLY['firmwares']
+
+
+@pytest.mark.parametrize('path, ok', [
+    ('/vendor/tinkerglass', True), ('/vendor/tinkerglass/', True), ('/vendor/shramko-analog/bin/n3', True),
+    ('/data/shramko-analog/', True), ('/data/tinkerglass/x', True),
+    ('/vendor/bin/n3_analog', False), ('/data/property/', False), ('/data/system/packages.xml', False),
+    ('/data/misc/adb/adb_keys', False), ('/vendor/tinkerglassx', False), ('/VENDOR/tinkerglass', False),
+    ('/data/vendor/tinkerglass', False), ('/vendor/lib/libanalog.so', False)])
+def test_m2_a_model_writes_only_under_its_project_folders(path, ok):
+    assert ch.model_write_allowed(path, N3) is ok and ch.model_write_allowed(path, G2) is ok
+    assert ch.model_writes_ok([path], N3) is ok
+
+
+def test_m2_the_boot_hook_table_is_empty_for_n3_and_goggles2_and_takes_exact_files_only(monkeypatch):
+    assert ch.MODEL_BOOT_HOOK_FILES == {N3: (), G2: ()}
+    monkeypatch.setitem(ch.MODEL_BOOT_HOOK_FILES, N3, ('/vendor/bin/n3_hook.sh', '/system/bin/hook',
+                                                       '/data/local/tmp/hook', '/vendor/etc/init/hook.rc'))
+    assert ch.model_write_allowed('/vendor/bin/n3_hook.sh', N3)
+    assert not ch.model_write_allowed('/vendor/bin/n3_hook.sh/', N3)     # a folder form: never
+    assert not ch.model_write_allowed('/vendor/bin/n3_hook.sh', G2) and not ch.model_write_allowed('/vendor/bin/n3_hook.sh')
+    for denied in ('/system/bin/hook', '/data/local/tmp/hook', '/vendor/etc/init/hook.rc'):     # the deny list wins
+        assert not ch.model_write_allowed(denied, N3), denied
+
+
+def test_m4_a_bus_name_without_a_unit_serial_is_the_unknown_key_and_try_and_keep_are_refused(tmp_path):
+    for name in ('DJI Goggles N3', 'DJI Goggles-2', 'DJI Goggles N3-ABCDEFG', '', None):
+        assert an.model_key(N3, name) is None, name
+    assert an.model_key(N3, N3_BUS) == an.model_key(N3, 'DJI Goggles N3-1581f6z') is not None
+    assert an.model_key(N3, N3_BUS) != an.model_key(N3, 'DJI Goggles N3-2222X9Y')
+    assert an.model_key(N3, N3_BUS) != an.model_key(G2, N3_BUS)
+    for press in ('install', 'start'):
+        w, r = checked_on(tmp_path / press, n3_nodes('DJI Goggles N3'))
+        assert r['read']['model']['product'] == N3 and r['read']['bus_key'] is None, r['read']
+        res = getattr(w.api, press)(consent=True)
+        assert not res['ok'] and res['code'] == 'changed', res
+        assert w.fp.verbs == ['status'], w.fp.verbs
+
+
+def test_l2_a_press_is_refused_when_another_unit_of_the_same_model_sits_on_the_same_port(tmp_path):
+    w, r = checked_on(tmp_path, n3_nodes(N3_BUS))
+    assert r['row']['row'] == 'ready' and w.fp.verbs == ['status']
+    w.nodes[:] = n3_nodes('DJI Goggles N3-2222X9Y')       # the same Windows instance id, another unit serial
+    res = w.api.start(consent=True)
+    assert not res['ok'] and res['code'] == 'changed' and w.fp.verbs == ['status'], (res, w.fp.verbs)
+
+
+def test_l2_the_runners_device_check_reads_the_product_again_before_each_run(tmp_path, monkeypatch):
+    adb = n3_adb()
+    w, r = checked_on(tmp_path, n3_nodes(N3_BUS), adb=adb)
+    assert r['row']['row'] == 'ready' and w.fp.verbs == ['status']
+    real = an.identity_model
+
+    def then_another_product(a, device):
+        got = real(a, device)
+        adb.answers['ro.build.product'] = G2 + '\r\n'   # after the press's own identity read, before the runner's
+        return got
+
+    monkeypatch.setattr(an, 'identity_model', then_another_product)
+    res = w.api.start(consent=True)
+    assert not res['ok'] and w.fp.verbs == ['status'], (res, w.fp.verbs)
+    assert w.api._adb_devices() == []
+    adb.answers['ro.build.product'] = N3 + '\r\n'
+    assert w.api._adb_devices() == [trd.SERIAL]           # the same pin passes again with the product it was taken for
+
+
+@pytest.mark.parametrize('live', [False, True])
+def test_l3_the_not_checked_live_note_follows_tested_live(tmp_path, live):
+    doc = doc_with_models(models(n3=model_version(tested_live=live)))
+    assert trd.view(doc).for_goggles(N3, N3_INC)['model']['tested_live'] is live
+    w, r = checked(tmp_path, n3_adb(), doc=doc)
+    assert r['read']['model']['tested_live'] is live
+    html = (Path(an.__file__).parent / 'ui' / 'shell.html').read_text(encoding='utf-8')
+    line = next(ln for ln in html.splitlines() if "anaShow('ana-model-note'" in ln)
+    assert "mdl.tested_live ? '' : ggl.t('analog.model_note'" in line
+
+
+def test_review39_the_no_analog_text_is_in_all_14_languages_and_inline():
+    folder = Path(an.__file__).parent / 'ui' / 'i18n'
+    k = 'analog.row.model_no_analog'
+    en = json.loads((folder / 'en.json').read_text(encoding='utf-8'))
+    assert 'no Analog FPV for this goggles model yet' in en[k] and '{' not in en[k]
+    files = sorted(folder.glob('*.json'))
+    assert len(files) == 14
+    for f in files:
+        t = json.loads(f.read_text(encoding='utf-8'))
+        assert t.get(k) and (f.stem == 'en' or t[k] != en[k]) and '{' not in t[k], f.name
+    assert json.dumps(en[k])[1:-1] in (folder.parent / 'shell.html').read_text(encoding='utf-8')

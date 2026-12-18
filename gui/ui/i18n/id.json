@@ -735,6 +735,7 @@
  "analog.row.model_fw_unread": "tidak terbaca",
  "analog.row.model_unread": "FPV analog hanya dipasang di DJI Goggles 3. Program ini mengambil model kacamata lain hanya dari jawaban kacamata itu sendiri, tidak pernah dari nama yang ditampilkan Windows, dan kacamata ini belum menjawab, jadi tidak ada yang ditawarkan. Saat ini: DJI Goggles N3, disiapkan hanya untuk firmware {need}; Goggles 2, riset; Integra, belum bisa.",
  "analog.row.model_no_shell": "Analog FPV di kacamata ini perlu shell (ADB) yang terbuka lebih dulu. Program ini mengambil model hanya dari jawaban kacamata itu sendiri, tidak pernah dari nama yang ditampilkan Windows, dan sampai saat itu tidak mengirim apa pun ke kacamata.",
+ "analog.row.model_no_analog": "Belum ada Analog FPV untuk model goggles ini. Tidak ada yang diubah pada goggles.",
  "analog.row.installed_newer_model": "Analog FPV {old} tetap terpasang (Keep). Versi {new} sudah keluar. Di kacamata ini program tidak bisa mengikuti mati lalu hidup, jadi untuk memperbarui: Hapus, lalu Keep lagi.",
  "analog.model_note": "Eksperimental di {model}: belum kami periksa langsung di model ini. Pemilik kacamata ini yang mengujinya.",
  "analog.needs.root_adb": "DJI Goggles N3: perlu root ADB, hanya di firmware {need}. Langkah N3 eksperimental Goggles Link membukanya (--experimental-n3-adb).",

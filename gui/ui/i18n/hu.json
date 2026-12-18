@@ -751,6 +751,7 @@
  "analog.row.model_fw_unread": "nincs kiolvasva",
  "analog.row.model_unread": "Az analóg FPV csak DJI Goggles 3-ra települ. Más szemüvegek típusát a program csak a szemüveg saját válaszából veszi, soha nem a Windows által mutatott névből, és ez a szemüveg nem válaszolt, ezért semmi sincs felajánlva. Jelenleg: DJI Goggles N3, csak a(z) {need} firmware-re készül; Goggles 2, kutatás; Integra, még nem lehetséges.",
  "analog.row.model_no_shell": "Az Analog FPV-hez ezen a szemüvegen előbb nyitott shell (ADB) kell. A program a modellt csak a szemüveg saját válaszából veszi, soha nem a Windows által mutatott névből, és addig semmit sem küld neki.",
+ "analog.row.model_no_analog": "Ehhez a szemüvegmodellhez még nincs Analog FPV. A szemüvegen semmi nem változott.",
  "analog.row.installed_newer_model": "Az Analog FPV {old} telepítve marad (Keep). Megjelent a(z) {new} verzió. Ezen a szemüvegen a program nem tudja követni a ki- és bekapcsolást, ezért frissítéshez: Eltávolítás, majd újra Keep.",
  "analog.model_note": "Kísérleti ezen: {model}. Ezen a modellen mi élesben nem ellenőriztük. A szemüveg tulajdonosai tesztelik.",
  "analog.needs.root_adb": "DJI Goggles N3: root ADB kell, csak a {need} firmware-en. A Goggles Link kísérleti N3 lépése nyitja meg (--experimental-n3-adb).",
