@@ -107,6 +107,8 @@ firmware, bootloader, `/system`, `/vendor`.
   once, five failed-activation cases send exactly the stop packet, an exception sends it before it propagates, a
   working activation keeps its listener. NEG OK on 16c0ba4a: F1 3 failed (the refused-start guard passes there
   too, as expected), F2 6 failed.
+- Checks on 27265623: N3 + analog + GUI + i18n + Assistant tests 2170 passed, 7 skipped; gates
+  `G1,G2,G5,G6,LINKS --base origin/train-181` 5 run, 0 failed.
 
 ## Hardware checks for the N3 tester (#73, firmware 01.00.0900, Windows, PowerShell)
 
@@ -163,3 +165,6 @@ adb connect 192.168.60.2:5555                                   # after ~5 s exp
 - Round 3: the most turns went to the 14-language texts (one script file with every translation, run once) and to
   finding that `try` exits with analog left up, so the chain must wait for Stop. Reading `analog_runner.request_stop`
   first would have shown that in round 1.
+- Round 5: the most turns went to fitting the dead man's emergency into its 3 s budget (reading `Deadman.request`,
+  `EXIT_BUDGET_S`, `stop_and_revert`) and to a wrong `git commit -S` (this repo's commits are unsigned, only the
+  Signed-off-by trailer). A note in `docs/agent-map.md` on "dead man budget per N3 mode" would have saved three turns.
