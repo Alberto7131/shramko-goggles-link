@@ -93,6 +93,8 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 - `tests/test_web360_fix20a.py` limit 20 s (`3b2e8796`): accepted by the lead 18.12.2026: set from the measured
   14.16 s under the full suite plus 40 %, NEG OK (a start that ignores stop takes 26.5 s and fails).
 
+- G6 notice 4 (ci.yml, injection-scan): lead 39 signed off 18.12. Windows-only limit raise from measured runs: job timeout 65→95 min and step timeout 55→85 min via ${{ matrix.os == 'windows-2022' && … || … }} (reads only our matrix, no event input); in the existing test script limit=2700 by default, limit=4200 on Windows, --timeout "$limit". No new steps, actions, permissions, triggers, secrets or run: keys; ci.yml only, +6/−4.
+
 ## Known boundary
 
 - `tests/test_web360_fix20a.py::test_m1_stop_during_launch_leaves_no_browser`: load-sensitive boundary. Under the
