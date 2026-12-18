@@ -69,14 +69,15 @@ while [ "$i" -lt 3 ]; do
     sleep 1
     i=$((i + 1))
 done
-# The video path (--experimental-n3-stream) leaves the OpenN3Display receiver holding the screen:
-# SIGKILL it by its exact name, bring the DJI screen back the way OpenN3Display does (set the
-# dji.glasses_service property back to 1, not the old service start), and remove the receiver + its
-# log so nothing is left behind. --stop never stopped the DJI service before, so it could not recover
-# a stopped video.
-pkill -9 -x n3_video0_rx 2>/dev/null
+# The video path (--experimental-n3-stream) leaves our receiver holding the screen: SIGKILL it BY ITS
+# FULL PATH (lead decision 4, review 39: never a bare process name, never a guessed PID, so a user's
+# separately installed OpenN3Display in its own folder is never touched), bring the DJI screen
+# back the way OpenN3Display does (set the dji.glasses_service property back to 1, not the old service
+# start), and remove our own folder so nothing of ours is left behind. --stop never stopped the DJI
+# service before, so it could not recover a stopped video.
+pkill -9 -f $D/shramko-n3/n3_video0_rx 2>/dev/null
 setprop dji.glasses_service 1
-rm -f $D/odji/n3_video0_rx $D/odji/v0.log
+rm -rf $D/shramko-n3
 # Confirm the DJI screen came back (larynai: --stop must not leave a black eye). If dji_glasses is not
 # "running", leave a one-line verdict an N3 tester can read that tells the user to power-cycle.
 sleep 1
@@ -292,8 +293,8 @@ def activate(link, log=say, connector=None, one_shot=None, sleeper=time.sleep):
     """Open a root command channel on the N3 over the STOCK RNDIS composition, changing nothing
     about the USB composition (bug B-063: the `setprop sys.usb.config` teardown/rebuild under the
     one DJI VID/PID was the Windows RNDIS surprise-removal bluescreen). Returns 0 once the root
-    channel answers, else 1. Sending the PC picture over this stock RNDIS link is the E420Z /
-    plisek98 path and is not built in this branch yet (docs/wip/181-n3-gate.md)."""
+    channel answers, else 1. The PC picture over this stock RNDIS link is built on top of this
+    channel by n3_video0 (the OpenN3Display path); see docs/wip/181-n3-gate.md."""
     spawn_shell(link, log=log, sleeper=sleeper)
     try:
         link.close()
@@ -326,8 +327,8 @@ def activate(link, log=say, connector=None, one_shot=None, sleeper=time.sleep):
     if not who:
         return 1
     log('[n3] root command channel is up over the stock RNDIS composition; the USB composition was '
-        'not changed (bug B-063). Sending the PC picture over this stock RNDIS link is not built in '
-        'this branch yet; see docs/n3-firmware.md.')
+        'not changed (bug B-063). It stays open for this session; --stop (or a power-cycle) closes it '
+        'again. See docs/n3-firmware.md.')
     return 0
 
 

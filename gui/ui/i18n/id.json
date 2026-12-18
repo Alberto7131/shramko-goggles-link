@@ -1,6 +1,6 @@
 {
  "language.name": "Bahasa Indonesia",
- "goggles.this_turns_on_root_adb_on_the_n3": "Ini mengirim layar PC Anda ke kacamata melalui koneksi USB bawaannya. Sebuah penerima kecil ditulis ke penyimpanan sementara kacamata dan layar DJI dihentikan selama streaming; tidak ada yang ditulis ke area sistem dan tidak ada yang berjalan saat kacamata dinyalakan. Stop mengembalikan layar DJI dan menghapus penerima, dan mematikan lalu menyalakan kembali kacamata mengembalikannya ke kondisi awal. Jalankan ini hanya jika N3 adalah satu-satunya perangkat DJI di USB.",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Ini membuka saluran perintah root pada kacamata untuk sesi ini dan mengirim layar PC Anda ke kacamata melalui koneksi USB bawaannya. Sebuah penerima kecil disalin ke kacamata dan layar DJI dijeda selama streaming; tidak ada yang ditulis ke area sistem dan tidak ada yang berjalan saat kacamata dinyalakan. Stop menutup saluran perintah root, mengembalikan layar DJI dan menghapus penerima; mematikan lalu menyalakan kembali kacamata juga mengembalikan semuanya ke kondisi awal. Jalankan ini hanya jika N3 adalah satu-satunya perangkat DJI di USB.",
  "shell.language": "Bahasa",
  "shell.main": "Utama",
  "shell.by_shramko_team": "oleh Shramko Team",

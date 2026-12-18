@@ -1,6 +1,6 @@
 {
  "language.name": "Italiano",
- "goggles.this_turns_on_root_adb_on_the_n3": "Questo invia lo schermo del PC agli occhiali tramite la loro normale connessione USB. Scrive un piccolo ricevitore nella memoria temporanea degli occhiali e ferma lo schermo DJI durante la trasmissione; nell'area di sistema non viene scritto nulla e all'accensione degli occhiali non si avvia nulla. Stop riporta lo schermo DJI e rimuove il ricevitore; spegnere e riaccendere gli occhiali li riporta allo stato originale. Avvia questa funzione solo quando un N3 è l'unico dispositivo DJI sull'USB.",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Questo apre sugli occhiali, per questa sessione, un canale di comando root e invia lo schermo del PC agli occhiali tramite la loro normale connessione USB. Copia un piccolo ricevitore sugli occhiali e mette in pausa lo schermo DJI durante la trasmissione; nell'area di sistema non viene scritto nulla e all'accensione degli occhiali non si avvia nulla. Stop chiude il canale di comando root, riporta lo schermo DJI e rimuove il ricevitore; spegnere e riaccendere gli occhiali riporta anch'esso tutto allo stato originale. Avvia questa funzione solo quando un N3 è l'unico dispositivo DJI sull'USB.",
  "shell.language": "Lingua",
  "shell.main": "Principale",
  "shell.by_shramko_team": "di Shramko Team",

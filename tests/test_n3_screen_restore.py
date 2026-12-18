@@ -39,10 +39,12 @@ def test_restore_stock_ui_kills_the_receiver_and_restores_the_screen():
 
     assert n3_video0.restore_stock_ui(shot, log=lambda _m: None) is True
     joined = '\n'.join(sent)
-    assert 'pkill -9 -x n3_video0_rx' in joined
+    # Lead decision 4 (review 39): the receiver is killed by its FULL PATH, never a bare process name.
+    assert ('pkill -9 -f %s' % n3_video0.DEVICE_RX) in joined
+    assert 'pkill -9 -x n3_video0_rx' not in joined
     assert 'setprop dji.glasses_service 1' in joined
-    assert n3_video0.DEVICE_RX in joined and n3_video0.DEVICE_LOG in joined   # removed, nothing left behind
-    assert 'eyepiece_bridge' not in joined
+    assert ('rm -rf %s' % n3_video0.DEVICE_SCRATCH) in joined    # only our own folder, nothing left behind
+    assert 'eyepiece_bridge' not in joined and 'odji' not in joined
 
 
 def test_restore_warns_to_power_cycle_when_the_screen_did_not_return():
@@ -58,7 +60,7 @@ def test_restore_warns_to_power_cycle_when_the_screen_did_not_return():
 def test_stop_path_device_script_restores_the_openn3display_way():
     """(b) --stop: the detached STOP_REVERT_SH must stop the receiver and restore the screen in order."""
     script = n3_adb.STOP_REVERT_SH
-    _assert_in_order(script, 'pkill -9 -x n3_video0_rx', 'setprop dji.glasses_service 1',
+    _assert_in_order(script, 'pkill -9 -f $D/shramko-n3/n3_video0_rx', 'setprop dji.glasses_service 1',
                      'getprop init.svc.dji_glasses')
     assert 'eyepiece_bridge' not in script
     assert 'start dji_glasses' not in script

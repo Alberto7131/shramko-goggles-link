@@ -129,7 +129,7 @@
  "goggles.read_the_n3_report": "N3 raporunu oku",
  "goggles.n3_picture_experimental": "N3 görüntüsü · deneysel",
  "goggles.the_n3_is_not_officially_supported": "DJI Goggles N3 resmi olarak desteklenmiyor. Topluluk, bazı donanım yazılımı sürümlerinde canlı PC görüntüsünü N3’e aktarmayı başardı (01.00.0400 ve 01.00.0900 üzerinde test edildi); diğer sürümlerde DJI bu yolu kapattı ve gözlüğe hiçbir şey gönderilmez. Donanım yazılımı sayfasına bakın.",
- "goggles.this_turns_on_root_adb_on_the_n3": "Bu, bilgisayar ekranınızı gözlüğe normal USB bağlantısı üzerinden gönderir. Gözlüğün geçici belleğine küçük bir alıcı yazılır ve aktarım sırasında DJI ekranı durdurulur; sistem alanına hiçbir şey yazılmaz ve gözlük açıldığında hiçbir şey başlamaz. Durdur DJI ekranını geri getirir ve alıcıyı kaldırır; gözlüğü kapatıp tekrar açmak onu fabrika durumuna döndürür. Bunu yalnızca USB'deki tek DJI cihazı bir N3 olduğunda başlatın.",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Bu, bu oturum için gözlükte bir root komut kanalı açar ve bilgisayar ekranınızı gözlüğe normal USB bağlantısı üzerinden gönderir. Gözlüğe küçük bir alıcı kopyalanır ve aktarım sırasında DJI ekranı duraklatılır; sistem alanına hiçbir şey yazılmaz ve gözlük açıldığında hiçbir şey başlamaz. Durdur, root komut kanalını kapatır, DJI ekranını geri getirir ve alıcıyı kaldırır; gözlüğü kapatıp tekrar açmak da her şeyi fabrika durumuna döndürür. Bunu yalnızca USB'deki tek DJI cihazı bir N3 olduğunda başlatın.",
  "goggles.i_understand_this_is_experimental_n3": "Bunun deneysel olduğunu anlıyorum ve bir N3 kullanıyorum. PC ekranımı onda göster.",
  "goggles.show_my_screen_on_the_n3": "Ekranımı N3’te göster (deneysel)",
  "goggles.starting_the_n3_picture": "N3 görüntüsü başlatılıyor",

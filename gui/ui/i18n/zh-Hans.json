@@ -129,7 +129,7 @@
  "goggles.read_the_n3_report": "读取 N3 报告",
  "goggles.n3_picture_experimental": "N3 画面 · 实验性",
  "goggles.the_n3_is_not_officially_supported": "DJI Goggles N3 未获官方支持。社区已在部分固件上把电脑实时画面送进 N3（已在 01.00.0400 和 01.00.0900 上测试）；在其他固件上 DJI 已关闭该通道，不会向眼镜发送任何内容。请查看固件页面。",
- "goggles.this_turns_on_root_adb_on_the_n3": "这会通过眼镜的标准 USB 连接把你的电脑画面发送到眼镜。它会在眼镜的临时存储中写入一个小型接收程序，并在传输期间停止 DJI 画面；不会向系统区域写入任何内容，眼镜开机时也不会自动启动任何程序。“停止”会恢复 DJI 画面并删除接收程序，关机再开机可让眼镜恢复到出厂状态。仅当 N3 是 USB 上唯一的 DJI 设备时才启动此功能。",
+ "goggles.this_turns_on_root_adb_on_the_n3": "这会为本次会话在眼镜上打开一个 root 命令通道，并通过眼镜的标准 USB 连接把你的电脑画面发送到眼镜。它会把一个小型接收程序复制到眼镜，并在传输期间暂停 DJI 画面；不会向系统区域写入任何内容，眼镜开机时也不会自动启动任何程序。“停止”会关闭 root 命令通道、恢复 DJI 画面并删除接收程序；关机再开机同样会让眼镜恢复到出厂状态。仅当 N3 是 USB 上唯一的 DJI 设备时才启动此功能。",
  "goggles.i_understand_this_is_experimental_n3": "我了解这是实验性功能，且我使用的是 N3。在它上面显示我的电脑屏幕。",
  "goggles.show_my_screen_on_the_n3": "在 N3 上显示我的屏幕（实验性）",
  "goggles.starting_the_n3_picture": "正在启动 N3 画面",

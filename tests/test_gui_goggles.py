@@ -309,6 +309,35 @@ def test_every_window_language_has_the_firmware_gate_texts():
             assert '01.00.0900' in t[k] and '01.00.0400' in t[k], (p.stem, k)
 
 
+RISK_KEY = 'goggles.this_turns_on_root_adb_on_the_n3'
+
+
+def test_the_n3_risk_note_tells_the_truth_in_every_language():
+    # Lead decision 1 (review 39, High): the risk note must say plainly, in all 14 window languages, that
+    # a ROOT command channel is opened on the goggles for the session (the old note dropped the word root
+    # and the channel entirely). Every language keeps the technical word "root"; English, the note the
+    # rules are written against, names the channel, the copied receiver, the paused screen, that off/on
+    # returns everything, and that nothing starts at boot.
+    import json
+    from pathlib import Path
+    files = sorted((Path(__file__).resolve().parents[1] / 'gui' / 'ui' / 'i18n').glob('*.json'))
+    assert len(files) == 14
+    for p in files:
+        note = json.loads(p.read_text(encoding='utf-8'))[RISK_KEY]
+        assert 'root' in note.lower(), p.stem          # the root channel is named, not hidden
+    en = json.loads((files[[q.stem for q in files].index('en')]).read_text(encoding='utf-8'))[RISK_KEY]
+    low = en.lower()
+    assert 'root command channel' in low
+    assert 'receiver' in low                           # a small receiver is copied to the goggles
+    assert 'pauses the dji screen' in low              # the DJI screen is paused
+    assert 'closes the root command channel' in low    # Stop closes the channel (decision 1)
+    assert 'off and on' in low                         # power-off returns everything
+    assert 'nothing starts when the goggles are switched on' in low   # nothing at boot
+    # the HTML default card carries the same truthful note
+    html = (Path(__file__).resolve().parents[1] / 'gui' / 'ui' / 'screens' / 'goggles.html').read_text(encoding='utf-8')
+    assert 'opens a root command channel on the goggles' in html
+
+
 def test_the_screen_asks_the_firmware_before_the_n3_start():
     from pathlib import Path
     html = (Path(__file__).resolve().parents[1] / 'gui' / 'ui' / 'screens' / 'goggles.html').read_text(encoding='utf-8')

@@ -38,14 +38,34 @@ When the firmware gate allows it, the experimental N3 picture follows the open-s
 tested for this: [OpenN3Display](https://github.com/nitinbngowda/OpenN3Display) (fw `01.00.0900`). It sends
 your PC screen to the goggles over their normal USB connection, the same way that project does:
 
-- It copies a small receiver program into the goggles' **temporary storage** and starts it there. Nothing is
-  written to the goggles' system area, and nothing is set to start when the goggles are switched on.
-- While the picture is showing, the DJI screen is paused. When you stop, the DJI screen comes back and the
-  receiver is removed; if the USB connection drops, the receiver brings the DJI screen back by itself.
+- For the session it opens a private command link to the goggles (over the goggles' existing USB network
+  link, without changing the USB connection type). It copies a small receiver program into the goggles'
+  temporary storage and starts it there. Nothing is written to the goggles' system area, and nothing is set to
+  start when the goggles are switched on.
+- While the picture is showing, the DJI screen is paused. When you stop -- and also when you close the window,
+  or the PC link drops -- the DJI screen comes back, the receiver is removed, and the private command link is
+  closed, so nothing of ours is left running on the goggles. The receiver also brings the DJI screen back by
+  itself if the USB connection drops.
 - Switching the goggles off and on always returns them to stock. The picture goes over the goggles' existing
   USB network link; the USB connection type is never changed (that is the crash this build removed, above).
 
 This is still experimental and has not been checked on an N3 on the maintainer's side.
+
+### The receiver listens on the goggles' USB network link (port 5572)
+
+The receiver is OpenN3Display's own program, rebuilt by us from its source **byte for byte** (the exact bytes
+are recorded in `goggles-mods/dist-n3-video0/SHA256SUMS.txt` and `scripts/reviewed-binaries.txt`, and the
+program checks the file against that pinned value before it is copied over and again on the goggles before it
+is started). We do not change how it behaves, and it listens on all of the goggles' network interfaces
+(`0.0.0.0:5572`), as upstream wrote it.
+
+On the N3 as this program drives it, the **only active IP link is the USB (RNDIS) connection to your PC**
+(`192.168.60.2`), so in practice only your PC can reach that port. The risk, written down plainly: if the
+goggles ever had another active IP interface up at the same time (for example some future Wi-Fi state), a
+device on that network could also reach the receiver on 5572 and take over the picture. We do not rebind the
+receiver (that would no longer be upstream's byte-for-byte binary) and this build does not add an automatic
+check of the goggles' other interfaces before launch; it is documented here instead. Use the experimental N3
+picture only on a direct USB link to your own PC.
 
 ## Firmware numbers: N3 or Goggles 3?
 

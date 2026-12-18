@@ -75,8 +75,8 @@ train-181; the INACTIVE and no-composition tests fail on train-181's `activate` 
 - [x] **Decision 5 - the PC picture over the stock RNDIS link follows OpenN3Display (user-confirmed).**
       `orchestrator/n3_video0.py` replaces the old `n3_video` (adb reverse + eyepiece_bridge). It does
       exactly what `nitinbngowda/OpenN3Display` (GPL-3.0-or-later, commit `38f6c0d` / v0.4.2) does on a
-      user's N3 on fw `01.00.0900`: push a small standalone receiver `n3_video0_rx` to
-      `/data/local/tmp/odji/` (chmod 755, SHA-256 verified; zero `/vendor` / `/system` writes, nothing
+      user's N3 on fw `01.00.0900`: push a small standalone receiver `n3_video0_rx` to OUR OWN folder
+      `/data/local/tmp/shramko-n3/` (review 39 decision 4; chmod 755, SHA-256 verified; zero `/vendor` / `/system` writes, nothing
       at boot), stop the DJI screen (`setprop dji.glasses_service 0`), launch
       `n3_video0_rx --port 5572 --width W --height H --nframes 8 --max-queued 3`, and stream the desktop
       as `[u32 LE len][Annex-B AU]` over **TCP 5572** on the stock RNDIS link (`192.168.60.2`), with
@@ -114,6 +114,46 @@ train-181; the INACTIVE and no-composition tests fail on train-181's `activate` 
       `tests/test_n3_receiver_separation.py::test_n3_video0_receiver_has_its_source_and_build_script_next_to_it`,
       `::test_packaged_apps_carry_the_n3_video0_receiver_folder` (NEG OK on 0750607f, with the hiddenimports test).
 
+## Review 39 adversary fixes (round 2, 18.12.2026)
+
+Adversary report `lead-reports/review-39/adversary-181-n3-g2.md` (N3 part). All seven lead decisions:
+
+- [x] **1 (High) - the risk note and the open channel.** The risk note in all 14 languages
+      (`gui/ui/i18n/*.json`, synced into `shell.html`, English in `goggles.html`) now says plainly: a
+      ROOT command channel is opened on the goggles for the session, a small receiver is copied over, the
+      DJI screen is paused; Stop or power-off returns everything; nothing starts at boot. And Stop, a
+      dropped PC link and a window close now CLOSE that channel: `n3_stream_mode`'s `finally` runs
+      `n3_adb.stop_and_revert` (kills the `nc -l` listener, as `--stop` does) on every exit. Tests
+      `test_gui_goggles.py::test_the_n3_risk_note_tells_the_truth_in_every_language`,
+      `test_n3_adb.py::test_n3_stream_mode_closes_the_command_channel_on_every_stop`.
+- [x] **2 (Medium) - the receiver SHA is pinned in the program.** `n3_video0.RECEIVER_SHA256` (= the value
+      in `goggles-mods/dist-n3-video0/SHA256SUMS.txt`). `push_receiver` checks the bundled file against it
+      before any push (refuse + nothing pushed on mismatch) and checks the pushed file again;
+      `verify_device_receiver` checks the file on the goggles against it right before launch (mismatch =
+      delete + launch nothing). Tests `test_n3_video0.py::test_the_pinned_receiver_sha_agrees_with_the_manifest`,
+      `::test_a_damaged_bundled_receiver_is_refused_before_any_push`, `::test_a_damaged_device_receiver_is_not_launched`
+      (real binary, the check not mocked away, as `deploy_goggles3.py:1095-1113`).
+- [x] **3 (Medium) - the restore guard and the console dead man.** `n3_video0.run`'s `try/finally` now starts
+      BEFORE `stop_stock_ui` (the first display change), so Stop/close at any moment restores the screen; a
+      restore error is one plain line, no traceback (`except OSError` in the finally). The console-close
+      safety net from train-181 is back: `n3_stream_mode` installs `deadman` with `n3_video0.emergency_stop`.
+      Tests `test_n3_video0.py::test_a_stop_while_stopping_the_dji_screen_still_restores_it`,
+      `::test_a_restore_failure_is_a_plain_line_not_a_traceback`.
+- [x] **4 (Low) - our own folder, full-path kill.** `DEVICE_SCRATCH = /data/local/tmp/shramko-n3` (not
+      OpenN3Display's `odji`). Stop/restore kill the receiver by its FULL PATH (`pkill -9 -f <path>`, never
+      `-x`/a bare name, never a PID) and remove only our own folder (`rm -rf`), so a separately installed
+      OpenN3Display is never touched. `n3_adb.STOP_REVERT_SH` updated to match. Tests in
+      `test_n3_adb.py`, `test_n3_screen_restore.py`, `test_n3_video0.py`.
+- [x] **5 (Medium) - analog guard covers the receiver dir.** `analog_channel.WRITES_DENIED_DIRS` gains
+      `/data/local/tmp/shramko-n3`, and `GGL_TMP_MORE` gains `shramko-n3`, so `write_allowed` refuses the
+      folder and everything in it. Test `test_analog_package.py::test_write_allowed_refuses_the_n3_receiver_folder_and_everything_in_it`.
+- [x] **6 (Medium) - the touched test and the stale log line.** `test_analog_package.py` fixed to the current
+      truth (eyepiece_bridge push removed, shramko-n3 pinned as ours). The `n3_adb.activate` "not built in
+      this branch yet" log line and the stale usage / dispatch comments are corrected.
+- [x] **7 (Low) - 0.0.0.0:5572.** The receiver binary stays upstream's (rebuilt byte for byte); the bind to
+      every interface and that the N3 has only the USB RNDIS link in use is documented in `docs/n3-firmware.md`.
+      No read-only pre-launch interface check is added on the PC side (no goggles to verify it): documented only.
+
 ## What is left (not done in this branch)
 
 1. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
@@ -138,3 +178,8 @@ Round 4 (G6 build proof): the most turns went to the toolchain: reading the ship
 / `.note.android.ident` first showed r26b, not the local r26d; Git Bash `unzip` with a member pattern
 silently extracted nothing, Python `zipfile` did it. Checking the binary's NDK note before any trial
 build, and extracting with Python at once, would have saved three turns.
+Round 5 (review 39 fixes): the most turns went to the analog sweep test's interaction with the new
+folder name -- the test scans orchestrator sources for every `/data/local/tmp/<name>` literal, so my
+docstrings mentioning `/data/local/tmp/odji` briefly pulled `odji` into the swept set and failed the
+write_allowed loop, and the doc page's banned-word test (`test_gui_168_building.py`) rejects the word
+"root". Reading both of those test contracts before editing the prose would have saved two run cycles.

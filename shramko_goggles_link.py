@@ -218,7 +218,7 @@ N3_CHECK_FLAG = '--experimental-n3-check'       # lane n3-b: same read-only chec
 FLAGS.add(N3_CHECK_FLAG)
 N3_ADB_FLAG = '--experimental-n3-adb'           # lane n3-b: open the N3 root command channel over DUML (stock RNDIS; no composition change)
 FLAGS.add(N3_ADB_FLAG)
-N3_STREAM_FLAG = '--experimental-n3-stream'     # lane n3-c: n3-b, then the PC screen to the N3 through the bridge (adb reverse + relay)
+N3_STREAM_FLAG = '--experimental-n3-stream'     # lane n3-c: open the root command channel (as n3-b), then the PC screen to the N3 over the stock RNDIS link (OpenN3Display path)
 FLAGS.add(N3_STREAM_FLAG)
 N3_SWEEP_FLAG = '--experimental-n3-sweep'       # lane n3-b probe: the fw 11/13 d6 wall payload sweep over the DUML port; read-only, writes nothing
 FLAGS.add(N3_SWEEP_FLAG)
@@ -669,8 +669,8 @@ def usage():
             '  --experimental-n3-adb     N3: open a root command channel over USB on the stock composition\n'
             '                            (it does not change the USB composition); --stop closes it again\n'
             '  --experimental-n3-stream  N3: activate (as --experimental-n3-adb), then put the PC screen on the\n'
-            '                            goggles over the bridge path; Ctrl+C stops it and the goggles go\n'
-            '                            back to their stock screen\n'
+            '                            goggles over the stock USB link; Ctrl+C stops it, the goggles go back\n'
+            '                            to their stock screen and the root command channel is closed\n'
             '  --experimental-n3-sweep   N3: probe the fw 11/13 activation wall (body=d6) by sending a short,\n'
             '                            read-only list of command strings and logging how each is answered\n'
             '  --about, --version, --help\n'
@@ -2263,7 +2263,7 @@ def main(argv=None, hooks=None):
         raise SystemExit(n3_report_mode(ask=hooks.ask, offer=False))   # the window: its consent, no console offer
     if N3_CHECK_FLAG in argv:            # lane n3-b: same read-only checks, after a readiness answer; no USB write
         raise SystemExit(n3_check_mode())
-    if N3_ADB_FLAG in argv:              # lane n3-b: no video, no bridge; opens the DUML port, wakes the command channel, switches the gadget to adb
+    if N3_ADB_FLAG in argv:              # lane n3-b: no video; opens the DUML port and wakes the root command channel over the stock RNDIS composition (never changes the USB composition, bug B-063)
         raise SystemExit(n3_adb_mode(argv))
     if N3_SWEEP_FLAG in argv:            # lane n3-b probe: the fw 11/13 d6 wall payload sweep over the DUML port; read-only, no USB write
         raise SystemExit(n3_sweep_mode(argv))
@@ -3638,10 +3638,11 @@ def n3_stream_mode(argv):
     activity unless --n3-firmware is one where a user got the picture (bug B-063). n3_adb.run opens the
     root command channel over the STOCK RNDIS composition (the USB composition is never changed -- that
     gadget teardown/rebuild was the Windows RNDIS bluescreen). n3_video0.run then follows OpenN3Display's
-    path over that stock RNDIS link: push a small receiver (n3_video0_rx) to /data/local/tmp/odji with
-    zero /vendor writes, stop the DJI screen, launch the receiver on TCP 5572, and stream the PC screen
-    to it as [u32 LE len][Annex-B AU]. Ctrl+C stops the picture, brings the DJI screen back and removes
-    the receiver; the receiver also restores the DJI screen itself if the PC link drops."""
+    path over that stock RNDIS link: push a small receiver (n3_video0_rx) to our own folder
+    /data/local/tmp/shramko-n3 with zero /vendor writes, stop the DJI screen, launch the receiver on
+    TCP 5572, and stream the PC screen to it as [u32 LE len][Annex-B AU]. Ctrl+C / Stop / a window close
+    brings the DJI screen back, removes our folder and closes the root command channel; the receiver also
+    restores the DJI screen itself if the PC link drops."""
     import n3_adb
     import n3_firmware
     import n3_video0
@@ -3656,7 +3657,24 @@ def n3_stream_mode(argv):
     code = n3_adb.run(log=say, firmware=firmware)   # the root command channel over the stock RNDIS composition
     if code:
         return code
-    return n3_video0.run(log=say)
+    # Lead decision 3 (review 39): bring back train-181's console-close safety net. Closing the console
+    # window (or Windows log-off / shutdown) kills the process and skips the finally below, so the dead
+    # man sends one emergency restore over the channel within its short budget: DJI screen back, our
+    # receiver killed by full path, our folder removed, the root command channel closed.
+    import deadman
+    session = {'streaming': True}
+    deadman.install(None, active=lambda: session['streaming'], log=say,
+                    request_stop=lambda _adb, timeout: n3_video0.emergency_stop(log=say),
+                    keep_alive=lambda _adb: None)
+    try:
+        return n3_video0.run(log=say)
+    finally:
+        # Lead decision 1 (review 39): Stop, a dropped PC link and a window close must ALSO close the
+        # root command channel the stream path opened, exactly as --stop does, so nothing of ours is
+        # left running on the goggles afterwards. n3_adb.stop_and_revert kills the nc listener and, as a
+        # belt-and-braces, restores the screen and removes our folder again.
+        session['streaming'] = False
+        n3_adb.stop_and_revert(log=say)
 
 
 def ask_retry(e):

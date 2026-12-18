@@ -6,9 +6,11 @@ commit 38f6c0d / v0.4.2; https://github.com/nitinbngowda/OpenN3Display).
 What OpenN3Display does, and what this module does the same way, in the same
 order, with the same settings:
 
-  1. push a small standalone receiver `n3_video0_rx` to `/data/local/tmp/odji/`
-     (chmod 755, SHA-256 verified). It writes NOTHING to /vendor, /system or
-     /cache and nothing starts it at boot: a power-cycle is stock.
+  1. push a small standalone receiver `n3_video0_rx` to OUR OWN folder
+     `/data/local/tmp/shramko-n3/` (not OpenN3Display's `odji`, lead decision 4
+     review 39, so a separately installed OpenN3Display is never touched)
+     (chmod 755, SHA-256 verified against the pinned constant). It writes NOTHING
+     to /vendor, /system or /cache and nothing starts it at boot: a power-cycle is stock.
   2. stop the DJI screen (`setprop dji.glasses_service 0`, wait for it to stop).
   3. launch the receiver: `n3_video0_rx --port 5572 --width W --height H
      --nframes 8 --max-queued 3`. It listens on TCP 5572.
@@ -55,11 +57,21 @@ DEFAULT_GOP = 120
 NFRAMES = 8
 MAX_QUEUED = 3
 
-# Where OpenN3Display keeps the receiver: a flat file in the app's scratch dir, not
-# /vendor, not started at boot. Matches n3_adb.TMP's parent scheme (/data/local/tmp).
-DEVICE_SCRATCH = '/data/local/tmp/odji'
+# Our own folder for the receiver (lead decision 4, review 39): a flat file under
+# /data/local/tmp, NOT OpenN3Display's own `odji`. Keeping our own path means Stop
+# removes/kills only what we started (matched by this full path, never a bare process
+# name, never a guessed PID), so a user's separately installed OpenN3Display, which
+# lives in its own `odji` folder, is never touched. Nothing here starts at boot.
+DEVICE_SCRATCH = '/data/local/tmp/shramko-n3'
 DEVICE_RX = DEVICE_SCRATCH + '/n3_video0_rx'
 DEVICE_LOG = DEVICE_SCRATCH + '/v0.log'
+
+# Lead decision 2 (review 39): the receiver SHA-256 is pinned in the program, not merely
+# computed from whatever is in the bundle. It is the value in
+# goggles-mods/dist-n3-video0/SHA256SUMS.txt (a test pins the two equal). The bundled file
+# is checked against it before any push, and the file on the goggles is checked against it
+# again right before launch; a mismatch stops, deletes the pushed file, launches nothing.
+RECEIVER_SHA256 = 'ae4ce5954c2e276a8f70bfc94bfac1fafdebd27c56ab4fa68e697ab7f94949eb'
 
 LISTEN_TIMEOUT_S = 15.0
 
@@ -185,19 +197,28 @@ def build_ffmpeg_cmd(ffmpeg, encoder='d3d11-nvenc', width=DEFAULT_WIDTH, height=
 # (TCP 192.168.60.2:4444), so the USB composition is never changed (bug B-063).
 
 def push_receiver(one_shot, log=say):
-    """Push n3_video0_rx to /data/local/tmp/odji and verify its SHA-256, like
-    OpenN3Display sync_video0_binary, but over the command channel (base64, no adb
-    push). Returns True on success. Nothing is written outside /data."""
+    """Push n3_video0_rx to our own folder and verify its SHA-256, like OpenN3Display
+    sync_video0_binary, but over the command channel (base64, no adb push). Returns True
+    on success. Nothing is written outside /data.
+
+    Lead decision 2 (review 39): the bundled file is checked against the pinned constant
+    RECEIVER_SHA256 BEFORE anything is pushed (a damaged or replaced bundle is refused, as
+    deploy_goggles3.verify_dist does), and the file after the push is checked against the
+    same constant; a mismatch deletes what was pushed and returns False."""
     src = receiver_binary()
     if not src.is_file():
         log('[n3] the receiver binary is missing from the bundle: %s' % src)
         return False
     data = src.read_bytes()
-    want = hashlib.sha256(data).hexdigest()
-    # Already on the goggles with the right bytes? Then do not push again (OpenN3Display skip check).
+    have = hashlib.sha256(data).hexdigest()
+    if have != RECEIVER_SHA256:
+        log('[n3] the bundled receiver does not match the pinned SHA-256 (have %s, want %s); '
+            'nothing was pushed to the goggles.' % (have[:12], RECEIVER_SHA256[:12]))
+        return False
+    # Already on the goggles with the pinned bytes? Then do not push again (OpenN3Display skip check).
     cur = one_shot('sha256sum %s 2>/dev/null | cut -d" " -f1' % DEVICE_RX).strip()
-    if cur == want:
-        log('[n3] receiver already up to date (%s)' % want[:12])
+    if cur == RECEIVER_SHA256:
+        log('[n3] receiver already up to date (%s)' % RECEIVER_SHA256[:12])
         return True
     import base64
     b64 = base64.b64encode(data).decode('ascii')
@@ -208,11 +229,26 @@ def push_receiver(one_shot, log=say):
     got = one_shot('base64 -d %s.b64 > %s && chmod 755 %s && sha256sum %s | cut -d" " -f1; rm -f %s.b64'
                    % (DEVICE_RX, DEVICE_RX, DEVICE_RX, DEVICE_RX, DEVICE_RX)).strip().splitlines()
     got = got[-1].strip() if got else ''
-    if got != want:
-        log('[n3] receiver SHA-256 mismatch: host=%s device=%s' % (want[:12], (got or "?")[:12]))
+    if got != RECEIVER_SHA256:
+        log('[n3] receiver SHA-256 mismatch after push (device=%s, want=%s); removing it, nothing launched.'
+            % ((got or "?")[:12], RECEIVER_SHA256[:12]))
+        one_shot('rm -f %s %s.b64' % (DEVICE_RX, DEVICE_RX))
         return False
-    log('[n3] pushed %s (%s)' % (DEVICE_RX, want[:12]))
+    log('[n3] pushed %s (%s)' % (DEVICE_RX, RECEIVER_SHA256[:12]))
     return True
+
+
+def verify_device_receiver(one_shot, log=say):
+    """Lead decision 2 (review 39): the second SHA-256 check, right before launch. Hash the
+    receiver that is actually on the goggles and compare it with the pinned constant. This
+    catches a file that was already in place (push's skip path) or changed after the push.
+    A mismatch stops the launch; the caller deletes the file and launches nothing."""
+    got = one_shot('sha256sum %s 2>/dev/null | cut -d" " -f1' % DEVICE_RX).strip()
+    if got == RECEIVER_SHA256:
+        return True
+    log('[n3] the receiver on the goggles does not match the pinned SHA-256 (device=%s, want=%s); '
+        'it will not be launched.' % ((got or "?")[:12], RECEIVER_SHA256[:12]))
+    return False
 
 
 def stop_stock_ui(one_shot, log=say, timeout_s=15.0, sleeper=time.sleep):
@@ -251,7 +287,7 @@ def wait_listen(one_shot, log=say, timeout_s=None, sleeper=time.sleep):
         if hit.strip():
             log('[n3] the receiver is listening on %s:%d' % (RX_HOST, VIDEO_PORT))
             return True
-        alive = one_shot('pgrep -x n3_video0_rx 2>/dev/null').strip()
+        alive = one_shot('pgrep -f %s 2>/dev/null' % DEVICE_RX).strip()
         if not alive:
             tail = one_shot('tail -n 20 %s 2>&1' % DEVICE_LOG).strip()
             log('[n3] the receiver exited before it listened: %s' % (tail or 'no log'))
@@ -262,12 +298,16 @@ def wait_listen(one_shot, log=say, timeout_s=None, sleeper=time.sleep):
 
 
 def restore_stock_ui(one_shot, log=say):
-    """Bring the DJI screen back and leave nothing behind: SIGKILL the receiver,
-    setprop dji.glasses_service 1, remove the receiver + its log. n3_video0_rx also
-    restores the screen itself when the PC link drops; this is the belt-and-braces
-    stop. Returns True when init reports the screen running again."""
-    one_shot('pkill -9 -x n3_video0_rx 2>/dev/null; setprop dji.glasses_service 1; '
-             'rm -f %s %s' % (DEVICE_RX, DEVICE_LOG))
+    """Bring the DJI screen back and leave nothing behind: SIGKILL the receiver, then
+    setprop dji.glasses_service 1, then remove our own folder. n3_video0_rx also restores
+    the screen itself when the PC link drops; this is the belt-and-braces stop.
+
+    Lead decision 4 (review 39): the receiver is killed by its FULL PATH (`pkill -9 -f
+    <our path>`), never a bare process name and never a guessed PID, and only our own folder
+    is removed, so a user's separately installed OpenN3Display (in its own `odji` folder) is
+    left alone. Returns True when init reports the screen running again."""
+    one_shot('pkill -9 -f %s 2>/dev/null; setprop dji.glasses_service 1; '
+             'rm -rf %s' % (DEVICE_RX, DEVICE_SCRATCH))
     st = one_shot('sleep 1; getprop init.svc.dji_glasses').strip()
     if 'running' in st:
         log('[n3] the DJI screen is back')
@@ -355,21 +395,54 @@ def run(log=say, connector=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT,
             return 1
     if not push_receiver(shot, log=log):
         return 1
-    if not stop_stock_ui(shot, log=log):
-        restore_stock_ui(shot, log=log)
+    # Lead decision 2 (review 39): check the file on the goggles against the pinned SHA-256 once more,
+    # right before anything is launched. A mismatch deletes it and launches nothing. This is a read
+    # (sha256sum): the DJI screen is still up, so no restore is owed yet.
+    if not verify_device_receiver(shot, log=log):
+        shot('rm -f %s' % DEVICE_RX)
         return 1
-    launch_receiver(shot, log=log, width=width, height=height)
-    if not wait_listen(shot, log=log):
-        restore_stock_ui(shot, log=log)
-        return 1
-    log('[n3] the PC screen goes to the N3 over the stock USB link. Ctrl+C to stop; the DJI '
-        'screen comes back and the receiver is removed when it stops.')
+    # Lead decision 3 (review 39): the restore guard starts HERE, before the first change to the
+    # display (before the DJI screen is stopped). From this point a Stop, a dropped PC link or a window
+    # close at any moment brings the DJI screen back and removes our folder -- no change to the goggles
+    # is ever left unguarded. The receiver push above does not touch the display, so it needs no guard;
+    # restore_stock_ui removes it too.
     try:
-        stream(ffmpeg, host=RX_HOST, width=width, height=height, log=log,
-               connector=connector, _stop=_stop)
-        return 0
-    except OSError as exc:
-        log('[n3] the stream stopped: %s' % exc)
-        return 1
+        if not stop_stock_ui(shot, log=log):
+            return 1
+        launch_receiver(shot, log=log, width=width, height=height)
+        if not wait_listen(shot, log=log):
+            return 1
+        log('[n3] the PC screen goes to the N3 over the stock USB link. Ctrl+C to stop; the DJI '
+            'screen comes back and the receiver is removed when it stops.')
+        try:
+            stream(ffmpeg, host=RX_HOST, width=width, height=height, log=log,
+                   connector=connector, _stop=_stop)
+            return 0
+        except OSError as exc:
+            log('[n3] the stream stopped: %s' % exc)
+            return 1
     finally:
-        restore_stock_ui(shot, log=log)
+        # Lead decision 3 (review 39): a restore error is one plain line, never a traceback. If the
+        # PC link is already gone the command cannot land; the receiver self-restores and a power-cycle
+        # is stock, so tell the user that plainly.
+        try:
+            restore_stock_ui(shot, log=log)
+        except OSError as exc:
+            log('[n3] could not reach the goggles to restore the DJI screen (%s). '
+                'Switch the goggles off and on to be sure.' % type(exc).__name__)
+
+
+def emergency_stop(log=say, connector=None):
+    """Lead decisions 1 and 3 (review 39): the console-close safety net. When the console window is
+    closed (or Windows logs off / shuts down) the dead man runs this inside its short budget: one
+    command over the root channel that brings the DJI screen back, removes our receiver BY ITS FULL
+    PATH (never a bare name, so OpenN3Display is untouched), removes our own folder, and closes the
+    root command channel (the `nc -l` listener), so nothing of ours is left running on the goggles.
+    Best-effort within the budget; the full --stop / normal stop does the same with retries."""
+    cmd = ('setprop dji.glasses_service 1; pkill -9 -f %s 2>/dev/null; rm -rf %s; '
+           "pkill -9 -f 'nc -l' 2>/dev/null" % (DEVICE_RX, DEVICE_SCRATCH))
+    try:
+        n3_adb.one_shot(cmd, connector=connector)
+    except OSError as exc:
+        log('[n3] could not reach the goggles to restore on close (%s); switch them off and on.'
+            % type(exc).__name__)

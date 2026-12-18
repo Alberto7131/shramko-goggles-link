@@ -204,10 +204,14 @@ def test_scripts_are_plain_readable_shell():
     assert 'setprop sys.usb.config' not in n3_adb.STOP_REVERT_SH  # decision 3: no composition rebuild
     assert 'rm -f $D/stop_revert.sh' in n3_adb.STOP_REVERT_SH
     # review of #235: --stop must also restore the DJI screen the video path took over. The video path
-    # is now OpenN3Display's receiver (n3_video0_rx), restored its way (setprop dji.glasses_service 1).
-    assert 'pkill -9 -x n3_video0_rx' in n3_adb.STOP_REVERT_SH
+    # is now our OpenN3Display-style receiver (n3_video0_rx), restored its way (setprop dji.glasses_service 1).
+    # Lead decision 4 (review 39): the receiver is killed BY ITS FULL PATH, never a bare name and never a PID,
+    # and only our own folder is removed, so a separately installed OpenN3Display is never touched.
+    assert 'pkill -9 -f $D/shramko-n3/n3_video0_rx' in n3_adb.STOP_REVERT_SH
+    assert 'pkill -9 -x n3_video0_rx' not in n3_adb.STOP_REVERT_SH
+    assert 'odji' not in n3_adb.STOP_REVERT_SH
     assert 'setprop dji.glasses_service 1' in n3_adb.STOP_REVERT_SH
-    assert 'rm -f $D/odji/n3_video0_rx' in n3_adb.STOP_REVERT_SH
+    assert 'rm -rf $D/shramko-n3' in n3_adb.STOP_REVERT_SH
 
 
 def test_stop_listener_runs_its_script():
@@ -246,13 +250,16 @@ def test_stop_and_revert_reports_an_unreachable_listener():
 
 
 def test_stop_device_script_stops_the_openn3display_receiver():
-    # The N3 picture path is now OpenN3Display's: --stop must stop its receiver (n3_video0_rx) and bring
-    # the DJI screen back OpenN3Display's way (setprop dji.glasses_service 1), not the old eyepiece_bridge.
+    # The N3 picture path is now our OpenN3Display-style receiver: --stop must stop it (n3_video0_rx) and
+    # bring the DJI screen back OpenN3Display's way (setprop dji.glasses_service 1), not the old eyepiece_bridge.
+    # Lead decision 4 (review 39): killed by full path, our own folder removed, OpenN3Display's `odji` untouched.
     script = n3_adb.STOP_REVERT_SH
-    assert 'pkill -9 -x n3_video0_rx' in script
+    assert 'pkill -9 -f $D/shramko-n3/n3_video0_rx' in script
+    assert 'pkill -9 -x n3_video0_rx' not in script   # never by bare process name
     assert 'setprop dji.glasses_service 1' in script
-    assert 'odji/n3_video0_rx' in script        # the receiver file is removed so nothing is left behind
-    assert 'eyepiece_bridge' not in script      # the old adb-reverse bridge is gone from the N3 path
+    assert 'rm -rf $D/shramko-n3' in script           # only our own folder is removed, nothing left behind
+    assert 'odji' not in script                        # a separately installed OpenN3Display is never touched
+    assert 'eyepiece_bridge' not in script             # the old adb-reverse bridge is gone from the N3 path
     assert 'start dji_glasses' not in script
 
 
@@ -265,6 +272,34 @@ def test_n3_stream_mode_follows_the_openn3display_path():
     assert 'eyepiece_bridge' not in src
     assert 'adb reverse' not in src
     assert 'in_adb_composition' not in src      # the picture no longer needs the adb composition
+
+
+def test_n3_stream_mode_closes_the_command_channel_on_every_stop(monkeypatch):
+    # Lead decision 1 (review 39): Stop, a dropped PC link and a window close must ALSO close the root
+    # command channel the stream opened, exactly as --stop does. n3_stream_mode's finally runs
+    # stop_and_revert even when the session ends with a KeyboardInterrupt (the GUI's / console's stop),
+    # and it installs the console-close dead man (lead decision 3) before the stream runs.
+    import n3_adb as m_adb
+    import n3_video0 as m_video0
+    import n3_firmware as m_fw
+    import deadman as m_dead
+    calls = []
+    monkeypatch.setattr(m_fw, 'gate_refusal', lambda fw: '')                 # firmware allowed
+    monkeypatch.setattr(m_adb, 'run', lambda **k: (calls.append('run'), 0)[1])
+    monkeypatch.setattr(m_adb, 'stop_and_revert', lambda **k: (calls.append('stop_and_revert'), 0)[1])
+    monkeypatch.setattr(m_dead, 'install', lambda *a, **k: calls.append('deadman'))
+
+    def boom(**k):
+        calls.append('video')
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(m_video0, 'run', boom)
+    try:
+        sl.n3_stream_mode(['--experimental-n3-stream', '--n3-firmware=01.00.0900'])
+        raise AssertionError('the KeyboardInterrupt did not propagate')
+    except KeyboardInterrupt:
+        pass
+    assert calls == ['run', 'deadman', 'video', 'stop_and_revert'], calls
 
 
 def test_zv300_profile_stays_refused_until_measured_on_hardware():
