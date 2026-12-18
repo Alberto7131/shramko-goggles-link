@@ -271,6 +271,9 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
 - [x] 4. `tests/test_recv_service_reach.py` 13 passed. `pytest tests -q -k "recv or i18n or spec"`: 452 passed,
       14 skipped, 1 failed = `test_bridge_bundle::test_spec_bundles_only...` (the spec's FFmpeg pin needs SHRAMKO_FFMPEG
       = the pinned build; packaging untouched). ruff on changed files: All checks passed. RECEIVER-DESIGN.md paragraph.
+      NEG OK: mutation without the reach (`found = None`, dangling commit 10d11be1 via neg_control) -> 7 failed.
+      Not verified: no goggles, no USB, no adb (fakes only); the real PnP read (`normal_goggles`) and the 90 s bound
+      on live goggles; the reach's own say() lines in the window during the step.
 - [ ] lead: live check (goggles just switched on, normal mode: Start -> "Switching ... service mode" -> picture with the
       tile switched on by the program; DJI Assistant 2 open -> network path, run-log line; goggles off but charging ->
       network path after 90 s at most).
@@ -298,3 +301,4 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
   STATE_KEYS + MESSAGES count; page text = shell.html rxText", and a neg_control `--mutate file:old:new` option (a
   mutation needed a hand-built dangling commit).
 - Relay ack-first 18.12: about 10 turns, cheap; the only extra turn was a 121-char line found after the first build (rebuild to confirm the same hash). Cheaper: a C line-length check in build.sh, and the brief already naming the pin file and tests.
+- Service mode on Start 18.12: about 25 turns; most went to reading reach_service_mode's branches for a bound (no cancel hook; off-but-charging goggles wait for ever), and one rerun for the tab's CLAIMS pin ("ready" banned). Cheaper: an agent-map line "recv tab English texts: CLAIMS in tests/test_gui_181_recv_tab.py and u167".
