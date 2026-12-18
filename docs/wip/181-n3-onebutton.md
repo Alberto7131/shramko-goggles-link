@@ -73,6 +73,13 @@ firmware, bootloader, `/system`, `/vendor`.
 - Finding for the analog lead: the N3 module stages into `/data/local/tmp/odji`, which is outside
   `MODEL_WRITES_ALLOWED_DIRS` (`/data/shramko-analog`, `/vendor/shramko-analog`, ...). If its Try reports those paths
   in `result.wrote`, GL refuses and rolls back: the channel's `writes` and that rule must agree before a live run.
+- [x] **Fixed on the GL side (coordinator, round 4):** `gui/analog_channel.py` `MODEL_TMP_ALLOWED_DIRS` = exactly the
+      `odji` folder under `/data/local/tmp`; `_never_written` lifts the tmp deny only there, `model_write_allowed` allows
+      it. Everything else in tmp stays refused: `shramko-n3`, Goggles Link's own files, siblings (`odji2`, `ODJI`,
+      `odjix`), `..` / `.` / `//` / backslash escapes, the folders holding it. Tests `tests/test_n3_odji_writes.py`
+      (17, each refusal next to the allowed odji path; NEG OK on c18fc876: 17 failed). One line to the analog lead's
+      inbox (vault e44f56b): the N3 channel `writes` must list the odji files exactly.
+      Checks on 57ed57c6: N3 + analog + GUI + i18n 2159 passed, 7 skipped; gates `--base origin/train-181` 5 run, 0 failed.
 
 - **PR #408 compared (read only).** Its one commit 412c1968 is a cherry-pick of this branch's b1f84347 with the same
   `git patch-id` (d36a4f81) on base 6335de35, which this branch contains: nothing to bring over, same author. One
