@@ -29,6 +29,11 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 
 - `scripts/gates.py` (`5293a8c4`): accepted by the lead 18.12.2026 (lead 39): G4's own limit 5400 s is the measured
   3352 s full-suite run on the lead's PC plus 60 %; the other gates stay at 900 s and CI's `--timeout 2700` is unchanged.
+- `goggles-mods/dist-n3-video0/n3_video0_rx` (SHA-256 `ae4ce595…49eb`, matches the file) and its line in
+  `scripts/reviewed-binaries.txt` (from wip/181-n3-gate): accepted by the lead 18.12.2026: rebuilt byte for byte from
+  its source in `src/` with NDK r26b (`build.sh`); the lead signed the entry on the n3-gate branch.
+- `tests/test_web360_fix20a.py` limit 20 s (`3b2e8796`): accepted by the lead 18.12.2026: set from the measured
+  14.16 s under the full suite plus 40 %, NEG OK (a start that ignores stop takes 26.5 s and fails).
 
 ## Known boundary
 
