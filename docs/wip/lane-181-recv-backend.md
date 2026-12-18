@@ -285,6 +285,17 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
       file (dangling 705215be) -> 1 failed; old spec (HEAD 43032299) -> bridge test SystemExit. `-k "spec or bundle or
       relay or recv or mac"`: 688 passed, 2 skipped; the 14 other spec-reading test files: 339 passed. Not verified: a real PyInstaller build.
 
+- [x] Review 18.12 fixA (lane/181-fixA, d64efeb6): item 1 Stop / `_close` during Start's service-mode step set a cancel
+      flag under the lock; `_reach_run` checks it after reach_service, around the network step and `_begin` checks it
+      under the lock (no source, relay copy, tile or network step; state() idle; Start refused until the step ends;
+      a new start() clears it; reach_service has no cancel hook, so up to 90 s). Item 2 start() needs
+      `opts['consent'] is True`, else `shell.rx_msg_consent_needed` (MESSAGES 25; text from worker B, pending set in
+      the test) and nothing changes; existing start() calls in 5 test files pass consent. Item 5 `Program._exit_stop`
+      calls `host.receive_closing(desktop)` in an outer finally. Tests tests/test_recv_reach_cancel_consent.py 21,
+      tests/test_gui_exit_receive_close.py 7; touched files 111 passed; `-k "recv or host or exit"` 613 passed,
+      3 skipped; ruff clean. NEG OK: old api.py (item 1: 9 failed 8 errors; item 2: 11 failed 7 errors), mutation
+      without the `_begin` lock check -> 1 failed, `_cancelled` always False -> 6 failed, old host.py -> 6 failed 1 passed.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming
@@ -309,4 +320,5 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
   mutation needed a hand-built dangling commit).
 - Relay ack-first 18.12: about 10 turns, cheap; the only extra turn was a 121-char line found after the first build (rebuild to confirm the same hash). Cheaper: a C line-length check in build.sh, and the brief already naming the pin file and tests.
 - Service mode on Start 18.12: about 25 turns; most went to reading reach_service_mode's branches for a bound (no cancel hook; off-but-charging goggles wait for ever), and one rerun for the tab's CLAIMS pin ("ready" banned). Cheaper: an agent-map line "recv tab English texts: CLAIMS in tests/test_gui_181_recv_tab.py and u167".
+- Review 18.12 fixA: about 25 turns; most went to finding every api.start() caller in 5 test files and the waits of the old-code consent NEG (each old start runs a 10 s fake reach: 2 min). Cheaper: neg_control --mutate (used `git stash create` for dangling mutation commits) and an agent-map line "recv start() callers: tests/test_recv_{api,service_reach,adb_relay,mac_source,screencast}.py".
 - Spec relay block 18.12: about 10 turns, cheap; the only extra step was a hand-built dangling commit for the mutation NEG. Cheaper: neg_control --mutate file:old:new.
