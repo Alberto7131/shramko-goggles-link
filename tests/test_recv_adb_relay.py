@@ -349,7 +349,7 @@ def test_service_mode_starts_the_adb_relay_without_the_network_step(tmp_path):
 
     api = _api(tmp_path, service_goggles=lambda: asked.append(1) or object(), net_setup=no_network_step)
     try:
-        out = api.start({})
+        out = api.start({'consent': True})
         assert out['ok'] and asked == [1] and api._rx.source.name == 'adb'
         state = api.state()
         assert state['net'] == 'ready' and state['message'] != 'shell.rx_msg_needs_setup'
@@ -362,7 +362,7 @@ def test_without_service_mode_start_keeps_the_otg_network_path(tmp_path):
     api = _api(tmp_path, service_goggles=lambda: None,
                net_setup=lambda: steps.append(1) or {'result': 'cancelled', 'detail': ''})
     try:
-        out = api.start({})
+        out = api.start({'consent': True})
         assert out == {'ok': False, 'message': 'shell.rx_msg_setup_cancelled', 'detail': ''} and steps == [1]
         assert api._rx is None
     finally:
@@ -371,7 +371,7 @@ def test_without_service_mode_start_keeps_the_otg_network_path(tmp_path):
 
 def test_adb_is_not_asked_while_the_pc_to_goggles_stream_runs(tmp_path):
     api = _api(tmp_path, pc=PC(busy=True), service_goggles=lambda: pytest.fail('adb asked while busy'))
-    assert api.start({})['message'] == 'shell.rx_msg_busy_pc'
+    assert api.start({'consent': True})['message'] == 'shell.rx_msg_busy_pc'
 
 
 def test_the_default_lookup_is_the_device_picking_helper_of_the_launcher():

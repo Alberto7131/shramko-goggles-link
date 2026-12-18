@@ -573,22 +573,28 @@ class Program:
         """FA2-2a (G8 A2, lead 26): every exit of the process. No new session starts from here, the one clean stop
         runs, then the exit waits until the session thread ended: a stop that gave up while a launcher step was
         still running (a start in progress: service mode, receiver install, the SELinux step, the watchdog start)
-        is never followed by an exit that kills that thread mid-step. The window shows 'stopping' meanwhile."""
-        close = getattr(self.session, 'close_for_exit', None)
-        if close is not None:
-            close()
+        is never followed by an exit that kills that thread mid-step. The window shows 'stopping' meanwhile.
+        Review 18.12 item 5: last, whatever raised before, the Goggles -> PC tab closes too (receive_closing: a
+        recording is saved, a running service-mode step begins nothing), also on a signal, a page drop or an
+        exception, where the window's Desktop.closing never ran."""
         try:
-            if stop is not None:
-                stop()
-            else:
-                self.session.clean_stop(reason)
-        finally:
+            close = getattr(self.session, 'close_for_exit', None)
+            if close is not None:
+                close()
             try:
-                wait = getattr(self.session, 'wait_ended', None)
-                if wait is not None:
-                    wait()
+                if stop is not None:
+                    stop()
+                else:
+                    self.session.clean_stop(reason)
             finally:
-                analog_closing()
+                try:
+                    wait = getattr(self.session, 'wait_ended', None)
+                    if wait is not None:
+                        wait()
+                finally:
+                    analog_closing()
+        finally:
+            receive_closing(self.desktop)
 
     def on_gone(self, why):
         """Fallback: the page was closed (beacon) or stopped polling: the same as the window close."""
@@ -709,6 +715,19 @@ def start_version_stats(argv, begin=None):
         return begin(list(argv))
     except Exception:  # noqa: BLE001
         return None
+
+
+def receive_closing(desktop):
+    """Review 18.12 item 5: every exit closes the Goggles -> PC tab (ReceiveApi._close, desktop.receive). A desktop
+    without the tab, or a close that raises, never blocks the exit. Never raises."""
+    try:
+        close = getattr(getattr(desktop, 'receive', None), '_close', None)
+        if close is not None:
+            close()
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
 
 
 def analog_closing():

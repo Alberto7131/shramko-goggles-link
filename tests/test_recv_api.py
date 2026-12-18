@@ -76,7 +76,7 @@ def wait_for(check, timeout=5.0):
 def test_the_contract_namespace_and_its_implementation():
     assert js.NAMESPACES['receive'] is js.ReceiveApi and issubclass(api_mod.ReceiveApi, js.ReceiveApi)
     assert js.public_methods(api_mod.ReceiveApi) == js.public_methods(js.ReceiveApi)
-    assert len(api_mod.MESSAGES) == 24 and all(m.startswith('shell.rx_msg_') for m in api_mod.MESSAGES)
+    assert len(api_mod.MESSAGES) == 25 and all(m.startswith('shell.rx_msg_') for m in api_mod.MESSAGES)
 
 
 def test_the_idle_state_has_the_contract_shape(make_api, tmp_path):
@@ -89,7 +89,7 @@ def test_the_idle_state_has_the_contract_shape(make_api, tmp_path):
 
 def test_a_start_is_refused_while_the_pc_to_goggles_stream_runs(make_api):
     api = make_api(pc=PC(busy=True))
-    out = api.start({'record': False})
+    out = api.start({'consent': True, 'record': False})
     check_answer(out)
     assert out == {'ok': False, 'message': 'shell.rx_msg_busy_pc', 'detail': ''}
     assert not session_mod.receiving()
@@ -102,7 +102,7 @@ def test_the_pc_to_goggles_stream_is_refused_while_receiving(make_api, monkeypat
     monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda *a, **k: [(1, 'x.exe')])   # never reached
     pc = stream.Session(core=object())
     api = make_api(pc=pc, net='several')
-    out = api.start({})
+    out = api.start({'consent': True})
     check_answer(out)
     assert out['ok'] and session_mod.receiving()
     assert wait_for(lambda: api.state()['phase'] == 'waiting_link')
@@ -120,8 +120,8 @@ def test_a_second_start_and_record_without_a_session(make_api):
     out = api.record(True)
     check_answer(out)
     assert out['ok'] is False
-    assert api.start({'record': False})['ok']
-    second = api.start({})
+    assert api.start({'consent': True, 'record': False})['ok']
+    second = api.start({'consent': True})
     check_answer(second)
     assert second['ok'] is False
     check_answer(api.stop())
@@ -162,13 +162,13 @@ def test_start_runs_the_network_step_itself_after_a_goggles_power_on(make_api):
     net = Net({'result': 'ok', 'detail': 'added'})
     api = make_api(net='ready', net_setup=net.setup)
     api._net_status = net.status          # the cached state says ready: Start reads it fresh
-    out = api.start({'record': False})
+    out = api.start({'consent': True, 'record': False})
     check_answer(out)
     assert out['ok'] is True and net.steps == 1 and session_mod.receiving()
     assert api.state()['net'] == 'ready'
     check_answer(api.stop())
     assert wait_for(lambda: not session_mod.receiving())
-    assert api.start({})['ok'] is True and net.steps == 1      # ready now: no second network step
+    assert api.start({'consent': True})['ok'] is True and net.steps == 1      # ready now: no second network step
     check_answer(api.stop())
 
 
@@ -180,7 +180,7 @@ def test_start_answers_a_cancelled_or_failed_network_step_and_does_not_start(mak
     net = Net(result)
     api = make_api(net='needs_setup', net_setup=net.setup)
     api._net_status = net.status
-    out = api.start({'record': True})
+    out = api.start({'consent': True, 'record': True})
     check_answer(out)
     assert out == {'ok': False, 'message': message, 'detail': result['detail']}
     assert net.steps == 1 and not session_mod.receiving() and api._rx is None
@@ -193,19 +193,19 @@ def test_start_runs_no_network_step_when_it_is_not_needed_or_the_pc_stream_runs(
         net = Net({'result': 'ok', 'detail': ''}, state)
         api = make_api(net=state, net_setup=net.setup)
         api._net_status = net.status
-        assert api.start({})['ok'] is True and net.steps == 0, state
+        assert api.start({'consent': True})['ok'] is True and net.steps == 0, state
         check_answer(api.stop())
         assert wait_for(lambda: not session_mod.receiving())
     net = Net({'result': 'ok', 'detail': ''})
     api = make_api(pc=PC(busy=True), net='needs_setup', net_setup=net.setup)
-    assert api.start({})['message'] == 'shell.rx_msg_busy_pc' and net.steps == 0
+    assert api.start({'consent': True})['message'] == 'shell.rx_msg_busy_pc' and net.steps == 0
 
 
 def test_start_runs_no_windows_network_step_on_macos(make_api):
     net = Net({'result': 'ok', 'detail': ''})
     api = make_api(net='needs_setup', net_setup=net.setup, platform='darwin')
     api._net_status = net.status
-    assert api.start({})['ok'] is True and net.steps == 0
+    assert api.start({'consent': True})['ok'] is True and net.steps == 0
     check_answer(api.stop())
 
 
@@ -246,7 +246,7 @@ def test_the_chosen_folder_is_saved_and_read_back_on_the_next_start(make_api, tm
 def test_the_window_close_stops_receiving_before_the_s1_stop(make_api):
     order = []
     api = make_api()
-    api.start({})
+    api.start({'consent': True})
 
     class S(js.Session):
         def clean_stop(self, reason):
