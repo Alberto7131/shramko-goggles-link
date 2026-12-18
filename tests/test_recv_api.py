@@ -1,0 +1,170 @@
+"""lane 181-recv: ReceiveApi (window namespace `receive`) and the busy checks both ways: no receive while the PC ->
+goggles Session runs, no PC -> goggles start while receiving. Sources and the network are faked; no goggles."""
+import time
+
+import pytest
+
+import gui.jsapi as js
+from gui import host
+from gui import stream
+from gui.recv import api as api_mod
+from gui.recv import session as session_mod
+from gui.recv.source import Source
+
+STATE_KEYS = {'phase', 'message', 'detail', 'preview_url', 'recording', 'record_file', 'folder', 'stats',
+              'can_start', 'net'}
+STATS_KEYS = {'width', 'height', 'fps', 'mbps', 'pictures', 'dropped', 'seconds'}
+
+
+class NoLink(Source):
+    """A source whose link never comes (the goggles are not plugged in)."""
+
+    def ready(self):
+        return False
+
+    def close(self):
+        pass
+
+
+class PC:
+    def __init__(self, busy=False):
+        self.is_busy = busy
+
+    def busy(self):
+        return self.is_busy
+
+
+@pytest.fixture
+def make_api(tmp_path):
+    made = []
+
+    def make(pc=None, net='no_adapter', **kw):
+        kw.setdefault('make_source', NoLink)
+        kw.setdefault('ffmpeg', lambda: None)
+        api = api_mod.ReceiveApi(pc or PC(), None, net_status=lambda: net, folder=tmp_path / 'videos', **kw)
+        api._refresh_net(block=True)
+        made.append(api)
+        return api
+    yield make
+    for api in made:
+        api._close(wait=10)
+    assert not session_mod.receiving()
+
+
+def check_answer(out):
+    assert set(out) == {'ok', 'message', 'detail'} and isinstance(out['ok'], bool) and isinstance(out['detail'], str)
+    assert out['message'] in api_mod.MESSAGES, out
+
+
+def wait_for(check, timeout=5.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and not check():
+        time.sleep(0.02)
+    return check()
+
+
+def test_the_contract_namespace_and_its_implementation():
+    assert js.NAMESPACES['receive'] is js.ReceiveApi and issubclass(api_mod.ReceiveApi, js.ReceiveApi)
+    assert js.public_methods(api_mod.ReceiveApi) == js.public_methods(js.ReceiveApi)
+    assert len(api_mod.MESSAGES) == 14 and all(m.startswith('shell.rx_msg_') for m in api_mod.MESSAGES)
+
+
+def test_the_idle_state_has_the_contract_shape(make_api, tmp_path):
+    state = make_api(net='needs_setup').state()
+    assert set(state) == STATE_KEYS and set(state['stats']) == STATS_KEYS
+    assert state['phase'] == 'idle' and state['message'] == 'shell.rx_msg_idle' and state['can_start'] is True
+    assert state['net'] == 'needs_setup' and state['preview_url'] == '' and state['recording'] is False
+    assert state['folder'] == str(tmp_path / 'videos')
+
+
+def test_a_start_is_refused_while_the_pc_to_goggles_stream_runs(make_api):
+    api = make_api(pc=PC(busy=True))
+    out = api.start({'record': False})
+    check_answer(out)
+    assert out == {'ok': False, 'message': 'shell.rx_msg_busy_pc', 'detail': ''}
+    assert not session_mod.receiving()
+    state = api.state()
+    assert state['can_start'] is False and state['message'] == 'shell.rx_msg_busy_pc'
+
+
+def test_the_pc_to_goggles_stream_is_refused_while_receiving(make_api, monkeypatch):
+    import winpnp
+    monkeypatch.setattr(winpnp, 'dji_assistant_processes', lambda *a, **k: [(1, 'x.exe')])   # never reached
+    pc = stream.Session(core=object())
+    api = make_api(pc=pc, net='several')
+    out = api.start({})
+    check_answer(out)
+    assert out['ok'] and session_mod.receiving()
+    assert wait_for(lambda: api.state()['phase'] == 'waiting_link')
+    assert api.state()['message'] == 'shell.rx_msg_several' and api.state()['can_start'] is False
+    refused = pc.run_session('picture', [])
+    assert refused['ok'] is False and refused['error']['code'] == 'receiving'
+    assert not pc.busy()
+    check_answer(api.stop())
+    assert wait_for(lambda: not session_mod.receiving())
+    assert api.state()['phase'] == 'idle' and api.state()['can_start'] is True
+
+
+def test_a_second_start_and_record_without_a_session(make_api):
+    api = make_api()
+    out = api.record(True)
+    check_answer(out)
+    assert out['ok'] is False
+    assert api.start({'record': False})['ok']
+    second = api.start({})
+    check_answer(second)
+    assert second['ok'] is False
+    check_answer(api.stop())
+
+
+@pytest.mark.parametrize('result, ok, message', [
+    ({'result': 'ok', 'detail': 'added'}, True, 'shell.rx_msg_idle'),
+    ({'result': 'cancelled', 'detail': ''}, False, 'shell.rx_msg_setup_cancelled'),
+    ({'result': 'failed', 'detail': 'Another network uses 192.168.60.x'}, False, 'shell.rx_msg_setup_failed'),
+])
+def test_the_network_step_answers(make_api, result, ok, message):
+    reads = []
+    api = make_api(net_setup=lambda: result)
+    api._net_status = lambda: reads.append(1) or 'ready'
+    out = api.setup_network()
+    check_answer(out)
+    assert (out['ok'], out['message'], out['detail']) == (ok, message, result['detail'])
+    assert reads and api.state()['net'] == 'ready'
+
+
+def test_choose_and_open_the_folder(make_api, tmp_path):
+    opened = []
+    picked = [str(tmp_path / 'mine'), None]
+    api = make_api(dialog=lambda start: picked.pop(0), opener=opened.append)
+    out = api.choose_folder()
+    check_answer(out)
+    assert out['ok'] and api.state()['folder'] == str(tmp_path / 'mine')
+    out = api.choose_folder()                               # the dialog was cancelled: the folder stays
+    check_answer(out)
+    assert not out['ok'] and api.state()['folder'] == str(tmp_path / 'mine')
+    out = api.open_folder()
+    check_answer(out)
+    assert out['ok'] and opened == [str(tmp_path / 'mine')] and (tmp_path / 'mine').is_dir()
+
+
+def test_the_window_close_stops_receiving_before_the_s1_stop(make_api):
+    order = []
+    api = make_api()
+    api.start({})
+
+    class S(js.Session):
+        def clean_stop(self, reason):
+            order.append(('clean_stop', session_mod.receiving()))
+            return js.ok(clean=True, text='')
+    d = js.Desktop(js.HomeApi(), js.GogglesApi(), js.ReportApi(), S(), receive=api)
+    assert d.closing() is True
+    assert order == [('clean_stop', False)]
+
+
+def test_host_builds_the_receive_api():
+    class Bus:
+        def emit(self, name, payload):
+            pass
+    rx = host.receive_api(PC(), Bus())
+    assert isinstance(rx, api_mod.ReceiveApi)
+    assert isinstance(js.Desktop(js.HomeApi(), js.GogglesApi(), js.ReportApi(), PC()).receive, js.ReceiveApi)
