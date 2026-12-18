@@ -351,6 +351,10 @@ MODEL_WRITES_DENIED_WORDS = WRITES_DENIED_WORDS + ('modem',)
 _MODEL_DENIED_MODULES = re.compile(r'/vendor/lib[^/]*(/modules(/.*)?)?\Z')     # /vendor/lib*/modules and its folders
 MODEL_WRITES_ALLOWED_DIRS = ('/vendor/tinkerglass', '/vendor/shramko-analog', '/data/tinkerglass',
                              '/data/shramko-analog')
+# 181-n3-onebutton (lead 18.12): the ONE folder under /data/local/tmp a model may write: the analog package's own N3
+# staging folder (its Try pushes there). The deny on /data/local/tmp stays for everything else in it: Goggles Link's
+# own files, our N3 receiver folder (shramko-n3), another tool's folder, a sibling such as odji2.
+MODEL_TMP_ALLOWED_DIRS = (GGL_TMP + '/odji',)
 MODEL_BOOT_HOOK_FILES = {'e3t_zv300': (), 'e3t_zv900': ()}
 
 
@@ -372,7 +376,9 @@ def _never_written(path):
         return True
     if not any(low.startswith(r + '/') for r in MODEL_WRITES_ROOTS):
         return True
-    if any(_under(low, d) or _under(d, low) for d in MODEL_WRITES_DENIED_DIRS) or _MODEL_DENIED_MODULES.match(low):
+    tmp_ok = any(_under(low, d) for d in MODEL_TMP_ALLOWED_DIRS)   # exactly the analog package's own N3 folder
+    if any((_under(low, d) and not (d == GGL_TMP and tmp_ok)) or _under(d, low) for d in MODEL_WRITES_DENIED_DIRS) \
+            or _MODEL_DENIED_MODULES.match(low):
         return True
     return any(w in low for w in MODEL_WRITES_DENIED_WORDS)
 
@@ -444,7 +450,7 @@ def model_write_allowed(path, product=None):
     if _never_written(path):
         return False
     p, folder = _bare(path)
-    return any(_under(p, d) for d in MODEL_WRITES_ALLOWED_DIRS) \
+    return any(_under(p, d) for d in MODEL_WRITES_ALLOWED_DIRS + MODEL_TMP_ALLOWED_DIRS) \
         or (not folder and p in MODEL_BOOT_HOOK_FILES.get(product, ()))
 
 

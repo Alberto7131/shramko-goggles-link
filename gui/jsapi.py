@@ -69,7 +69,8 @@ EVENTS = {
                    "(gui/analog.py AnalogApi.snapshot; the drawer renders it with ggl.on('analog', …))",
 }
 
-SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report', 'n3_stream')
+SESSION_KINDS = ('picture', 'web360', 'play360', 'bridge', 'uninstall', 'restore_usb', 'n3_report', 'n3_stream',
+                 'n3_analog')
 STOP_REASONS = ('button', 'window', 'exception', 'signal', 'exit', 'ended')
 WEB360_TARGETS = ('deovr', 'youtube')          # or an http(s) address, as `--web360=<address>`
 REPORT_TRIGGERS = ('user', 'error', 'trouble', 'unclean')   # = orchestrator/feedback.TRIGGERS
@@ -261,6 +262,15 @@ class GogglesApi:
         ['--experimental-n3-stream', '--n3-firmware=' + firmware]). The launcher also refuses unless the one DJI
         device on USB is an N3 by name; Stop brings the DJI screen back and removes the receiver (n3_video0.run).
         A refusal of a picked firmware carries help=True: the window then offers n3_firmware_help()."""
+        raise NotImplementedError
+
+    def n3_analog(self, risk_ack, firmware=None):
+        """181-n3-onebutton: one start for the N3 analog Try. fail('risk_not_accepted') unless risk_ack is True;
+        fail('n3_firmware_missing') with no firmware; fail('n3_firmware_blocked', help=True, downgrade=bool) unless
+        it is 01.00.0900 (downgrade True on 1000+: the DJI Assistant 2 downgrade is the user's own step; nothing
+        starts); fail('n3_no_package') without the analog panel's checked N3 package; else
+        Session.run_session('n3_analog', ['--experimental-n3-analog', '--n3-firmware=01.00.0900',
+        '--analog-package=' + folder])."""
         raise NotImplementedError
 
     def n3_firmware_help(self):
