@@ -1,5 +1,6 @@
 {
  "language.name": "Deutsch",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Dies sendet Ihren PC-Bildschirm über die normale USB-Verbindung an die Brille. Es schreibt ein kleines Empfangsprogramm in den temporären Speicher der Brille und hält den DJI-Bildschirm während der Übertragung an; in den Systembereich wird nichts geschrieben, und beim Einschalten der Brille startet nichts. Stopp holt den DJI-Bildschirm zurück und entfernt das Empfangsprogramm, und wenn Sie die Brille aus- und wieder einschalten, ist sie wieder im Originalzustand. Starten Sie dies nur, wenn eine N3 das einzige DJI-Gerät am USB ist.",
  "shell.language": "Sprache",
  "shell.main": "Hauptmenü",
  "shell.by_shramko_team": "von Shramko Team",

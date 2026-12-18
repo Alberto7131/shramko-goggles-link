@@ -32,6 +32,21 @@ has already failed.
 This program no longer changes the USB connection type on the goggles. An earlier experimental build rebuilt
 that connection to add a debugging link; that rebuild is what crashed Windows, and it has been removed.
 
+## What the experimental N3 picture does on the goggles
+
+When the firmware gate allows it, the experimental N3 picture follows the open-source project that N3 owners
+tested for this: [OpenN3Display](https://github.com/nitinbngowda/OpenN3Display) (fw `01.00.0900`). It sends
+your PC screen to the goggles over their normal USB connection, the same way that project does:
+
+- It copies a small receiver program into the goggles' **temporary storage** and starts it there. Nothing is
+  written to the goggles' system area, and nothing is set to start when the goggles are switched on.
+- While the picture is showing, the DJI screen is paused. When you stop, the DJI screen comes back and the
+  receiver is removed; if the USB connection drops, the receiver brings the DJI screen back by itself.
+- Switching the goggles off and on always returns them to stock. The picture goes over the goggles' existing
+  USB network link; the USB connection type is never changed (that is the crash this build removed, above).
+
+This is still experimental and has not been checked on an N3 on the maintainer's side.
+
 ## Firmware numbers: N3 or Goggles 3?
 
 DJI uses the same style of number (`01.00.xxxx`) for both models, and they are easy to mix up.

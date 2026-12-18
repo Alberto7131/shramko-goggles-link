@@ -1,5 +1,6 @@
 {
  "language.name": "Čeština",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Toto odešle obrazovku počítače do brýlí přes jejich běžné připojení USB. Do dočasného úložiště brýlí se zapíše malý přijímač a obrazovka DJI se po dobu přenosu zastaví; do systémové oblasti se nic nezapisuje a při zapnutí brýlí se nic nespustí. Stop vrátí obrazovku DJI a přijímač odstraní; vypnutí a opětovné zapnutí brýlí je vrátí do původního stavu. Spouštějte to pouze tehdy, když je N3 jediné zařízení DJI na USB.",
  "shell.language": "Jazyk",
  "shell.main": "Hlavní menu",
  "shell.by_shramko_team": "od Shramko Team",

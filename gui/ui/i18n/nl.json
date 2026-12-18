@@ -1,5 +1,6 @@
 {
  "language.name": "Nederlands",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Dit stuurt je pc-scherm naar de bril via de gewone USB-verbinding. Er wordt een klein ontvangstprogramma naar de tijdelijke opslag van de bril geschreven en het DJI-scherm wordt tijdens het streamen gestopt; er wordt niets naar het systeemgedeelte geschreven en er start niets wanneer de bril wordt ingeschakeld. Stop haalt het DJI-scherm terug en verwijdert het ontvangstprogramma, en de bril uit- en weer inschakelen zet hem terug naar de fabrieksstaat. Start dit alleen wanneer een N3 het enige DJI-apparaat op de USB is.",
  "shell.language": "Taal",
  "shell.main": "Hoofdmenu",
  "shell.by_shramko_team": "door Shramko Team",

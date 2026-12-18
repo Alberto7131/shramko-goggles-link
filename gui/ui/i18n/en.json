@@ -129,7 +129,7 @@
  "goggles.read_the_n3_report": "Read the N3 report",
  "goggles.n3_picture_experimental": "N3 picture · experimental",
  "goggles.the_n3_is_not_officially_supported": "The DJI Goggles N3 is not officially supported. The community has got the live PC picture into the N3 on some firmware (tested on 01.00.0400 and 01.00.0900); on other firmware DJI has closed the way in and nothing is sent to the goggles. See the firmware page.",
- "goggles.this_turns_on_root_adb_on_the_n3": "This turns on root ADB on the goggles and sends your PC screen to them. Stop brings the DJI screen back, but root ADB stays on until you switch the goggles off and on. Start this only with an N3 as the one DJI device on USB.",
+ "goggles.this_turns_on_root_adb_on_the_n3": "This sends your PC screen to the goggles over their stock USB connection. It writes a small receiver to the goggles' temporary storage and stops the DJI screen while it streams; nothing is written to the system area and nothing starts when the goggles are switched on. Stop brings the DJI screen back and removes the receiver, and switching the goggles off and on returns them to stock. Start this only with an N3 as the one DJI device on USB.",
  "goggles.i_understand_this_is_experimental_n3": "I understand this is experimental and I am using an N3. Show my PC screen on it.",
  "goggles.show_my_screen_on_the_n3": "Show my screen on the N3 (experimental)",
  "goggles.starting_the_n3_picture": "Starting the N3 picture",
