@@ -8,7 +8,7 @@ Worktree `C:/dev/ggl-wt/181-recv-mac`, branch `lane/181-recv-mac` from `lane/181
 - [x] 1. Python helper `mac-app/backend/gl_receive.py` + `mac-app/backend/tests/test_gl_receive.py` (8 tests, fake USB
       link with pretend goggles). Bundle: `scripts/build_app.sh` copies `gui/__init__.py` + `gui/recv/` into
       `Resources/upstream/gui/`; `scripts/check_core.py` asserts `gui.recv.usbnet` / `session` load from the app.
-- [ ] 2. Swift core: `GogglesLinkCore/ReceiveStream.swift` (unit framing, status line parse, Annex-B -> NAL units),
+- [x] 2. Swift core (not compiled here: no Swift toolchain on Windows): `GogglesLinkCore/ReceiveStream.swift` (unit framing, status line parse, Annex-B -> NAL units),
       `Toolchain.receiveCommand`, tests `Tests/GogglesLinkCoreTests/ReceiveStreamTests.swift`.
 - [ ] 3. Swift app: `ReceiveProcess.swift`, `LiveVideoView.swift`, `ReceiveModel.swift`, `ReceiveTab.swift` rewritten,
       AppModel (send Start off while receiving), MainView; German strings in `de.lproj`.
