@@ -24,7 +24,8 @@ PLANNED = {
              'pause_analog': '(self, consent)'},                                   # 172-keep-screen: the yes to P1
     'goggles': {'devices': '(self)', 'select': '(self, bus_name)', 'watch_web360': '(self, target, fov, drag=None)',
                 'play360': '(self, path)', 'pose': '(self)', 'start_bridge': '(self, risk_ack)',
-                'n3_report': '(self, risk_ack)', 'n3_stream': '(self, risk_ack)'},   # 172-n3
+                'n3_report': '(self, risk_ack)', 'n3_stream': '(self, risk_ack, firmware=None)',   # 172-n3
+                'n3_firmware_help': '(self)'},                     # 181-n3 (B-063): the firmware pick + its help page
     'report': {'build': '(self, trigger)', 'toggle': '(self, group)', 'set_note': '(self, text, contact)',
                'preview': '(self)', 'send': '(self)'},
     'sim': {'links': '(self)', 'open': '(self, kind)', 'state': '(self)'},          # lane D (lead 25)

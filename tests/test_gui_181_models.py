@@ -360,19 +360,60 @@ def test_a_keep_from_another_pc_is_found_on_the_n3_by_the_record_paths_read_only
     assert an.model_kept_on(ShellFake(G3, ['/vendor/tinkerglass']), view) == []          # Goggles 3: its own path
 
 
-def test_the_n3_pc_screen_stops_before_its_bridge_when_analog_is_kept_there(monkeypatch):
+def n3_receiver_path(monkeypatch, present):
+    """181-n3 merge: the N3 PC screen's receiver path with only the USB part (n3_adb.run) and the receiver
+    (n3_video0.run) replaced; the firmware gate and the Keep check run for real, and every goggles command goes
+    through a fake root command channel (n3_adb.one_shot) that answers like an N3 with `present` on it."""
+    import deadman
+    import n3_adb
+    import n3_video0
     import shramko_goggles_link as sl
     monkeypatch.setattr(ch.ChannelStore, 'cached', lambda self, problem=None: trd.view(doc_with_models()))
+    sh, events, said = ShellFake(N3, present), [], []
+    monkeypatch.setattr(n3_adb, 'one_shot', lambda cmd, **k: (events.append(('channel', cmd)), sh(cmd))[1])
+    monkeypatch.setattr(n3_adb, 'run', lambda **k: (events.append(('n3_adb.run', k.get('stop', False))), 0)[1])
+    monkeypatch.setattr(n3_adb, 'stop_and_revert', lambda **k: (events.append(('stop_and_revert',)), 0)[1])
+    monkeypatch.setattr(n3_video0, 'run', lambda **k: (events.append(('receiver',)), 0)[1])
+    monkeypatch.setattr(n3_video0, 'push_receiver', lambda *a, **k: events.append(('push',)) or True)
+    monkeypatch.setattr(n3_video0, 'stop_stock_ui', lambda *a, **k: events.append(('stop_dji_screen',)) or True)
+    monkeypatch.setattr(deadman, 'install', lambda *a, **k: events.append(('deadman',)))
+    monkeypatch.setattr(sl, 'say', said.append)
+    rc = sl.n3_stream_mode(['--experimental-n3-stream', '--n3-firmware=01.00.0900'])
+    return rc, events, said, sh
 
-    class Adb:
-        def __init__(self):
-            self.sh = ShellFake(N3, ['/data/shramko-analog'])
 
-        def shell(self, cmd):
-            return self.sh(cmd)
-
-    assert sl.n3_analog_kept(Adb()) == ['/data/shramko-analog']
+def test_the_n3_pc_screen_stops_before_its_receiver_when_analog_is_kept_there(monkeypatch):
+    import shramko_goggles_link as sl
+    rc, events, said, sh = n3_receiver_path(monkeypatch, ['/data/shramko-analog'])
+    assert rc == 1
+    assert said[-1] == '[n3] ' + sl.N3_ANALOG_KEPT_TEXT + ' (found: /data/shramko-analog)', said
     assert 'cannot pause it on this model' in sl.N3_ANALOG_KEPT_TEXT
+    assert 'Nothing was changed on the goggles' in sl.N3_ANALOG_KEPT_TEXT
+    # the same read-only query the models check makes, over the root command channel, after the channel opened
+    assert sh.calls == ['getprop ro.build.product', 'ls -d /data/shramko-analog /vendor/tinkerglass 2>/dev/null']
+    assert events[0] == ('n3_adb.run', False)
+    # the refusal closes the channel this start opened, as every end of the path does
+    assert events[-1] == ('stop_and_revert',), events
+
+
+def test_a_keep_on_the_n3_pushes_nothing_and_leaves_the_dji_screen_alone(monkeypatch):
+    rc, events, said, sh = n3_receiver_path(monkeypatch, ['/vendor/tinkerglass'])
+    assert rc == 1
+    kinds = [e[0] for e in events]
+    for step in ('receiver', 'push', 'stop_dji_screen', 'deadman'):
+        assert step not in kinds, events
+    sent = [e[1] for e in events if e[0] == 'channel']
+    assert sent == sh.calls and len(sent) == 2, sent            # only the read-only query went to the goggles
+    for cmd in sent:
+        for change in ('n3_video0_rx', 'shramko-n3', 'printf', 'base64', 'setprop', 'mkdir', 'rm ', 'chmod'):
+            assert change not in cmd, cmd
+
+
+def test_with_no_keep_on_the_n3_the_receiver_path_goes_on_after_the_check(monkeypatch):
+    rc, events, said, sh = n3_receiver_path(monkeypatch, [])
+    assert rc == 0
+    kinds = [e[0] for e in events]
+    assert kinds == ['n3_adb.run', 'channel', 'channel', 'deadman', 'receiver', 'stop_and_revert'], events
 
 
 # -- gap 2: Update per model ----------------------------------------------------------------------------------------------

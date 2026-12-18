@@ -129,7 +129,7 @@
  "goggles.read_the_n3_report": "Read the N3 report",
  "goggles.n3_picture_experimental": "N3 picture · experimental",
  "goggles.the_n3_is_not_officially_supported": "The DJI Goggles N3 is not officially supported. The community has got the live PC picture into the N3 on some firmware (tested on 01.00.0400 and 01.00.0900); on other firmware DJI has closed the way in and nothing is sent to the goggles. See the firmware page.",
- "goggles.this_turns_on_root_adb_on_the_n3": "This turns on root ADB on the goggles and sends your PC screen to them. Stop brings the DJI screen back, but root ADB stays on until you switch the goggles off and on. Start this only with an N3 as the one DJI device on USB.",
+ "goggles.this_turns_on_root_adb_on_the_n3": "This opens a root command channel on the goggles for this session and sends your PC screen to them over their stock USB connection. It copies a small receiver onto the goggles and pauses the DJI screen while it streams; nothing is written to the system area and nothing starts when the goggles are switched on. Stop closes the root command channel, brings the DJI screen back and removes the receiver; switching the goggles off and on also returns everything to stock. Start this only with an N3 as the one DJI device on USB.",
  "goggles.i_understand_this_is_experimental_n3": "I understand this is experimental and I am using an N3. Show my PC screen on it.",
  "goggles.show_my_screen_on_the_n3": "Show my screen on the N3 (experimental)",
  "goggles.starting_the_n3_picture": "Starting the N3 picture",
@@ -355,6 +355,8 @@
  "py.goggles.play360_flat": "Your own 360 video needs the head tracking of DJI Goggles 3. On these goggles, open the file in your video player on the streamed screen. Nothing was started.",
  "py.goggles.risk": "Tick the box first: this path is experimental. Nothing was started.",
  "py.goggles.risk_first": "These goggles start on the Goggles screen first (tick the box there); then press this button again. Nothing was started.",
+ "py.goggles.n3_firmware_ask": "First tell the program which firmware your N3 runs (goggles Settings > About, or DJI Assistant 2). The experimental picture runs only on 01.00.0900 or 01.00.0400, because it crashed Windows for a user on other firmware. Nothing was started.",
+ "py.goggles.n3_firmware_blocked": "The experimental picture does not run on N3 firmware {fw}: it crashed Windows for a user on firmware 01.00.1100, and nobody has confirmed it is safe on yours. It runs only on 01.00.0900 or 01.00.0400. How to check or roll back your firmware is on the N3 firmware help page. Nothing was started.",
  "py.goggles.select_busy": "The goggles cannot be changed while a session runs. Press Stop first.",
  "py.goggles.stopped": "Stopped.",
  "py.goggles.switch_late": "The running picture did not stop in time, so the 360 session was not started.",
@@ -840,5 +842,11 @@
  "shell.reconnect_body": "The picture started, then the connection ended soon after, several times in a row, so the program stopped. Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
  "shell.reconnect_retry": "Try again",
  "shell.service_mode_title": "The goggles did not go into service mode",
- "shell.service_mode_body": "The goggles were on USB but did not go into service mode within 90 s, so the program stopped. Switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\"."
+ "shell.service_mode_body": "The goggles were on USB but did not go into service mode within 90 s, so the program stopped. Switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
+ "goggles.n3_which_firmware": "Your N3 firmware number. You see it in the goggles under Settings > About, or in DJI Assistant 2. The picture runs only on 01.00.0900 or 01.00.0400.",
+ "goggles.n3_firmware": "N3 firmware",
+ "goggles.n3_choose_firmware": "Choose the number",
+ "goggles.n3_another_firmware": "Another number",
+ "goggles.n3_firmware_help_page": "How to check or roll back the firmware",
+ "py.goggles.n3_firmware_other": "The experimental picture runs only on N3 firmware 01.00.0900 or 01.00.0400. On any other firmware it is refused before anything is sent: it crashed Windows for a user on 01.00.1100, and nobody has confirmed it is safe elsewhere. How to check or roll back your firmware is on the N3 firmware help page. Nothing was started."
 }

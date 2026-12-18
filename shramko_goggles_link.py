@@ -216,15 +216,30 @@ N3_REPORT_FLAG = '--experimental-n3-report'     # lane n3-a: read-only N3 readin
 FLAGS.add(N3_REPORT_FLAG)
 N3_CHECK_FLAG = '--experimental-n3-check'       # lane n3-b: same read-only checks, but says first if the N3 is ready
 FLAGS.add(N3_CHECK_FLAG)
-N3_ADB_FLAG = '--experimental-n3-adb'           # lane n3-b: open the N3 command channel over DUML, switch the USB gadget to adb
+N3_ADB_FLAG = '--experimental-n3-adb'           # lane n3-b: open the N3 root command channel over DUML (stock RNDIS; no composition change)
 FLAGS.add(N3_ADB_FLAG)
-N3_STREAM_FLAG = '--experimental-n3-stream'     # lane n3-c: n3-b, then the PC screen to the N3 through the bridge (adb reverse + relay)
+N3_STREAM_FLAG = '--experimental-n3-stream'     # lane n3-c: open the root command channel (as n3-b), then the PC screen to the N3 over the stock RNDIS link (OpenN3Display path)
 FLAGS.add(N3_STREAM_FLAG)
 N3_SWEEP_FLAG = '--experimental-n3-sweep'       # lane n3-b probe: the fw 11/13 d6 wall payload sweep over the DUML port; read-only, writes nothing
 FLAGS.add(N3_SWEEP_FLAG)
+# 181-n3 (bug B-063): the N3 firmware the user tells us, so the gate can refuse before any USB
+# activity on a firmware where it crashed Windows. Accepts --n3-firmware=NUMBER and --n3-firmware NUMBER.
+N3_FW_FLAG = '--n3-firmware'
+VALUE_FLAGS.add(N3_FW_FLAG)
 # n3-b/n3-c use --stop to undo the activation; it has to be a known flag or check_argv refuses the
 # whole command line before those lanes ever see it (koderkolyok's v1.6.6-n3-test-2 report).
 FLAGS.add('--stop')
+
+
+def n3_firmware_arg(argv):
+    """The firmware number the user gave on the command line (--n3-firmware=NUMBER or
+    --n3-firmware NUMBER), or None. The gate (n3_firmware.gate_refusal) decides on it."""
+    for i, a in enumerate(argv):
+        if a.startswith(N3_FW_FLAG + '='):
+            return a.split('=', 1)[1].strip()
+        if a == N3_FW_FLAG and i + 1 < len(argv):
+            return argv[i + 1].strip()
+    return None
 STREAM_VALUE_FLAGS += WEB360_FLAGS[1:]
 VALUE_FLAGS |= set(WEB360_FLAGS[1:])
 STREAM_PREFIXES += WEB360_FLAGS
@@ -564,6 +579,9 @@ def check_argv(argv):
         if a in VALUE_FLAGS:
             k += 2
             continue
+        if a.startswith(N3_FW_FLAG + '='):      # --n3-firmware=NUMBER (one token, bug B-063 gate)
+            k += 1
+            continue
         if a not in flags and not stream_name(a) and not (bridge and bridge_name(a)):
             return a
         k += 1
@@ -646,11 +664,13 @@ def usage():
             '  --web360-display=keep     360 site: never change the monitor mode\n'
             '  --web360-predict-ms=0     360 site: send the raw head pose (no prediction)\n'
             '  --gui                     open the program window (the same as no options on Windows)\n'
-            '  --experimental-n3-adb     N3: open the command channel over USB and switch the goggles to the\n'
-            '                            USB composition that answers adb; --stop closes the channel again\n'
+            '  --n3-firmware=NUMBER      N3: your N3 firmware (Settings > About, or DJI Assistant 2); the\n'
+            '                            experimental N3 modes need it and run only on 01.00.0900 / 01.00.0400\n'
+            '  --experimental-n3-adb     N3: open a root command channel over USB on the stock composition\n'
+            '                            (it does not change the USB composition); --stop closes it again\n'
             '  --experimental-n3-stream  N3: activate (as --experimental-n3-adb), then put the PC screen on the\n'
-            '                            goggles through the verified bridge path; Ctrl+C stops it and the\n'
-            '                            goggles go back to their stock screen\n'
+            '                            goggles over the stock USB link; Ctrl+C stops it, the goggles go back\n'
+            '                            to their stock screen and the root command channel is closed\n'
             '  --experimental-n3-sweep   N3: probe the fw 11/13 activation wall (body=d6) by sending a short,\n'
             '                            read-only list of command strings and logging how each is answered\n'
             '  --about, --version, --help\n'
@@ -2248,7 +2268,7 @@ def main(argv=None, hooks=None):
         raise SystemExit(n3_report_mode(ask=hooks.ask, offer=False))   # the window: its consent, no console offer
     if N3_CHECK_FLAG in argv:            # lane n3-b: same read-only checks, after a readiness answer; no USB write
         raise SystemExit(n3_check_mode())
-    if N3_ADB_FLAG in argv:              # lane n3-b: no video, no bridge; opens the DUML port, wakes the command channel, switches the gadget to adb
+    if N3_ADB_FLAG in argv:              # lane n3-b: no video; opens the DUML port and wakes the root command channel over the stock RNDIS composition (never changes the USB composition, bug B-063)
         raise SystemExit(n3_adb_mode(argv))
     if N3_SWEEP_FLAG in argv:            # lane n3-b probe: the fw 11/13 d6 wall payload sweep over the DUML port; read-only, no USB write
         raise SystemExit(n3_sweep_mode(argv))
@@ -3604,58 +3624,21 @@ def n3_check_mode():
 
 
 def n3_adb_mode(argv):
-    """--experimental-n3-adb (lane n3-b): open the N3 log-export port over libusb, ask the log service
-    for a command channel, push the three readable scripts and switch the USB gadget to the composition
-    that answers adb. No video, no bridge, nothing written on the goggles outside /data/local/tmp."""
+    """--experimental-n3-adb (lane n3-b): open the N3 log-export port over libusb and ask the log
+    service for a root command channel on 192.168.60.2:4444 over the STOCK RNDIS composition. It no
+    longer changes the USB composition (bug B-063: the gadget teardown/rebuild was the Windows RNDIS
+    bluescreen). Refused before any USB unless --n3-firmware is one where a user got the picture."""
     import n3_adb
-    return n3_adb.run(log=say, stop='--stop' in argv)
+    return n3_adb.run(log=say, stop='--stop' in argv, firmware=n3_firmware_arg(argv))
 
 
 def n3_sweep_mode(argv):
     """--experimental-n3-sweep (lane n3-b probe): the fw 11/13 d6 wall probe. Opens the N3 log-export
     port and sends the payload sweep (E420Z's probe_payload_sweep, adapted) over the blackbox command
     channel, logging what each candidate is answered with. Read-only: every candidate is a no-op even
-    if the handler runs it, and nothing is written to the goggles."""
+    if the handler runs it, and nothing is written to the goggles. Gated by --n3-firmware (bug B-063)."""
     import n3_adb
-    return n3_adb.run_sweep(log=say)
-
-
-def n3_stream_mode(argv):
-    """--experimental-n3-stream (lane n3-c): one command for the N3 picture. If the N3 is not yet in the USB
-    composition that answers adb it is activated first (n3_adb.run: the command channel, the helper scripts and
-    the composition switch); an already-activated pair skips that. Then the PC
-    screen goes to the goggles through the verified bridge path: the separate 0002-build eyepiece_bridge
-    (goggles-mods/dist-n3/, swdec -> ION NV12 -> VIDEO0) is pushed to /data/local/tmp and run with -R, so it connects out over `adb reverse
-    tcp:19000`, and reverse_relay pipes it to the sender (eyepiece_pc) on 127.0.0.1:19001. This is the path
-    koderkolyok verified the path on a real N3. Ctrl+C stops the picture and the goggles go back to
-    their stock screen."""
-    import n3_adb
-    if '--stop' in argv:
-        return n3_adb.run(log=say, stop=True)
-    if not n3_adb.in_adb_composition(log=say):
-        code = n3_adb.run(log=say)      # a fresh pair: the command channel, the scripts and the adb composition first
-        if code:
-            return code
-    return n3_video()
-
-
-def n3_restore_stock(adb, log=say, timeout=15):
-    """Kill the bridge on the goggles and bring the stock screen back, then check that it came back.
-    busybox pkill WITHOUT -f (review of #235): with -f the pattern is matched against whole command
-    lines, and the shell that runs the command has "eyepiece_bridge" in its own line, so it killed
-    itself before `start dji_glasses` ran and Ctrl+C left the bridge screen up (koderkolyok found it
-    in the code, zoladkow hit it on real goggles; only a power-cycle helped). Returns True when
-    init.svc.dji_glasses reports running afterwards; otherwise the log says to power-cycle."""
-    try:
-        out = adb.shell('busybox pkill -9 eyepiece_bridge 2>/dev/null; start dji_glasses; sleep 1; '
-                        'getprop init.svc.dji_glasses', timeout=timeout)
-    except Exception as exc:  # noqa: BLE001 - the power-cycle hint below is the fallback
-        log('[n3] the stock screen could not be restored automatically (%s)' % type(exc).__name__)
-        return False
-    if 'running' in (out or ''):
-        return True
-    log('[n3] the stock screen did not come back on its own: switch the goggles off and on.')
-    return False
+    return n3_adb.run_sweep(log=say, firmware=n3_firmware_arg(argv))
 
 
 N3_ANALOG_KEPT_TEXT = ('Analog FPV (Keep) is installed on these goggles (from this PC or another), and this program cannot '
@@ -3663,93 +3646,72 @@ N3_ANALOG_KEPT_TEXT = ('Analog FPV (Keep) is installed on these goggles (from th
                        'panel first. Nothing was changed on the goggles.')
 
 
-def n3_analog_kept(adb):
+def n3_analog_kept(shell):
     """1.8.1: the paths of the channel's `models` writes for the product this N3 answers that exist on it (gui/analog.py
-    model_kept_on: getprop and one `ls -d`, read-only); [] without the panel module or a channel."""
+    model_kept_on: getprop and one `ls -d`, read-only). `shell`: one command -> its output; on the receiver path the
+    root command channel (n3_adb.one_shot). [] without the panel module or a channel."""
     try:
         from gui import analog
     except ImportError:
         return []
     try:
-        return analog.model_kept_on(lambda cmd: adb.shell(cmd))
+        return analog.model_kept_on(shell)
     except Exception:  # noqa: BLE001 - a check that cannot run finds nothing (the 1.8.0 behaviour)
         return []
 
 
-def n3_video():
-    """The bridge-video half of --experimental-n3-stream, after n3_adb.run turned adb on: push the bridge,
-    open `adb reverse`, start the relay and the bridge on the goggles, and send the PC screen. The bridge's
-    -R mode reconnects after a drop, so the stop is explicit: kill it and put the stock screen back."""
-    import deploy_goggles3 as deploy
-    import eyepiece_pc
-    import reverse_relay
-    adb = deploy.Adb(deploy.find_adb())
-    # The N3 bridge is the separate 0002 build in goggles-mods/dist-n3/ (swdec -> ION NV12 -> VIDEO0),
-    # NOT the default Goggles 3 receiver in deploy.DIST. Keeping them apart is what makes the default
-    # Goggles 3 receiver byte-for-byte equal to v1.6.7; this experimental path pushes its own binary.
-    bridge = deploy.DIST_N3 / 'eyepiece_bridge'
-    if not bridge.is_file():
-        say('[n3] the bridge binary is missing from the bundle: %s' % bridge)
+def n3_stream_mode(argv):
+    """--experimental-n3-stream (lane n3-c): one command for the N3 picture, as the user-confirmed
+    OpenN3Display project does it (nitinbngowda/OpenN3Display, GPL-3.0). Refused before any USB
+    activity unless --n3-firmware is one where a user got the picture (bug B-063). n3_adb.run opens the
+    root command channel over the STOCK RNDIS composition (the USB composition is never changed -- that
+    gadget teardown/rebuild was the Windows RNDIS bluescreen). n3_video0.run then follows OpenN3Display's
+    path over that stock RNDIS link: push a small receiver (n3_video0_rx) to our own folder
+    /data/local/tmp/shramko-n3 with zero /vendor writes, stop the DJI screen, launch the receiver on
+    TCP 5572, and stream the PC screen to it as [u32 LE len][Annex-B AU]. Ctrl+C / Stop / a window close
+    brings the DJI screen back, removes our folder and closes the root command channel; the receiver also
+    restores the DJI screen itself if the PC link drops."""
+    import n3_adb
+    import n3_firmware
+    import n3_video0
+    if '--stop' in argv:
+        return n3_adb.run(log=say, stop=True)
+    # The firmware gate runs before ANY USB activity (bug B-063).
+    firmware = n3_firmware_arg(argv)
+    refusal = n3_firmware.gate_refusal(firmware)
+    if refusal:
+        say('[n3] %s' % refusal)
         return 1
-    # The USB gadget just re-enumerated into the adb composition; give the PC's adb server a moment to see it.
-    try:
-        subprocess.run([adb.adb, 'wait-for-device'], timeout=45, env=deploy.ADB_ENV,
-                       creationflags=deploy.NO_WINDOW)
-    except subprocess.TimeoutExpired:
-        say('[n3] the goggles did not show up on adb after activation; power-cycle them and repeat.')
-        return 1
-    kept = n3_analog_kept(adb)
-    if kept:                            # 1.8.1: Analog FPV (Keep) on this N3, from this PC or another: never over it
+    code = n3_adb.run(log=say, firmware=firmware)   # the root command channel over the stock RNDIS composition
+    if code:
+        return code
+    # 1.8.1 (models lane, kept on the receiver path): Analog FPV (Keep) on this N3, from this PC or another, is
+    # never run over. The same read-only query as before (getprop + one `ls -d`), now over the root command
+    # channel, after the firmware gate and before ANY change on the goggles: no receiver push, the DJI screen
+    # untouched. The channel this start opened is closed again, as every other end of this path does.
+    kept = n3_analog_kept(lambda cmd: n3_adb.one_shot(cmd))
+    if kept:
         say('[n3] ' + N3_ANALOG_KEPT_TEXT + ' (found: %s)' % ', '.join(kept))
+        n3_adb.stop_and_revert(log=say)
         return 1
-    adb.shell('mkdir -p /data/local/tmp')
-    say('[n3] pushing the bridge to the goggles...')
-    adb.push(bridge, '/data/local/tmp/eyepiece_bridge')
-    adb.shell('chmod 755 /data/local/tmp/eyepiece_bridge')
-    if adb._run(['reverse', 'tcp:19000', 'tcp:19000']).returncode:
-        say('[n3] adb reverse tcp:19000 failed; the bridge could not reach the PC.')
-        return 1
-    try:
-        _serve, s_dev, s_pc = reverse_relay.start_relay(19000, 19001, log_fn=say)
-    except OSError as exc:
-        say('[n3] the relay could not listen on 127.0.0.1:19000/19001: %s' % exc)
-        return 1
-    # The trailing `start dji_glasses` is best effort only: when a stop closes the PC's adb client, the
-    # device-side shell may be gone before it runs (review of #235), so the restore below is the
-    # authoritative one and the dead man repeats it when the window is closed.
-    bridge_cmd = ('stop dji_glasses; /data/local/tmp/eyepiece_bridge -R -p 19000 -H -K -D sw -O plane:1 -M -1; '
-                  'start dji_glasses')
-    bridge_proc = subprocess.Popen([adb.adb, 'shell', bridge_cmd], stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, env=deploy.ADB_ENV, creationflags=deploy.NO_WINDOW)
-    say('[n3] the PC screen goes to the N3 through the bridge. Ctrl+C to stop; the stock screen comes back '
-        'when it stops, but root ADB stays on until --experimental-n3-stream --stop or a power cycle.')
-    # Closing the window, logging off or shutting Windows down skips the finally below (larynai: the
-    # bridge outlived the window), so the dead man sends the same restore within its ~5 s budget.
+    # Lead decision 3 (review 39): bring back train-181's console-close safety net. Closing the console
+    # window (or Windows log-off / shutdown) kills the process and skips the finally below, so the dead
+    # man sends one emergency restore over the channel within its short budget: DJI screen back, our
+    # receiver killed by full path, our folder removed, the root command channel closed.
     import deadman
-    session = {'bridge_up': True}
-    deadman.install(adb, active=lambda: session['bridge_up'], log=log_only,
-                    request_stop=lambda _adb, timeout: n3_restore_stock(_adb, log=log_only, timeout=timeout),
+    session = {'streaming': True}
+    deadman.install(None, active=lambda: session['streaming'], log=say,
+                    request_stop=lambda _adb, timeout: n3_video0.emergency_stop(log=say),
                     keep_alive=lambda _adb: None)
-    sender = ['--host', '127.0.0.1', '--port', '19001', '--source', 'desktop',
-              '--encoder', 'libx264', '--x264-threads', '4', '--fps', '50']
     try:
-        eyepiece_pc.main(sender)
-        return 0
+        return n3_video0.run(log=say)
     finally:
-        session['bridge_up'] = False
-        if bridge_proc.poll() is None:
-            bridge_proc.terminate()
-            try:
-                bridge_proc.wait(5)
-            except subprocess.TimeoutExpired:
-                bridge_proc.kill()
-        n3_restore_stock(adb, log=say)
-        adb._run(['reverse', '--remove', 'tcp:19000'])
-        for sock in (s_dev, s_pc):
-            try:
-                sock.close()
-            except OSError:
-                pass
+        # Lead decision 1 (review 39): Stop, a dropped PC link and a window close must ALSO close the
+        # root command channel the stream path opened, exactly as --stop does, so nothing of ours is
+        # left running on the goggles afterwards. n3_adb.stop_and_revert kills the nc listener and, as a
+        # belt-and-braces, restores the screen and removes our folder again.
+        session['streaming'] = False
+        n3_adb.stop_and_revert(log=say)
 
 
 def ask_retry(e):

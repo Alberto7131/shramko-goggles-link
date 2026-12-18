@@ -118,13 +118,19 @@ GGL_TMP_FILES = frozenset((
 # (orchestrator/tg_coexist.py MARKER), the N3 bridge the launcher pushes and runs as root (shramko_goggles_link.py
 # adb.push(bridge, '/data/local/tmp/eyepiece_bridge')), inject.sh's pid file (deploy_goggles3.INJECT_PID), the N3
 # scripts orchestrator/n3_adb.py push_script writes (each through <name>.b64)
+# 181-n3 (lead decision 4/5, review 39): shramko-n3 is our own N3 receiver folder (n3_video0.DEVICE_SCRATCH);
+# the folder name is one of ours here, and WRITES_DENIED_DIRS below refuses everything inside it, so the analog
+# package can neither write nor delete our receiver (n3_video0_rx) or its log.
 GGL_TMP_MORE = frozenset(('natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', 'usb_adb.sh', 'stock_usb.sh',
-                          'stop_root.sh', 'stop_revert.sh'))
+                          'stop_root.sh', 'stop_revert.sh', 'shramko-n3'))
 # the in-between names our writers use first: a checked push's <name>.tmp (device-safety rule 6), n3_adb's <name>.b64
 GGL_TMP_SUFFIXES = ('.tmp', '.b64')
 # deploy_goggles3.TMP_PROBE's write probe: .ggl_probe_<pid>, renamed to .ggl_probe_<pid>.m
 GGL_TMP_PREFIXES = ('.ggl_probe_',)
-WRITES_DENIED_DIRS = ('/system', '/dev/block')
+# 181-n3 (lead decision 5, review 39): our own N3 receiver folder is a deny dir, so write_allowed refuses
+# anything under /data/local/tmp/shramko-n3/ (the receiver n3_video0_rx and its log included) -- the analog
+# package must never write into or delete from the folder the N3 picture path owns.
+WRITES_DENIED_DIRS = ('/system', '/dev/block', '/data/local/tmp/shramko-n3')
 WRITES_DENIED_WORDS = ('bootloader', 'radio', 'reboot')
 _GOGGLES_PATH = re.compile(r'(/[A-Za-z0-9._-]+)+\Z')
 

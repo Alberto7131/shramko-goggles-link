@@ -129,7 +129,7 @@
  "goggles.read_the_n3_report": "Lire le rapport N3",
  "goggles.n3_picture_experimental": "Image N3 · expérimental",
  "goggles.the_n3_is_not_officially_supported": "Les DJI Goggles N3 ne sont pas officiellement prises en charge. La communauté a réussi à afficher l’image du PC en direct dans les N3 avec certains firmwares (testé sur 01.00.0400 et 01.00.0900) ; sur d’autres firmwares, DJI a fermé l’accès et rien n’est envoyé aux lunettes. Voir la page des firmwares.",
- "goggles.this_turns_on_root_adb_on_the_n3": "Cela active l’ADB root sur les lunettes et leur envoie l’écran de votre PC. Arrêter rétablit l’écran DJI, mais l’ADB root reste actif jusqu’à ce que vous éteigniez puis rallumiez les lunettes. Ne lancez ceci qu’avec des N3 comme seul appareil DJI branché en USB.",
+ "goggles.this_turns_on_root_adb_on_the_n3": "Ceci ouvre sur le casque, pour cette session, un canal de commande root et envoie l'écran de votre PC au casque via sa connexion USB normale. Un petit récepteur est copié sur le casque et l'écran DJI est mis en pause pendant la diffusion ; rien n'est écrit dans la zone système et rien ne démarre à l'allumage du casque. Arrêter ferme le canal de commande root, ramène l'écran DJI et supprime le récepteur ; éteindre puis rallumer le casque remet également tout à l'état d'origine. Ne lancez ceci que lorsqu'un N3 est le seul appareil DJI sur l'USB.",
  "goggles.i_understand_this_is_experimental_n3": "Je comprends que c’est expérimental et j’utilise des N3. Afficher l’écran de mon PC dessus.",
  "goggles.show_my_screen_on_the_n3": "Afficher mon écran sur les N3 (expérimental)",
  "goggles.starting_the_n3_picture": "Démarrage de l’image N3",
@@ -840,5 +840,13 @@
  "shell.reconnect_body": "L’image a démarré, puis la connexion s’est interrompue peu après, plusieurs fois de suite, le programme s’est donc arrêté. Branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade), essayez un autre câble USB-C, et éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème ».",
  "shell.reconnect_retry": "Réessayer",
  "shell.service_mode_title": "Les lunettes ne sont pas passées en mode service",
- "shell.service_mode_body": "Les lunettes étaient branchées en USB, mais ne sont pas passées en mode service en 90 s, le programme s’est donc arrêté. Éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème »."
+ "shell.service_mode_body": "Les lunettes étaient branchées en USB, mais ne sont pas passées en mode service en 90 s, le programme s’est donc arrêté. Éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème ».",
+ "goggles.n3_which_firmware": "Le numéro de firmware de vos N3. Vous le trouvez dans les lunettes sous Paramètres > À propos, ou dans DJI Assistant 2. L'image ne fonctionne que sur 01.00.0900 ou 01.00.0400.",
+ "goggles.n3_firmware": "Firmware des N3",
+ "goggles.n3_choose_firmware": "Choisissez le numéro",
+ "goggles.n3_another_firmware": "Un autre numéro",
+ "goggles.n3_firmware_help_page": "Comment vérifier ou revenir à un ancien firmware",
+ "py.goggles.n3_firmware_ask": "Indiquez d'abord au programme le firmware de vos N3 (dans les lunettes sous Paramètres > À propos, ou dans DJI Assistant 2). L'image expérimentale ne fonctionne que sur 01.00.0900 ou 01.00.0400, car sur un autre firmware elle a fait planter Windows chez un utilisateur. Rien n'a été démarré.",
+ "py.goggles.n3_firmware_blocked": "L'image expérimentale ne fonctionne pas sur le firmware N3 {fw} : sur le firmware 01.00.1100, elle a fait planter Windows chez un utilisateur, et personne n'a confirmé qu'elle est sûre sur le vôtre. Elle ne fonctionne que sur 01.00.0900 ou 01.00.0400. Pour vérifier votre firmware ou revenir en arrière, voir la page d'aide sur le firmware N3. Rien n'a été démarré.",
+ "py.goggles.n3_firmware_other": "L'image expérimentale ne fonctionne que sur le firmware N3 01.00.0900 ou 01.00.0400. Sur tout autre firmware, elle est refusée avant tout envoi : sur 01.00.1100, elle a fait planter Windows chez un utilisateur, et personne n'a confirmé qu'elle est sûre ailleurs. Pour vérifier votre firmware ou revenir en arrière, voir la page d'aide sur le firmware N3. Rien n'a été démarré."
 }
