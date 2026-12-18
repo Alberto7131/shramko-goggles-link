@@ -114,6 +114,14 @@ CAPTURES = ('gfxcapture', 'ddagrab')
 # rate on a still screen (live: Integra 01.09 on RTX 4070, 3,122 frames in 60 s, no restart; Integra 03.12 on a
 # hybrid laptop, 1,246.9 s), and it is the capture that works where gfxcapture + NVENC cannot open the encoder.
 DEFAULT_CAPTURE = 'ddagrab'
+# Lane 181-g2: a Goggles 2 (ZV900) runs goggles-bridge f153064 as that project's own users run it on Goggles 2
+# (its issues #27 + #32, #52, #53): its default capture (gfxcapture with NVENC, ddagrab with AMF) and its encoder
+# command unchanged (mode '160': a keyframe every 3 s, every 0.1 s in the first 3 s). The ddagrab default (R2) and
+# the 1.6.1 keyframe policy were tuned and checked on Integra only and never ran on a Goggles 2; goggles-bridge #32
+# found that Goggles 2 that miss the opening keyframe stay black, the risk our 1.6.1 note names for its 30-s IDR.
+UPSTREAM_AS_IS_MODELS = ('ZV900',)
+UPSTREAM_AS_IS_LOG = ("bridge path: Goggles 2 (ZV900): goggles-bridge's own capture default and encoder command "
+                      "(lane 181-g2), encoder command %s")
 STILL_SCREEN_TEXT = ('The screen is still: gfxcapture sends no picture then, so the capture restarts about every '
                      '5 s; the goggles keep the last picture.\n  For a steady picture start with --capture=ddagrab '
                      '(the default).')
@@ -850,6 +858,9 @@ def find_ffmpeg():
     the bundle has none: SHRAMKO_FFMPEG, GOGGLES_FFMPEG, the absolute folders of PATH in order, or winget's
     links folder; else None. No shutil.which: on Windows it looks in the current folder first (m5), and a
     relative PATH entry ('.', '') is skipped for the same reason."""
+    own = os.environ.get('GOGGLES_FFMPEG', '')   # lane 181-g2: goggles-bridge 0.3.1 (#54), the person's FFmpeg
+    if own and Path(own).is_file():               # before the bundled one (FFmpeg 8.1 on GTX 10 cards, #52)
+        return str(Path(own))
     bundled = _paths.bundled_exe('ffmpeg.exe')
     if bundled and Path(bundled).is_file():
         return str(Path(bundled))
@@ -904,7 +915,8 @@ def parse_options(argv):
 
 def make_settings(up, opts, dll, ffmpeg):
     kw = {k: v for k, v in opts.items() if k in ('fps', 'bitrate_mbps', 'capture', 'encoder') and v is not None}
-    kw.setdefault('capture', DEFAULT_CAPTURE)     # R2: not upstream's gfxcapture (restarts on a still screen)
+    if not opts.get('upstream_capture'):          # lane 181-g2: a Goggles 2 keeps goggles-bridge's own default
+        kw.setdefault('capture', DEFAULT_CAPTURE)     # R2: not upstream's gfxcapture (restarts on a still screen)
     try:
         return up.engine.BridgeSettings(Path(dll), Path(ffmpeg), **kw)
     except ValueError as e:
@@ -931,6 +943,15 @@ def enc_mode(environ=None):
     if value not in ENC_MODES:
         raise BridgeError('%s (test switch): %s' % (ENC_ENV, ', '.join(ENC_MODES)))
     return value
+
+
+def model_mode(mode, model, environ=None):
+    """Lane 181-g2: '160' (goggles-bridge's own encoder command, unchanged) for a model of UPSTREAM_AS_IS_MODELS,
+    unless the owner's test switch ENC_ENV is set; `mode` otherwise."""
+    env = os.environ if environ is None else environ
+    if model in UPSTREAM_AS_IS_MODELS and not (env.get(ENC_ENV) or '').strip():
+        return '160'
+    return mode
 
 
 def f1_modes(environ=None):
@@ -1100,8 +1121,10 @@ def prewarm_spares(up, opts, dll, ffmpeg, own, grab, other_encoder=None):
     grab itself failed), then the other encoder (`other_encoder(own.encoder)` -> 'nvenc'/'amf' when that card is in
     this PC, else None). A choice the person made (--capture, --encoder) is never replaced."""
     kinds = []
-    if grab and getattr(own, 'capture', None) != SPARE_CAPTURE and not opts.get('capture'):
-        kinds.append(dict(capture=SPARE_CAPTURE))
+    # lane 181-g2: a Goggles 2 starts on goggles-bridge's gfxcapture, so its spare is ddagrab
+    spare_capture = 'ddagrab' if getattr(own, 'capture', None) == 'gfxcapture' else SPARE_CAPTURE
+    if grab and getattr(own, 'capture', None) != spare_capture and not opts.get('capture'):
+        kinds.append(dict(capture=spare_capture))
     if other_encoder is not None and not opts.get('encoder'):
         other = other_encoder(getattr(own, 'encoder', None))
         if other:
@@ -2189,6 +2212,10 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
     hardware_check = not simulated if hardware_check is None else hardware_check   # F4: simulated runs skip it
     dlls = encoder_dlls() if hardware_check else {}
     model = identity.code if identity is not None else None       # 1.7.0 I8: the refusals name the goggles
+    opts['upstream_capture'] = model in UPSTREAM_AS_IS_MODELS
+    mode = model_mode(mode, model)                # lane 181-g2: Goggles 2 as goggles-bridge's own users run it
+    if opts['upstream_capture']:
+        log_only(UPSTREAM_AS_IS_LOG % mode)
     if hardware_check:
         log_only(VIDEO_CARDS_LOG % (video_cards_line() or 'not read'))
     if hardware_check and not any(dlls.values()):   # neither encoder can load: no ffmpeg run is needed
