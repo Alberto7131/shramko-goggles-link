@@ -34,7 +34,7 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
   the picture inside WebView2, and the real receive.* replies (backend not merged into this run; fake API only).
 - `shell.building_recv*` in Build it with us still says "Nothing in this program receives video from the goggles yet"
   (guarded by tests/test_gui_168_building.py, outside this tab): needs new words in 14 languages once the lead decides.
-- gui/jsapi.py:345 docstring still says "Goggles to PC / phone tab" (other worker's file).
+- (done 18.12, backend doc F3) gui/jsapi.py:345 docstring now says what the Goggles -> PC tab does.
 - Exact goggles menu path in `shell.rx_help_steps` and the OSD line: the lead corrects after the live check.
 
 ## Decisions

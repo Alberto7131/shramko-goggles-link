@@ -48,9 +48,9 @@ one combined run (passed alone and in the two later combined runs): looks timing
 - The preview route is outside `/<token>/` (the page's `img src="/recv/live.mjpg?k=..."` is root-relative); it is
   guarded by the Host check plus the session's own random `k` (compare_digest); no `k` / wrong `k` / no session = 403.
   UiServer gets `receive=` so the route works in the pywebview window too (there `api=None`).
-- `RECEIVING_TEXT` in gui/stream.py is English only (`shown()` passes it unchanged); the i18n key belongs to the UI
-  worker if wanted. Every session kind is refused while receiving (restore_usb/uninstall also touch the goggles).
-- The recordings folder is kept for the run only (no settings key added); default = Windows known folder Videos.
+- `RECEIVING_TEXT` in gui/stream.py has the key `py.stream.receiving` (14 languages, see "Fixes before the live
+  check"). Every session kind is refused while receiving (restore_usb/uninstall also touch the goggles).
+- The recordings folder is kept in settings.json (window block, `recv_folder`); default = Windows known folder Videos.
 - Network setup script is generated from `netsetup.SETUP_SCRIPT` (setup-usb.ps1 logic without -Restore, result
   written to a file because an elevated process' output cannot be read); tools/goggles-recv/setup-usb.ps1 unchanged.
 
@@ -58,6 +58,25 @@ one combined run (passed alone and in the two later combined runs): looks timing
   `rndis*` names reach the real module. `test_rndis_session.py`'s import-scope test now pins `gui.recv` (the codec only).
 - macOS: `state.net` before any start is 'no_adapter' (the source has not tried the USB link; nothing is opened while
   idle). An OS adapter with a 192.168.60.x address (a third-party RNDIS driver) still wins over the USB link.
+
+## Fixes before the live check (worker 18.12, from 0337adda)
+
+- [x] F1 `live_protocol.py`: session id `random.randint(1, 0xFFFE)` (was `randrange(1 << 16)`: 0 and 0xFFFF possible).
+      Test `tests/test_recv_fixes.py::test_the_session_id_is_never_0_or_0xffff` (a stand-in `random` that returns the
+      low / high end of whatever range it is asked for). NEG OK (old live_protocol.py: 2 failed).
+- [x] F2 `RECEIVING_TEXT` -> `_KNOWN` key `py.stream.receiving` in all 14 gui/ui/i18n files (names the tab as
+      `shell.recv_tab_recv` reads in that language; en text now says "Goggles → PC" like the tab); shell.html synced
+      (`scripts/sync_shell_i18n.py`). Tests `test_the_receiving_refusal_has_its_key_in_all_14_languages_in_their_own_words`,
+      `test_the_receiving_refusal_reaches_the_page_in_the_window_language`. NEG OK (old stream.py + 14 json + shell.html: 2 failed).
+- [x] F3 `gui/jsapi.py` CommunityApi.build_with_us docstring: "the Goggles -> PC tab, which receives the goggles'
+      LiveView picture on this PC: ReceiveApi". Test `test_the_build_with_us_contract_says_what_the_goggles_to_pc_tab_does`.
+      NEG OK (old jsapi.py: 1 failed).
+- [x] F4 recordings folder persists: `gui/recv/api.py` `saved_folder()` / `save_folder()` on the settings.json window
+      block (`recv_folder`, other keys kept, through `i18n._settings().update`); read on first use, a saved folder that no
+      longer exists -> Videos; `ReceiveApi(settings_base=)` for tests (production: None = the program's settings file).
+      `tests/test_recv_api.py` imports `settings_guard` (the owner's settings file is never touched) and the fixture
+      passes `settings_base=tmp_path`. Test `test_the_chosen_folder_is_saved_and_read_back_on_the_next_start`.
+      NEG OK (old api.py: 1 failed; the old class has no `settings_base`, so it fails at construction).
 
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract

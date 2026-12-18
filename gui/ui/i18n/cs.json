@@ -390,6 +390,7 @@
  "py.stream.stop_late": "Zastavení neskončilo včas. Brýle se samy vrátí do svého stavu během přibližně 20 s; vypněte je a zapněte, pokud obraz zůstane.",
  "py.stream.ended": "Relace skončila.",
  "py.stream.closing": "Program se zavírá: nic nového se nespouští.",
+ "py.stream.receiving": "Karta Goggles → PC právě přijímá obraz z brýlí. Nejdřív příjem zastavte tam.",
  "py.stream.exit_wait": "Zastavuji: brýle bezpečně dokončí svůj aktuální krok, pak program zavře. Nechte kabel zapojený.",
  "py.stream.waiting": "Čekám na brýle...",
  "py.stream.picture": "Brýle zobrazují váš obraz.",

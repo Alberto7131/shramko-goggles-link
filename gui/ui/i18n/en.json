@@ -397,6 +397,7 @@
  "py.stream.stop_late": "The stop did not finish in time. The goggles return to their own state by themselves within about 20 s; switch them off and on if the picture stays.",
  "py.stream.ended": "The session ended.",
  "py.stream.closing": "The program is closing: nothing new is started.",
+ "py.stream.receiving": "The Goggles → PC tab is receiving the goggles' picture. Stop it there first.",
  "py.stream.exit_wait": "Stopping: the goggles finish their current step safely, then the program closes. Keep the cable in.",
  "py.stream.waiting": "Waiting for the goggles...",
  "py.stream.picture": "The goggles are showing your screen.",

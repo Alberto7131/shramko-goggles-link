@@ -412,6 +412,7 @@
  "py.stream.stop_late": "停止操作超时。眼镜会在约 20 秒内自行恢复原始状态；如果画面仍未退出，请重新开关眼镜电源。",
  "py.stream.ended": "会话已结束。",
  "py.stream.closing": "程序正在关闭：不会启动新会话。",
+ "py.stream.receiving": "“眼镜 → 电脑”标签页正在接收眼镜的画面。请先在那里停止接收。",
  "py.stream.exit_wait": "正在停止：等待眼镜安全完成当前步骤后程序将关闭，请勿拔掉数据线。",
  "py.stream.waiting": "正在等待连接眼镜...",
  "py.stream.picture": "眼镜正在显示你的电脑屏幕。",

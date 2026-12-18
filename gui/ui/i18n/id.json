@@ -390,6 +390,7 @@
  "py.stream.stop_late": "Penghentian tidak selesai tepat waktu. Kacamata kembali ke keadaan semula dengan sendirinya dalam waktu sekitar 20 detik; matikan dan nyalakan lagi jika gambarnya masih ada.",
  "py.stream.ended": "Sesi berakhir.",
  "py.stream.closing": "Program sedang ditutup: tidak ada yang baru dimulai.",
+ "py.stream.receiving": "Tab Kacamata → PC sedang menerima gambar dari kacamata. Hentikan penerimaan di sana dulu.",
  "py.stream.exit_wait": "Menghentikan: kacamata menyelesaikan langkahnya saat ini dengan aman, lalu program ditutup. Biarkan kabel tetap terpasang.",
  "py.stream.waiting": "Menunggu kacamata...",
  "py.stream.picture": "Kacamata sedang menampilkan layar Anda.",

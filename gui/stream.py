@@ -71,7 +71,7 @@ STOP_LATE_TEXT = ('The stop did not finish in time. The goggles return to their 
 ENDED_TEXT = 'The session ended.'
 # FA2-2a (G8 A2, lead 26): the program's exit never ends the process while a session thread still runs.
 CLOSING_TEXT = 'The program is closing: nothing new is started.'
-RECEIVING_TEXT = 'The Goggles -> PC tab is receiving the goggles picture. Stop it there first.'   # lane 181-recv
+RECEIVING_TEXT = 'The Goggles → PC tab is receiving the goggles\' picture. Stop it there first.'   # lane 181-recv
 ANALOG_BUSY_TEXT = 'The Analog FPV panel is using the goggles. Start again when it is done.'
 ANALOG_AFTER_TRY_TEXT = ('Analog FPV may still run on the goggles. Switch the goggles off and on (or press End in '
                          'Analog FPV), then press Check my goggles and start again.')
@@ -229,7 +229,8 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
           ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_POWER_CYCLE_TEXT: 'analog_power_cycle',   # lane 171-analog 6a item 1
           ANALOG_PAUSE_TEXT: 'analog_pause',                                                  # 172-keep-screen
-          ANALOG_PAUSE_END_TEXT: 'analog_pause_end'}                                          # 172-c m5
+          ANALOG_PAUSE_END_TEXT: 'analog_pause_end',                                          # 172-c m5
+          RECEIVING_TEXT: 'receiving'}                                                        # lane 181-recv
 for _pre, _tbl in (('step.g3.', STEPS), ('step.br.', BRIDGE_STEPS)):
     for _sid, _row in _tbl.items():
         _KNOWN.setdefault(_row[3], _pre + _sid)

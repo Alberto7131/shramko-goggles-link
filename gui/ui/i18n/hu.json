@@ -412,6 +412,7 @@
  "py.stream.stop_late": "A leállítás nem fejeződött be időben. A szemüveg kb. 20 mp-en belül magától visszatér a saját állapotába; ha a kép marad, kapcsold ki és be.",
  "py.stream.ended": "A munkamenet véget ért.",
  "py.stream.closing": "A program bezárul: semmi új nem indul el.",
+ "py.stream.receiving": "A Szemüveg → PC lap épp a szemüveg képét fogadja. Előbb ott állítsd le a vételt.",
  "py.stream.exit_wait": "Leállítás: a szemüveg biztonságosan befejezi az aktuális lépést, majd a program bezárul. Hagyd bedugva a kábelt.",
  "py.stream.waiting": "Várakozás a szemüvegre...",
  "py.stream.picture": "A szemüveg a képernyődet mutatja.",

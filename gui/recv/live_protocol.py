@@ -63,7 +63,8 @@ class LiveProtocol:
     _MAX_UNITS = 32
 
     def __init__(self, session=None):
-        self._session = session if session is not None else random.randrange(1 << 16)
+        # 1..0xFFFE: never 0 or 0xFFFF (docs/research/goggles-liveview-bitrate.md, hardening note)
+        self._session = session if session is not None else random.randint(1, 0xFFFE)
         self._units = {}
         self._order = deque()
         self.video_bytes = 0

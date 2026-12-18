@@ -390,6 +390,7 @@
  "py.stream.stop_late": "Het stoppen eindigde niet op tijd. De Goggles keren binnen ongeveer 20 s zelf terug naar hun eigen staat; zet ze uit en weer aan als het beeld blijft.",
  "py.stream.ended": "De sessie is geëindigd.",
  "py.stream.closing": "Het programma sluit af: er wordt niets nieuws gestart.",
+ "py.stream.receiving": "Het tabblad Goggles → PC ontvangt het beeld van de goggles. Stop het ontvangen daar eerst.",
  "py.stream.exit_wait": "Stoppen: de Goggles maken hun huidige stap veilig af, daarna sluit het programma. Laat de kabel erin.",
  "py.stream.waiting": "Wachten op de Goggles...",
  "py.stream.picture": "De Goggles tonen je scherm.",

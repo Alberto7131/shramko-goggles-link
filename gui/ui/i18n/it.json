@@ -390,6 +390,7 @@
  "py.stream.stop_late": "L'arresto non è finito in tempo. Le Goggles tornano al loro stato da sole entro circa 20 s; spegnile e riaccendile se l'immagine resta.",
  "py.stream.ended": "La sessione è finita.",
  "py.stream.closing": "Il programma si sta chiudendo: non viene avviato nulla di nuovo.",
+ "py.stream.receiving": "La scheda Goggles → PC sta ricevendo l'immagine dei goggles. Ferma prima la ricezione lì.",
  "py.stream.exit_wait": "Arresto: le Goggles concludono in sicurezza il loro passaggio attuale, poi il programma si chiude. Tieni inserito il cavo.",
  "py.stream.waiting": "In attesa delle Goggles...",
  "py.stream.picture": "Le Goggles mostrano il tuo schermo.",

@@ -3,8 +3,10 @@ goggles Session runs, no PC -> goggles start while receiving. Sources and the ne
 import time
 
 import pytest
+from settings_guard import real_settings_untouched, real_settings_watch  # noqa: F401
 
 import gui.jsapi as js
+from gui import i18n
 from gui import host
 from gui import stream
 from gui.recv import api as api_mod
@@ -41,7 +43,9 @@ def make_api(tmp_path):
     def make(pc=None, net='no_adapter', **kw):
         kw.setdefault('make_source', NoLink)
         kw.setdefault('ffmpeg', lambda: None)
-        api = api_mod.ReceiveApi(pc or PC(), None, net_status=lambda: net, folder=tmp_path / 'videos', **kw)
+        kw.setdefault('folder', tmp_path / 'videos')
+        kw.setdefault('settings_base', tmp_path)       # never the owner's settings.json (settings_guard checks it)
+        api = api_mod.ReceiveApi(pc or PC(), None, net_status=lambda: net, **kw)
         api._refresh_net(block=True)
         made.append(api)
         return api
@@ -145,6 +149,25 @@ def test_choose_and_open_the_folder(make_api, tmp_path):
     out = api.open_folder()
     check_answer(out)
     assert out['ok'] and opened == [str(tmp_path / 'mine')] and (tmp_path / 'mine').is_dir()
+
+
+def test_the_chosen_folder_is_saved_and_read_back_on_the_next_start(make_api, tmp_path, monkeypatch):
+    videos = str(tmp_path / 'Videos' / 'Shramko Goggles Link')
+    monkeypatch.setattr(api_mod.record_mod, 'default_folder', lambda: videos)
+    assert i18n._settings().update(lambda d: d.update(window={'language': 'de'}), i18n.settings_path(tmp_path))
+    mine = tmp_path / 'mine'
+    mine.mkdir()
+    first = make_api(folder=None, dialog=lambda start: str(mine))
+    assert first.state()['folder'] == videos                 # nothing saved yet: Videos
+    out = first.choose_folder()
+    check_answer(out)
+    assert out['ok'] and out['detail'] == str(mine)
+    assert i18n.read_settings(tmp_path) == {'language': 'de', api_mod.FOLDER_KEY: str(mine)}   # other keys stay
+    second = make_api(folder=None)                           # the next start of the program
+    assert second.state()['folder'] == str(mine)
+    mine.rmdir()                                             # the saved folder is gone: back to Videos
+    third = make_api(folder=None)
+    assert third.state()['folder'] == videos
 
 
 def test_the_window_close_stops_receiving_before_the_s1_stop(make_api):

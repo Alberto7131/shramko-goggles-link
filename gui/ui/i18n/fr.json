@@ -397,6 +397,7 @@
  "py.stream.stop_late": "L'arrêt ne s'est pas terminé à temps. Les lunettes reviennent d'elles-mêmes à leur état normal en 20 s environ ; éteignez-les puis rallumez-les si l'image reste.",
  "py.stream.ended": "La session est terminée.",
  "py.stream.closing": "Le programme se ferme : rien de nouveau n'est démarré.",
+ "py.stream.receiving": "L'onglet Lunettes → PC reçoit l'image des lunettes. Arrêtez d'abord la réception là-bas.",
  "py.stream.exit_wait": "Arrêt : les lunettes terminent leur étape en cours en toute sécurité, puis le programme se ferme. Laissez le câble branché.",
  "py.stream.waiting": "En attente des lunettes...",
  "py.stream.picture": "Les lunettes affichent votre écran.",

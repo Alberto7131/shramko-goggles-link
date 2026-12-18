@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 
+from gui import i18n
 from gui import jsapi as js
 from gui.recv import netsetup
 from gui.recv import record as record_mod
@@ -27,6 +28,25 @@ NET_STATES = netsetup.STATES
 
 #: How often the network state is read again while nothing is received.
 NET_EVERY_S = 3.0
+
+#: The recordings folder the person chose: a key of the window block of the program's settings.json.
+FOLDER_KEY = 'recv_folder'
+
+
+def saved_folder(base=None):
+    """The recordings folder saved by choose_folder, or '' when none is saved or it no longer exists."""
+    value = i18n.read_settings(base).get(FOLDER_KEY)
+    return value if isinstance(value, str) and value and os.path.isdir(value) else ''
+
+
+def save_folder(folder, base=None):
+    """Keep `folder` in the window block (its other keys stay). True when the file was written."""
+    def change(data):
+        data['window'] = dict(data.get('window') or {}, **{FOLDER_KEY: str(folder)})
+    try:
+        return bool(i18n._settings().update(change, i18n.settings_path(base)))
+    except Exception:  # noqa: BLE001 - an unwritable settings file keeps the folder for this run only
+        return False
 
 
 def _answer(ok, message, detail=''):
@@ -55,8 +75,9 @@ def open_in_explorer(folder):
 class ReceiveApi(js.ReceiveApi):
     def __init__(self, session=None, emit=None, net_status=None, net_setup=None, make_source=None, ffmpeg=None,
                  folder=None, dialog=None, opener=None, net_every_s=NET_EVERY_S, clock=time.monotonic,
-                 session_options=None, platform=None):
+                 session_options=None, platform=None, settings_base=None):
         self._pc = session
+        self._settings_base = settings_base     # None: the program's settings.json; tests pass a folder
         self._platform = sys.platform if platform is None else platform
         self._mac_net = 'no_adapter'    # macOS: what the last source learned (RNDIS over libusb, gui/recv/usbnet)
         self._emit = emit
@@ -80,8 +101,8 @@ class ReceiveApi(js.ReceiveApi):
     # -- helpers ------------------------------------------------------------------------------------------
     @property
     def folder(self):
-        if not self._folder:
-            self._folder = record_mod.default_folder()
+        if not self._folder:        # first use: the folder saved by an earlier run, else Videos/Shramko Goggles Link
+            self._folder = saved_folder(self._settings_base) or record_mod.default_folder()
         return self._folder
 
     def _pc_busy(self):
@@ -203,6 +224,7 @@ class ReceiveApi(js.ReceiveApi):
         if not chosen:
             return _answer(False, 'shell.rx_msg_idle', '')
         self._folder = str(chosen)
+        save_folder(self._folder, self._settings_base)
         return _answer(True, 'shell.rx_msg_idle', self._folder)
 
     def open_folder(self):

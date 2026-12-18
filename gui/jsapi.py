@@ -342,7 +342,8 @@ class CommunityApi:
         """u161-ux S2 item 9: the Build it with us panel. ok(links={contributing, good_first, roadmap, start_here,
         ideas: url} (fixed GitHub links, opened through open()), prompt=str (the repository, AGENTS.md, the program
         version and `problem` without e-mail, paths, links or serials), version=str, recv={recv_plan, recv_prompt,
-        recv_issue: url} (u167-recv-tab: the doors of the Goggles to PC / phone tab), building={vista_repo,
+        recv_issue: url} (u167-recv-tab: the doors of the Goggles -> PC tab, which receives the goggles' LiveView
+        picture on this PC: ReceiveApi), building={vista_repo,
         recv_issue, phone_page, n3_firmware: url} (1.6.8: the Being built now list of this panel; 1.6.9 adds
         phone_page, the page of the phone apps on our site). Opens and sends nothing."""
         raise NotImplementedError
@@ -480,7 +481,8 @@ class ReceiveApi:
         raise NotImplementedError
 
     def choose_folder(self):
-        """The recordings folder (pywebview folder dialog); detail = the chosen folder."""
+        """The recordings folder (pywebview folder dialog); detail = the chosen folder. Kept in settings.json (window
+        block, `recv_folder`) and read back on the next start; a saved folder that no longer exists -> Videos."""
         raise NotImplementedError
 
     def open_folder(self):

@@ -412,6 +412,7 @@
  "py.stream.stop_late": "Durdurma zamanında tamamlanmadı. Gözlük yaklaşık 20 saniye içinde normal durumuna döner. Görüntü kalırsa gözlüğü kapatıp açın.",
  "py.stream.ended": "Oturum sona erdi.",
  "py.stream.closing": "Uygulama kapanıyor. Yeni işlem başlatılmadı.",
+ "py.stream.receiving": "Gözlük → bilgisayar sekmesi gözlüğün görüntüsünü alıyor. Önce alımı orada durdurun.",
  "py.stream.exit_wait": "Durduruluyor. Gözlük geçerli adımı güvenle tamamlayınca uygulama kapanır. Kabloyu çıkarmayın.",
  "py.stream.waiting": "Gözlük bekleniyor…",
  "py.stream.picture": "Gözlük ekranınızı gösteriyor.",
