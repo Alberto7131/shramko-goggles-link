@@ -15,7 +15,7 @@ You do not need to change your firmware for this program. Nothing on this page a
 The experimental N3 picture runs **only** on N3 firmware `01.00.0900` or `01.00.0400` -- the two where a
 community tester actually got the picture. On **every other** N3 firmware, including a number nobody has
 reported yet, the program **refuses before it touches the USB at all**: it does not open the device, send any
-RNDIS network traffic, or turn on ADB.
+network traffic to it, or change anything on it.
 
 Why: on firmware `01.00.1100` the experimental connection **crashed Windows** for a user (a Device Manager
 "Code 28" on the goggles' network adapter and two blue screens in the Windows Remote-NDIS drivers
@@ -23,14 +23,14 @@ Why: on firmware `01.00.1100` the experimental connection **crashed Windows** fo
 above, so the program will not try it there.
 
 The goggles cannot tell the program their firmware until later in the connection, so the program **asks you
-for the firmware number first** (the window has a place to enter it; on the console you pass
-`--n3-firmware=01.00.0900`). If the number is not one of the two allowed firmware, the program says so and
-stops, and points you back to this page. If the program also sees that the goggles' network adapter is
+for the firmware number first** (the window has a list to pick it from; the console version needs the number
+too). If the number is not one of the two allowed firmware, the program says so and stops, and points you back
+to this page. If the program also sees that the goggles' network adapter is
 missing, switched off or in "Code 28", it stops there too, so it cannot drive a device whose Windows driver
 has already failed.
 
-This program never changes the USB connection type on the goggles. An earlier experimental build rebuilt that
-connection to add ADB; that rebuild is what crashed Windows, and it has been removed.
+This program no longer changes the USB connection type on the goggles. An earlier experimental build rebuilt
+that connection to add a debugging link; that rebuild is what crashed Windows, and it has been removed.
 
 ## Firmware numbers: N3 or Goggles 3?
 
@@ -53,7 +53,7 @@ support, and any DJI update can change them.
 | `01.00.0600` | Partly tested. The goggles answered, but the test did not finish because a driver was missing on the tester's PC. No confirmed picture, so the firmware gate refuses it: only `01.00.0900` and `01.00.0400` are allowed. |
 | `01.00.1100`, `01.00.1300` | The goggles refuse the first step, so the test does not get further. On `01.00.1100` the experimental connection crashed Windows for a user (Code 28 on the network adapter, blue screens in `usb80236.sys` / `RNDISMP6.sys`). **Refused by the firmware gate above** -- the program will not touch the goggles on these. |
 | `01.00.0400` | One community report (#293): activation and streaming worked with the test build v1.6.7-n3-test-9, on one device. |
-| `01.00.0500` and older (except `01.00.0400` above) | Does not start. These early firmware builds do not answer the first step the test needs. |
+| `01.00.0500` and older | Does not start. These early firmware builds do not answer the first step the test needs (`01.00.0400` above is the one exception). Refused by the firmware gate. |
 | any other number, for example `01.00.1000` | Not tested yet. Refused by the firmware gate: the program will not touch the goggles on a firmware nobody has confirmed. |
 
 ## How to see your N3 firmware version

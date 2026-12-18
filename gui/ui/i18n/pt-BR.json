@@ -810,5 +810,13 @@
  "shell.reconnect_body": "A imagem começou e logo depois a conexão caiu, várias vezes seguidas, então o programa parou. Conecte o cabo em uma porta USB do próprio PC (não em um hub ou no painel frontal), tente outro cabo USB-C e desligue e ligue os Goggles. Depois clique em “Tentar de novo”. Se acontecer de novo, envie-nos um relatório com “Relatar um problema”.",
  "shell.reconnect_retry": "Tentar de novo",
  "shell.service_mode_title": "Os Goggles não entraram no modo de serviço",
- "shell.service_mode_body": "Os Goggles estavam conectados por USB, mas não entraram no modo de serviço em 90 s, então o programa parou. Desligue e ligue os Goggles. Depois clique em “Tentar de novo”. Se acontecer de novo, envie-nos um relatório com “Relatar um problema”."
+ "shell.service_mode_body": "Os Goggles estavam conectados por USB, mas não entraram no modo de serviço em 90 s, então o programa parou. Desligue e ligue os Goggles. Depois clique em “Tentar de novo”. Se acontecer de novo, envie-nos um relatório com “Relatar um problema”.",
+ "goggles.n3_which_firmware": "O número do firmware do seu N3. Você vê nos óculos em Configurações > Sobre, ou no DJI Assistant 2. A imagem só funciona em 01.00.0900 ou 01.00.0400.",
+ "goggles.n3_firmware": "Firmware do N3",
+ "goggles.n3_choose_firmware": "Escolha o número",
+ "goggles.n3_another_firmware": "Outro número",
+ "goggles.n3_firmware_help_page": "Como verificar ou reverter o firmware",
+ "py.goggles.n3_firmware_ask": "Primeiro diga ao programa qual firmware o seu N3 tem (nos óculos em Configurações > Sobre, ou no DJI Assistant 2). A imagem experimental só funciona em 01.00.0900 ou 01.00.0400, porque em outro firmware ela causou uma tela azul no Windows de um usuário. Nada foi iniciado.",
+ "py.goggles.n3_firmware_blocked": "A imagem experimental não funciona no firmware {fw} do N3: no firmware 01.00.1100 ela causou uma tela azul no Windows de um usuário, e ninguém confirmou que é segura no seu. Só funciona em 01.00.0900 ou 01.00.0400. Como verificar ou reverter o firmware está na página de ajuda do firmware do N3. Nada foi iniciado.",
+ "py.goggles.n3_firmware_other": "A imagem experimental só funciona no firmware 01.00.0900 ou 01.00.0400 do N3. Em qualquer outro firmware ela é recusada antes de qualquer envio: no 01.00.1100 ela causou uma tela azul no Windows de um usuário, e ninguém confirmou que é segura em outros. Como verificar ou reverter o firmware está na página de ajuda do firmware do N3. Nada foi iniciado."
 }

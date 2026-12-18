@@ -37,11 +37,33 @@ Research read first: `lead-reports/review-39/n3-g2-working-code.md` (in the Obsi
       `Co-authored-by` is owed; E420Z stays credited where it already is (the sweep probe, NOTICE,
       THIRD_PARTY). Tests: `tests/test_n3_adb.py::test_the_module_never_changes_the_usb_composition`,
       `::test_scripts_are_plain_readable_shell`.
-- [x] **Decision 4 - texts + firmware page.** `py.goggles.n3_firmware_ask` and
-      `py.goggles.n3_firmware_blocked` added to `en/ru/uk/pl` (the complete-language files) and synced
-      into `shell.html` by `scripts/sync_shell_i18n.py`; the other 10 languages fall back to English,
-      the repo's existing convention. `docs/n3-firmware.md`: new "The firmware gate" section + the
-      B-063 evidence in the `01.00.1100` / `01.00.1300` and `0600` / catch-all rows.
+- [x] **Decision 4 - texts + firmware page.** Eight texts in **all 14** window languages
+      (`goggles.n3_which_firmware`, `goggles.n3_firmware`, `goggles.n3_choose_firmware`,
+      `goggles.n3_another_firmware`, `goggles.n3_firmware_help_page`, `py.goggles.n3_firmware_ask`,
+      `py.goggles.n3_firmware_blocked`, `py.goggles.n3_firmware_other`), synced into `shell.html` by
+      `scripts/sync_shell_i18n.py`; its check `tests/test_gui_i18n.py` (headless Edge) 45 passed. The
+      pl "crashed" wording was corrected ("Windows uległ awarii"). Test:
+      `tests/test_gui_goggles.py::test_every_window_language_has_the_firmware_gate_texts`.
+      `docs/n3-firmware.md`: "The firmware gate" section + the B-063 evidence in the table; worded to
+      the page rules of `tests/test_gui_168_building.py` (no flags, no "ADB", no promises). That test
+      already failed on train-181 (stale `0500` row); the row now says "`01.00.0500` and older | Does
+      not start ... (`01.00.0400` above is the one exception)" and the test passes.
+- [x] **The window's firmware picker** (coordinator, second round). `gui/ui/screens/goggles.html`, N3
+      picture card: a label saying where to see the number (goggles Settings > About, or DJI Assistant
+      2), a `<select id="gg-n3fw">` (empty "Choose the number", the six known N3 numbers, "Another
+      number"); the start button stays disabled until the box is ticked AND a number is picked; only
+      then `api.goggles.n3_stream(risk_ack, fw)`. A refused pick returns `help: true`: the gate text
+      shows and a "How to check or roll back the firmware" button calls the new contract method
+      `GogglesApi.n3_firmware_help()` (opens `docs/n3-firmware.md` on GitHub). The button sits in the
+      lockable fieldset, so it is never offered during a session (`test_gui_ui_rules_b`). Backend
+      `gui/goggles.py` `n3_stream(risk_ack, firmware=None)`: no pick -> `n3_firmware_missing`; unknown /
+      "other" -> `n3_firmware_blocked` (other text); known blocked -> `n3_firmware_blocked` (names the
+      number); allowed -> `run_session(['--experimental-n3-stream', '--n3-firmware=<canonical>'])`. No
+      refusal starts a session. Contract pinned in `tests/test_gui_contract.py`. Tests
+      `tests/test_gui_goggles.py::test_n3_stream_without_a_firmware_pick_starts_nothing`,
+      `::test_n3_stream_refuses_a_blocked_pick_and_offers_the_help_page`,
+      `::test_n3_stream_passes_an_allowed_pick_on_as_the_canonical_number`,
+      `::test_n3_firmware_help_opens_the_firmware_page`, `::test_the_screen_asks_the_firmware_before_the_n3_start`.
 
 ## Negative controls
 
@@ -58,11 +80,10 @@ train-181; the INACTIVE and no-composition tests fail on train-181's `activate` 
    N3. For now `--experimental-n3-stream` opens the root channel and, unless the user already had
    ADB on their N3 (`in_adb_composition` true), says plainly that the picture over RNDIS is not
    built yet and stops. This is the main remaining engineering piece.
-2. **The window's firmware picker (HTML).** The GUI backend is done: `GogglesApi.n3_stream(risk_ack,
-   firmware)` gates with `is_allowed` and localized text and passes `--n3-firmware=`. `shell.html`
-   still needs a small firmware input/select on the N3 picture card so the user can supply the
-   number; until then the window shows the localized "tell me your firmware" refusal. Kept out of
-   this commit to avoid touching the headless-Edge i18n test under budget.
+   The coordinator holds this until a second research round on proven N3 code finishes.
+2. **The N3 card's risk note** `goggles.this_turns_on_root_adb_on_the_n3` still says "This turns on
+   root ADB on the goggles". The activation no longer changes the USB composition, so that sentence is
+   stale; it should be rewritten together with the RNDIS video change (item 1), in all 14 languages.
 3. **The `--experimental-n3-sweep` d6-wall probe** is now behind the firmware gate too (it opens
    libusb on the N3), so the 11/13 wall can no longer be probed on hardware from this tool. That is
    the correct trade per decision 1 (no USB activity on an unconfirmed firmware).
@@ -72,3 +93,6 @@ train-181; the INACTIVE and no-composition tests fail on train-181's `activate` 
 Most turns went to tracing every test that referenced the removed symbols (`USB_ADB`, `SCRIPTS`,
 `verify_adb`) across `test_n3_adb.py` and `test_analog_package.py`'s source-sweep lists. A single
 grep for the symbols across `tests/` up front (done late) would have saved two edit-run cycles.
+Round 2 (picker + 14 languages): the most turns went to tests outside the obvious ones that pin the
+goggles screen and the firmware page (`test_gui_contract`, `test_gui_ui_rules_b`, `test_gui_168_building`).
+Grepping `tests/` up front for the screen's file name and the page path would have caught them at once.

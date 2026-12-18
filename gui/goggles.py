@@ -54,6 +54,11 @@ N3_FW_BLOCKED_TEXT = ('The experimental picture does not run on N3 firmware {fw}
                       'user on firmware 01.00.1100, and nobody has confirmed it is safe on yours. It runs only '
                       'on 01.00.0900 or 01.00.0400. How to check or roll back your firmware is on the N3 '
                       'firmware help page. Nothing was started.')
+N3_FW_OTHER_TEXT = ('The experimental picture runs only on N3 firmware 01.00.0900 or 01.00.0400. On any other '
+                    'firmware it is refused before anything is sent: it crashed Windows for a user on 01.00.1100, '
+                    'and nobody has confirmed it is safe elsewhere. How to check or roll back your firmware is on '
+                    'the N3 firmware help page. Nothing was started.')
+N3_FIRMWARE_URL = 'https://github.com/AndriiShramko/shramko-goggles-link/blob/main/docs/n3-firmware.md'   # = community n3_firmware
 CHOOSE_TEXT = ('Several DJI devices are on USB. Click the Goggles 2 / Integra in the table first, then press the '
                'button again. Nothing was started.')
 NO_POSE_TEXT = 'No head pose yet.'
@@ -410,8 +415,9 @@ def web360_live_pose():
 class GogglesApi(js.GogglesApi):
 
     def __init__(self, session, emit, pnp=None, count=None, version=None, live_pose=None, opener=None,
-                 flat_wait_s=FLAT_WAIT_S, time_watch=None):
+                 flat_wait_s=FLAT_WAIT_S, time_watch=None, page_opener=None):
         self._session, self._emit = session, emit
+        self._open_page = page_opener or webbrowser.open     # 181-n3: the N3 firmware page (tests inject it)
         self._bus = getattr(emit, '__self__', None)        # host.Bus (lane A docs): its last 'pose' event
         self._pnp = pnp
         self._count = count or send_count
@@ -753,11 +759,28 @@ class GogglesApi(js.GogglesApi):
         the DJI screen back."""
         if risk_ack is not True:
             return js.fail('risk_not_accepted', tr('py.goggles.risk', RISK_TEXT))
+        launcher = _launcher()             # puts orchestrator/ on the path for n3_firmware
         import n3_firmware
-        fw = (firmware or '').strip()
+        fw = firmware.strip() if isinstance(firmware, str) else ''
         if not fw:
             return js.fail('n3_firmware_missing', tr('py.goggles.n3_firmware_ask', N3_FW_ASK_TEXT))
-        if not n3_firmware.is_allowed(fw):
-            return js.fail('n3_firmware_blocked', tr('py.goggles.n3_firmware_blocked', N3_FW_BLOCKED_TEXT, fw=fw))
-        launcher = _launcher()
-        return self._session.run_session('n3_stream', [launcher.N3_STREAM_FLAG, '%s=%s' % (launcher.N3_FW_FLAG, fw)])
+        key = n3_firmware.canonical(fw)
+        if key is None:                    # 'another number' or anything not in the N3 table
+            return dict(js.fail('n3_firmware_blocked', tr('py.goggles.n3_firmware_other', N3_FW_OTHER_TEXT)), help=True)
+        if not n3_firmware.is_allowed(key):
+            return dict(js.fail('n3_firmware_blocked', tr('py.goggles.n3_firmware_blocked', N3_FW_BLOCKED_TEXT, fw=key)),
+                        help=True)
+        return self._session.run_session('n3_stream', [launcher.N3_STREAM_FLAG, '%s=%s' % (launcher.N3_FW_FLAG, key)])
+
+    def n3_firmware_help(self):
+        """181-n3: open the N3 firmware page (how to check, update or roll back) in the browser. The window shows
+        this next to a refused firmware pick; it is a fixed page of this repository, nothing goes to the goggles."""
+        import n3_firmware
+        url = N3_FIRMWARE_URL
+        try:
+            opened = self._open_page(url)
+        except Exception:  # noqa: BLE001
+            opened = False
+        if opened is False:
+            return js.fail('no_browser', tr('py.goggles.no_browser', 'Could not open the browser. Open {url} in Chrome or Edge.', url=url))
+        return js.ok(url=url, doc=n3_firmware.GATE_DOC)

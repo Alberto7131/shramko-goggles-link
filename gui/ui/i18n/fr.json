@@ -833,5 +833,13 @@
  "shell.reconnect_body": "L’image a démarré, puis la connexion s’est interrompue peu après, plusieurs fois de suite, le programme s’est donc arrêté. Branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade), essayez un autre câble USB-C, et éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème ».",
  "shell.reconnect_retry": "Réessayer",
  "shell.service_mode_title": "Les lunettes ne sont pas passées en mode service",
- "shell.service_mode_body": "Les lunettes étaient branchées en USB, mais ne sont pas passées en mode service en 90 s, le programme s’est donc arrêté. Éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème »."
+ "shell.service_mode_body": "Les lunettes étaient branchées en USB, mais ne sont pas passées en mode service en 90 s, le programme s’est donc arrêté. Éteignez puis rallumez les lunettes. Appuyez ensuite sur « Réessayer ». Si cela se reproduit, envoyez-nous un rapport avec « Signaler un problème ».",
+ "goggles.n3_which_firmware": "Le numéro de firmware de vos N3. Vous le trouvez dans les lunettes sous Paramètres > À propos, ou dans DJI Assistant 2. L'image ne fonctionne que sur 01.00.0900 ou 01.00.0400.",
+ "goggles.n3_firmware": "Firmware des N3",
+ "goggles.n3_choose_firmware": "Choisissez le numéro",
+ "goggles.n3_another_firmware": "Un autre numéro",
+ "goggles.n3_firmware_help_page": "Comment vérifier ou revenir à un ancien firmware",
+ "py.goggles.n3_firmware_ask": "Indiquez d'abord au programme le firmware de vos N3 (dans les lunettes sous Paramètres > À propos, ou dans DJI Assistant 2). L'image expérimentale ne fonctionne que sur 01.00.0900 ou 01.00.0400, car sur un autre firmware elle a fait planter Windows chez un utilisateur. Rien n'a été démarré.",
+ "py.goggles.n3_firmware_blocked": "L'image expérimentale ne fonctionne pas sur le firmware N3 {fw} : sur le firmware 01.00.1100, elle a fait planter Windows chez un utilisateur, et personne n'a confirmé qu'elle est sûre sur le vôtre. Elle ne fonctionne que sur 01.00.0900 ou 01.00.0400. Pour vérifier votre firmware ou revenir en arrière, voir la page d'aide sur le firmware N3. Rien n'a été démarré.",
+ "py.goggles.n3_firmware_other": "L'image expérimentale ne fonctionne que sur le firmware N3 01.00.0900 ou 01.00.0400. Sur tout autre firmware, elle est refusée avant tout envoi : sur 01.00.1100, elle a fait planter Windows chez un utilisateur, et personne n'a confirmé qu'elle est sûre ailleurs. Pour vérifier votre firmware ou revenir en arrière, voir la page d'aide sur le firmware N3. Rien n'a été démarré."
 }

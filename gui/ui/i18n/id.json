@@ -810,5 +810,13 @@
  "shell.reconnect_body": "Gambar sudah mulai, lalu koneksi terputus tidak lama kemudian, beberapa kali berturut-turut, jadi program berhenti. Colokkan kabel ke port USB PC itu sendiri (bukan hub atau panel depan), coba kabel USB-C lain, dan matikan lalu nyalakan kacamata. Lalu tekan \"Coba lagi\". Jika terulang, kirimkan laporan kepada kami dengan \"Laporkan masalah\".",
  "shell.reconnect_retry": "Coba lagi",
  "shell.service_mode_title": "Kacamata tidak masuk ke mode servis",
- "shell.service_mode_body": "Kacamata terhubung lewat USB, tetapi tidak masuk ke mode servis dalam 90 detik, jadi program berhenti. Matikan lalu nyalakan kacamata. Lalu tekan \"Coba lagi\". Jika terulang, kirimkan laporan kepada kami dengan \"Laporkan masalah\"."
+ "shell.service_mode_body": "Kacamata terhubung lewat USB, tetapi tidak masuk ke mode servis dalam 90 detik, jadi program berhenti. Matikan lalu nyalakan kacamata. Lalu tekan \"Coba lagi\". Jika terulang, kirimkan laporan kepada kami dengan \"Laporkan masalah\".",
+ "goggles.n3_which_firmware": "Nomor firmware N3 kamu. Lihat di kacamata pada Pengaturan > Tentang, atau di DJI Assistant 2. Gambar hanya berjalan di 01.00.0900 atau 01.00.0400.",
+ "goggles.n3_firmware": "Firmware N3",
+ "goggles.n3_choose_firmware": "Pilih nomornya",
+ "goggles.n3_another_firmware": "Nomor lain",
+ "goggles.n3_firmware_help_page": "Cara memeriksa atau mengembalikan firmware",
+ "py.goggles.n3_firmware_ask": "Beri tahu program dulu firmware apa yang ada di N3 kamu (di kacamata pada Pengaturan > Tentang, atau di DJI Assistant 2). Gambar eksperimental hanya berjalan di 01.00.0900 atau 01.00.0400, karena di firmware lain Windows milik seorang pengguna crash. Tidak ada yang dimulai.",
+ "py.goggles.n3_firmware_blocked": "Gambar eksperimental tidak berjalan di firmware N3 {fw}: di firmware 01.00.1100 Windows milik seorang pengguna crash, dan belum ada yang memastikan aman di firmware kamu. Hanya berjalan di 01.00.0900 atau 01.00.0400. Cara memeriksa atau mengembalikan firmware ada di halaman bantuan firmware N3. Tidak ada yang dimulai.",
+ "py.goggles.n3_firmware_other": "Gambar eksperimental hanya berjalan di firmware N3 01.00.0900 atau 01.00.0400. Di firmware lain mana pun, gambar ditolak sebelum apa pun dikirim: di 01.00.1100 Windows milik seorang pengguna crash, dan belum ada yang memastikan aman di firmware lain. Cara memeriksa atau mengembalikan firmware ada di halaman bantuan firmware N3. Tidak ada yang dimulai."
 }

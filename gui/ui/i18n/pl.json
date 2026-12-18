@@ -370,8 +370,8 @@
  "py.goggles.play360_flat": "Twoje własne wideo 360 wymaga śledzenia głowy z DJI Goggles 3. W tych goglach otwórz plik w odtwarzaczu wideo na przesyłanym ekranie. Nic nie uruchomiono.",
  "py.goggles.risk": "Najpierw zaznacz pole: ta ścieżka jest eksperymentalna. Nic nie uruchomiono.",
  "py.goggles.risk_first": "Te gogle uruchamiają się najpierw na ekranie „Gogle” (zaznacz tam pole), potem naciśnij ten przycisk jeszcze raz. Nic nie uruchomiono.",
- "py.goggles.n3_firmware_ask": "Najpierw podaj programowi wersję firmware swojego N3 (w goglach: „Ustawienia” > „Informacje”, albo DJI Assistant 2). Eksperymentalny obraz działa tylko na 01.00.0900 lub 01.00.0400, bo na innym firmware u użytkownika zawiesił się Windows. Nic nie uruchomiono.",
- "py.goggles.n3_firmware_blocked": "Eksperymentalny obraz nie działa na firmware N3 {fw}: na firmware 01.00.1100 u użytkownika zawiesił się Windows, a na Twojej wersji nikt nie potwierdził, że jest bezpieczny. Działa tylko na 01.00.0900 lub 01.00.0400. Jak sprawdzić lub cofnąć firmware, opisano na stronie pomocy firmware N3. Nic nie uruchomiono.",
+ "py.goggles.n3_firmware_ask": "Najpierw podaj programowi wersję firmware swojego N3 (w goglach: „Ustawienia” > „Informacje”, albo DJI Assistant 2). Eksperymentalny obraz działa tylko na 01.00.0900 lub 01.00.0400, bo na innym firmware u użytkownika Windows uległ awarii. Nic nie uruchomiono.",
+ "py.goggles.n3_firmware_blocked": "Eksperymentalny obraz nie działa na firmware N3 {fw}: na firmware 01.00.1100 u użytkownika Windows uległ awarii, a na Twojej wersji nikt nie potwierdził, że jest bezpieczny. Działa tylko na 01.00.0900 lub 01.00.0400. Jak sprawdzić lub cofnąć firmware, opisano na stronie pomocy firmware N3. Nic nie uruchomiono.",
  "py.goggles.select_busy": "Nie można zmienić gogli, gdy trwa sesja. Najpierw naciśnij Stop.",
  "py.goggles.stopped": "Zatrzymano.",
  "py.goggles.switch_late": "Działający obraz nie zatrzymał się na czas, więc sesja 360 nie została uruchomiona.",
@@ -835,5 +835,11 @@
  "shell.reconnect_body": "Obraz się uruchamiał, a potem połączenie wkrótce się zrywało, kilka razy z rzędu, więc program się zatrzymał. Podłącz kabel do portu USB w samym komputerze (nie do huba ani panelu przedniego), spróbuj innego kabla USB-C, wyłącz i włącz gogle. Następnie naciśnij „Spróbuj ponownie”. Jeśli się powtórzy, wyślij nam raport przyciskiem „Zgłoś problem”.",
  "shell.reconnect_retry": "Spróbuj ponownie",
  "shell.service_mode_title": "Gogle nie przeszły w tryb serwisowy",
- "shell.service_mode_body": "Gogle były podłączone przez USB, ale nie przeszły w tryb serwisowy w ciągu 90 s, więc program się zatrzymał. Wyłącz i włącz gogle. Następnie naciśnij „Spróbuj ponownie”. Jeśli się powtórzy, wyślij nam raport przyciskiem „Zgłoś problem”."
+ "shell.service_mode_body": "Gogle były podłączone przez USB, ale nie przeszły w tryb serwisowy w ciągu 90 s, więc program się zatrzymał. Wyłącz i włącz gogle. Następnie naciśnij „Spróbuj ponownie”. Jeśli się powtórzy, wyślij nam raport przyciskiem „Zgłoś problem”.",
+ "goggles.n3_which_firmware": "Numer firmware Twojego N3. Widać go w goglach w „Ustawienia” > „Informacje” albo w DJI Assistant 2. Obraz działa tylko na 01.00.0900 lub 01.00.0400.",
+ "goggles.n3_firmware": "Firmware N3",
+ "goggles.n3_choose_firmware": "Wybierz numer",
+ "goggles.n3_another_firmware": "Inny numer",
+ "goggles.n3_firmware_help_page": "Jak sprawdzić lub cofnąć firmware",
+ "py.goggles.n3_firmware_other": "Eksperymentalny obraz działa tylko na firmware N3 01.00.0900 lub 01.00.0400. Na każdym innym firmware jest odrzucany, zanim cokolwiek zostanie wysłane: na 01.00.1100 u użytkownika Windows uległ awarii, a nikt nie potwierdził, że gdzie indziej jest bezpieczny. Jak sprawdzić lub cofnąć firmware, opisano na stronie pomocy firmware N3. Nic nie uruchomiono."
 }

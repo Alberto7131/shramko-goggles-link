@@ -835,5 +835,11 @@
  "shell.reconnect_body": "The picture started, then the connection ended soon after, several times in a row, so the program stopped. Plug the cable into a USB port on the PC itself (not a hub or the front panel), try another USB-C cable, and switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
  "shell.reconnect_retry": "Try again",
  "shell.service_mode_title": "The goggles did not go into service mode",
- "shell.service_mode_body": "The goggles were on USB but did not go into service mode within 90 s, so the program stopped. Switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\"."
+ "shell.service_mode_body": "The goggles were on USB but did not go into service mode within 90 s, so the program stopped. Switch the goggles off and on. Then press \"Try again\". If it repeats, send us a report with \"Report a problem\".",
+ "goggles.n3_which_firmware": "Your N3 firmware number. You see it in the goggles under Settings > About, or in DJI Assistant 2. The picture runs only on 01.00.0900 or 01.00.0400.",
+ "goggles.n3_firmware": "N3 firmware",
+ "goggles.n3_choose_firmware": "Choose the number",
+ "goggles.n3_another_firmware": "Another number",
+ "goggles.n3_firmware_help_page": "How to check or roll back the firmware",
+ "py.goggles.n3_firmware_other": "The experimental picture runs only on N3 firmware 01.00.0900 or 01.00.0400. On any other firmware it is refused before anything is sent: it crashed Windows for a user on 01.00.1100, and nobody has confirmed it is safe elsewhere. How to check or roll back your firmware is on the N3 firmware help page. Nothing was started."
 }
