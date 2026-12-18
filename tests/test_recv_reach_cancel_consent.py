@@ -17,7 +17,7 @@ from gui.recv.source import Source
 NORMAL = {'bus': 'WM170-1234567890', 'why': ''}
 EN = json.loads((Path(__file__).resolve().parent.parent / 'gui' / 'ui' / 'i18n' / 'en.json').read_text(encoding='utf-8'))
 #: keys worker B of the review adds to gui/ui/i18n (14 languages); empty this set once that is merged
-PENDING_TEXTS = {'shell.rx_msg_consent_needed'}
+PENDING_TEXTS = set()  # shell.rx_msg_consent_needed came with the consent card (181-fixB)
 
 
 class Stub(Source):
