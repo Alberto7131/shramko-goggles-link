@@ -26,6 +26,7 @@ N3 on the maintainer's PC (owners on 01.00.0900 confirm, analog issue #73).
 AGPL-3.0-or-later.
 """
 import re
+import time
 
 import n3_firmware
 
@@ -84,8 +85,14 @@ def restore_cmd(saved):
     return cmd
 
 
+def _wait_for_stop():
+    """Until Stop: the window's stop and the console's Ctrl+C both arrive as KeyboardInterrupt."""
+    while True:
+        time.sleep(0.5)
+
+
 def run(firmware, *, log, activate, shot, kept, adb_connect, adb_disconnect, analog_try, analog_end,
-        close_channel):
+        close_channel, wait=None):
     """The one-button chain (module docstring). Every step is a callable so the tests run it with fakes:
 
     activate(firmware) -> exit code    n3_adb.run (firmware gate, Assistant, one N3, INACTIVE stop, channel)
@@ -96,8 +103,11 @@ def run(firmware, *, log, activate, shot, kept, adb_connect, adb_disconnect, ana
     analog_try(serial, incremental) -> exit code   the analog package's `try`
     analog_end(serial, incremental)                the analog package's `end`
     close_channel()                    n3_adb.stop_and_revert: closes the root command channel
+    wait()                             until Stop (KeyboardInterrupt); default sleeps
 
-    Returns the exit code: 0 when the analog Try ran and ended, else not 0."""
+    analog_try returns not 0 when the Try was refused or failed, or wrote outside the channel's `writes` (the
+    launcher judges that): then no wait, the Try is ended and everything rolled back at once.
+    Returns the exit code: 0 when the analog Try ran and was stopped, else not 0."""
     refusal = n3_firmware.onebutton_refusal(firmware)
     if refusal:                               # before ANY USB activity: nothing opened, nothing changed
         log('[n3] %s' % refusal)
@@ -125,7 +135,17 @@ def run(firmware, *, log, activate, shot, kept, adb_connect, adb_disconnect, ana
             return 1
         tried = True
         log('[n3] root adb is up on %s over the stock RNDIS link; starting the analog package\'s Try.' % SERIAL)
-        return analog_try(SERIAL, INCREMENTAL)
+        code = analog_try(SERIAL, INCREMENTAL)
+        if code:                              # refused, failed, or wrote outside the channel's list: end + roll back
+            return code
+        # The Try leaves analog running on the goggles and exits (menu-cli/1). The session stays up until Stop /
+        # Ctrl+C / a window close (KeyboardInterrupt into this thread); then `end` and the rollback below.
+        log('[n3] analog runs on the goggles. Stop (Ctrl+C) ends it and puts everything back.')
+        try:
+            (wait or _wait_for_stop)()
+        except KeyboardInterrupt:
+            log('[n3] stopping: ending analog and putting everything back.')
+        return 0
     finally:
         _undo(log, tried, saved, shot, analog_end, adb_disconnect, close_channel)
 

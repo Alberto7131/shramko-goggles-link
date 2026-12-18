@@ -52,14 +52,51 @@ firmware, bootloader, `/system`, `/vendor`.
 - [x] **Item 4 - `zv300` stays `refused`** in `device_profiles` until an owner on 0900 confirms the picture
       (analog #73). Pinned by `::test_the_n3_profile_stays_refused_until_hardware_confirms`.
 
+## Round 3 (coordinator, 18.12)
+
+- [x] **The button on the N3 card** (`gui/ui/screens/goggles.html`, card `gg-n3streambox`): heading, what-changes note,
+      beta note, its own acknowledgement box `gg-n3analogack`, button `gg-n3analog` (enabled only with the box ticked
+      AND a firmware picked, idle), the same `gg-n3fw` picker and firmware-help bar; `MINE` gains `n3_analog`. Nine
+      keys in all 14 languages (`goggles.n3_analog_heading/_what/_beta/_ack/_start`, `goggles.starting_n3_analog`,
+      `py.goggles.n3_analog_downgrade/_other/_no_package`), `shell.html` rebuilt with `scripts/sync_shell_i18n.py`.
+- [x] **Beta + risk acknowledgement like `n3_stream`**: `n3_analog(risk_ack)` refuses without the tick; the notes say
+      what changes (root channel + root adb on the USB network link, files in the goggles' temporary folder, ANALOG in
+      the menu until power-off; no system area, firmware or USB mode), that it is not confirmed on N3 hardware, and
+      the rollback (Stop, or off/on).
+- [x] **The Try's real writes are judged** (`shramko_goggles_link.py` `_n3_analog_verb`): the CLI's final
+      `result.wrote` against the channel's `writes` (window: `AnalogApi.n3_package` -> JSON file ->
+      `--analog-writes=FILE`) with `analog_runner.judge(model='e3t_zv300')`; a mismatch returns `N3_WRITES_RC` (6),
+      `n3_onebutton.run` then skips the wait and runs `end` + the full rollback at once. Console without the file:
+      nothing declared, so any reported write is refused. Also fixed: a good Try now waits for Stop (the Try exits and
+      leaves analog up, menu-cli/1) instead of ending at once. Tests `::test_a_try_that_writes_*`,
+      `::test_a_try_that_wrote_outside_*`, `::test_stop_while_analog_runs_*`. NEG OK on 9b158acf (2 + 2 + 2 failed).
+- Finding for the analog lead: the N3 module stages into `/data/local/tmp/odji`, which is outside
+  `MODEL_WRITES_ALLOWED_DIRS` (`/data/shramko-analog`, `/vendor/shramko-analog`, ...). If its Try reports those paths
+  in `result.wrote`, GL refuses and rolls back: the channel's `writes` and that rule must agree before a live run.
+
+## Hardware checks for the N3 tester (#73, firmware 01.00.0900, Windows, PowerShell)
+
+```
+# 0. Before: note the USB mode and the network adapter
+Get-NetAdapter | ? InterfaceDescription -like '*NDIS*' | ft Name,Status,ifIndex
+Get-PnpDevice -PresentOnly | ? FriendlyName -like '*NDIS*' | ft Status,FriendlyName   # Status OK, no Code 28
+# in a second window, keep running for the whole test:  ping -t 192.168.60.2
+# 1. Start: Goggles screen > N3 card > pick 01.00.0900 > tick the beta box > "Start analog on the N3 (beta)"
+adb connect 192.168.60.2:5555                                   # expect: connected to 192.168.60.2:5555
+adb -s 192.168.60.2:5555 shell id                               # expect: uid=0(root)
+adb -s 192.168.60.2:5555 shell getprop sys.usb.config           # expect: rndis,mass_storage,bulk,acm (no adb added)
+# 2. Through the adb restart the adapter must stay up: the ping never stops for more than ~2 s,
+#    Get-NetAdapter still says Up, Get-PnpDevice still OK (no Code 28), no blue screen.
+# 3. Rollback: press Stop, wait 10 s
+adb connect 192.168.60.2:5555                                   # expect: failed / refused (adb over the network is off)
+#    the program's log has "adb settings before the change: ..." and no "did not finish" line;
+#    switch the goggles off and on: the menu has no ANALOG, the goggles work as before.
+```
+
 ## What is left
 
-1. **The visible button in `gui/ui/screens/goggles.html`.** The backend `api.goggles.n3_analog(ack, fw)` is done
-   and contract-pinned; the N3 card needs a button next to `gg-n3stream` (same firmware picker `gg-n3fw`, its own
-   risk box, `MINE` gains `n3_analog`) and its label + the refusal texts as i18n keys in all 14 languages, synced
-   by `scripts/sync_shell_i18n.py`. Not done in this round (budget); the refusal texts are English for now.
-   Also: the launcher runs the analog verbs with the runner's `params` / `cli_args` but not through
-   `Runner.start` / `judge`, so the `models` entry's `writes` are not judged after the N3 Try yet.
+1. Done in round 3 (button, 14 languages, writes judge). The console mode has no dead man for a closed console
+   window (the N3 picture path has one): a power-cycle of the goggles is the recovery there.
 2. **Live check on an N3 on 01.00.0900** (owner, #73): that adbd listens on 192.168.60.2:5555 after the setprops
    without any USB composition change, that Windows keeps the RNDIS adapter up through the adbd restart (B-063
    class), and that the rollback leaves `service.adb.tcp.port` / adbd as before.

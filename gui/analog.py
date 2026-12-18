@@ -1656,7 +1656,7 @@ class AnalogApi:
         return on is not None and self._usb.get('usb') == 'goggles3' and bus_key(self._bus) != on
 
     def n3_package(self):
-        """181-n3-onebutton: the folder of the checked analog package for the one-button N3 Try (the channel's
+        """181-n3-onebutton: {'folder', 'writes'} of the checked analog package for the one-button N3 Try (the channel's
         `models` entry for e3t_zv300 on 01.00.0900, build 29024, a version with the temporary card), prepared by this
         panel's own PackageStore with the same checks as every Goggles 3 package. None when this panel runs a verb or
         the channel has no such Try. A new method only: it reads its own copy of the channel and leaves this panel's
@@ -1677,7 +1677,8 @@ class AnalogApi:
         if offer is None:
             return None
         pkg = self._packages.prepare(offer, v)
-        return str(Path(getattr(pkg, 'entry', pkg)).parent)
+        writes = [w for w in (offer.get('writes') or []) if ch.model_write_allowed(w, N3_PRODUCT)]
+        return {'folder': str(Path(getattr(pkg, 'entry', pkg)).parent), 'writes': writes}
 
     def _offer_for(self, verb, version):
         r = self._read or {}

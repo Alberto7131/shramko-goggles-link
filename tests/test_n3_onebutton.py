@@ -111,17 +111,38 @@ class Chain:
                     adb_disconnect=lambda serial: rec('disconnect ' + serial),
                     analog_try=analog_try,
                     analog_end=lambda serial, inc: rec('end %s %s' % (serial, inc)),
-                    close_channel=lambda: rec('close'))
+                    close_channel=lambda: rec('close'),
+                    wait=lambda: rec('wait'))
+
+
+ROLLBACK = ['end 192.168.60.2:5555 29024', 'disconnect 192.168.60.2:5555',
+            'shot:stop adbd; setprop service.adb.root 0; setprop service.adb.tcp.port -1', 'close']
 
 
 def test_one_start_runs_root_then_the_analog_try_then_the_full_rollback():
     c = Chain()
     assert n3_onebutton.run('01.00.0900', **c.kwargs()) == 0
     assert c.calls == ['activate 01.00.0900', 'kept', 'shot:' + n3_onebutton.ADB_TCP_ON,
-                       'connect 192.168.60.2:5555', 'try 192.168.60.2:5555 29024', 'end 192.168.60.2:5555 29024',
-                       'disconnect 192.168.60.2:5555',
-                       'shot:stop adbd; setprop service.adb.root 0; setprop service.adb.tcp.port -1', 'close']
+                       'connect 192.168.60.2:5555', 'try 192.168.60.2:5555 29024', 'wait'] + ROLLBACK
     assert not any('sys.usb.config' in cmd or 'persist.' in cmd for cmd in c.cmds)     # no composition change
+
+
+def test_stop_while_analog_runs_ends_it_and_rolls_back():
+    c = Chain()
+    kw = c.kwargs()
+
+    def stop():
+        c.calls.append('wait')
+        raise KeyboardInterrupt
+    kw['wait'] = stop
+    assert n3_onebutton.run('01.00.0900', **kw) == 0
+    assert c.calls[-5:] == ['wait'] + ROLLBACK
+
+
+def test_a_try_that_wrote_outside_the_channels_list_is_ended_and_rolled_back_at_once():
+    c = Chain(try_rc=sl.N3_WRITES_RC)
+    assert n3_onebutton.run('01.00.0900', **c.kwargs()) == sl.N3_WRITES_RC
+    assert 'wait' not in c.calls and c.calls[-4:] == ROLLBACK
 
 
 def test_the_rollback_restarts_adbd_only_if_it_ran_and_puts_its_own_values_back():
@@ -185,12 +206,58 @@ def test_the_console_one_button_wires_the_assistant_gate_and_the_runner_argument
     class _Done:
         returncode = 0
     monkeypatch.setattr(sl.subprocess, 'run', lambda args, **k: ran.append(args) or _Done())
-    got['analog_try'](n3_onebutton.SERIAL, '29024')
+    got['analog_end'](n3_onebutton.SERIAL, '29024')
     args = ran[0]
-    assert args[:3] == ['prog', ar.HIDDEN_FLAG, str(pkg)] and args[3] == 'try'
+    assert args[:3] == ['prog', ar.HIDDEN_FLAG, str(pkg)] and args[3] == 'end'
     for want in (['--expect-device', '192.168.60.2:5555'], ['--expect-incremental', '29024'], ['--adb', str(adb)]):
         assert args[args.index(want[0]) + 1] == want[1]
     assert '--no-service-mode' in args and '--accept-risk' in args
+
+
+def _try_wiring(monkeypatch, tmp_path, declared, wrote):
+    """n3_analog_mode's analog_try with a fake CLI run that reports `wrote` in its final JSON (runner-done.json)."""
+    import json
+    import deploy_goggles3
+    from gui import analog_runner as ar
+    pkg = tmp_path / 'pkg'
+    pkg.mkdir()
+    (pkg / 'analog_cli.py').write_text('# fake\n', encoding='ascii')
+    adb = tmp_path / 'adb.exe'
+    adb.write_bytes(b'')
+    wf = tmp_path / 'writes.json'
+    wf.write_text(json.dumps(declared), encoding='utf-8')
+    monkeypatch.setattr(deploy_goggles3, 'find_adb', lambda **k: str(adb))
+    monkeypatch.setattr(ar, 'program_command', lambda: ['prog', ar.HIDDEN_FLAG])
+    said = []
+    monkeypatch.setattr(sl, 'say', said.append)
+    got = {}
+    monkeypatch.setattr(n3_onebutton, 'run', lambda fw, **k: got.update(k) or 0)
+    sl.n3_analog_mode([sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.0900', '--analog-package=%s' % pkg,
+                       '--analog-writes=%s' % wf])
+    final = {'contract': 1, 'protocol': 'menu-cli/1', 'verb': 'try', 'ok': True,
+             'state': 'temporary_until_power_off', 'result': {'wrote': wrote}}
+
+    class _Done:
+        returncode = 0
+
+    def fake_run(args, **k):
+        out = Path(args[args.index('--out') + 1])
+        (out / ar.DONE_MARKER).write_text(json.dumps({'rc': 0, 'last_stdout': json.dumps(final)}), encoding='utf-8')
+        return _Done()
+    monkeypatch.setattr(sl.subprocess, 'run', fake_run)
+    return got['analog_try'](n3_onebutton.SERIAL, '29024'), '\n'.join(said)
+
+
+def test_a_try_that_writes_only_what_the_channel_lists_goes_on(monkeypatch, tmp_path):
+    rc, _said = _try_wiring(monkeypatch, tmp_path, ['/data/shramko-analog/n3/a.so'], ['/data/shramko-analog/n3/a.so'])
+    assert rc == 0
+
+
+@pytest.mark.parametrize('wrote', [['/data/shramko-analog/n3/a.so', '/data/shramko-analog/n3/extra'],
+                                   ['/vendor/bin/x']])
+def test_a_try_that_writes_anything_else_is_refused(monkeypatch, tmp_path, wrote):
+    rc, said = _try_wiring(monkeypatch, tmp_path, ['/data/shramko-analog/n3/a.so', '/vendor/bin/x'], wrote)
+    assert rc == sl.N3_WRITES_RC and sl.N3_WRITES_TEXT in said
 
 
 # ---- the window's one button (gui/goggles.py n3_analog) -------------------------------------------------
@@ -209,7 +276,7 @@ class _Panel:
 
     def n3_package(self):
         self.asked += 1
-        return self.folder
+        return {'folder': self.folder, 'writes': ['/data/shramko-analog/n3/a.so']} if self.folder else None
 
 
 def _window(monkeypatch, folder='C:/pkg/analog-v0.6.1'):
@@ -240,10 +307,15 @@ def test_the_window_button_refuses_other_firmware_without_a_downgrade_hint(monke
 
 def test_the_window_button_chains_everything_in_one_session_on_0900(monkeypatch):
     api, panel = _window(monkeypatch)
+    import json
     assert api.n3_analog(True, '01.00.09.00')['ok'] is True
-    assert api._session.calls == [('n3_analog', [sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.0900',
-                                                 '--analog-package=C:/pkg/analog-v0.6.1'])]
-    assert sl.check_argv(api._session.calls[0][1]) is None
+    [(kind, opts)] = api._session.calls
+    assert kind == 'n3_analog' and opts[:3] == [sl.N3_ANALOG_FLAG, '--n3-firmware=01.00.0900',
+                                                '--analog-package=C:/pkg/analog-v0.6.1']
+    assert opts[3].startswith('--analog-writes=')
+    assert json.loads(Path(opts[3].split('=', 1)[1]).read_text(encoding='utf-8')) == ['/data/shramko-analog/n3/a.so']
+    assert sl.n3_analog_writes(opts) == ['/data/shramko-analog/n3/a.so']
+    assert sl.check_argv(opts) is None
 
 
 def test_the_window_button_without_the_panels_package_starts_nothing(monkeypatch):
@@ -263,7 +335,9 @@ def test_the_panels_n3_package_comes_from_the_models_entry_and_leaves_the_panel_
 
         def for_goggles(self, device, incremental):
             asked.append((device, incremental))
-            return {'known': True, 'main': {'version': 'v0.6.1-alpha', 'cards': ['temporary']}, 'others': []}
+            return {'known': True, 'others': [],
+                    'main': {'version': 'v0.6.1-alpha', 'cards': ['temporary'],
+                             'writes': ['/data/shramko-analog/n3/a.so', '/vendor/bin/x']}}
 
     class Store:
         def prepare(self, offer, view=None, **k):
@@ -277,7 +351,7 @@ def test_the_panels_n3_package_comes_from_the_models_entry_and_leaves_the_panel_
     api = analog.AnalogApi.__new__(analog.AnalogApi)
     api._runner, api._packages, api._channel = Runner(), Store(), View
     api._view, api._read, api._state = 'g3-view', {'ok': True}, 'idle'
-    assert api.n3_package() == str(tmp_path)
+    assert api.n3_package() == {'folder': str(tmp_path), 'writes': ['/data/shramko-analog/n3/a.so']}
     assert asked == [('e3t_zv300', '29024'), 'v0.6.1-alpha']
     assert (api._view, api._read, api._state) == ('g3-view', {'ok': True}, 'idle')
 

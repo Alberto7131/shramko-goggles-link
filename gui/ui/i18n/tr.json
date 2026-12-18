@@ -848,5 +848,14 @@
  "goggles.n3_firmware_help_page": "Yazılım sürümü nasıl kontrol edilir veya geri alınır",
  "py.goggles.n3_firmware_ask": "Önce programa N3'ünüzdeki yazılım sürümünü bildirin (gözlükte Ayarlar > Hakkında bölümünde ya da DJI Assistant 2'de). Deneysel görüntü yalnızca 01.00.0900 veya 01.00.0400'de çalışır, çünkü başka bir sürümde bir kullanıcının Windows'u çöktü. İşlem başlatılmadı.",
  "py.goggles.n3_firmware_blocked": "Deneysel görüntü {fw} N3 yazılım sürümünde çalışmaz: 01.00.1100 sürümünde bir kullanıcının Windows'u çöktü ve sizin sürümünüzde güvenli olduğunu kimse doğrulamadı. Yalnızca 01.00.0900 veya 01.00.0400'de çalışır. Yazılım sürümünü nasıl kontrol edeceğiniz veya geri alacağınız N3 yazılım sürümü yardım sayfasında. İşlem başlatılmadı.",
- "py.goggles.n3_firmware_other": "Deneysel görüntü yalnızca 01.00.0900 veya 01.00.0400 N3 yazılım sürümünde çalışır. Başka herhangi bir sürümde hiçbir şey gönderilmeden reddedilir: 01.00.1100'de bir kullanıcının Windows'u çöktü ve başka sürümlerde güvenli olduğunu kimse doğrulamadı. Yazılım sürümünü nasıl kontrol edeceğiniz veya geri alacağınız N3 yazılım sürümü yardım sayfasında. İşlem başlatılmadı."
+ "py.goggles.n3_firmware_other": "Deneysel görüntü yalnızca 01.00.0900 veya 01.00.0400 N3 yazılım sürümünde çalışır. Başka herhangi bir sürümde hiçbir şey gönderilmeden reddedilir: 01.00.1100'de bir kullanıcının Windows'u çöktü ve başka sürümlerde güvenli olduğunu kimse doğrulamadı. Yazılım sürümünü nasıl kontrol edeceğiniz veya geri alacağınız N3 yazılım sürümü yardım sayfasında. İşlem başlatılmadı.",
+ "goggles.n3_analog_heading": "N3 analog FPV, tek düğme (beta)",
+ "goggles.n3_analog_what": "Goggles 3'teki gibi tek düğme, yalnızca 01.00.0900 yazılımında. Bu oturum için gözlüğün USB ağ bağlantısı üzerinden root komut kanalı ve root adb açar ve analog denemeyi başlatır: dosyalarını gözlüğün geçici klasörüne kopyalar ve gözlüğü kapatana kadar menüye ANALOG ekler. Sistem alanına veya yazılıma hiçbir şey yazılmaz ve gözlüğün USB modu değişmez.",
+ "goggles.n3_analog_beta": "Beta: N3 donanımında henüz doğrulanmadı. Durdur analogu bitirir, adb ayarlarını geri yükler ve komut kanalını kapatır. Gözlüğü kapatıp açmak da her şeyi fabrika durumuna döndürür.",
+ "goggles.n3_analog_ack": "Bunun beta olduğunu, N3 donanımında doğrulanmadığını ve nasıl geri alınacağını anlıyorum.",
+ "goggles.n3_analog_start": "N3'te analogu başlat (beta)",
+ "goggles.starting_n3_analog": "N3'te analog başlatılıyor",
+ "py.goggles.n3_analog_downgrade": "Tek düğmeli N3 analog yalnızca 01.00.0900'da çalışır; bu gözlük {fw} sürümünde. DJI 01.00.1000 ve sonrasında yolu kapattı. DJI Assistant 2'de 01.00.0900'a tek seferlik geri dönüş sizin kendi adımınızdır: bu program gözlüğün yazılımını asla değiştirmez. Gözlükte hiçbir şey değiştirilmedi.",
+ "py.goggles.n3_analog_other": "Tek düğmeli N3 analog yalnızca 01.00.0900'da çalışır; bu gözlük {fw} sürümünde. Gözlükte hiçbir şey değiştirilmedi.",
+ "py.goggles.n3_analog_no_package": "01.00.0900'daki N3 için analog paket şu anda kullanılamıyor (ağ yok veya analog kanal henüz bunun için deneme sunmuyor). Hiçbir şey başlatılmadı."
 }
