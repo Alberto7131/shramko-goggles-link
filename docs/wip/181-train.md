@@ -130,6 +130,17 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       for the process list): `_windows_paths` returns no interface during a scene and is put back after; the program
       is unchanged. NEG OK (the six scenes fail on the old file, exit 1; `g3-neg.log`); full G3 with the stub: rc 0,
       234 s, 0 refusals (`g3-stub.log`).
+- [x] merged `origin/lane/181-recv` 34a1f11c (review fixes 1-7, 13 commits since 140ef830) `--no-ff`, clean:
+      `efa60552bb7ceace568c7f0e5d68439eb2991b20`. Not pushed (lead). Relay rebuilt: SHA-256 `2a3f7c1b…dfa7e`, matches
+      the pin. All gates `--base origin/main` on `efa60552` (`gates11-efa6055.log`, per-gate logs `gates11-logs/`),
+      21:23 to 22:25: 7 run, 0 failed. G1 PASS 0.1 s; G2 PASS 7.4 s; G3 PASS 235.2 s; G4 PASS 8618 passed, 0 failed,
+      159 skipped, 1456 subtests, 3474.1 s; G5 PASS 0.2 s; G6 PASS 0 hard, 5 notices, 1.0 s; LINKS PASS 0.8 s.
+      G6: the same five files. `.github/workflows/macos.yml` changed again after notice 5 was signed (581e396c, recv
+      fixD, review item 7; now +51/-0 against main): the relay step is required (no `continue-on-error`; no NDK r26d
+      or a failed `build.sh` exits 1), and a new step "Negative control - the check fails on an app whose goggles-side
+      relay is changed or missing" runs `mac-app/scripts/check_app.sh` on a copy with one byte added to the relay and
+      on a copy without it. No new action, permission, trigger, secret or `${{ }}` expression. This is the condition
+      of the sign-off below; the lead confirms the new text. G7 waits for the push.
 
 ## Lead sign-off (G6 notices)
 
@@ -174,3 +185,6 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
   to the background after 180 s), and G7 could not run because the merge is held local. Cheaper: start G7's
   `--check-only` before the gates to learn of the origin rule at once, and let the push and the gates go in one order
   the lead fixes in advance (push to a scratch branch on origin would let G7 build without touching `train-181`).
+- G3 bench fix + second recv merge: again ~20 turns of 3-minute polls of G4 (58 min). The G3 cause took 3 turns once
+  the scene runner and the guard's `detect()` were read side by side. Cheaper: a gate scene runner that replaces
+  every reader of the real PC state (process list, USB nodes, SetupAPI interfaces) in one place.
