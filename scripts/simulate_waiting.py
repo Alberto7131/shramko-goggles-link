@@ -336,6 +336,16 @@ def start_notice():
     for d in user_dirs.values():
         Path(d).mkdir(exist_ok=True)
     saved_env = {k: os.environ.get(k) for k in user_dirs}
+    # the one-copy guard is PC-wide (Windows: the mutex Global\ShramkoGogglesLink-1): the owner's own program window
+    # on this PC holds it, and main() then exits "already running" (rc 3). The scene's starts take a guard of their
+    # own name with the program's own guard code (as tests/conftest.py does); explicit names stay as they are.
+    import instance_guard
+    real_acquire = instance_guard.acquire
+    own_guard = '%s-simulation-%d' % (instance_guard.DEFAULT_NAME, os.getpid())
+
+    def acquire(name=instance_guard.DEFAULT_NAME, log=None, kernel32=None):
+        return real_acquire(own_guard if name == instance_guard.DEFAULT_NAME and kernel32 is None else name, log,
+                            kernel32)
     update_notice = app._update_notice()     # the update check's cache refresh would ask GitHub: recorded, not sent
     saved = (sys.argv, getattr(update_notice, 'check_once', None), app.reach_service_mode, app.start_log,
              app.environment_report, deploy.Adb, deploy.find_adb, builtins.input, app.say,
@@ -362,9 +372,12 @@ def start_notice():
         except app.Fatal as e:
             print(f'[window] {e}', flush=True)
             return 'refused'
+        except SystemExit as e:             # a refusal by exit code (3: another copy) fails this scene, not G3
+            return f'exit {e.code}'
         return 'returned'
 
     os.environ.update(user_dirs)
+    instance_guard.acquire = acquire
     sys.argv = ['shramko_goggles_link.py']
     if update_notice is not None:
         update_notice.check_once = lambda *a, **k: calls.append('update check')
@@ -388,6 +401,7 @@ def start_notice():
                 os.environ[k] = v
         if update_notice is not None:
             update_notice.check_once = check_once
+        instance_guard.acquire = real_acquire
     text = app.start_notice_text()
     printed = sum(s == text for s in shown)
     kept = old.read_text(encoding='utf-8') == '{"accepted": true, "text_sha256": "from-1.2.x"}'
