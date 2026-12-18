@@ -86,6 +86,28 @@ firmware, bootloader, `/system`, `/vendor`.
   intended difference: #408 still has round 1's DJI Assistant 2 re-check inside `n3_adb.run` / `run_sweep`; this
   branch removed it in c81dc598 (main()'s `assistant_gate` from 2d7f0895 covers it, coordinator: no duplicate).
 
+## Round 5 (adversary review FIX, 18.12)
+
+- [x] **F1 (HIGH), dead man.** `n3_analog_mode` installs `deadman.install` like `n3_stream_mode` (after the preflight
+      and the package check, so a refused start installs nothing); `active` is cleared in `finally`. Its
+      `request_stop` is `n3_onebutton.emergency_stop`: the same rollback as Stop, in the same order, inside the dead
+      man's budget: the analog package's `end` (bounded to half the request time, 1.25 s of 2.5 s), the saved adb
+      settings put back, `n3_adb.stop_and_revert`; `adb disconnect` skipped (the adbd restart drops it). Shared
+      `state` (`new_state`, `undo_once`): the rollback runs at most once, from run()'s `finally` or from the dead man.
+      Beta text (14 languages, `goggles.html`, `shell.html` synced) and `docs/warnings.md` now say what a hard kill,
+      power loss or pulled cable leaves (analog, root adb over the cable, the command channel; files in
+      `/data/local/tmp/odji` can stay) and that switching the goggles off and on ends all three.
+- [x] **F2 (LOW), listener on a failed activation.** Fixed in shared code: `n3_adb.activate` now sends the DUML stop
+      command (`foo;pkill -f 'nc -l'`, the one `spawn_shell` sends first) once over the still-open log-export port
+      when the channel does not come up after `spawn_shell` (INACTIVE / NOTFOUND / ERROR, no answer on the port, no
+      reply, an exception). That covers `--experimental-n3-stream` and the one-button; `n3_onebutton.run` marks
+      the state undone on that path. The RNDIS adapter is not probed again for it (B-063).
+- Tests in `tests/test_n3_onebutton.py`: window close mid-analog (end, adb back, channel closed, once), normal Stop
+  rolls back once, refused start installs no dead man, emergency stop with a timed-out `end` still runs every step
+  once, five failed-activation cases send exactly the stop packet, an exception sends it before it propagates, a
+  working activation keeps its listener. NEG OK on 16c0ba4a: F1 3 failed (the refused-start guard passes there
+  too, as expected), F2 6 failed.
+
 ## Hardware checks for the N3 tester (#73, firmware 01.00.0900, Windows, PowerShell)
 
 ```
@@ -103,12 +125,16 @@ adb -s 192.168.60.2:5555 shell getprop sys.usb.config           # expect: rndis,
 adb connect 192.168.60.2:5555                                   # expect: failed / refused (adb over the network is off)
 #    the program's log has "adb settings before the change: ..." and no "did not finish" line;
 #    switch the goggles off and on: the menu has no ANALOG, the goggles work as before.
+# 4. Window close (dead man): start again as in 1, then close the program window with X while analog runs
+adb connect 192.168.60.2:5555                                   # after ~5 s expect: failed / refused
+#    the menu has no ANALOG any more; if it still has, or adb still connects: switch the goggles off and on.
 ```
 
 ## What is left
 
-1. Done in round 3 (button, 14 languages, writes judge). The console mode has no dead man for a closed console
-   window (the N3 picture path has one): a power-cycle of the goggles is the recovery there.
+1. Done in round 3 (button, 14 languages, writes judge); the dead man for a closed window / console is round 5 (F1).
+   Not verified: that the analog `end` finishes within 1.25 s on a real PC (else the goggles keep analog until a
+   power-cycle, as the beta text says).
 2. **Live check on an N3 on 01.00.0900** (owner, #73): that adbd listens on 192.168.60.2:5555 after the setprops
    without any USB composition change, that Windows keeps the RNDIS adapter up through the adbd restart (B-063
    class), and that the rollback leaves `service.adb.tcp.port` / adbd as before.
