@@ -158,6 +158,27 @@ Seen in round 5, not caused by it: `tests/test_deploy_guard.py` + `tests/test_li
 72 passed on this PC both on `0f668e2d` and on the fixed branch (launcher exits with `SystemExit: 3`); cause not
 investigated (environment on this PC is likely). Left to the lead's full-suite run.
 
+## Merge of origin/train-181 (with wip/181-models), 18.12.2026
+
+- [x] **Merged `origin/train-181` (aafb2bcb) into this branch** (merge 45bc5696). Conflicts: `shramko_goggles_link.py`
+      `n3_stream_mode` and `gui/ui/shell.html` (generated; rebuilt with `scripts/sync_shell_i18n.py`).
+- [x] **The models lane's N3 Keep check is back, on the receiver path.** `shramko_goggles_link.py` `n3_stream_mode`
+      (`kept = n3_analog_kept(...)`, line 3692): after the firmware gate and `n3_adb.run` (the channel is needed to
+      ask), before the dead man, `n3_video0.run`, the receiver push and the DJI-screen stop. Same read-only query as
+      the models lane (`gui/analog.py model_kept_on`: `getprop ro.build.product` + one `ls -d`), sent over
+      `n3_adb.one_shot` instead of adb; `n3_analog_kept(shell)` now takes a command callable. Refusal: the models
+      lane's `N3_ANALOG_KEPT_TEXT` + `(found: ...)`, return 1, then `n3_adb.stop_and_revert` closes the channel this
+      start opened (as every other end of the path). That text has no i18n key on train-181 (the window's
+      `py.stream.analog_keep_model` belongs to `ANALOG_KEEP_MODEL_TEXT`, untouched). The old adb-bridge
+      `n3_video` / `n3_restore_stock` stay removed. Not live-verified (needs an N3 tester with Keep installed).
+      Tests `tests/test_gui_181_models.py::test_the_n3_pc_screen_stops_before_its_receiver_when_analog_is_kept_there`,
+      `::test_a_keep_on_the_n3_pushes_nothing_and_leaves_the_dji_screen_alone` (NEG OK on 5930b477: rc 0, receiver
+      ran), `::test_with_no_keep_on_the_n3_the_receiver_path_goes_on_after_the_check`. Fake channel only; the gate
+      and the check run for real.
+- Checks: N3 + analog + GUI + i18n test files (112 files) 2028 passed, 7 skipped; `scripts/gates.py --only
+  G1,G2,G5,G6,LINKS --base origin/train-181` 5 run, 0 failed. No one-copy-lock failures on this run; train-181's
+  `tests/conftest.py` fix 23c8d709 was not on origin at merge time.
+
 ## What is left (not done in this branch)
 
 1. **The `--experimental-n3-sweep` d6-wall probe** is behind the firmware gate (it opens libusb on the
@@ -187,3 +208,6 @@ folder name -- the test scans orchestrator sources for every `/data/local/tmp/<n
 docstrings mentioning `/data/local/tmp/odji` briefly pulled `odji` into the swept set and failed the
 write_allowed loop, and the doc page's banned-word test (`test_gui_168_building.py`) rejects the word
 "root". Reading both of those test contracts before editing the prose would have saved two run cycles.
+Merge with train-181: the most turns went to the 6-minute N3/analog/GUI/i18n run (backgrounded by the harness, then
+a wait loop). Resolving by line-range deletion of the old side plus two Edits was cheap; a `-k` list of the
+touched test files instead of all 112 would have cut the run, but the task asked for the full set.
