@@ -10,6 +10,7 @@ tools/goggles-recv/recv.py uses (one implementation).
 What goes to the goggles: the 48-byte stream request and the acknowledgement of each video unit. Nothing else.
 """
 import socket
+import sys
 import time
 
 from gui.recv.live_protocol import LiveProtocol
@@ -89,13 +90,25 @@ class Source:
 
 
 class UdpLiveSource(Source):
-    """The Goggles 3 liveview over UDP (gui/recv/live_protocol.py), re-requested every second until a unit comes."""
+    """The Goggles 3 liveview over UDP (gui/recv/live_protocol.py), re-requested every second until a unit comes.
+
+    On macOS (no RNDIS driver, #263), when no OS adapter has an address on the goggles' /24, the program speaks RNDIS
+    itself: `usb_opener(local_port)` (gui/recv/usbnet.open_usb_udp_socket) gives a socket-like object that is
+    connected and read exactly like the UDP socket. `net` is what this source learned: 'ready' (an address, or the
+    RNDIS init succeeded), 'no_adapter' (macOS: neither), None (not known here; Windows asks netsetup)."""
 
     name = 'udp'
 
-    def __init__(self, host=GOGGLES_HOST, port=GOGGLES_PORT, local_port=LOCAL_PORT, clock=time.monotonic):
+    def __init__(self, host=GOGGLES_HOST, port=GOGGLES_PORT, local_port=LOCAL_PORT, clock=time.monotonic,
+                 platform=None, usb_opener=None):
         self.host, self.port, self.local_port = host, port, local_port
         self._clock = clock
+        self._platform = sys.platform if platform is None else platform
+        self._usb_opener = usb_opener
+        self._usb_sock = None           # an opened USB link waiting for open()
+        self.net = None
+        self.via = ''                   # 'udp' (the OS network) or 'usb' (RNDIS over libusb, macOS)
+        self.usb_problem = ''
         self._sock = None
         self._protocol = LiveProtocol()
         self._last_request = None
@@ -103,14 +116,45 @@ class UdpLiveSource(Source):
         self.dropped = 0
         self.confirmed = False
 
+    def _open_usb(self):
+        opener = self._usb_opener
+        if opener is None:
+            from gui.recv.usbnet import open_usb_udp_socket as opener
+        return opener(self.local_port)
+
     def ready(self):
-        return link_address(self.host, self.port) is not None
+        if link_address(self.host, self.port) is not None:
+            if self._platform == 'darwin':
+                self.net = 'ready'
+            return True
+        if self._platform != 'darwin':
+            return False
+        if self._usb_sock is None:
+            try:
+                self._usb_sock = self._open_usb()
+            except OSError as error:
+                self.net, self.usb_problem = 'no_adapter', str(error)
+                return False
+        self.net, self.usb_problem = 'ready', ''
+        return True
 
     def open(self):
         address = link_address(self.host, self.port)
-        if address is None:
+        pending, self._usb_sock = self._usb_sock, None
+        if address is not None:
+            if pending is not None:
+                pending.close()             # the OS network is there after all: the normal socket
+            self._sock, self.via = open_socket(address, self.host, self.port, self.local_port), 'udp'
+        elif pending is not None:
+            try:
+                pending.connect((self.host, self.port))
+                pending.settimeout(0.25)
+            except OSError:
+                pending.close()
+                raise
+            self._sock, self.via = pending, 'usb'
+        else:
             raise OSError('this PC has no address on the goggles network (%s)' % self.host)
-        self._sock = open_socket(address, self.host, self.port, self.local_port)
         self.restart()
 
     def restart(self):
@@ -149,9 +193,10 @@ class UdpLiveSource(Source):
         return result.video
 
     def close(self):
-        sock, self._sock = self._sock, None
-        if sock is not None:
-            try:
-                sock.close()
-            except OSError:
-                pass
+        for sock in (self._sock, self._usb_sock):
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+        self._sock = self._usb_sock = None

@@ -7,6 +7,7 @@ a PC -> goggles start while this receives (gui/recv/session.receiving). The netw
 its own every few seconds while nothing is received (one PowerShell call), so state() never waits for it.
 """
 import os
+import sys
 import threading
 import time
 
@@ -54,8 +55,10 @@ def open_in_explorer(folder):
 class ReceiveApi(js.ReceiveApi):
     def __init__(self, session=None, emit=None, net_status=None, net_setup=None, make_source=None, ffmpeg=None,
                  folder=None, dialog=None, opener=None, net_every_s=NET_EVERY_S, clock=time.monotonic,
-                 session_options=None):
+                 session_options=None, platform=None):
         self._pc = session
+        self._platform = sys.platform if platform is None else platform
+        self._mac_net = 'no_adapter'    # macOS: what the last source learned (RNDIS over libusb, gui/recv/usbnet)
         self._emit = emit
         self._net_status = net_status or netsetup.status
         self._net_setup = net_setup or netsetup.setup
@@ -104,6 +107,16 @@ class ReceiveApi(js.ReceiveApi):
             self._net_thread = threading.Thread(target=self._read_net, name='recv-net', daemon=True)
             self._net_thread.start()
 
+    def _current_net(self):
+        """The network state: Windows from netsetup (read in the background), macOS from the source itself."""
+        if self._platform != 'darwin':
+            return self._net
+        rx = self._rx
+        learned = getattr(rx.source, 'net', None) if rx is not None else None
+        if learned in NET_STATES:
+            self._mac_net = learned
+        return self._mac_net
+
     def _running(self):
         return self._rx is not None and self._rx.running()
 
@@ -120,9 +133,9 @@ class ReceiveApi(js.ReceiveApi):
             out['folder'] = self.folder
         if out['phase'] == 'live':
             self._net, self._net_at = 'ready', self._clock()
-        else:
+        elif self._platform != 'darwin':
             self._refresh_net()
-        out['net'] = self._net
+        out['net'] = 'ready' if out['phase'] == 'live' else self._current_net()
         pc_busy = self._pc_busy()
         out['can_start'] = not self._running() and not self._setting_up and not pc_busy
         if pc_busy and out['phase'] in ('idle', 'error'):
@@ -138,7 +151,7 @@ class ReceiveApi(js.ReceiveApi):
             if self._setting_up:
                 return _answer(False, 'shell.rx_msg_needs_setup', 'the network step is running')
             rx = ReceiveSession(self._make_source(), ffmpeg=self._find_ffmpeg(), folder=self.folder,
-                                record=bool(opts.get('record')), net=lambda: self._net, **self._session_options)
+                                record=bool(opts.get('record')), net=self._current_net, **self._session_options)
             rx.claim()                      # before the busy check: gui/stream.py sees it from here on
             if self._pc_busy():
                 rx.release()
