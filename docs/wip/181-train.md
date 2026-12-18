@@ -113,6 +113,15 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       temporary export also sits under that folder and its size was not measured).
 - Note for the lead: `origin/main` moved to `52c0b482` (PR #406: `README.md`, `tests/test_305_analog_site_note.py`),
   not in the train; `git merge-tree` of it with `49397b31` is clean. Release section 0 merges it before G7.
+- [x] Lead decisions 18.12.2026 (after the recv merge): merged `origin/main` 52c0b482 (PR #406) `--no-ff`, clean:
+      `3f92464e`; merged `origin/wip/181-i18n-gaps` 201b1138 (22 missing keys in 6 locales, completeness test, step 5
+      of the guide) `--no-ff`, clean: `292821d9`. G6 notice 5 (`macos.yml`) signed off by the lead (section below).
+      On `292821d9`: `gates.py --only G1,G2,G5,G6,LINKS --base origin/main` 5 run, 0 failed (`gates10-fast-292821d.log`;
+      G6 0 hard, 5 notices, all five signed off below); i18n, GUI and recv tests (96 files: `test_*i18n*`, `test_gui_*`,
+      `test_*recv*`, `test_rndis*`, `test_305*`, `test_mac_relay_ndk`; list `tests10-files.txt`): 2020 passed,
+      16 skipped, 0 failed, 309 s (`tests10-i18n-gui-recv.log`). G3 and G4 not run on this head. Pushed `train-181`;
+      CI on PR #407 not awaited. G7 not built (lead): the head changes again with the recv fixes from the adversary
+      review.
 
 ## Lead sign-off (G6 notices)
 
@@ -128,6 +137,7 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
   14.16 s under the full suite plus 40 %, NEG OK (a start that ignores stop takes 26.5 s and fails).
 
 - G6 notice 4 (ci.yml, injection-scan): lead 39 signed off 18.12. Windows-only limit raise from measured runs: job timeout 65→95 min and step timeout 55→85 min via ${{ matrix.os == 'windows-2022' && … || … }} (reads only our matrix, no event input); in the existing test script limit=2700 by default, limit=4200 on Windows, --timeout "$limit". No new steps, actions, permissions, triggers, secrets or run: keys; ci.yml only, +6/−4.
+- G6 notice 5 (.github/workflows/macos.yml, +32/-0, from lane/181-recv): lead 39 signed off 18.12. One step "Goggles-side relay" in the app job: NDK r26d (fixed version) via the runner's own sdkmanager from Google's official repository, build.sh, prints the relay SHA-256; 20 min limit. No new actions, permissions, triggers, secrets or ${{ }} expressions. Condition: the Mac app must not ship without a relay matching the pin — that check is being fixed in the recv lane.
 
 ## Known boundary
 
