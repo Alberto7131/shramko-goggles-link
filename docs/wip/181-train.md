@@ -67,6 +67,14 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
     `test_int_pr73_order.py` (selfcheck order without the guard), `test_simcaps_put_back.py` (the put back is shown
     on `--restore-usb`; `--selfcheck` leaves the cap). The 51 test files that name selfcheck or the guard: 4 failed
     before these updates, the three files 62 passed after; G1 G5 G6 LINKS pass. G7 waits for the final head (lead).
+- [x] merged `origin/wip/181-n3-onebutton` 78bc4f1b (`--no-ff`): `48edbcf9`. One conflict, `main()` in
+      `shramko_goggles_link.py`: the train's `--selfcheck` before the guard kept, the branch's `N3_ANALOG_FLAG` added to
+      `goggles_modes_first` (so `--selfcheck` with it still takes the guard). The build path is touched
+      (`packaging/ShramkoGogglesLink-Setup.spec`): G7 and G8 again on the final head. On `48edbcf9`: G1 G2 G5 G6 LINKS
+      5 run, 0 failed (`gates8-fast.log`; G6 4 notices: the three signed off below and `.github/workflows/ci.yml`,
+      the lead's Windows-limit decision above); N3, analog and GUI tests plus the selfcheck and CI-limit tests
+      (114 files): 2127 passed, 7 skipped (`n3-analog-gui-tests.log`). G3 and G4 not run here (lead). PR #408 closed
+      without a comment (same patch as b1f84347, in this branch).
 
 ## Lead sign-off (G6 notices)
 
