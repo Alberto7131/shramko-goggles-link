@@ -41,7 +41,9 @@ No upstream code was copied: the path calls goggles-bridge's own pinned function
       guard test passes on both, as it should).
 - [x] Bridge, Integra, Goggles 3 hand-over, GUI bridge, deploy tests (40 files): 694 passed, 40 skipped (goggles-bridge not
       fetched in the worktree; the quarantine clone is never imported).
-- [ ] Gates G1, G2, G5, G6, LINKS: see the commit after this one.
+- [x] `scripts/gates.py --only G1,G2,G5,G6,LINKS --base origin/train-181` on 3012f428: 5 run, 0 failed.
+- Left for the lead: whole suite, a live run on a Goggles 2 by an owner, a window text for old NVIDIA cards that names
+  FFmpeg 8.1 and `GOGGLES_FFMPEG` (upstream's hint wording; not added here, texts are pinned by tests).
 
 ## Not verified
 
