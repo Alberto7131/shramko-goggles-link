@@ -51,15 +51,17 @@ hiddenimports += ['device_profiles', 'instance_guard', 'notices', 'bridge_goggle
                   'fake_receiver']                                                      # tools/latprobe (t2-c, --tune-full)
 hiddenimports += ['feedback', 'foreground', 'timeline']   # t3-d: report a problem (orchestrator, eyepiece-pc)
 hiddenimports += ['tinkerglass_guard', 'tg_coexist']   # the install path stops on goggles that run tinkerglass
+hiddenimports += ['tinkerglass_mode', 'goggles_link', 'tg_usb', 'tg_wire']   # --tinkerglass only (docs/TINKERGLASS.md)
 hiddenimports += ['hand_over']   # 1.6.7 F3: goggles_usb's memory of a Goggles 3 that Windows calls e3t
 hiddenimports += ['simcaps', 'nvcap']   # --sim-cap (eyepiece-pc)
+hiddenimports += ['phone_source']   # #287: experimental `--source phone` (eyepiece-pc), off by default, not in the window
 hiddenimports += ['integra_native']   # 1.6.9: --experimental-integra-native-capture (orchestrator, imported inside bridge_goggles2)
 # t5-a's 360 player (contract 15): the sender imports vr360.backend; the player and its parts load with --play360
 hiddenimports += ['vr360', 'vr360.backend', 'vr360.player', 'vr360.decode', 'vr360.gl_view', 'vr360.view_math',
                   'vr360.audio_win', 'vr360.pose_predict']
 # web360: lane t3-a stage 4; the sender imports web360.session and web360.browser with --web360
 hiddenimports += ['web360', 'web360.session', 'web360.sites', 'web360.proof', 'web360.browser', 'web360.cdp_ws',
-                  'web360.display', 'web360.posestep', 'web360.predict', 'web360.videoq']
+                  'web360.display', 'web360.posestep', 'web360.predict', 'web360.videoq', 'web360.drag']
 # train GUI contract: the window package (gui/ at the repo root; --gui imports it lazily). Lane A adds its modules
 # here through a request to the lead (gui.host, gui.stream, gui.home, gui.settings; lane B gui.goggles; C gui.report).
 hiddenimports += ['gui', 'gui.jsapi']
@@ -70,8 +72,9 @@ hiddenimports += ['gui.host', 'gui.stream', 'gui.home']
 hiddenimports += ['gui.goggles']
 # --- end lane B ---
 # --- lane D: gui modules/datas ---
-# Simulator and Community tabs; their data (gui/ui/community/snapshot.json, the author's photo) rides with gui/ui.
-hiddenimports += ['gui.sim', 'gui.community']
+# Simulator and Community tabs; their data (gui/ui/community/snapshot.json, gui/ui/community/ecosystem.json, the
+# author's photo) rides with gui/ui. gui.ecosystem reads the Community tab's "Our projects for DJI goggles" feed (#288).
+hiddenimports += ['gui.sim', 'gui.community', 'gui.ecosystem']
 # --- end lane D ---
 # gui/host.py lane_handler() imports these with __import__ (PyInstaller cannot see it): without them the built file
 # answers with the contract class (34af1f2: `state NotImplementedError` from gui.update on every launch).

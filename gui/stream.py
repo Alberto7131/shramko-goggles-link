@@ -86,6 +86,14 @@ ANALOG_GATE_TEXTS = {'after_try': ANALOG_AFTER_TRY_TEXT, 'keep': ANALOG_KEEP_TEX
 ANALOG_PAUSE_TEXT = ("These goggles have Analog FPV (Permanent). The PC screen pauses it: ANALOG leaves the goggles' "
                      'menu until you switch the goggles off and on. Continue?')
 ANALOG_PAUSE_CODE = 'analog_pause'
+# 1.8.0 B-001: the launcher stopped after LINK_DROP_MAX short connections in a row (its LINK_DROP_TEXT, the goggles
+# stopped first); the end carries this code and the page offers Try again (the bar's Start with the same settings)
+RECONNECT_LIMIT_CODE = 'reconnect_limit'
+RECONNECT_LIMIT_PART = 'kept ending soon after the start, so this program stopped'
+# review-39 F1: the same stop when the last of them was goggles on USB that did not go into service mode in time (its
+# SERVICE_MODE_STOP_TEXT): the page asks Try again with that reason and advice, not the cable's
+SERVICE_MODE_LIMIT_CODE = 'service_mode_limit'
+SERVICE_MODE_LIMIT_PART = 'did not go into service mode within'
 # 172-c m5: the end card of a session that ended at P1 states what happened (the question lives only in the dialog, so
 # after Cancel no "Continue?" stays on the card without a button)
 ANALOG_PAUSE_END_TEXT = ('These goggles have Analog FPV (Permanent). It was left running, so the PC screen did not '
@@ -736,6 +744,10 @@ def end_extra(events, text):
     code = getattr(events, 'end_code', None)
     if not code and CONSENT_REFUSED_PART in str(text or ''):
         code = texts.CONSENT_CODE
+    if not code and RECONNECT_LIMIT_PART in str(text or ''):
+        code = RECONNECT_LIMIT_CODE      # B-001: the page asks "Try again" (shell.html, same start as the bar's)
+    if not code and SERVICE_MODE_LIMIT_PART in str(text or ''):
+        code = SERVICE_MODE_LIMIT_CODE   # review-39 F1: the same Try again, its own reason and advice
     return {'code': code} if code else {}
 
 

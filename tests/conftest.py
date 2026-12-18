@@ -59,6 +59,14 @@ threading.Thread.start = _recording_start
 
 
 @pytest.fixture(autouse=True)
+def _no_tg_pipe_tcp_from_the_shell(monkeypatch):
+    """TG_PIPE_TCP (a PC Display bridge on 127.0.0.1 for host tests, docs/TINKERGLASS.md) left in the developer's
+    shell never reaches a test: the tinkerglass mode's tests set it themselves when they want it."""
+    monkeypatch.delenv('TG_PIPE_TCP', raising=False)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _program_threads_end_in_their_test(tmp_path_factory):
     """Every update-check / report thread a test starts is joined at its end (bounded) and used only pytest's own
     temporary folders: a thread left alive or one on the owner's folder fails the test that started it."""
@@ -74,6 +82,19 @@ def _program_threads_end_in_their_test(tmp_path_factory):
         if t.is_alive():
             bad.append('%s still running after the test' % t.name)
     assert not bad, bad
+
+
+@pytest.fixture(autouse=True)
+def _program_data_in_tmp(monkeypatch, tmp_path_factory):
+    """Lead 39 (17.12.2026): no test reads what the program saved on this PC. The Analog FPV panel's facts
+    (panel-state.json: Keep, Try, power cycle; gui/analog_runner.default_base(), deploy_goggles3.analog_seen()), its
+    journal, the update and run state live under %LOCALAPPDATA%\\ShramkoGogglesLink (the home folder where it is
+    unset), the settings under %APPDATA%. On a PC where the owner pressed Keep, every test of the PC screen got the
+    Keep gate ("Analog FPV stays installed on these goggles (Keep)", the P1 pause) while CI passed. Each test gets
+    its own empty folders in pytest's temp folder, beside its tmp_path (tests that check tmp_path stays empty keep
+    working); a test that sets either variable itself keeps its own."""
+    for var in ('LOCALAPPDATA', 'APPDATA'):
+        monkeypatch.setenv(var, str(tmp_path_factory.mktemp('env-' + var.lower())))
 
 
 @pytest.fixture(autouse=True)
@@ -228,6 +249,36 @@ def _window_language_is_english(monkeypatch, tmp_path):
     stream = sys.modules.get('gui.stream')
     if stream is not None and hasattr(stream, '_LANG'):
         monkeypatch.setattr(stream, '_LANG', [0.0, 'en'])           # no language cached from another test
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _report_contact_in_tmp(monkeypatch, tmp_path, _program_data_in_tmp):
+    """180-report-email: the e-mail kept for the next report (feedback.contact_path, beside settings.json) is, in a
+    test, beside the same temp settings file as the window's (above), never the owner's; a test that sets %APPDATA%
+    itself keeps its own folder.
+
+    Train 180 (lead 39): kept beside `_program_data_in_tmp`, not folded into it. That fixture's empty %APPDATA%
+    already keeps the console's file off the owner's folder on Windows, but (1) on macOS and Linux
+    settings.settings_dir() does not read %APPDATA% (~/Library/Application Support, $XDG_CONFIG_HOME or ~/.config),
+    and (2) the console (feedback.contact_path -> settings.settings_path) and the window (i18n.settings_path, sent to
+    tmp_path/ggl-settings above) must see one file, as they do in the program. It asks for `_program_data_in_tmp`,
+    so the %APPDATA% it remembers is always that per-test folder, whatever order pytest sets autouse fixtures up in."""
+    try:
+        import feedback
+    except Exception:  # noqa: BLE001 - a run without orchestrator/ on the path
+        yield
+        return
+    real, real_env = getattr(feedback, 'contact_path', None), os.environ.get('APPDATA')
+    if real is None:                     # a feedback.py without the kept e-mail (negative controls on older code)
+        yield
+        return
+
+    def contact_path(settings_file=None):
+        if settings_file is None and os.environ.get('APPDATA') == real_env:
+            settings_file = tmp_path / 'ggl-settings' / 'settings.json'
+        return real(settings_file)
+    monkeypatch.setattr(feedback, 'contact_path', contact_path)
     yield
 
 

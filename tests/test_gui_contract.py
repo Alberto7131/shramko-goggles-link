@@ -22,14 +22,15 @@ PLANNED = {
              'quality_plan': '(self, preset)',                                     # u161-quality B1 item 1 (lead 28)
              'close_assistant': '(self, end_background)',                          # 13.12: only after the person's yes
              'pause_analog': '(self, consent)'},                                   # 172-keep-screen: the yes to P1
-    'goggles': {'devices': '(self)', 'select': '(self, bus_name)', 'watch_web360': '(self, target, fov)',
+    'goggles': {'devices': '(self)', 'select': '(self, bus_name)', 'watch_web360': '(self, target, fov, drag=None)',
                 'play360': '(self, path)', 'pose': '(self)', 'start_bridge': '(self, risk_ack)',
                 'n3_report': '(self, risk_ack)', 'n3_stream': '(self, risk_ack)'},   # 172-n3
     'report': {'build': '(self, trigger)', 'toggle': '(self, group)', 'set_note': '(self, text, contact)',
                'preview': '(self)', 'send': '(self)'},
     'sim': {'links': '(self)', 'open': '(self, kind)', 'state': '(self)'},          # lane D (lead 25)
     'community': {'feed': '(self)', 'open': '(self, url)',                          # lane D (lead 25)
-                  'build_with_us': '(self, problem)'},                             # u161-ux S2 item 9
+                  'build_with_us': '(self, problem)',                              # u161-ux S2 item 9
+                  'fund': '(self)', 'support': '(self, where)'},                   # 1.8.0 T17-13 Support the project
     'update': {'state': '(self)', 'open': '(self, where)'},                         # lane gui-andrey (lead 26)
     'analog': {'open': '(self, goggles=None)', 'check': '(self, goggles=None)', 'start': '(self, version=None, consent=False)',  # 171-analog
                'install': '(self, consent=False)', 'update': '(self, consent=False)', 'cancel': '(self)',

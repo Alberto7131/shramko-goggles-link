@@ -15,6 +15,8 @@ Checks, in order; the serial and the cache are written only after all of them pa
 4. `serial`: a whole number of at most 10 digits. Higher than stored: used. Equal: only if byte-identical to the
    stored copy. Lower (also below the built-in copy's serial, the floor of a fresh install): refused, cache used.
 A sha256 once seen `withdrawn` joins a per-PC sticky set and is never offered again, whatever a later channel says.
+The signer rule (3) and the withdrawals cover every entry, whatever its `model` says; only then are entries of other
+models (or of a `model` this program cannot read) set aside: never offered, never installed (T17-7 F2).
 Install needs a channel validated online in the last 24 h; Try may use the cache. The copy built into a release
 gives texts only: it never authorises a download or a run.
 
@@ -278,6 +280,51 @@ def _version_entry(v, signer, where):
     return out
 
 
+# T17-7 (1.8.0, analog lead 17.12): an entry (a firmware or a version) may carry a `model` field. One without it is a
+# Goggles 3 entry (contract 1); one whose `model` names anything else, or is not a value read here (null, a list, a
+# longer name), is set aside: never offered, never installed, never an error, so a channel that also lists N3 or
+# Goggles 2 entries keeps working for Goggles 3. Lead 17.12 (F2): the signer rule and the withdrawals come first and
+# read every entry whatever its `model` (_claims_permanent, _withdrawn_sha), so a withdrawal is never lost and the
+# Keep signer rule covers other models' entries too.
+GOGGLES3_MODELS = frozenset(('goggles3', 'djigoggles3', 'g3', 'e3tzv902', 'zv902'))
+
+
+def _raw_versions(fws):
+    """Every version object of every firmware, Goggles 3 or not, as published (nothing checked yet)."""
+    return [v for fw in fws if isinstance(fw, dict) and isinstance(fw.get('versions'), list)
+            for v in fw['versions'] if isinstance(v, dict)]
+
+
+def _claims_permanent(v):
+    """A version that asks for Keep and is not withdrawn, read leniently (a field this program cannot check counts)."""
+    modes = v.get('modes')
+    return v.get('status') != 'withdrawn' and (modes == 'permanent'
+                                               or (isinstance(modes, list) and 'permanent' in modes))
+
+
+def _withdrawn_sha(v):
+    """The sha256 a version withdraws, whatever else it holds; None when it withdraws nothing readable."""
+    s = v.get('zip_sha256')
+    if v.get('status') != 'withdrawn' or not isinstance(s, str):
+        return None
+    s = s.strip().lower()
+    return s if _SHA256.match(s) else None
+
+
+def model_is_goggles3(entry):
+    if not isinstance(entry, dict) or 'model' not in entry:
+        return True
+    m = entry['model']
+    return isinstance(m, str) and re.sub(r'[\s_\-]', '', m).lower() in GOGGLES3_MODELS
+
+
+def other_models(doc):
+    """T17-7: THE one place where the channel's own section for goggles other than Goggles 3 will be read (its format
+    comes from the analog lead, due 19.12). Until then nothing of it is read and nothing is offered from it: validate()
+    reads only the keys it knows, every other top-level section and field is ignored."""
+    return {}
+
+
 def validate(doc, signer):
     """The checked, normalised channel, or ChannelError. `signer` is the key name from check 1; None only for the
     built-in copy, which gives texts and never authorises anything, so the Keep signer rule does not apply to it."""
@@ -295,9 +342,19 @@ def validate(doc, signer):
     fws = doc.get('firmwares')
     _need(isinstance(fws, list) and len(fws) <= 20, 'firmwares')
     firmwares = {}
+    raw = _raw_versions(fws)
+    if signer is not None and signer not in PERMANENT_SIGNERS and any(_claims_permanent(v) for v in raw):
+        # contract (analog lead 13.12 ~16:00): a channel offering a non-withdrawn `permanent` version is accepted
+        # only under mainpc-2026-12; the laptop key may publish Temporary versions and withdrawals only. Lead 17.12
+        # (F2): before the model filter, so it covers every model's entries
+        raise ChannelError('signature', 'a permanent version signed by %s, not by the main PC' % signer)
+    withdrawn = sorted({s for s in map(_withdrawn_sha, raw) if s})      # F2: a withdrawal of any model counts
+    other_models(doc)                   # T17-7: reads nothing yet; the non-Goggles 3 section is never offered
     for i, fw in enumerate(fws):
         where = 'firmwares[%d]' % i
         _need(isinstance(fw, dict), where)
+        if not model_is_goggles3(fw):
+            continue
         name = _text(fw.get('name'), 40, where + '.name')
         inc = fw.get('incremental')
         _need(isinstance(inc, str) and _INCREMENTAL.match(inc), where + '.incremental')
@@ -309,15 +366,9 @@ def validate(doc, signer):
         _need(isinstance(vs, list) and len(vs) <= 30, where + '.versions')
         firmwares[key] = {'key': key, 'name': name, 'device': device, 'incremental': inc,
                           'versions': [_version_entry(v, signer, '%s.versions[%d]' % (where, j))
-                                       for j, v in enumerate(vs)]}
-    if signer is not None and signer not in PERMANENT_SIGNERS:
-        # contract (analog lead 13.12 ~16:00): a channel offering a non-withdrawn `permanent` version is accepted
-        # only under mainpc-2026-12; the laptop key may publish Temporary versions and withdrawals only.
-        if any('permanent' in v['modes'] and v['status'] != 'withdrawn'
-               for fw in firmwares.values() for v in fw['versions']):
-            raise ChannelError('signature', 'a permanent version signed by %s, not by the main PC' % signer)
+                                       for j, v in enumerate(vs) if model_is_goggles3(v)]}
     return {'contract': contract, 'serial': serial, 'published': published, 'questions': questions,
-            'firmwares': firmwares, 'signer': signer}
+            'firmwares': firmwares, 'signer': signer, 'withdrawn': withdrawn}
 
 
 def check_bytes(data, sig, keys=None):
@@ -438,7 +489,8 @@ class ChannelView:
         self.problem = problem          # None | 'offline' | 'check_failed' | 'contract_newer'
         self.validated_at = float(validated_at or 0)
         self.now = float(now or 0)
-        self.withdrawn = frozenset(withdrawn)
+        # the sticky set plus every withdrawal in this channel, of any model (F2)
+        self.withdrawn = frozenset(withdrawn) | frozenset((channel or {}).get('withdrawn') or ())
         self.ggl_version = ggl_version
         self.adb_version = adb_version  # the bundled adb's version; None: no entry is startable
 
@@ -520,12 +572,11 @@ class ChannelView:
         it (maintenance_entry, None = the cached installing package) and the version to install after. None when
         that package is not withdrawn."""
         fw = (self.channel or {}).get('firmwares', {}).get('%s/%s' % (device, incremental))
-        if fw is None:
-            return None
-        mine = next((v for v in fw['versions'] if v['zip_sha256'] == installed_sha256), None)
+        mine = next((v for v in (fw or {}).get('versions', ()) if v['zip_sha256'] == installed_sha256), None)
         if installed_sha256 not in self.withdrawn and (mine is None or mine['status'] != 'withdrawn'):
             return None
-        main = self.for_goggles(device, incremental)['main']
+        # F2: withdrawn by an entry of any model, also when this firmware is listed only under a `model` not read here
+        main = self.for_goggles(device, incremental).get('main')
         return {'reason': mine['reason'] if mine else '', 'remover': self.maintenance_entry(device, incremental),
                 'next_version': main['version'] if main else None}
 
@@ -665,8 +716,7 @@ class ChannelStore:
             raise ChannelError('serial', 'serial %d was seen before with other bytes' % stored)
         # every check passed: now the sticky set, the cache and the serial
         self.dir.mkdir(parents=True, exist_ok=True)
-        gone = {v['zip_sha256'] for fw in channel['firmwares'].values() for v in fw['versions']
-                if v['status'] == 'withdrawn'}
+        gone = set(channel['withdrawn'])          # every withdrawal in the channel, whatever its model (F2)
         if not gone <= self.withdrawn():
             _write_atomic(self._withdrawn_path, json.dumps(
                 {'sha256': sorted(self.withdrawn() | gone)}, indent=1).encode('ascii'))

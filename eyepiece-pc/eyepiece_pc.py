@@ -37,6 +37,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'orchestrator'))
 import ep_protocol as ep  # noqa: E402
+# --transport: the receiver in the goggles. goggles_link (tinkerglass, with tg_usb and tg_wire) is imported only
+# for 'tinkerglass' (connect_goggles): without --tinkerglass no tinkerglass code is loaded and no USB is opened
+TRANSPORTS = ('eyepiece', 'tinkerglass')      # = goggles_link.TRANSPORTS (tests/test_tinkerglass_flag_off.py)
 from annexb import SIZE_FORMAT, AccessUnitSplitter, PtsClock, SizeLines, is_idr, nal_types, strip_filler  # noqa: E402
 from flvdemux import FlvDemuxer, NativeDemuxer  # noqa: E402
 import native_sender  # noqa: E402
@@ -147,6 +150,43 @@ def goggles_send(sock, data):
     """Every byte the sender writes to the goggles' bridge goes through here (fix D6: none after dead-man)."""
     park_if_stopping()
     sock.sendall(data)
+
+
+class ReceiverRefused(RuntimeError):
+    """The receiver in the goggles refuses this stream for a reason a retry cannot change (tinkerglass: PC
+    Display not installed, another bridge protocol version). The text says what to do."""
+
+
+def link_log(args):
+    """Where the connection's own lines go: the launcher's log file, else stdout unless --quiet."""
+    return getattr(args, 'on_link_log', None) or (lambda s: None if getattr(args, 'quiet', False) else print(s))
+
+
+def connect_goggles(args):
+    """(connection, message functions) for the receiver --transport names.
+
+    eyepiece: TCP to the natartos Eyepiece bridge (adb-forwarded), ep_protocol's messages; unchanged.
+    tinkerglass: starts tinkerglass' PC Display bridge through the control link and connects over the
+    goggles' USB video interface (goggles_link.TgLink, which looks like the socket and takes the same
+    calls)."""
+    if getattr(args, 'transport', 'eyepiece') == 'tinkerglass':   # only when asked for: never chosen automatically
+        import goggles_link           # here only: the Eyepiece path never loads the tinkerglass code
+        try:
+            link = goggles_link.open_tinkerglass(log=link_log(args))
+        except goggles_link.TinkerglassError as e:
+            if getattr(e, 'permanent', False):
+                raise ReceiverRefused(str(e)) from e
+            raise GogglesLost('cannot start PC Display on the goggles (%s)' % e) from e
+        except OSError as e:          # tg_usb: not in the USB mode, busy, gone
+            raise GogglesLost('cannot reach PC Display on the goggles (%s)' % e) from e
+        return link, link.proto
+    try:
+        sock = socket.create_connection((args.host, args.port), timeout=10)
+    except OSError as e:
+        raise GogglesLost('cannot reach the receiver in the goggles (%s)' % e)
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    sock.settimeout(None)
+    return sock, ep
 
 
 class PictureStopped(StreamError):
@@ -2129,8 +2169,29 @@ class OpentrackForwarder:
 GOGGLES_NEED_KEY_LINES = ('waiting for next keyframe', 'hwdec: decoder error event')
 
 
+def _parsed(parse, payload):
+    """An EP v1 payload through its parser; a tinkerglass reader hands over the parsed dict already."""
+    return payload if isinstance(payload, dict) else parse(payload)
+
+
 def reader_loop(sock, stats, opentrack, stop, on_log):
-    rd = ep.Reader()
+    """Reads the receiver until the connection ends. However it ends (a record that cannot be read included:
+    tg_wire.ProtoError, EP v1's size check), a connection that ended by itself is marked lost and the session
+    stops, so the sender never goes on blind (review 39 m4)."""
+    try:
+        _read_receiver(sock, stats, opentrack, stop, on_log)
+    except (ValueError, TypeError) as e:
+        if on_log:
+            on_log('this program could not read what the receiver sent (%s); the connection ends' % e)
+    finally:
+        # only a connection that ended by itself is lost; the sender stopping us (restart, end) is not
+        if not stop.is_set():
+            stats['lost'] = True
+        stop.set()
+
+
+def _read_receiver(sock, stats, opentrack, stop, on_log):
+    rd = sock.reader() if callable(getattr(sock, 'reader', None)) else ep.Reader()
     sock.settimeout(0.5)
     while not stop.is_set():
         try:
@@ -2145,14 +2206,14 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
         join, lock = stats.get('latency'), stats.get('lat_lock')
         for mtype, _flags, payload in rd.feed(data):
             if mtype == ep.EP_PONG and join is not None:
-                pong = ep.parse_pong(payload)
+                pong = _parsed(ep.parse_pong, payload)
                 with lock:
                     join.pong(pong['t_pc_us'], pong['t_dev_us'], t_recv)
                 if stats.get('recorder') is not None:
                     stats['recorder'].pong(pong['t_pc_us'], pong['t_dev_us'], t_recv)
                 continue
             if mtype == ep.EP_POSE:
-                pose = ep.parse_pose(payload)
+                pose = _parsed(ep.parse_pose, payload)
                 stats['pose'] = pose
                 stats['pose_t'] = time.monotonic()      # vr360 player's clock (kept)
                 stats['pose_pt'] = time.perf_counter()  # web360 pump: pose age at send
@@ -2165,7 +2226,7 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
                 if on_pose is not None:
                     on_pose(pose)
             elif mtype == ep.EP_FRAME:
-                fr = ep.parse_frame(payload)
+                fr = _parsed(ep.parse_frame, payload)
                 stats['shown'] += 1
                 if fr['dropped'] > stats['dropped'] and stats.get('on_goggles_drop') is not None:
                     stats['on_goggles_drop']()          # the receiver dropped pictures: it needs a key picture
@@ -2179,7 +2240,7 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
                 if stats.get('recorder') is not None:
                     stats['recorder'].frame(fr, t_recv)
             elif mtype == ep.EP_INFO:
-                stats['info'] = ep.parse_info(payload)
+                stats['info'] = _parsed(ep.parse_info, payload)
             elif mtype == ep.EP_LATCH:
                 latches = ep.parse_latches(payload)
                 stats['latches'] = stats.get('latches', 0) + len(latches)
@@ -2207,10 +2268,6 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
                 del stats['goggles_log'][:-200]
                 if on_log:
                     on_log(line)
-    # only a connection that ended by itself is lost; the sender stopping us (restart, end) is not
-    if not stop.is_set():
-        stats['lost'] = True
-    stop.set()
 
 
 def stats_tail(stats, w):
@@ -2609,21 +2666,22 @@ def new_player360(args, fps, stats, ffmpeg=None):
 _PARK_LINE = threading.Lock()      # taken once: the frame log's single line about the dead-man stop
 
 
-def send_video(sock, au, pts, key, log=None, kind='capture', before=b''):
+def send_video(sock, au, pts, key, log=None, kind='capture', before=b'', proto=ep):
     """Log an outgoing AU before writing; size/recovery policy belongs to encoder_reader.
     Fix D6 (adversary of #64, minor-1): after dead-man the frame log gets one summary line for the whole process,
     never an 'attempt' line per frame, and the thread parks before a frame is logged or sent.
     ``before``: a message that leaves in the same write, in front of the picture (EP_VIEW of a pan-mode picture
-    of the Windows native helper); the log line counts the picture's own bytes."""
+    of the Windows native helper); the log line counts the picture's own bytes.
+    ``proto``: the message functions of the receiver (ep_protocol, or goggles_link.TgProto for tinkerglass)."""
     if log is not None and deadman_stopping() and _PARK_LINE.acquire(blocking=False):
         log('video_tx state=parked kind=%s reason=deadman: no frame leaves after the dead-man stop' % kind)
     park_if_stopping()
-    message = ep.video_msg(au, pts, key)
+    message = proto.video_msg(au, pts, key)
     if log is not None:
         log('video_tx state=attempt mono_us=%d pts_us=%d kind=%s key=%d '
             'au_bytes=%d payload_bytes=%d wire_bytes=%d' %
             (time.monotonic_ns() // 1000, pts, kind, key, len(au),
-             len(message) - ep.HDR_SIZE, len(message)))
+             len(message) - proto.HDR_SIZE, len(message)))
     goggles_send(sock, before + message if before else message)
 
 
@@ -2635,6 +2693,108 @@ def new_world_source(args, fps, stats, ffmpeg):
     grab = world_screen.grab_command(ffmpeg, args.source, args.capture or CAPTURES[0], args.display, fps)
     return world_screen.WorldSource(args.world_screen, grab, fps, lambda: stats.get('pose'), log=args.on_stats,
                                     creationflags=NO_WINDOW)
+
+
+def phone_forward(receiver, conn, sock):
+    """The phone's checked access units, straight to the goggles as EP_VIDEO; returns how many went out.
+
+    This is #287's pass-through: the phone already encodes its own screen, so there is no capture
+    and no re-encode here. Every unit was checked against the encoder requirements by PhoneReceiver
+    before it reached this loop; the first one that fails raises PhoneStreamError, and the caller
+    refuses the stream rather than sending any of its pictures.
+    """
+    pts_clock = PtsClock()
+    sent = 0
+    for au in receiver.serve(conn):
+        park_if_stopping()
+        send_video(sock, au, pts_clock.next(), is_idr(au), kind='phone')
+        sent += 1
+    return sent
+
+
+def phone_session(args, log):
+    """#287 step 2 (--source phone): the phone app's H.264 stream, checked, straight to the goggles.
+
+    The phone connects out to this sender's listener on the local network and sends the shared
+    pairing code first, then its H.264 Annex-B stream (one access unit per frame, split at AUD).
+    PhoneReceiver checks every picture against the encoder requirements (docs/ARCHITECTURE.md);
+    the ones that pass are forwarded over the same Eyepiece connection the screen sender uses --
+    no monitor capture, no re-encode. A stream that fails the check is refused with a clear
+    message and none of its pictures go out. The listener is off unless --source phone is picked.
+
+    Experimental: the sender side is built and host-tested, but not yet run against real goggles
+    or the finished phone app; the wire format follows phone_source.py until the mobile repo's
+    docs/design/phone-stream.md lands.
+    """
+    log('phone source: experimental, not tested on goggles.')
+    if not args.phone_pairing:
+        raise StreamError('--source phone needs --phone-pairing CODE (the code the phone app shows)')
+    import phone_source
+    from phone_source import PhoneReceiver, PhoneStreamError
+    # review 39 F3: listen only on the address the user picked (default 127.0.0.1), never 0.0.0.0
+    try:
+        bind = phone_source.check_listen_address(getattr(args, 'phone_bind', '127.0.0.1'))
+    except PhoneStreamError as e:
+        raise StreamError(str(e))
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform != 'win32':
+        # a quick restart reuses the port; on Windows SO_REUSEADDR would let another program take it
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    conn = None
+    sock = None
+    stop = threading.Event()
+    try:
+        try:
+            listener.bind((bind, args.phone_port))
+        except OSError as e:
+            raise StreamError('cannot listen for the phone on %s:%d (%s); --phone-bind must be an '
+                              'address of this PC' % (phone_source.mask_ip(bind), args.phone_port, e))
+        listener.listen(1)
+        # review 39 F1: the listener waits ACCEPT_TIMEOUT_S, not forever
+        listener.settimeout(phone_source.ACCEPT_TIMEOUT_S)
+        log('waiting for the phone on %s:%d (pairing code required, %d s)...'
+            % (phone_source.mask_ip(bind), listener.getsockname()[1], phone_source.ACCEPT_TIMEOUT_S))
+        try:
+            conn, addr = listener.accept()
+        except socket.timeout:
+            raise StreamError('no phone connected within %d s' % phone_source.ACCEPT_TIMEOUT_S)
+        # review 39 F5: the phone's LAN address goes to the log with its last octet hidden
+        log('phone connected from %s' % phone_source.mask_ip(addr[0]))
+        receiver = PhoneReceiver(args.phone_pairing, expected_fps=args.phone_fps)
+        # review 39 F1: pair before anything is opened towards the goggles; a long, slow or wrong
+        # pairing line closes the connection
+        try:
+            receiver.read_pairing(conn)
+        except PhoneStreamError as e:
+            raise StreamError('phone refused: %s' % e)
+        try:
+            sock = socket.create_connection((args.host, args.port), timeout=10)
+        except OSError as e:
+            raise GogglesLost('cannot reach the receiver in the goggles (%s)' % e)
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock.settimeout(None)
+        # the reader drains the goggles' feedback and counts the pictures it confirmed (EP_FRAME);
+        # phone mode forwards no head tracking, so the opentrack forwarder is a no-op (port 0)
+        stats = dict(window=FrameWindow(), shown=0, dropped=0, goggles_log=[], lost=False)
+        threading.Thread(target=reader_loop,
+                         args=(sock, stats, OpentrackForwarder(0), stop,
+                               getattr(args, 'on_goggles_log', None)),
+                         daemon=True).start()
+        goggles_send(sock, ep.stream_msg(WIDTH, HEIGHT, args.phone_fps))
+        try:
+            sent = phone_forward(receiver, conn, sock)
+        except PhoneStreamError as e:
+            raise StreamError('phone stream refused: %s' % e)
+        log('phone source done: sent %d pictures, the goggles confirmed %d' % (sent, stats['shown']))
+        return dict(sent=sent, shown=stats['shown'], sessions=1, reason='ended', err='')
+    finally:
+        stop.set()
+        for s in (conn, listener, sock):
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
 
 
 def session(args, ffmpeg, capture, encoder, fps):
@@ -2841,12 +3001,8 @@ def session(args, ffmpeg, capture, encoder, fps):
         log_helper(lines, stopped=True)
 
     park_if_stopping()
-    try:
-        sock = socket.create_connection((args.host, args.port), timeout=10)
-    except OSError as e:
-        raise GogglesLost('cannot reach the receiver in the goggles (%s)' % e)
-    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    sock.settimeout(None)
+    # proto: ep_protocol for the Eyepiece bridge, goggles_link.TgProto for tinkerglass' PC Display bridge
+    sock, proto = connect_goggles(args)
     stats = dict(window=FrameWindow(), paused=False, sent=0, keys=0, filler_bytes=0, stale_dropped=0, bytes=0, shown=0, dropped=0, decode_us=0, pose=None, info=None,
                  goggles_log=[], lost=False, idr_over_cap=0, encoder=encoder, capture=capture,
                  latency=latency.FrameJoin(), lat_lock=threading.Lock(),
@@ -2915,9 +3071,9 @@ def session(args, ffmpeg, capture, encoder, fps):
                 stream_w, stream_h = margin
             else:
                 args.on_stats('--window-margin: this bridge has no window steering (-X); panel-sized pictures')
-        goggles_send(sock, ep.stream_msg(stream_w, stream_h, fps))
+        goggles_send(sock, proto.stream_msg(stream_w, stream_h, fps))
         if args.headtrack:
-            goggles_send(sock, ep.ctrl_msg(ep.EP_OP_HEADTRACK, 1))
+            goggles_send(sock, proto.ctrl_msg(proto.EP_OP_HEADTRACK, 1))
 
         def bridge_opts():
             features = stats['info'].get('features', 0)
@@ -2976,7 +3132,7 @@ def session(args, ffmpeg, capture, encoder, fps):
                 au = pause_au if heat else (idle_au or pause_au)
                 if au and time.monotonic() - last_pause_send >= 1.0:
                     send_video(sock, au, pause_clock.next(), True, frame_log,
-                               kind='health' if heat else 'idle')
+                               kind='health' if heat else 'idle', proto=proto)
                     flow.on_sent(from_helper=False)
                     last_pause_send = time.monotonic()
             else:
@@ -3042,7 +3198,7 @@ def session(args, ffmpeg, capture, encoder, fps):
                                         new_plan))
                 stop_pipeline(proc, err_tail)
                 proc = None
-                goggles_send(sock, ep.stream_msg(stream_w, stream_h, fps))   # the same size as at the start
+                goggles_send(sock, proto.stream_msg(stream_w, stream_h, fps))   # the same size as at the start
                 proc, err_tail, fq = start_pipeline(fps)
                 counter = 'step_ups' if step_word == 'autotune step-up' else 'step_downs'
                 stats[counter] = stats.get(counter, 0) + 1
@@ -3073,14 +3229,14 @@ def session(args, ffmpeg, capture, encoder, fps):
                 bridge_opts()
             if time.monotonic() - last_ping >= PING_S:
                 # pinged from this thread only: two writers on one socket would interleave messages
-                goggles_send(sock, ep.ping_msg(perf_us()))
+                goggles_send(sock, proto.ping_msg(perf_us()))
                 last_ping = time.monotonic()
             if item is not None:
                 (au, pts), key = item
                 view = stats['views'].pop(pts, None) if stats.get('views') else None
                 # bridge -X: the pose the picture was made for goes first, in the same write
                 before = ep.view_msg(pts, *view) if view is not None and holder.get('margin') else b''
-                send_video(sock, au, pts, key, frame_log, before=before)
+                send_video(sock, au, pts, key, frame_log, before=before, proto=proto)
                 flow.on_sent()
                 # pts is a capture time only with a trusted capture clock (wall/qpc). Annex-B pts is the
                 # read time and a 'spawn' pts counts the ffmpeg startup: both give send->push, never an
@@ -3329,7 +3485,13 @@ def web360_check(args, error):
         error('--web360 needs deovr, youtube or a web address')
     from web360.session import start_url
     try:
-        start_url(args.web360)
+        url = start_url(args.web360)
+        if getattr(args, 'web360_drag', None) is not None:
+            import urllib.parse
+            parsed = urllib.parse.urlsplit(url)
+            if (args.web360.strip().lower() in ('deovr', 'youtube') or
+                    parsed.scheme not in ('http', 'https') or not parsed.hostname):
+                error('--web360-drag needs an HTTP or HTTPS video address')
     except ValueError:
         error('--web360 must be deovr, youtube or a web address, not %r' % args.web360)
     if not WEB360_VIEW_MIN <= args.web360_fov <= WEB360_VIEW_MAX:
@@ -3409,7 +3571,8 @@ class Web360Link:
                     predict_ms=getattr(a, 'web360_predict_ms', None), stream_stats=lambda: self.stats,
                     refresh_hz=lambda: display_refresh_hz(a),
                     heavy_film=((lambda fps, dropped: web360_heavy_film(a, fps, dropped, self.log))
-                                if heavy_film_on(a) else None))
+                                if heavy_film_on(a) else None),
+                    **({'drag': a.web360_drag} if getattr(a, 'web360_drag', None) else {}))
         except Exception as e:  # noqa: BLE001 - the screen stream must go on
             self.ended = True
             self.log('web360: the 360 site could not start (%s); the goggles go on showing the screen.' % e)
@@ -3548,6 +3711,11 @@ class _NoMatchDisplay(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         namespace.match_display = False
         namespace.display_kept = True
+
+
+def _web360_drag(value):
+    from web360.drag import parse_gains
+    return parse_gains(value)
 
 
 def _web360_predict_ms(value):
@@ -3747,6 +3915,9 @@ def log_video_cards(analysis, log):
 
 
 def _run(args, log=print):
+    if getattr(args, 'source', 'desktop') == 'phone':
+        # #287: the phone's stream goes straight to the goggles; there is no screen to grab or encode
+        return phone_session(args, log)
     ffmpeg = find_ffmpeg(args.ffmpeg)
     log('Choosing how to grab and encode the screen on this PC...')
     failed = {}                # first error per grabber that failed its probe (for the fallback note)
@@ -4041,11 +4212,40 @@ def _size_arg(text):
     return w, h
 
 
+def _phone_fps(raw):
+    """--phone-fps: an integer the goggles already take from the PC (review 39 F4), 10 to 100."""
+    lo, hi = 10, 100           # phone_source.PHONE_FPS_RANGE; SHRAMKO_STREAM_FPS_CAP's range, 100 the goggles' top
+    try:
+        fps = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError('%r is not a whole number' % raw)
+    if not lo <= fps <= hi:
+        raise argparse.ArgumentTypeError('%d is outside %d..%d, the rates the goggles take from the PC' % (fps, lo, hi))
+    return fps
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description='Stream the PC screen into DJI Goggles 3 (Eyepiece).')
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=ep.EP_PORT)
-    p.add_argument('--source', choices=('desktop', 'test'), default='desktop')
+    p.add_argument('--transport', choices=TRANSPORTS, default='eyepiece',
+                   help='receiver in the goggles: eyepiece (the Eyepiece bridge this program installs, TCP '
+                        '--host:--port through adb forward; the default), tinkerglass (the PC Display mod of '
+                        'tinkerglass over its USB video interface, firmware 01.00.1600 only: no adb, nothing '
+                        'changed on the goggles by this program; see docs/TINKERGLASS.md)')
+    p.add_argument('--source', choices=('desktop', 'test', 'phone'), default='desktop')
+    p.add_argument('--phone-pairing', default='',
+                   help='--source phone: the pairing code the phone app shows; the phone sends it as the first '
+                        'line, so a stray device that does not know it is dropped before any video')
+    p.add_argument('--phone-port', type=int, default=42421,
+                   help='--source phone: the local-network port the sender listens on for the phone (default 42421)')
+    p.add_argument('--phone-bind', default='127.0.0.1',
+                   help="--source phone: the address the sender listens on: this PC's own local-network address "
+                        'the phone reaches (e.g. 192.168.1.20); default 127.0.0.1, this PC only. 0.0.0.0 and '
+                        'public addresses are refused')
+    p.add_argument('--phone-fps', type=_phone_fps, default=30,
+                   help="--source phone: the phone stream's frame rate, declared to the goggles in EP_STREAM "
+                        '(10 to 100, the rates the PC already sends; default 30; set it to match the phone app)')
     p.add_argument('--display', type=int, default=None,
                    help='capture this ddagrab output / avfoundation screen as is (old option; --monitor wins; '
                         'without both: the primary monitor)')
@@ -4142,6 +4342,8 @@ def parse_args(argv=None):
     p.add_argument('--web360-fov', type=float, default=WEB360_VIEW_DEFAULT, dest='web360_fov', metavar='DEG',
                    help='360 site: field of view in degrees, %g to %g (default %g)'
                         % (WEB360_VIEW_MIN, WEB360_VIEW_MAX, WEB360_VIEW_DEFAULT))
+    p.add_argument('--web360-drag', type=_web360_drag, metavar='X,Y',
+                   help='generic mouse drag on a video page, signed X,Y sensitivity (0.1 to 5 each)')
     p.add_argument('--web360-hook', choices=('on', 'off'), default='on', dest='web360_hook',
                    help='DeoVR: off = use the site\'s own gyroscope setting instead of setting the view directly')
     p.add_argument('--web360-display', choices=('auto', 'size', 'keep'), default='auto', dest='web360_display',
@@ -4179,6 +4381,10 @@ def parse_args(argv=None):
         p.error('unsupported SHRAMKO_CAPTURE value %r; choose from %s' % (args.capture, ', '.join(captures)))
     if args.capture == 'sck' and args.source != 'test' and args.encoder not in (None, 'h264_videotoolbox'):
         p.error('--capture sck requires --encoder h264_videotoolbox')
+    if args.source == 'phone' and args.transport != 'eyepiece':
+        # phone_session forwards over the Eyepiece bridge only; without this --transport would be dropped quietly
+        p.error('--source phone goes to the goggles through the Eyepiece bridge only; it cannot be used with '
+                '--transport %s' % args.transport)
     args.world_screen = None
     if args.world:
         if not (IS_MAC or IS_LINUX):
@@ -4236,6 +4442,8 @@ def parse_args(argv=None):
     # web360: a wrong start, --play360 with it, or no Chrome/Edge: one line before any step toward the goggles
     if args.web360 is not None:
         web360_check(args, p.error)
+    elif args.web360_drag is not None:
+        p.error('--web360-drag needs --web360=<address>')
     # u164-q Q3c: a value out of range (or nan) stops here; the launcher runs this parse before anything starts
     if args.keyframe_interval is not None:
         if not KEYFRAME_INTERVAL_RANGE[0] <= args.keyframe_interval <= KEYFRAME_INTERVAL_RANGE[1]:

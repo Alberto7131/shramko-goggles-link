@@ -83,10 +83,17 @@ def queue_dir(base: Path | None = None) -> Path:
     return reports_dir(base) / 'queue'
 
 
-def _atomic_write(path: Path, data: bytes) -> None:
+def _atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
+    """`mode` (e.g. 0o600): the file is made with these rights on Linux and macOS (Windows ignores them)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name('.%s.%d.tmp' % (path.name, os.getpid()))
-    with open(tmp, 'wb') as fh:
+    if mode is None:
+        fh = open(tmp, 'wb')
+    else:
+        fh = os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0), mode), 'wb')
+        if os.name != 'nt':
+            os.chmod(tmp, mode)           # a tmp file left by a crash keeps its old rights through O_CREAT
+    with fh:
         fh.write(data)
         fh.flush()
         os.fsync(fh.fileno())
@@ -262,12 +269,34 @@ def sanitise(text, ctx: Ctx) -> str:
     return _names_rule(text, ctx)
 
 
+SECRET_ARGS = frozenset({'--phone-pairing'})     # eyepiece-pc/eyepiece_pc.py: the code the phone app shows
+SECRET_MASK = '<code>'
+
+
+def _secret_option(name: str) -> bool:
+    """`name` is a secret option or argparse's unique abbreviation of it (`--phone-pa`, not `--phone-`)."""
+    return any(s.startswith(name) and len(name) >= len('--phone-pa') for s in SECRET_ARGS)
+
+
 def sanitise_argv(argv, ctx: Ctx) -> list:
-    """ADV-19 M7: every path or URL in the program's arguments becomes `~\\…\\*.<ext>` / host only; flags stay."""
+    """ADV-19 M7: every path or URL in the program's arguments becomes `~\\…\\*.<ext>` / host only; flags stay.
+    Lead 39 (F13): the value of a secret option (SECRET_ARGS: the phone's pairing code) becomes `<code>`."""
     out = []
+    secret_next = False
     for a in argv:
         a = str(a)
+        if secret_next:
+            secret_next = False
+            out.append(SECRET_MASK)
+            continue
+        if a.startswith('--') and _secret_option(a):
+            secret_next = True
+            out.append(a)
+            continue
         key, eq, val = a.partition('=') if a.startswith('--') else ('', '', a)
+        if eq and _secret_option(key):
+            out.append(key + '=' + SECRET_MASK)
+            continue
         v = val if eq or not a.startswith('-') else ''
         if v and not _URL.match(v) and (re.search(r'[\\/]', v) or re.search(r'\.[A-Za-z0-9]{1,5}$', v)) \
                 and not re.fullmatch(r'[\d.]+', v):
@@ -569,6 +598,146 @@ def default_message(b: Bundle) -> str:
     return 'report from the program'
 
 
+# ---------------------------------------------------------------- the e-mail (1.8.0, owner 17.12)
+# Required for a report the person sends (the window's Send and the console's S; not the automatic ones): the project
+# writes back only about that report and its fix. A simple check of the form, no DNS and no lookup;
+# gui/ui/screens/report.html has the same pattern. Kept for the next report in report-contact.json beside the
+# program's settings.json (a file of its own: the stats and the autotune read settings.json); never in the logs
+# folder, a log line or the self-check. A file the person is told to attach to a GitHub issue carries `<email>`.
+CONTACT_RE = re.compile(r'(?!\.)(?!.*\.\.)(?!.*@\.)[^\s@<>()\[\]\\,;:"]+@[^\s@<>()\[\]\\,;:"]+\.[^\s@<>()\[\]\\,;:".]{2,}')
+CONTACT_FILE = 'report-contact.json'
+CONTACT_ABOUT = ('Your e-mail from Report a problem. The program fills it in your next report. '
+                 'Clear the field in the window (or answer - in the console) to delete this file and the address in '
+                 'the saved copies of reports on this PC; reports not sent yet still go out with it.')
+CONTACT_FILE_MODE = 0o600         # lead 39 (F12): on Linux and macOS only the person's own account reads the file
+# Owner 17.12: the address is kept while Goggles Link is developed and deleted only when the person asks (GDPR art.
+# 6(1)(b)/(f), not consent); the way to ask is the site's privacy text (drony-bydgoszcz.flyreelstudio.eu, the
+# Goggles Link safety page, "app-report"): write to zmei116@gmail.com. No promise of deleting it after the fix.
+CONTACT_WHY = ('We use this address only to answer you about this report and to tell you when it is fixed, and for '
+               'nothing else. It is never shown in public. We keep it while Shramko Goggles Link is developed and '
+               'delete it when you ask: write to zmei116@gmail.com. The program keeps it on this PC for your next '
+               'report.')
+CONTACT_MASK = '<email>'
+
+
+def contact_ok(value) -> bool:
+    """One address of a plausible form (name@domain.tld), at most CONTACT_MAX characters, no spaces."""
+    return isinstance(value, str) and 0 < len(value) <= CONTACT_MAX and bool(CONTACT_RE.fullmatch(value))
+
+
+def contact_path(settings_file=None) -> Path:
+    """report-contact.json beside `settings_file`, by default beside the program's settings.json
+    (eyepiece-pc/settings.py: %APPDATA%\\ShramkoGogglesLink on Windows)."""
+    if settings_file is None:
+        import settings
+        settings_file = settings.settings_path()
+    return Path(settings_file).with_name(CONTACT_FILE)
+
+
+def load_contact(settings_file=None) -> str:
+    """The kept address, or '' (none, unreadable or not an address). Never raises."""
+    try:
+        data = json.loads(contact_path(settings_file).read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return ''
+    value = data.get('contact') if isinstance(data, dict) else None
+    return value if contact_ok(value) else ''
+
+
+def save_contact(value, settings_file=None) -> bool:
+    """Keep a valid address for the next report; '' deletes the kept one. True when done; False instead of raising."""
+    try:
+        path = contact_path(settings_file)
+        if not value:
+            path.unlink(missing_ok=True)
+            return True
+        if not contact_ok(value):
+            return False
+        _atomic_write(path, (json.dumps({'about': CONTACT_ABOUT, 'contact': value}, ensure_ascii=False, indent=1)
+                             + '\n').encode('utf-8'), mode=CONTACT_FILE_MODE)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def scrub_previews(address='', base=None) -> int:
+    """Lead 39 (F3): the person cleared the e-mail field, so the address leaves the saved copies of reports on this PC
+    too. Every `reports/report-*.txt` (the previews and the copies for an issue) gets `<email>` in its `contact` field
+    and, for a valid `address`, wherever else that address stands. The unsent queue (`reports/queue/q-*.json`) is
+    left as it is: the person sent those reports with the address and they go out with it. The file keeps its time
+    (cleanup_previews counts the 14 days from it). Returns how many files changed; never raises."""
+    n = 0
+    try:
+        files = sorted(reports_dir(base).glob('report-*.txt'))
+    except OSError:
+        return 0
+    for p in files:
+        try:
+            st = p.stat()
+            text = p.read_bytes().decode('utf-8')
+            new = text
+            try:
+                body = json.loads(text)
+            except ValueError:
+                body = None
+            if isinstance(body, dict) and isinstance(body.get('contact'), str) \
+                    and body['contact'] not in ('', CONTACT_MASK):
+                body['contact'] = CONTACT_MASK
+                new = render_body(body).decode('utf-8')
+            if contact_ok(address):
+                new = new.replace(address, CONTACT_MASK)
+            if new != text:
+                _atomic_write(p, new.encode('utf-8'))
+                os.utime(p, (st.st_atime, st.st_mtime))
+                n += 1
+        except (OSError, UnicodeDecodeError):
+            pass
+    return n
+
+
+def ready_contact(data: bytes) -> str:
+    """The address a report body carries when it may be sent by the person: valid and group 5 ticked (the site keeps
+    `contact` only with group 5). '' otherwise."""
+    try:
+        body = json.loads(data.decode('utf-8'))
+        contact, groups = body.get('contact'), body.get('groups') or []
+    except Exception:  # noqa: BLE001
+        return ''
+    return contact if contact_ok(contact) and 5 in groups else ''
+
+
+def issue_bytes(data: bytes) -> bytes:
+    """The report as it may go into a public GitHub issue: the e-mail becomes `<email>` (any other address too)."""
+    try:
+        body = json.loads(data.decode('utf-8'))
+        if not isinstance(body, dict):
+            raise ValueError('not a report body')
+        if body.get('contact'):
+            body['contact'] = CONTACT_MASK
+        text = render_body(body).decode('utf-8')
+    except Exception:  # noqa: BLE001
+        text = data.decode('utf-8', 'replace')
+    return _EMAIL.sub(CONTACT_MASK, text).encode('utf-8')
+
+
+def _for_issue(res):
+    """A send that ends refused or in error tells the person to attach the saved file to a GitHub issue (public):
+    that file is a copy with `<email>`, next to the preview (which stays the bytes that were sent)."""
+    if res.status not in ('refused', 'error') or not res.path:
+        return res
+    src = Path(res.path)
+    try:
+        dst = src.with_name(src.stem + '-for-issue' + src.suffix)
+        _atomic_write(dst, issue_bytes(src.read_bytes()))
+        res.path = str(dst)
+    except Exception:  # noqa: BLE001 - no copy: the file itself loses the address
+        try:
+            _atomic_write(src, issue_bytes(src.read_bytes()))
+        except Exception:  # noqa: BLE001
+            pass
+    return res
+
+
 # ---------------------------------------------------------------- report body, preview, consent
 
 class Report:
@@ -593,7 +762,10 @@ class Report:
     def set_note(self, note: str = '', contact: str = '') -> None:
         """Group 5 values; the e-mail field keeps its address (rule 4 skips it), the note is sanitised."""
         self.note = sanitise(note or '', self.ctx)[:NOTE_MAX]
-        self.contact = (contact or '').strip()[:CONTACT_MAX]
+        contact = (contact or '').strip()
+        # lead 39 (F9): a longer address is refused, never cut: a cut one may still look valid and name another
+        # domain (`...@example.community` -> `...@example.co`)
+        self.contact = contact if len(contact) <= CONTACT_MAX else ''
         if self.note or self.contact:
             self.ticked.add(5)
 
@@ -842,9 +1014,9 @@ def send(preview_path, *, release: str, url: str = ENDPOINT, test: bool = False,
         if not isinstance(body, dict) or body.get('page') != PAGE or len(data) > BODY_MAX:
             raise ValueError('not a report body')
     except Exception:
-        return SendResult('refused', path=str(preview_path))
-    return send_bytes(data, release=release, url=url, test=test, base=base, deadline_s=deadline_s, log=log,
-                      path=str(preview_path))
+        return _for_issue(SendResult('refused', path=str(preview_path)))
+    return _for_issue(send_bytes(data, release=release, url=url, test=test, base=base, deadline_s=deadline_s, log=log,
+                                 path=str(preview_path)))
 
 
 def queue_flush(*, release: str, url: str = ENDPOINT, base: Path | None = None, deadline_s: float = FLUSH_TIMEOUT_S,

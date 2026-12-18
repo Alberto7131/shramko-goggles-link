@@ -24,6 +24,13 @@ software. Authorship and licenses are preserved. Pinned commits are in THIRD_PAR
   The shared shipped receiver (goggles-mods/dist/) is natartos PR #5 @ f51ba1d plus the patches in
   goggles-mods/patches/natartos-f51ba1d-fixes/ (double-free fix in the EP_VIDEO handler: TN000).
   AGPL-3.0 corresponding source: the pinned commit plus these patches.
+
+- tinkerglass — Copyright (c) 2026 Zuim — GNU AGPL-3.0-or-later (based on toolya and natartos by grom-labs)
+  https://github.com/tinkerglass-org/tinkerglass
+  Role: DJI Goggles 3, tinkerglass mode (--tinkerglass only): its PC Display mod is the receiver on the goggles.
+  This program speaks PC Display's bridge protocol v4 and tinkerglass' control link with its own code, written from
+  the two schemas copied unmodified into contract/tinkerglass/ (commit 2b09651429d3, SHA-256 in its README). No
+  tinkerglass code or binary is copied or bundled; the user installs tinkerglass from its own web app.
   The DJI Goggles N3 live-video bridge (goggles-mods/dist-n3/, experimental, --experimental-n3-stream only)
   is the same commit plus that fix plus goggles-mods/patches-n3/0002 (N3 swdec -> ION NV12 -> VIDEO0 path:
   koderkolyok). AGPL-3.0 corresponding source: the pinned commit plus the 0001 and 0002 patches.

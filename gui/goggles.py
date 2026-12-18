@@ -280,16 +280,21 @@ def goggles_option(options):
     return ''
 
 
-def web360_options(target, fov):
+def web360_options(target, fov, drag=None):
     """`--web360=<target>` (+ `--web360-fov=<deg>`), the `--name=value` form the launcher hands to the sender. The
     target and the angle are checked by the launcher (`web360_check`: deovr, youtube or an address; 20..120 degrees)
-    and refused there exactly as on the console; here only an empty paste or a non-number is stopped."""
+    and refused there exactly as on the console. Only custom addresses accept signed mouse sensitivities."""
     t = 'deovr' if target is None else str(target).strip()
     if not t:
         raise ValueError('Paste a 360 address first. Nothing was started.')
     if t.lower() in js.WEB360_TARGETS:
         t = t.lower()
     out = ['--web360=' + t]
+    if drag is not None and t not in js.WEB360_TARGETS:
+        if (not isinstance(drag, (list, tuple)) or len(drag) != 2 or
+                not all(type(v) in (int, float) and 0.1 <= abs(v) <= 5 for v in drag)):
+            raise ValueError(tr('py.goggles.drag_sensitivity', 'Mouse sensitivity must be between 0.1 and 5.'))
+        out.append('--web360-drag=%g,%g' % tuple(drag))
     if fov not in (None, ''):
         if isinstance(fov, bool):
             raise ValueError('The field of view must be a number of degrees. Nothing was started.')
@@ -594,9 +599,9 @@ class GogglesApi(js.GogglesApi):
         self._selected = name
         return js.ok(bus_name=name)
 
-    def watch_web360(self, target, fov):
+    def watch_web360(self, target, fov, drag=None):
         try:
-            options = web360_options(target, fov)
+            options = web360_options(target, fov, drag)
         except ValueError as e:
             return js.fail('invalid', str(e))
         flat = target if target is not None else 'deovr'

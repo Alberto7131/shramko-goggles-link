@@ -50,6 +50,15 @@ TINKERGLASS_REV = 'REV_0540'
 GETPROP_TIMEOUT_S = 10
 LABEL_PREFIX = 'gl-'
 MODEL_NAMES = {'zv901': 'DJI Goggles Integra', 'zv900': 'DJI Goggles 2', 'zv300': 'DJI Goggles N3'}
+# T17-7 (1.8.0, analog lead 17.12; the #169 rule: 1.7.0 once took a Goggles 3 for an Integra by its USB name): the model
+# and the exact firmware of goggles come only from the goggles themselves: getprop ro.product.device and the getprop
+# list over adb (read only), or the answer to the identity request (item 6). Never from the USB name. A model not in
+# these tables, an empty or unread answer = 'unknown' = not a Goggles 3: nothing is offered (model_of, model_status).
+PRODUCT_MODELS = {'e3t_zv902': 'g3', 'e3t_zv300': 'n3', 'e3t_zv900': 'g2', 'e3t_zv901': 'integra'}
+CODE_MODELS = {'zv902': 'g3', 'zv300': 'n3', 'zv900': 'g2', 'zv901': 'integra'}
+N3_ANALOG_FW = '01.00.0900'         # the only N3 firmware the analog is being prepared for (analog lead 17.12)
+_PROP_LINE = re.compile(r'\s*\[([^\]]*)\]:\s*\[([^\]]*)\]')
+_DJI_FW = re.compile(r'\d{2}\.\d{2}\.\d{4}\Z')
 STATES = ('idle', 'checking', 'downloading', 'verifying', 'starting', 'running', 'writing', 'stopping', 'installed',
           'restored', 'removed', 'not_as_declared', 'not_restored', 'error', 'power_cycle')
 BUSY_STATES = frozenset(('checking', 'downloading', 'verifying', 'starting', 'writing', 'stopping', 'power_cycle'))
@@ -413,7 +422,8 @@ def usb_facts(census, chosen=None):
             return {'usb': 'no_goggles3'}
         d = census[0]
         if d['code'] in MODEL_NAMES:
-            return {'usb': 'other_goggles', 'code': d['code'], 'model': MODEL_NAMES[d['code']]}
+            # T17-7 (#169 rule): the USB name never says the model; in ADB mode Check reads it (getprop only)
+            return {'usb': 'model_unread', 'adb': bool(d['adb']), 'key': d['key']}
         return {'usb': 'other_dji'}
     else:
         target = g3[0]
@@ -501,6 +511,49 @@ def identity(adb):
     if incremental is None:
         raise NotRead('firmware_unread')
     return serial, transport, device, incremental
+
+
+def model_of(device=None, code=None):
+    """T17-7: 'g3', 'n3', 'g2', 'integra' or 'unknown' from what the goggles answered: ro.product.device (`device`),
+    else the identity answer's model code (`code`). Anything else, empty or unread is 'unknown' (not a Goggles 3)."""
+    if isinstance(device, str) and device.strip():
+        return PRODUCT_MODELS.get(device.strip().lower(), 'unknown')
+    if isinstance(code, str) and code.strip():
+        return CODE_MODELS.get(code.strip().lower(), 'unknown')
+    return 'unknown'
+
+
+def firmware_in(listing):
+    """T17-7: the DJI firmware number (NN.NN.NNNN) in a `getprop` list: the first property whose name has 'version'
+    (the rule of deploy_goggles3.firmware_of and n3_report.j_firmware), else None."""
+    for ln in listing.splitlines() if isinstance(listing, str) else ():
+        m = _PROP_LINE.match(ln)
+        if m and 'version' in m.group(1) and _DJI_FW.match(m.group(2).strip()):
+            return m.group(2).strip()
+    return None
+
+
+def model_status(model, firmware=None):
+    """T17-7: the panel's status of goggles that read as `model` (row other_goggles, never an install offer): 'n3_fw'
+    (the firmware the N3 analog is prepared for), 'n3' (another or an unread firmware), 'g2' (research), 'integra'
+    (not possible yet); None for a Goggles 3 and for an unknown model."""
+    if model == 'n3':
+        return 'n3_fw' if firmware == N3_ANALOG_FW else 'n3'
+    return {'g2': 'g2', 'integra': 'integra'}.get(model)
+
+
+def read_other_model(adb, device, guard=False):
+    """T17-7: goggles whose ro.product.device names a known model other than Goggles 3: their firmware by one more
+    read-only getprop (the property list) and the not_goggles3 read; None for a Goggles 3 or an unknown device."""
+    model = model_of(device=device)
+    if model in ('g3', 'unknown'):
+        return None
+    try:
+        listing = adb.shell('getprop', timeout=GETPROP_TIMEOUT_S)
+    except Exception:  # noqa: BLE001 - an adb that fails: the firmware is not read
+        listing = ''
+    code = device.strip().lower().split('_')[-1]
+    return {'ok': False, 'why': 'not_goggles3', 'detail': code, 'firmware': firmware_in(listing), 'guard': guard}
 
 
 class NotRead(Exception):
@@ -657,6 +710,14 @@ def _choose_row(f):
         return row('no_goggles3')
     if usb == 'other_goggles':
         return row('other_goggles', 'ask_analog', model=f.get('model'), code=f.get('code'))
+    if usb == 'model_unread':           # T17-7: not a Goggles 3 by its USB name; the model only by Check's getprop
+        r = f.get('read') or {}
+        r = r if r.get('usb_key') == f.get('key') else {}   # a read of this very device only
+        if r.get('why') == 'not_goggles3':
+            return _other_row(row, r)
+        if r.get('why') == 'adb_other':
+            return row('adb_other', 'check')
+        return row('model_unread', 'check' if f.get('adb') else None, need=N3_ANALOG_FW)
     if usb != 'goggles3':
         return row('other_dji')
     r = f.get('read') or {}
@@ -687,7 +748,7 @@ def _choose_row(f):
         return row('goggles3', 'check', size_mb=f.get('size_mb'))
     if not r.get('ok'):
         if r.get('why') == 'not_goggles3':                  # item 6: it answered another model: nothing else sent
-            return row('other_goggles', 'ask_analog', model=MODEL_NAMES.get(r.get('detail')), code=r.get('detail'))
+            return _other_row(row, r)
         if r.get('why') in ('adb_other', 'wrong_model'):    # adb lists more than one device, or not a Goggles 3
             return row('adb_other', 'check')
         return row('not_read', 'check', why=r.get('why'))
@@ -736,8 +797,21 @@ def _choose_row(f):
         return row('nothing_startable', 'tell_firmware', held, fw_name=r.get('fw_name'))
     if older:
         return row('ready_older', 'start', ['start'] + held, fw_name=r.get('fw_name'))
-    acts = ['start'] + (['install'] if 'permanent' in cards else []) + held
-    return row('ready', 'start', acts, fw_name=r.get('fw_name'), version=(r.get('main') or {}).get('version'))
+    # T17-4 (owner 17.12): Keep is the default offer, so Install is the primary whenever Keep is open; Try stays the
+    # second choice, and the only one when Keep is not allowed (offline, install_allowed false). Gates unchanged.
+    acts = (['install'] if 'permanent' in cards else []) + ['start'] + held
+    ready = row('ready', 'start', acts, fw_name=r.get('fw_name'), version=(r.get('main') or {}).get('version'))
+    if 'install' in ready['actions']:
+        ready['primary'] = 'install'
+    return ready
+
+
+def _other_row(row, r):
+    """T17-7: goggles that answered a model other than Goggles 3 (getprop or the identity answer): the honest status of
+    that model (model_status) and the firmware read, only Ask for analog; never Keep, Try, Update or Remove."""
+    code = r.get('detail')
+    return row('other_goggles', 'ask_analog', model=MODEL_NAMES.get(code), code=code,
+               status=model_status(model_of(code=code), r.get('firmware')), fw=r.get('firmware'), need=N3_ANALOG_FW)
 
 
 # -- the API ---------------------------------------------------------------------------------------------------------------
@@ -1136,7 +1210,9 @@ class AnalogApi:
             self._choose(goggles)
             self._look_usb()
             why = self._gate()
-            if why is None and self._usb['usb'] != 'goggles3':
+            # T17-7: not a Goggles 3 by its USB name but in ADB mode already: Check reads its model (getprop) only
+            model_only = why is None and self._usb['usb'] == 'model_unread' and bool(self._usb.get('adb'))
+            if why is None and self._usb['usb'] != 'goggles3' and not model_only:
                 why = 'usb_' + self._usb['usb']
             if why is None and not self._slot.take(self, self._session_busy):
                 self._gates['pc_screen'] = True
@@ -1148,6 +1224,10 @@ class AnalogApi:
             self._set('checking')
         code = None
         try:
+            if model_only:
+                self._read = self._read_model_only()
+                self._set('idle')
+                return ok(**self.snapshot())
             self._refresh_channel()
             self._read = self._read_goggles()
             if self._read.get('ok'):
@@ -1181,6 +1261,21 @@ class AnalogApi:
             self._slot.release(self)
         return self._fail(code) if code else ok(**self.snapshot())
 
+    def _read_model_only(self):
+        """T17-7: the one DJI device on USB, not a Goggles 3 by its USB name, already in ADB mode: its model and firmware
+        by getprop only (exactly one adb device, its transport pinned). No service mode, no USB packet, no package, no
+        CLI, nothing written. A device that answers e3t_zv902 here gets nothing either (its name said another model)."""
+        adb = self._adb_obj()
+        try:
+            serial, transport = one_adb(adb)
+        except NotRead as e:
+            return {'ok': False, 'why': e.why, 'detail': e.detail, 'guard': False, 'usb_key': self._usb.get('key')}
+        adb.serial, adb.transport = serial, transport
+        device = strict_device(getprop(adb, 'ro.product.device'))
+        other = read_other_model(adb, device) if device else None
+        return dict(other or {'ok': False, 'why': 'model_unread', 'detail': device or '', 'guard': False},
+                    usb_key=self._usb.get('key'))
+
     def _read_goggles(self):
         adb = self._adb_obj()
         guard = self._usb_guard          # 7r: the USB list now, never the guard a previous read left in self._usb
@@ -1197,7 +1292,8 @@ class AnalogApi:
                 self._reach_chosen(adb)
             serial, transport, device, incremental = identity(adb)
         except NotRead as e:
-            return {'ok': False, 'why': e.why, 'detail': e.detail, 'guard': guard}
+            other = read_other_model(adb, e.detail, guard) if e.why == 'wrong_model' else None
+            return other or {'ok': False, 'why': e.why, 'detail': e.detail, 'guard': guard}
         self._pin = (serial, transport, bus_key(self._bus), self._chosen)
         if not ar.serial_ok(serial):    # the CLI would answer exit 64 / not_goggles3 (CLI changes 1, 7): never pass it
             return {'ok': False, 'why': 'serial', 'detail': '', 'guard': guard}

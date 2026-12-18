@@ -82,9 +82,14 @@ DEOVR_TIME_PATH = '/go/deovr-time?from=goggles-app&v={version}&open={open}&track
 SIM_LINK_KINDS = ('fly', 'more', 'sound')      # = gui/sim.LINKS keys (lane D); the page passes a kind, never a URL
 COMMUNITY_KINDS = ('code', 'goggles_test', 'translation', 'bug_report', 'review', 'idea', 'help')   # no 'recommendation' (owner 04.12)
 UPDATE_WHERE = ('banner', 'about')             # the Download buttons of the update notice (= utm_content)
+FUND_WHERE = ('header', 'community')           # 1.8.0: the two Support the project buttons (community.support)
 COMMUNITY_FEED_URLS = (                        # lane D: the only network reads of the Community tab, in this order
     'https://raw.githubusercontent.com/AndriiShramko/shramko-goggles-link/update-feed/community.json',
     'https://cdn.jsdelivr.net/gh/AndriiShramko/shramko-goggles-link@update-feed/community.json',
+)
+ECOSYSTEM_FEED_URLS = (                        # issue #288: the "Our projects for DJI goggles" list, next to community.json
+    'https://raw.githubusercontent.com/AndriiShramko/shramko-goggles-link/update-feed/ecosystem.json',
+    'https://cdn.jsdelivr.net/gh/AndriiShramko/shramko-goggles-link@update-feed/ecosystem.json',
 )
 
 
@@ -223,9 +228,10 @@ class GogglesApi:
         """Remember the device for the next session (= --goggles <bus_name>). ok(bus_name=...) | fail('unknown')."""
         raise NotImplementedError
 
-    def watch_web360(self, target, fov):
+    def watch_web360(self, target, fov, drag=None):
         """Watch DeoVR 360 / YouTube 360 / an address: one click. target in WEB360_TARGETS or an http(s) address;
-        fov in degrees or None (default of the sender). -> Session.run_session('web360', ['--web360=<target>',
+        fov in degrees or None. Optional drag = signed [horizontal, vertical] gains for a URL.
+        -> Session.run_session('web360', ['--web360=<target>',
         ...]) and, for deovr, one GET to DEOVR_COUNT_PATH (not followed, failure ignored)."""
         raise NotImplementedError
 
@@ -260,7 +266,8 @@ class ReportApi:
 
     def build(self, trigger):
         """Build a feedback.Report for `trigger` (REPORT_TRIGGERS) via the launcher's report_build().
-        ok(ticked=[int], groups={n: title}, preview=str, sha256=str)."""
+        ok(ticked=[int], groups={n: title}, preview=str, sha256=str, contact_ok=bool, contact=str); `contact` = the
+        e-mail kept from the last report (1.8.0: the field is required; '' when none is kept)."""
         raise NotImplementedError
 
     def toggle(self, group):
@@ -268,7 +275,8 @@ class ReportApi:
         raise NotImplementedError
 
     def set_note(self, text, contact):
-        """Note and e-mail (group 5). ok(ticked=..., preview=..., sha256=...)."""
+        """Note and e-mail (group 5, ticked by the field). ok(ticked=..., preview=..., sha256=..., contact_ok=bool);
+        an empty `contact` deletes the kept e-mail."""
         raise NotImplementedError
 
     def preview(self):
@@ -277,7 +285,8 @@ class ReportApi:
 
     def send(self):
         """The one consent: send exactly the last preview (launcher report_send / feedback.send; queued when offline).
-        ok(sent=bool, queued=bool, id=str|None, text=str) | fail(...)."""
+        ok(sent=bool, queued=bool, id=str|None, text=str) | fail(...); fail('no_contact') without a valid e-mail
+        with group 5 (1.8.0); a valid one is kept for the next report."""
         raise NotImplementedError
 
 
@@ -336,6 +345,22 @@ class CommunityApi:
         recv_issue: url} (u167-recv-tab: the doors of the Goggles to PC / phone tab), building={vista_repo,
         recv_issue, phone_page, n3_firmware: url} (1.6.8: the Being built now list of this panel; 1.6.9 adds
         phone_page, the page of the phone apps on our site). Opens and sends nothing."""
+        raise NotImplementedError
+
+    def fund(self):
+        """1.8.0 (T17-13, owner 17.12): the fund line next to Support the project. The one read: GET
+        community.FUND_STATUS_URL (the project site's /api/fund/status: no query, no identifier, no cookie, 3 s, at
+        most 64 KB, no redirect off that host), started by the first fund() of the run (the window's start), never
+        repeated (a failed read is not retried). Only two values survive the validation: ok(balance={amount: int
+        (cents, >= 0), currency: str (three capitals)} | None (no answer, not 'live', or not valid: the window hides
+        the line), pending=bool (the read still runs after the capped wait: the window asks once more)). Opens
+        nothing."""
+        raise NotImplementedError
+
+    def support(self, where):
+        """1.8.0: open the project's Open Collective page (community.FUND_URL, fixed in the code; the page passes no
+        address, the fund answer never changes it) in the default browser; `where` in FUND_WHERE (the button).
+        ok(url=...) | fail('unknown', ...) | fail('no_browser', ...). No payment happens in the program."""
         raise NotImplementedError
 
 

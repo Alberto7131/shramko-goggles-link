@@ -167,7 +167,9 @@ def test_review_7m_every_name_goggles_link_writes_in_data_local_tmp_is_refused()
     found = set()
     for f in files:
         found |= set(pat.findall(f.read_bytes().decode('latin-1')))
-    found -= {'%s.b64'}
+    # 'trip_point_': tinkerglass_mode.Health reads '%s/trip_point_%d_temp' % (thermal zone, j) under /sys/class/thermal
+    # (a read, never /data/local/tmp); the '%s/' alternative of the sweep catches it since the #397 merge (train 1.8.0)
+    found -= {'%s.b64', 'trip_point_'}
     seen = {'natartos_tg_paused', 'eyepiece_bridge', 'natartos_inject.pid', '.ggl_probe_', 'stock_usb.sh',
             'stop_root.sh', 'stop_revert.sh', 'usb_adb.sh', 'natartos_watchdog.state'}
     assert seen <= found, seen - found                  # the sweep sees the names the review named, and the N3 scripts
