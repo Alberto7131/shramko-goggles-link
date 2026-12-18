@@ -21,7 +21,9 @@ OUT="${OUT:-$HERE/dist}"
 mkdir -p "$OUT"
 # Relative paths only: nothing of this PC's folders goes into the file.
 (cd "$HERE" && "$CLANG" -O2 -s -Wall -Wextra -o "$OUT/ggl_lvrelay" lvrelay.c)
-GOT="$(sha256sum "$OUT/ggl_lvrelay" | cut -d' ' -f1)"
+# sha256sum on Windows (Git Bash) and Linux; macOS may have only shasum.
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
+GOT="$(sha256 "$OUT/ggl_lvrelay" | cut -d' ' -f1)"
 PIN="$(sed -n "s/^RELAY_SHA256 = '\([0-9a-f]\{64\}\)'.*/\1/p" "$ROOT/gui/recv/source.py")"
 echo "ggl_lvrelay sha256 $GOT"
 if [ "$GOT" = "$PIN" ]; then

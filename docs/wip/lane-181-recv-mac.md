@@ -32,6 +32,13 @@ Worker: Mac transport. Files owned: `gui/recv/usbnet.py`, `tests/test_recv_usbne
 - NOT VERIFIED: not run on a Mac with real goggles (no Mac, no goggles allowed in this lane). Real descriptors are
   from #263 (interfaces 0 E0/01/03, 1 0A/00/00); endpoint addresses, whether the goggles send RESPONSE_AVAILABLE,
   their MaxTransferSize and packing of several PACKET messages per transfer are unknown.
+- [x] Mac relay in CI (lane/181-recv-macndk): macos.yml relay step prints the runner's NDKs and installs exactly
+      `ndk;26.3.11579264` with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager` (`yes |` licenses, set +e, judged by
+      the NDK folder, continue-on-error, timeout 20 min, only exit 0); build.sh hashes with sha256sum or
+      `shasum -a 256`. New `tests/test_mac_relay_ndk.py` 4 passed; `-k "mac or relay or recv"` 605 passed, 14 skipped;
+      NEG OK (sdkmanager --install line removed: 1 failed; neg_control vs 1248e2c1: 3 failed); step body under
+      `bash -eo pipefail` with fake SDKs (no sdkmanager / install fails / build fails) exits 0; build.sh on Windows
+      -> f1024aa0..., "matches RELAY_SHA256". Not verified on the runner yet (download, darwin clang byte-identity).
 
 Open for others:
 - Wiring (session worker): on `sys.platform == 'darwin'` and `recv._link_address(...) is None`, use
@@ -70,3 +77,6 @@ Open for others:
 - 2026-12-18 Mac worker: most turns went to reading the inputs (rndis_session.py alone is 777 lines) before writing;
   the module and the 14 tests passed on the first run. A one-paragraph API summary of rndis_session (what it does not
   cover: QUERY) in docs/agent-map.md would have saved one large read.
+- 2026-12-18 macndk worker: most turns went to text-test regexes tripping on echo lines that quote the command
+  ("sdkmanager --install exit"); a shared helper in tests that returns one workflow step's code without comments and
+  echo strings would have saved two runs.
