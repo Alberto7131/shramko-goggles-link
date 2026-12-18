@@ -2249,19 +2249,21 @@ def main(argv=None, hooks=None):
         import eyepiece_pc
         args = eyepiece_pc.parse_args(['--source', 'desktop', '--quiet'] + options)
         raise SystemExit(eyepiece_pc.tuning_report(args, out=say) or 0)
+    # the N3 modes and --restore-usb are dispatched before --selfcheck and talk to the goggles (adversary r3 M3)
+    goggles_modes_first = (N3_REPORT_FLAG, N3_CHECK_FLAG, N3_ADB_FLAG, N3_SWEEP_FLAG, N3_STREAM_FLAG, '--restore-usb')
+    if '--selfcheck' in argv and not any(f in argv for f in goggles_modes_first):
+        # lead 18.12.2026: --selfcheck reads PnP data, files and `adb version`; it opens no USB link, no adb server and
+        # no goggles, so it runs beside an open copy without the one-copy guard (and without the Assistant gate)
+        raise SystemExit(selfcheck(bridge=True) if BRIDGE_FLAG in argv else selfcheck())   # no flag: c7a3d50 call
     take_instance_guard(argv) if hooks is None else hooks.instance_guard(argv)   # one copy per PC: before any USB
     import hand_over
     hand_over.forget()                   # F3: an answer counts for one session (the window runs several in one process)
     sim_cap_leftover()                   # after the guard: a cap of a copy that runs now is not a leftover
-    # selfcheck opens no link while Assistant runs, so the gate is skipped only when selfcheck is the mode that runs:
-    # the N3 modes and --restore-usb below are dispatched before it and talk to the goggles (adversary r3 M3)
-    goggles_modes_first = (N3_REPORT_FLAG, N3_CHECK_FLAG, N3_ADB_FLAG, N3_SWEEP_FLAG, N3_STREAM_FLAG, '--restore-usb')
-    if '--selfcheck' not in argv or any(f in argv for f in goggles_modes_first):   # every other mode talks to the goggles
-        # a question only for a person at a console: the window asks before it starts a session, and the hidden
-        # elevated copy of --restore-usb has nobody in front of it
-        import winpnp
-        elevated_restore = '--restore-usb' in argv and os.name == 'nt' and winpnp.is_admin()
-        assistant_gate(None if hooks is not None or elevated_restore else console_person())
+    # every mode from here on talks to the goggles: a question only for a person at a console: the window asks
+    # before it starts a session, and the hidden elevated copy of --restore-usb has nobody in front of it
+    import winpnp
+    elevated_restore = '--restore-usb' in argv and os.name == 'nt' and winpnp.is_admin()
+    assistant_gate(None if hooks is not None or elevated_restore else console_person())
     if N3_REPORT_FLAG in argv:          # lane n3-a: no service mode, no DUML, no USB write; reads over adb only
         if hooks is None:
             raise SystemExit(n3_report_mode())
@@ -2276,8 +2278,6 @@ def main(argv=None, hooks=None):
         raise SystemExit(n3_stream_mode(argv))
     if '--restore-usb' in argv:
         raise SystemExit(restore_usb())
-    if '--selfcheck' in argv:
-        raise SystemExit(selfcheck(bridge=True) if BRIDGE_FLAG in argv else selfcheck())   # no flag: c7a3d50 call
     if '--scan-report' not in argv and '--uninstall' not in argv:
         options = tune_before_goggles(options)   # review bb r1 M1: measure before any goggles contact
     if '--scan-report' not in argv:      # 171 rule L: before the first adb or DUML action (bridge path included),

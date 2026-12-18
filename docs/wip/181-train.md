@@ -56,6 +56,17 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       Attempt 1's exe had SHA-256 `a5b1e94f…94c4`, 63333338 bytes: the PyInstaller output differs between runs.
       Lead: run `build_release.sh` on the final head with no program window open and a clean worktree.
 - [ ] G8 (live goggles check): pending, not this lane: the goggles lock is held by another session.
+- [x] Lead decisions 18.12.2026 (same commit as this line):
+  - Windows CI limit: no sharding in CI (one pytest process; pytest-xdist is not a dependency), so the limit:
+    `ci.yml` Windows `--timeout 4200` (~2780 s + 50 %, the runs named in its comment), step 85 min, job 95 min;
+    Linux stays 2700 s / 55 / 65 min, `macos.yml` untouched. Test `tests/test_ci_windows_limit.py`, NEG OK.
+  - `--selfcheck` alone runs before the one-copy guard (`main()` in `shramko_goggles_link.py`): no guard, no
+    Assistant gate, no `sim_cap_leftover` (an open copy's frame cap is not a leftover); with an N3 mode or
+    `--restore-usb` it still takes the guard. Tests in `tests/test_launcher_131.py`: selfcheck beside a running copy
+    (NEG OK, rc 3 before) and plain start, `--cli`, `--selfcheck --restore-usb` still rc 3. Updated to the decision:
+    `test_int_pr73_order.py` (selfcheck order without the guard), `test_simcaps_put_back.py` (the put back is shown
+    on `--restore-usb`; `--selfcheck` leaves the cap). The 51 test files that name selfcheck or the guard: 4 failed
+    before these updates, the three files 62 passed after; G1 G5 G6 LINKS pass. G7 waits for the final head (lead).
 
 ## Lead sign-off (G6 notices)
 
