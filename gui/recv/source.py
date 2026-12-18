@@ -25,6 +25,7 @@ import time
 from collections import deque
 
 from gui.recv.live_protocol import LiveProtocol
+from gui.recv.share_switch import ShareSwitch
 
 GOGGLES_HOST = '192.168.60.2'
 GOGGLES_PORT = 9003
@@ -266,8 +267,8 @@ class ServiceGoggles:
     def __init__(self, adb, env=None, flags=0):
         self._adb, self._env, self._flags = adb, env, flags
 
-    def shell(self, cmd):
-        return self._adb.shell(cmd, timeout=30)
+    def shell(self, cmd, timeout=30):
+        return self._adb.shell(cmd, timeout=timeout)
 
     def push(self, local, remote):
         self._adb.push(local, remote)
@@ -313,7 +314,9 @@ class AdbLiveSource(Source):
     copied to RELAY_REMOTE only when the goggles have other bytes there (to .tmp, checked, then moved), chmod 755,
     and started with `adb exec-out`. read(): the pipe split into datagrams, reassembled by LiveProtocol with the
     session of the first datagram (the relay picks it and acknowledges the units itself; the PC sends nothing).
-    close(): the local adb process ends, the relay on the goggles ends with its stdout (never a kill by PID)."""
+    close(): the local adb process ends, the relay on the goggles ends with its stdout (never a kill by PID).
+    The share tile (gui/recv/share_switch.py): open() switches it on when it is off, close() switches it back off
+    only when open() did; on any failure the tile stays as it is (the tile-off and share-paused messages remain)."""
 
     name = 'adb'
     via = 'adb'
@@ -326,8 +329,11 @@ class AdbLiveSource(Source):
     net = None
 
     def __init__(self, find=None, helper=None, helper_sha256=RELAY_SHA256, clock=time.monotonic,
-                 hint_s=TILE_HINT_S):
+                 hint_s=TILE_HINT_S, switch_share=None):
         self._find = find
+        # None: the tile is switched for the goggles this program finds itself (no `find` given); True/False: tests.
+        self._switch_share = (find is None) if switch_share is None else bool(switch_share)
+        self._share = None
         self._helper = helper
         self._want = helper_sha256
         self._clock = clock
@@ -384,7 +390,19 @@ class AdbLiveSource(Source):
         except RuntimeError as error:       # Adb.push: adb's own reason
             raise OSError(str(error)) from None
         self._had_video = False
-        self.restart()
+        if self._switch_share:
+            if self._share is None:
+                self._share = ShareSwitch(adb)
+            self._share.switch_on()
+        try:
+            self.restart()
+        except Exception:
+            self._share_back()          # the session does not close() a source whose open() failed
+            raise
+
+    def _share_back(self):
+        if self._share is not None:
+            self._share.switch_back()
 
     def _start(self):
         proc = self._adb.exec_out(RELAY_COMMAND)
@@ -478,3 +496,4 @@ class AdbLiveSource(Source):
 
     def close(self):
         self._stop_relay()
+        self._share_back()

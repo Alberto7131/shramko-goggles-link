@@ -96,7 +96,7 @@ hiddenimports += ANALOG_STDLIB
 hiddenimports += ['gui.recv', 'gui.recv.api', 'gui.recv.h264', 'gui.recv.live_protocol', 'gui.recv.netsetup',
                   'gui.recv.preview', 'gui.recv.record', 'gui.recv.session', 'gui.recv.source',
                   'gui.recv.rndis', 'gui.recv.rndis_framing', 'gui.recv.rndis_session', 'gui.recv.usbnet',
-                  'gui.recv.screencast']
+                  'gui.recv.screencast', 'gui.recv.share_switch']
 hiddenimports += collect_submodules('usb')
 # train GUI contract: pywebview (requirements-gui.txt) when the build Python has it; stage A0 measures what it adds.
 # Without it the build goes on and --gui says the window is not in this build.

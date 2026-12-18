@@ -210,6 +210,16 @@ LiveProtocol.dropped_units stays 0). No device was touched by this worker, no ad
       `scripts/gates.py --only G6 --base origin/main` after the commit 659cd80c: G6 PASS, 0 hard, 0 notice.
 - [ ] lead: live run of the new relay in service mode (frame_num gaps 0 in 10 s, about 50 units/s in the window,
       Record without gaps; the tile-off message still after 4 s; a second Start copies the new relay once).
+- [x] Share tile switched by the program 18.12: `gui/recv/share_switch.py` ShareSwitch (three fixed test_binder
+      commands, menu 9 get / 8 set of `liveview_wifi_share_enable_state`, 10 s timeout, one run-log line on any
+      failure); `AdbLiveSource.open()` switches on when off (confirmed by a second read), `close()` (and a failed relay
+      start) switches back off only when it did. Default: on for `AdbLiveSource()` (the window's Start), off when a
+      test passes its own `find` (relay tests unchanged). `ServiceGoggles.shell(cmd, timeout=30)`. Spec hiddenimports +
+      `gui.recv.share_switch` (test_gui_spec_lane_modules pins it). Tests `tests/test_recv_share_switch.py` 12 passed;
+      NEG OK twice (mutation: switch_back without the "switched" guard -> 6 failed; HEAD source.py -> 9 failed).
+      `pytest tests -q -k recv`: 298 passed, 14 skipped. ruff: All checks passed. RECEIVER-DESIGN.md: "The tile decides".
+- [ ] lead: live check (tile off after boot -> Start gives video without touching the tile; Stop -> tile off again;
+      tile on by hand -> Stop leaves it on; Start during Album playback -> one "refused" log line, share-paused message).
 
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
@@ -227,4 +237,5 @@ LiveProtocol.dropped_units stays 0). No device was touched by this worker, no ad
   only, so commit before scanning. Cheaper: build test fixtures from text from the start (G6 refuses new binaries).
 - Service mode adb 18.12: about 25 turns; most went to reading api/session/source and the test pins (MESSAGES count, steps regex, conftest guards) before writing, and two reruns for test expectations (fake rm args, accented "Álbum"). Cheaper: an agent-map line "ReceiveApi defaults that touch hardware need a conftest autouse fake; tab texts pinned by test_gui_181_recv_steps/live1812".
 - Recording no-IDR 18.12: about 25 turns; most went to finding where the tab texts are pinned (live1812 CHECKING, u167 CLAIMS, shell.html data-i18n defaults that sync_shell_i18n.py does not touch). Cheaper: sync_shell_i18n.py also rewriting the data-i18n default texts, and an agent-map line naming the text pins of the recv tab.
+- Share tile switch 18.12: about 20 turns; the extra ones went to finding that a new gui/recv module must also be in the spec's hiddenimports (test_gui_spec_lane_modules) and that the relay tests' FakeAdb pins the shell verbs, so the switch had to default off for a test's own `find`. Cheaper: an agent-map line "new gui/recv/*.py = add to packaging spec hiddenimports; AdbLiveSource shell calls are pinned by test_recv_adb_relay._only_tmp_writes".
 - Relay ack-first 18.12: about 10 turns, cheap; the only extra turn was a 121-char line found after the first build (rebuild to confirm the same hash). Cheaper: a C line-length check in build.sh, and the brief already naming the pin file and tests.

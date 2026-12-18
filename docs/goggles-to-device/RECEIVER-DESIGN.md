@@ -214,7 +214,11 @@ On the same DJI Goggles 3 (firmware 01.00.16.00), from an adb shell on the goggl
   confirmed (type 0) and about 10 status datagrams a second come (type 1), no video.
   On: about 570 video datagrams a second, about 7 Mbit/s, 1920x1080 High. DJI's own
   dialog says USB sharing is unavailable while the tile is on; that is not so for this
-  path. The goggles switch the tile off at every power-on.
+  path. The goggles switch the tile off at every power-on. Start in service mode switches
+  it on itself (`gui/recv/share_switch.py`: DJI's `/system/bin/test_binder`, menu 9 get and
+  8 set of `liveview_wifi_share_enable_state`, three fixed commands, as DJI's own
+  `test_wifi_share_switch.sh`); Stop switches it back off only when Start did. Refused
+  (Album playback) or failed: the tile stays as it is, one line in the run log.
 - **It is the goggles' own screen.** Menus, the tile bar, the OSD and the Album grid
   come through, no aircraft needed. During full-screen Album playback DJI stops the
   share (0 video datagrams); back on the grid it resumes.
