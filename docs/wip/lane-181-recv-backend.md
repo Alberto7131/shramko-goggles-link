@@ -77,6 +77,18 @@ one combined run (passed alone and in the two later combined runs): looks timing
       `tests/test_recv_api.py` imports `settings_guard` (the owner's settings file is never touched) and the fixture
       passes `settings_base=tmp_path`. Test `test_the_chosen_folder_is_saved_and_read_back_on_the_next_start`.
       NEG OK (old api.py: 1 failed; the old class has no `settings_base`, so it fails at construction).
+- [x] F5 `tests/test_recv_usbnet.py::test_recv_times_out_and_a_lost_device_ends_the_link` flake. Cause, most likely:
+      shared state between workers, not the code. The Mac worker's `mutate_usbnet.py` (scratchpad, 09:14) rewrote
+      `gui/recv/usbnet.py` on disk in this same worktree, one mutant at a time; its last mutant "link end: not
+      reported" (`self._fail(...)` -> `pass`) targets exactly this test, and a combined run that imported usbnet.py
+      during it fails this test alone. The old test also raced the bulk-in reader thread against recvfrom's 2 s
+      window: with the reader's end report made 2.5 s late (`UsbRndisLink._fail` patched to sleep first) the old test
+      fails -- NEG OK (old test file, `lost_device_runner.py stall`: 1 failed). Plain CPU load does not do it: old file
+      24 processes x 4 rounds = 96 passed, 0 failed. Fix: the test joins the reader thread (the event: it ends when the
+      device is lost) and then checks a non-blocking and a blocking recvfrom, both UsbNetError ENETDOWN (no clock in
+      the outcome). New test: passes unchanged and with the 2.5 s late reader; fails with the "not reported" mutant
+      (`_fail` = no-op), so it still proves the link end. Lesson: a mutation run must not rewrite files of a worktree
+      another worker is testing in (use a copy, or neg_control.py, which restores at once).
 
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract

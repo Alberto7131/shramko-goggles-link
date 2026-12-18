@@ -490,9 +490,15 @@ def test_recv_times_out_and_a_lost_device_ends_the_link(opened):
     sock.settimeout(0)
     with pytest.raises(BlockingIOError):
         sock.recv(100)
+    # The end is reported by the bulk-in reader thread. The test waits for that thread to end (the event itself), not
+    # for a recvfrom window racing it, so a late reader cannot turn the answer into socket.timeout.
+    reader = next(t for t in sock.host.link._threads if t.name == 'usbnet-bulk-in')
     fake.bulk_in.put(usb.core.USBError('No such device', errno=errno.ENODEV))
-    sock.settimeout(2.0)
-    with pytest.raises(OSError) as caught:
-        sock.recvfrom(100)
-    assert not isinstance(caught.value, socket.timeout)
-    assert isinstance(caught.value, usbnet.UsbNetError)
+    reader.join(30.0)
+    assert not reader.is_alive(), 'the reader kept running after the device was lost'
+    for timeout in (0, 2.0):            # a non-blocking and a blocking call both report the end, and keep reporting it
+        sock.settimeout(timeout)
+        with pytest.raises(OSError) as caught:
+            sock.recvfrom(100)
+        assert not isinstance(caught.value, (socket.timeout, BlockingIOError))
+        assert isinstance(caught.value, usbnet.UsbNetError) and caught.value.errno == errno.ENETDOWN
