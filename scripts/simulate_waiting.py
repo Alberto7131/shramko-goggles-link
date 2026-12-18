@@ -315,8 +315,8 @@ class Done(Exception):
 
 
 def start_notice():
-    """The launcher's main() twice (APPDATA in a temp folder, an old consent.json from 1.2.x there);
-    reach_service_mode is replaced by a recorder, so no packet can go anywhere. Each start prints
+    """The launcher's main() twice (APPDATA, LOCALAPPDATA and the home folder in a temp folder, an old consent.json
+    from 1.2.x there, so this PC's own Analog FPV panel state, logs and update check stay out); reach_service_mode is replaced by a recorder, so no packet can go anywhere. Each start prints
     the short notice first and goes straight on to service mode; input() raises if anything asks;
     the old consent.json is not read, changed or removed."""
     import builtins
@@ -329,7 +329,15 @@ def start_notice():
     old = Path(tmp) / 'ShramkoGogglesLink' / 'consent.json'
     old.parent.mkdir(parents=True)
     old.write_text('{"accepted": true, "text_sha256": "from-1.2.x"}', encoding='utf-8')
-    saved = (os.environ.get('APPDATA'), sys.argv, app.reach_service_mode, app.start_log,
+    # every per-user folder the start path reads: APPDATA (consent), LOCALAPPDATA (Analog FPV panel state, logs,
+    # update check) and the home folder they fall back to (Path.home, expanduser) when LOCALAPPDATA is not set
+    user_dirs = {'APPDATA': tmp, 'LOCALAPPDATA': str(Path(tmp, 'Local')), 'USERPROFILE': str(Path(tmp, 'home')),
+                 'HOME': str(Path(tmp, 'home'))}
+    for d in user_dirs.values():
+        Path(d).mkdir(exist_ok=True)
+    saved_env = {k: os.environ.get(k) for k in user_dirs}
+    update_notice = app._update_notice()     # the update check's cache refresh would ask GitHub: recorded, not sent
+    saved = (sys.argv, getattr(update_notice, 'check_once', None), app.reach_service_mode, app.start_log,
              app.environment_report, deploy.Adb, deploy.find_adb, builtins.input, app.say,
              app.window_default, app.cli_console)
     calls, asked, shown = [], [], []
@@ -356,8 +364,10 @@ def start_notice():
             return 'refused'
         return 'returned'
 
-    os.environ['APPDATA'] = tmp
+    os.environ.update(user_dirs)
     sys.argv = ['shramko_goggles_link.py']
+    if update_notice is not None:
+        update_notice.check_once = lambda *a, **k: calls.append('update check')
     app.reach_service_mode, app.start_log, app.environment_report = reach, lambda: None, lambda: ''
     deploy.Adb, deploy.find_adb = (lambda path: object()), (lambda explicit=None: 'adb-simulated')
     builtins.input, app.say = ask, say
@@ -369,16 +379,19 @@ def start_notice():
         r1 = run()
         r2 = run()
     finally:
-        (appdata, sys.argv, app.reach_service_mode, app.start_log, app.environment_report, deploy.Adb,
+        (sys.argv, check_once, app.reach_service_mode, app.start_log, app.environment_report, deploy.Adb,
          deploy.find_adb, builtins.input, app.say, app.window_default, app.cli_console) = saved
-        if appdata is None:
-            os.environ.pop('APPDATA', None)
-        else:
-            os.environ['APPDATA'] = appdata
+        for k, v in saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        if update_notice is not None:
+            update_notice.check_once = check_once
     text = app.start_notice_text()
     printed = sum(s == text for s in shown)
     kept = old.read_text(encoding='utf-8') == '{"accepted": true, "text_sha256": "from-1.2.x"}'
-    ok = (r1 == r2 == 'reached service mode' and len(calls) == 2 and not asked and printed == 2 and kept
+    ok = (r1 == r2 == 'reached service mode' and calls.count('service mode') == 2 and not asked and printed == 2 and kept
           and shown[0] == text)
     print(f'[simulation] start_notice: two starts -> {r1}, {r2}; notice printed {printed}x, questions '
           f'asked {len(asked)}, old consent.json untouched {kept} -> {"PASS" if ok else "FAIL"}', flush=True)
