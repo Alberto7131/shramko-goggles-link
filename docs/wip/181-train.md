@@ -75,6 +75,10 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       the lead's Windows-limit decision above); N3, analog and GUI tests plus the selfcheck and CI-limit tests
       (114 files): 2127 passed, 7 skipped (`n3-analog-gui-tests.log`). G3 and G4 not run here (lead). PR #408 closed
       without a comment (same patch as b1f84347, in this branch).
+- [x] CI on `7a237ff5` (PR #407), `ci` [50323325687](https://github.com/AndriiShramko/shramko-goggles-link/actions/runs/50323325687):
+      green. windows-2022: G1 G3 (227.7 s) G4 G6 LINKS pass, G4 8216 passed, 141 skipped, 2863.1 s (over the old
+      2700 s, under the new 4200 s); ubuntu-24.04: G4 8145 passed, 222 skipped, 1224.6 s; `macos` on the PR
+      (50323325727, swift): success. The push of this line starts `ci` again on a docs-only commit.
 
 ## Lead sign-off (G6 notices)
 
@@ -109,3 +113,6 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
   program window and the dirty notes file. Cheaper: build G7 only when no program window runs (check the process
   list first) and keep lane notes uncommitted outside the worktree until the build ends; `ci.yml` with
   `workflow_dispatch` (or a standing draft PR per train) would start CI without a PR step.
+- Lead decisions + n3-onebutton stage: most turns again were 3-minute waits on the ~55-minute Windows CI (now ~48 min
+  of G4 alone). Cheaper: a waiter that blocks until the run ends and wakes the worker once (Monitor tool), instead of
+  a reply per 3 minutes.
