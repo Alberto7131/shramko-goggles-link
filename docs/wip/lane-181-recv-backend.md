@@ -241,8 +241,13 @@ workMode 8 and refuses to restart the share there, so the PC plays the same file
       while the file shows, `vars` {name}/{pct} (new state key; tests/test_recv_api.py STATE_KEYS, MESSAGES 21 -> 23).
 - [x] 5. Keys `shell.rx_msg_playback` ({name}), `shell.rx_msg_playback_copy` ({pct}) in 14 languages, shell.html synced;
       the tab's `rxText` passes `s.vars` to `ggl.t`. Spec hiddenimports + `gui.recv.playback`. Record stays live-only.
-- [x] 6. `tests/test_recv_playback.py` (fixtures `tests/fixtures/recv_playback_full.txt`, `_exit.txt`: excerpts of
-      the real captures).
+- [x] 6. `tests/test_recv_playback.py` 44 passed, 4 runs in a row (fixtures `tests/fixtures/recv_playback_full.txt`,
+      `_exit.txt`: excerpts of the real captures). `pytest tests -q -k recv`: 354 passed, 2 skipped (commit faae1a75);
+      test_gui_i18n + test_gui_spec_lane_modules + test_gui_contract: 65 passed. ruff: All checks passed.
+      NEG OK twice: HEAD~1 session.py + api.py -> 5 failed; mutation of playback.py without the `..` check
+      (dangling commit 350bc8f6 via neg_control) -> 2 failed (the `..` hostile paths).
+      Not verified: no adb, no goggles (fakes only); real ffmpeg timing measured once on a test clip (first picture
+      0.07 s), not on a goggles .MOV; the tab's JS change (`rxText` vars) not run in a browser.
 - [ ] lead: live check (play a file in the Album: "copying NN%" then the same file on the PC in step; pause, seek,
       end holds the last frame, BACK -> live picture returns).
 
@@ -263,4 +268,9 @@ workMode 8 and refuses to restart the share there, so the PC plays the same file
 - Service mode adb 18.12: about 25 turns; most went to reading api/session/source and the test pins (MESSAGES count, steps regex, conftest guards) before writing, and two reruns for test expectations (fake rm args, accented "Álbum"). Cheaper: an agent-map line "ReceiveApi defaults that touch hardware need a conftest autouse fake; tab texts pinned by test_gui_181_recv_steps/live1812".
 - Recording no-IDR 18.12: about 25 turns; most went to finding where the tab texts are pinned (live1812 CHECKING, u167 CLAIMS, shell.html data-i18n defaults that sync_shell_i18n.py does not touch). Cheaper: sync_shell_i18n.py also rewriting the data-i18n default texts, and an agent-map line naming the text pins of the recv tab.
 - Share tile switch 18.12: about 20 turns; the extra ones went to finding that a new gui/recv module must also be in the spec's hiddenimports (test_gui_spec_lane_modules) and that the relay tests' FakeAdb pins the shell verbs, so the switch had to default off for a test's own `find`. Cheaper: an agent-map line "new gui/recv/*.py = add to packaging spec hiddenimports; AdbLiveSource shell calls are pinned by test_recv_adb_relay._only_tmp_writes".
+- Album playback 18.12: about 30 turns; most went to reading api/session/source/preview and the tab's JS to find where
+  a message with {name} could reach the page (rxText had no vars), and three test-side fixes (a stall in a test that
+  skipped positions, a progress fake). Cheaper: an agent-map line "recv tab state pins = tests/test_recv_api.py
+  STATE_KEYS + MESSAGES count; page text = shell.html rxText", and a neg_control `--mutate file:old:new` option (a
+  mutation needed a hand-built dangling commit).
 - Relay ack-first 18.12: about 10 turns, cheap; the only extra turn was a 121-char line found after the first build (rebuild to confirm the same hash). Cheaper: a C line-length check in build.sh, and the brief already naming the pin file and tests.
