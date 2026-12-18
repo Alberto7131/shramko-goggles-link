@@ -4,7 +4,8 @@ Part of Shramko Goggles Link (AGPL-3.0-or-later).
 
 One ReceiveSession at a time. A start is refused while the PC -> goggles Session is busy, and gui/stream.py refuses
 a PC -> goggles start while this receives (gui/recv/session.receiving). The network state is read in a thread of
-its own every few seconds while nothing is received (one PowerShell call), so state() never waits for it.
+its own every few seconds while nothing is received (one PowerShell call), so state() never waits for it. On Windows
+Start reads it once more and, on needs_setup (again after every goggles power-on), runs the network step itself.
 """
 import os
 import sys
@@ -163,14 +164,43 @@ class ReceiveApi(js.ReceiveApi):
             out['message'], out['detail'] = 'shell.rx_msg_busy_pc', ''
         return out
 
+    def _refused(self):
+        """The answer when a start cannot begin now (receiving, or the network step runs), else None."""
+        if self._running():
+            snap = self._rx.snapshot()
+            return _answer(False, snap['message'], snap['detail'])
+        if self._setting_up:
+            return _answer(False, 'shell.rx_msg_needs_setup', 'the network step is running')
+        return None
+
+    def _network_first(self):
+        """Windows: Start does the network step itself when it is needed, else None.
+
+        Measured 18.12 (Goggles 3, firmware 01.00.16.00): every goggles power-on gives their RNDIS adapter a new MAC,
+        Windows makes a new interface and 192.168.60.1 is gone, so the state is needs_setup again after each power-on.
+        The state is read fresh here (the goggles may have been switched on a moment ago); on needs_setup the same step
+        as the Set up USB network button runs, and its cancelled / failed answer is the answer of this start.
+        """
+        if self._platform == 'darwin' or self._pc_busy():
+            return None
+        self._refresh_net(block=True)
+        if self._net != 'needs_setup':
+            return None
+        out = self.setup_network()
+        return None if out['ok'] else out
+
     def start(self, opts):
         opts = opts if isinstance(opts, dict) else {}
         with self._lock:
-            if self._running():
-                snap = self._rx.snapshot()
-                return _answer(False, snap['message'], snap['detail'])
-            if self._setting_up:
-                return _answer(False, 'shell.rx_msg_needs_setup', 'the network step is running')
+            refused = self._refused()
+        if refused is None:
+            refused = self._network_first()
+        if refused is not None:
+            return refused
+        with self._lock:
+            refused = self._refused()
+            if refused is not None:
+                return refused
             rx = ReceiveSession(self._make_source(), ffmpeg=self._find_ffmpeg(), folder=self.folder,
                                 record=bool(opts.get('record')), net=self._current_net, **self._session_options)
             rx.claim()                      # before the busy check: gui/stream.py sees it from here on

@@ -40,6 +40,15 @@ gui/jsapi.py, gui/host.py, tools/, tests/test_recv_*.py.
       test_goggles_recv* 113 passed; mac-app/backend/tests unittest 141 OK (6 skipped)
 - [ ] live check: Wi-Fi tile on or off (knpuma vs DJI note); then fix step 3 and the no-picture line if DJI is right
 
+## Live fixes 18.12 (after the first live run, firmware 01.00.16.00)
+- [x] 1 Start does the network step: `ReceiveApi.start` reads the net state fresh (Windows) and on needs_setup runs
+      `setup_network()` first; cancelled / failed is the answer and nothing starts. Guards in tests/test_recv_api.py
+      (`test_start_*`, fixture never reaches the real netsetup.setup): NEG OK (--ref b82aaa81, api.py swapped)
+- [ ] 1 texts: rx_admin_note, rx_msg_needs_setup, step 5 of rx_help_steps say "after each goggles power-on" (14 files)
+- [ ] 2 one arrow on "On the goggles" (marker hidden, chevron kept); OSD row without the repeated label (14 files)
+- [ ] 3 honest analog row (14 files), RECEIVER-DESIGN "Measured 18.12", tools/goggles-recv/README setup "after each
+      power-on"
+
 ## Open (for the lead)
 - Not verified in the real pywebview window: the MJPEG <img> from the backend's /recv/live.mjpg, the Fullscreen API on
   the picture inside WebView2, and the real receive.* replies (backend not merged into this run; fake API only).

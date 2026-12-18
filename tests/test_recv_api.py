@@ -36,11 +36,16 @@ class PC:
         return self.is_busy
 
 
+def _no_real_network_step():
+    pytest.fail('a test reached the real network step (gui/recv/netsetup.setup)')
+
+
 @pytest.fixture
 def make_api(tmp_path):
     made = []
 
     def make(pc=None, net='no_adapter', **kw):
+        kw.setdefault('net_setup', _no_real_network_step)  # never the elevated PowerShell of netsetup.setup
         kw.setdefault('make_source', NoLink)
         kw.setdefault('ffmpeg', lambda: None)
         kw.setdefault('folder', tmp_path / 'videos')
@@ -134,6 +139,73 @@ def test_the_network_step_answers(make_api, result, ok, message):
     check_answer(out)
     assert (out['ok'], out['message'], out['detail']) == (ok, message, result['detail'])
     assert reads and api.state()['net'] == 'ready'
+
+
+class Net:
+    """The goggles' adapter after a power-on: needs_setup until the network step ran with `result`."""
+
+    def __init__(self, result, state='needs_setup'):
+        self.result, self.state, self.steps = result, state, 0
+
+    def status(self):
+        return self.state
+
+    def setup(self):
+        self.steps += 1
+        if self.result['result'] == 'ok':
+            self.state = 'ready'
+        return self.result
+
+
+def test_start_runs_the_network_step_itself_after_a_goggles_power_on(make_api):
+    net = Net({'result': 'ok', 'detail': 'added'})
+    api = make_api(net='ready', net_setup=net.setup)
+    api._net_status = net.status          # the cached state says ready: Start reads it fresh
+    out = api.start({'record': False})
+    check_answer(out)
+    assert out['ok'] is True and net.steps == 1 and session_mod.receiving()
+    assert api.state()['net'] == 'ready'
+    check_answer(api.stop())
+    assert wait_for(lambda: not session_mod.receiving())
+    assert api.start({})['ok'] is True and net.steps == 1      # ready now: no second network step
+    check_answer(api.stop())
+
+
+@pytest.mark.parametrize('result, message', [
+    ({'result': 'cancelled', 'detail': ''}, 'shell.rx_msg_setup_cancelled'),
+    ({'result': 'failed', 'detail': 'Another network uses 192.168.60.x'}, 'shell.rx_msg_setup_failed'),
+])
+def test_start_answers_a_cancelled_or_failed_network_step_and_does_not_start(make_api, result, message):
+    net = Net(result)
+    api = make_api(net='needs_setup', net_setup=net.setup)
+    api._net_status = net.status
+    out = api.start({'record': True})
+    check_answer(out)
+    assert out == {'ok': False, 'message': message, 'detail': result['detail']}
+    assert net.steps == 1 and not session_mod.receiving() and api._rx is None
+    state = api.state()
+    assert state['phase'] == 'idle' and state['net'] == 'needs_setup' and state['can_start'] is True
+
+
+def test_start_runs_no_network_step_when_it_is_not_needed_or_the_pc_stream_runs(make_api):
+    for state in ('ready', 'no_adapter', 'several', 'unknown'):
+        net = Net({'result': 'ok', 'detail': ''}, state)
+        api = make_api(net=state, net_setup=net.setup)
+        api._net_status = net.status
+        assert api.start({})['ok'] is True and net.steps == 0, state
+        check_answer(api.stop())
+        assert wait_for(lambda: not session_mod.receiving())
+    net = Net({'result': 'ok', 'detail': ''})
+    api = make_api(pc=PC(busy=True), net='needs_setup', net_setup=net.setup)
+    assert api.start({})['message'] == 'shell.rx_msg_busy_pc' and net.steps == 0
+
+
+def test_start_runs_no_windows_network_step_on_macos(make_api):
+    net = Net({'result': 'ok', 'detail': ''})
+    api = make_api(net='needs_setup', net_setup=net.setup, platform='darwin')
+    api._net_status = net.status
+    assert api.start({})['ok'] is True and net.steps == 0
+    check_answer(api.stop())
 
 
 def test_choose_and_open_the_folder(make_api, tmp_path):
