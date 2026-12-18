@@ -1,13 +1,18 @@
 """Goggles -> PC from tinkerglass' Screen Cast mod (gui/recv/screencast.py), against a fake bridge on this PC.
 
 The fake bridge speaks Screen Cast's wire format (mods/screencast/bridge/bridge.h, version 5) over TCP (tg_usb.TcpPipe)
-and replays tests/data/screencast_testsrc_1080p_2s.h264, made with:
+and sends a stream built in this file from text (no binary fixture): 60 access units shaped as DJI's liveview is
+described, an AUD in each, an IDR every 30 with SPS and PPS before it, non-IDR slices between. The AUD, SPS and PPS
+are the real units x264 wrote for
   ffmpeg -f lavfi -i testsrc=size=1920x1080:rate=30 -t 2 -c:v libx264 -profile:v high -pix_fmt yuv420p -g 30
          -keyint_min 30 -sc_threshold 0 -x264-params repeat-headers=1:aud=1 -bsf:v h264_mp4toannexb -f h264 <file>
-(60 access units, High profile, an IDR with SPS/PPS every 30, as DJI's liveview is described). The control link is
+(High profile, level 4.0, 1920x1080), so the picture size is read from a real SPS. The slice payloads are
+deterministic dummy bytes with emulation-prevention bytes put in as an encoder does (a few runs on purpose), enough
+because every session here runs with ffmpeg=None and decodes nothing. The control link is
 tests/fake_tg_bridge.FakeControlPipe. Nothing here touches USB, adb or the goggles.
 """
 import json
+import random
 import re
 import socket
 import struct
@@ -26,9 +31,43 @@ from gui.recv import screencast as sc
 from gui.recv.session import ReceiveSession
 
 ROOT = Path(__file__).resolve().parent.parent
-STREAM = (ROOT / 'tests' / 'data' / 'screencast_testsrc_1080p_2s.h264').read_bytes()
-_AUD = [m.start() for m in re.finditer(rb'\x00\x00\x00\x01\x09', STREAM)]
-UNITS = [STREAM[a:b] for a, b in zip(_AUD, _AUD[1:] + [len(STREAM)])]
+
+# -- the stream: real AUD/SPS/PPS from x264 (see the docstring), dummy slices --------------------------------------
+AUD = bytes.fromhex('0910')                                                   # primary_pic_type 0
+SPS = bytes.fromhex('67640028acd940780227e5c044000003000400000300f03c60c658')  # High 4.0, 1920x1088 cropped to 1080
+PPS = bytes.fromhex('68ebe3cb22c0')
+LONG, SHORT = b'\x00\x00\x00\x01', b'\x00\x00\x01'
+RUNS = (b'\x00\x00\x00\x00', b'\x00\x00\x01', b'\x00\x00\x02', b'\x00\x00\x03')   # each needs a 03 put in
+
+
+def escape(nal):
+    """Emulation prevention as an encoder does it: a 03 after two zero bytes when the next byte is 00..03."""
+    out, zeros = bytearray(), 0
+    for b in nal:
+        if zeros >= 2 and b <= 3:
+            out.append(3)
+            zeros = 0
+        out.append(b)
+        zeros = zeros + 1 if b == 0 else 0
+    return bytes(out)
+
+
+def slice_rbsp(i):
+    """Picture i's dummy slice: first byte 0x88 (first_mb_in_slice 0, what h264.pictures reads), seeded bytes, every
+    tenth picture with the RUNS inside, the rbsp stop bit last."""
+    body = random.Random(i).randbytes(1500 if i % 30 == 0 else 200 + i * 37 % 300)
+    if i % 10 == 3:
+        body = body[:50] + b''.join(r + b'\x5a' for r in RUNS) + body[50:]
+    return b'\x88' + body + b'\x80'
+
+
+def access_unit(i):
+    if i % 30 == 0:                                                           # IDR, SPS and PPS before it
+        return LONG + AUD + LONG + SPS + LONG + PPS + LONG + escape(b'\x65' + slice_rbsp(i))
+    return LONG + AUD + SHORT + escape(b'\x41' + slice_rbsp(i))              # non-IDR, 3-byte start code
+
+
+UNITS = [access_unit(i) for i in range(60)]
 DEV = tg_usb.TgDevice('USB\\VID_2CA3&PID_0020\\TEST', 'test goggles')
 LOG_BUSY = b'1734512345 the USB video interface is in use by pcdisplay (pid 812, start 4410): close it first\n'
 
@@ -153,6 +192,22 @@ def session(source, tmp_path, record=False):
 @pytest.fixture(autouse=True)
 def no_tcp_override(monkeypatch):
     monkeypatch.delenv('TG_PIPE_TCP', raising=False)
+
+
+# -- the stream built above ---------------------------------------------------------------------------------------
+
+def test_the_built_stream_reads_as_60_pictures_with_the_real_sps_size_and_escapes_undone():
+    from gui.recv import h264
+    kinds = [[n[0] & 0x1f for n in h264.nal_units(u)] for u in UNITS]
+    assert kinds[0] == kinds[30] == [9, 7, 8, 5] and all(kinds[i] == [9, 1] for i in range(60) if i % 30)
+    assert [h264.pictures(u) for u in UNITS] == [1] * 60
+    assert [i for i, u in enumerate(UNITS) if h264.has_sps(u)] == [0, 30]
+    assert h264.unit_size(UNITS[0]) == (1920, 1080) and h264.sps_size(SPS) == (1920, 1080)
+    with_runs = [i for i in range(60) if escape(slice_rbsp(i)) != slice_rbsp(i)]
+    assert {3, 13, 23, 33, 43, 53} <= set(with_runs)
+    for i in with_runs:                          # the slice comes back byte for byte once the 03s are taken out
+        nal = list(h264.nal_units(UNITS[i]))[-1]
+        assert h264._rbsp(nal[1:]) == slice_rbsp(i) and b'\x00\x00\x03' in nal
 
 
 # -- the wire format --------------------------------------------------------------------------------------------

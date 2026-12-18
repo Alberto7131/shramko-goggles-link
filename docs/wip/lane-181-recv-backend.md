@@ -104,7 +104,8 @@ one combined run (passed alone and in the two later combined runs): looks timing
       `start({'source'})` (no network step for screencast), 5 new message keys; jsapi contract text
 - [x] tab: `#rx-source-row` (radios, hidden unless `sources` has screencast; Live View default; start sends `source`
       only when the row shows); 9 keys in 14 languages, en synced into shell.html
-- [x] tests/test_recv_screencast.py (14) + tests/data/screencast_testsrc_1080p_2s.h264: NEG OK against a8714875
+- [x] tests/test_recv_screencast.py (14, now 15): NEG OK against a8714875; the .h264 fixture dropped for G6 (binary
+      not on the base's reviewed list): the stream is built in the test from x264's real AUD/SPS/PPS + dummy slices
       (all files: collection error; with screencast.py kept: 10 failed, 4 passed = the tests of the new module alone)
 - [x] docs/goggles-to-device/SCREENCAST-RECEIVE.md, THIRD_PARTY.md row
 - [x] run: test_recv_* + test_goggles_recv* + test_rndis_session + test_tg_* + test_tinkerglass_* + test_gui_i18n +
