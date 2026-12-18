@@ -91,7 +91,7 @@ def test_on_macos_without_an_address_the_usb_link_carries_the_stream(clip, clean
 def test_on_macos_a_failed_usb_init_is_no_adapter_and_is_tried_again(cleanup, tmp_path):
     opener = Opener(error='the goggles are not on USB (VID 2CA3, PID 0020)')
     source = UdpLiveSource(host=NOWHERE, port=9003, platform='darwin', usb_opener=opener)
-    api = api_mod.ReceiveApi(None, None, make_source=lambda: source, ffmpeg=lambda: None, folder=tmp_path,
+    api = api_mod.ReceiveApi(None, None, tg_present=lambda: False, make_source=lambda: source, ffmpeg=lambda: None, folder=tmp_path,
                              platform='darwin', net_status=lambda: pytest.fail('netsetup is a Windows path'),
                              session_options={'link_poll_s': 0.1})
     assert api.state()['net'] == 'no_adapter'
@@ -108,7 +108,7 @@ def test_on_macos_state_net_is_ready_once_the_rndis_init_succeeded(cleanup, tmp_
     quiet.bind(('127.0.0.1', 0))
     try:
         opener = Opener(quiet.getsockname()[1])
-        api = api_mod.ReceiveApi(None, None, ffmpeg=lambda: None, folder=tmp_path, platform='darwin',
+        api = api_mod.ReceiveApi(None, None, tg_present=lambda: False, ffmpeg=lambda: None, folder=tmp_path, platform='darwin',
                                  make_source=lambda: UdpLiveSource(host=NOWHERE, port=9003, platform='darwin',
                                                                    usb_opener=opener),
                                  net_status=lambda: pytest.fail('netsetup is a Windows path'))

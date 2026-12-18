@@ -107,6 +107,13 @@ one combined run (passed alone and in the two later combined runs): looks timing
 - [x] tests/test_recv_screencast.py (14) + tests/data/screencast_testsrc_1080p_2s.h264: NEG OK against a8714875
       (all files: collection error; with screencast.py kept: 10 failed, 4 passed = the tests of the new module alone)
 - [x] docs/goggles-to-device/SCREENCAST-RECEIVE.md, THIRD_PARTY.md row
+- [x] run: test_recv_* + test_goggles_recv* + test_rndis_session + test_tg_* + test_tinkerglass_* + test_gui_i18n +
+      test_i18n_all_keys + test_gui_181_recv_tab/steps/live1812 + test_gui_u167_recv_tab + test_gui_contract +
+      test_gui_ui_rules*: 897 passed, 6 skipped, 1 error (teardown: test_recv_mac_source's ReceiveApi read the real
+      bus through the new USB look; the conftest guard caught it; fixed with tg_present=lambda: False; rerun of
+      test_recv_mac_source + test_recv_api + test_recv_screencast: 34 passed, 1 skipped); mac-app/backend unittest
+      141 OK (6 skipped); ruff on touched .py: All checks passed. test_recv_api pins updated (STATE_KEYS + source,
+      sources; MESSAGES 14 -> 19; fixture tg_present=False)
 - [ ] lead: live check on goggles in tinkerglass USB mode with Screen Cast (list in SCREENCAST-RECEIVE.md);
       headless browser run of the tab tests; the Mac app has no source picker (not touched)
 
@@ -117,3 +124,8 @@ one combined run (passed alone and in the two later combined runs): looks timing
 - Fixes worker 18.12: most turns went to the flake (reading usbnet's threads, a stress run that did not reproduce
   it); the cause showed up only in an old scratchpad mutation script. Cheaper: workers sharing a worktree write in the
   status file when they rewrite source files on disk (mutation runs), and keep the log of any failed run.
+- Screen Cast source 18.12: most turns went to reading upstream (README, bridge.h, wire.ts, cast.ts, link.c for the
+  launch codes) and the existing transport (tg_usb, tg_wire, goggles_link) before writing; one extra run because a
+  test elsewhere built ReceiveApi without faking the new USB look. Cheaper: a line in docs/agent-map.md for
+  "tinkerglass control link client = eyepiece-pc/goggles_link.ControlClient, fake = tests/fake_tg_bridge.FakeControlPipe",
+  and grep tests for `ReceiveApi(` before adding a default that reads hardware.

@@ -14,7 +14,7 @@ from gui.recv import session as session_mod
 from gui.recv.source import Source
 
 STATE_KEYS = {'phase', 'message', 'detail', 'preview_url', 'recording', 'record_file', 'folder', 'stats',
-              'can_start', 'net'}
+              'can_start', 'net', 'source', 'sources'}
 STATS_KEYS = {'width', 'height', 'fps', 'mbps', 'pictures', 'dropped', 'seconds'}
 
 
