@@ -209,6 +209,19 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       not found" (the CI failure) at the tests' asserts (`neg-check-relay.log`); `neg_control.py` printed "NEG ERROR:
       the test command did not run" because its guard matches "command not found" in that very failure text; files
       restored. The e0ebb376 installer is superseded by the G7 of the head with this fix.
+- [x] On `59c28050` (fix + notes, pushed): G1 G2 G5 G6 LINKS 5 run, 0 failed (`gates14-fast.log`; G6 6 notices, all
+      signed off below); relay, version and docs tests (41 files): 981 passed, 43 skipped, 0 failed (`tests14.log`).
+      **G7, the 1.8.1 candidate:** `--check-only` PASS 78 s; build PASS rc 0, 124 s (`g7-build-59c2805.log`): relay in
+      the export = pin, bundle ffmpeg = pin, no av*/sw* DLL, adb = folder, `bundle: ggl_lvrelay = RELAY_SHA256
+      2a3f7c1b…dfa7e`, selfcheck PASS. Installer `C:/dev/ggl-wt/builds/build-59c2805/ShramkoGogglesLink-Setup-1.8.1.exe`,
+      SHA-256 `a986ff66587a3c3e2555bb0e52214d696b54c50199f92bf94b1b7ef9f1f8d7c3`, 63557618 bytes; manifest
+      `C:/dev/ggl-wt/builds/build-59c2805/manifest.json` (commit 59c28050, 1.8.1, `relay.sha256` and the bundled
+      `goggles-recv\ggl_lvrelay` = pin). G3 and G4 after the build (`gates15-g3g4-59c2805.log`, 00:05 to 01:04):
+      G3 PASS 234.9 s; G4 PASS 8647 passed, 0 failed, 159 skipped, 1456 subtests, 3299.3 s.
+      CI on PR #407: `ci` 50406650929 success (windows-2022 G4 8638 passed, 152 skipped, 2926.0 s; ubuntu-24.04 G4
+      8561 passed, 239 skipped, 1381.9 s; dco skipped); `macos` 50406650574 success (swift; `app` and `package` skip
+      on pull_request, so the required relay step of the app job has not run in CI on this head: a `macos.yml`
+      dispatch on train-181 would run it, a GitHub write this lane did not make). G8: the lead's.
 
 ## Lead sign-off (G6 notices)
 
