@@ -222,6 +222,16 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       8561 passed, 239 skipped, 1381.9 s; dco skipped); `macos` 50406650574 success (swift; `app` and `package` skip
       on pull_request, so the required relay step of the app job has not run in CI on this head: a `macos.yml`
       dispatch on train-181 would run it, a GitHub write this lane did not make). G8: the lead's.
+- [x] Lead decision: `macos.yml` dispatched on train-181 (head `a4a70893`, the code of `59c28050`), run
+      [50415284116](https://github.com/AndriiShramko/shramko-goggles-link/actions/runs/50415284116): success. swift,
+      `package` arm64 and x86_64, `app` arm64 and x86_64 all success. Relay step on both app runners: NDK r26d was not
+      on the runner (it had 27.3, 28.2, 29.0), installed `ndk;26.3.11579264` with the runner's sdkmanager, `build.sh`
+      printed `ggl_lvrelay sha256 2a3f7c1b…dfa7e`, "matches RELAY_SHA256", same SHA on arm64 and x86_64; check_app:
+      "goggles-side relay in the app is the pinned build". NEG steps: signature NEG OK; relay changed NEG OK (sha256
+      2eab3105…c032 named); relay missing NEG OK; package jobs' framework-seal NEG OK. Artifacts (GitHub artifact
+      sizes): `ShramkoGogglesLink-macOS-app-1.8.1-arm64.zip` 58142897, `ShramkoGogglesLink-macOS-app-1.8.1-x86_64.zip`
+      63668096, `ShramkoGogglesLink-macOS-1.8.1-arm64.zip` 42855758, `ShramkoGogglesLink-macOS-1.8.1-x86_64.zip`
+      48883186, `mac-shots` 1818415. Log: `macos-dispatch-50415284116.log`. This notes commit is local (not pushed).
 
 ## Lead sign-off (G6 notices)
 
