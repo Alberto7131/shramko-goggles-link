@@ -484,6 +484,7 @@
  "picture.what_changes": "Что задаёт каждый вариант на этом ПК",
  "picture.part_fps": "{n} кадр/с",
  "picture.part_mbit": "{n} Мбит/с",
+ "picture.part_mbit_capped": "{n} Мбит/с (задано {set})",
  "picture.part_buffer": "буфер кадров: {n}",
  "picture.part_buffer_ms": "буфер кодера: {n} мс",
  "picture.part_buffer_ms_cut": "буфер кодера: {n} мс (урезан до предела очков 1 МиБ)",

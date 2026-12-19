@@ -482,6 +482,7 @@
  "picture.what_changes": "Her seçeneğin bu bilgisayarda uyguladığı ayarlar",
  "picture.part_fps": "{n} fps",
  "picture.part_mbit": "{n} Mbit/sn",
+ "picture.part_mbit_capped": "{n} Mbit/sn (ayarlanan {set})",
  "picture.part_buffer": "Görüntü arabelleği: {n}",
  "picture.part_buffer_ms": "Kodlayıcı arabelleği: {n} ms",
  "picture.part_buffer_ms_cut": "Kodlayıcı arabelleği: {n} ms (gözlüğün 1 MiB sınırına kısaltıldı)",

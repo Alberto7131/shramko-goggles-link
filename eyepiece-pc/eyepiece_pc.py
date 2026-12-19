@@ -2553,11 +2553,14 @@ def plan_encoder_numbers(plan, encoder):
     return str(preset or ''), max(vbv, 0)
 
 
-def buffer_in_use(plan, encoder, mbit=None, cap_steps=0):
+def buffer_in_use(plan, encoder, mbit=None, cap_steps=0, fps=None):
     """(ms, cut) of the encoder buffer the window shows when the user chose no pictures: the milliseconds of the
-    bitrate `vbv_size` really gives the encoder at `mbit` (the plan's when not given), cut = True when the goggles'
-    1 MiB rule cut it (lane u164-hz F2: 50 Mbit/s gets ~151 ms, not VBV_DEFAULT_MS). (None, False) when the user
-    chose pictures (the window shows those), for the encoders that keep the 1.6.3 buffer and for vaapi (no buffer)."""
+    bitrate `vbv_size` really gives the encoder at `mbit` (the plan's when not given) and `fps` (the running rate,
+    the plan's when not given), cut = True when the goggles' 1 MiB rule cut it (lane u164-hz F2: 50 Mbit/s gets
+    ~151 ms, not VBV_DEFAULT_MS). Lane 182-b006: milliseconds of `encoder_mbit` (the bitrate the encoder gets, as the
+    run log's `encoder buffer` line), so 50 fps / 50 Mbit/s on NVENC shows ~180 ms at 40, not 143.8 at 50.
+    (None, False) when the user chose pictures (the window shows those), for the encoders that keep the 1.6.3
+    buffer and for vaapi (no buffer)."""
     if encoder in VBV_LEGACY_ENCODERS or encoder == 'h264_vaapi' or not encoder:
         return None, False
     if plan_encoder_numbers(plan, encoder)[1]:
@@ -2568,8 +2571,26 @@ def buffer_in_use(plan, encoder, mbit=None, cap_steps=0):
         mbit = 0.0
     if mbit <= 0:
         return VBV_DEFAULT_MS, False
-    bits, _source, cut = vbv_size(mbit, int(getattr(plan, 'fps', 0) or 0) or 100, encoder=encoder, cap_steps=cap_steps)
-    return round(bits * 1000.0 / (mbit * 1_000_000), 1), bool(cut)
+    try:
+        fps = int(fps or getattr(plan, 'fps', 0) or 0) or 100
+    except (TypeError, ValueError):
+        fps = 100
+    bits, _source, cut = vbv_size(mbit, fps, encoder=encoder, cap_steps=cap_steps)
+    return round(bits * 1000.0 / (encoder_mbit(fps, mbit, encoder) * 1_000_000), 1), bool(cut)
+
+
+def encoder_mbit_shown(fps, mbit, encoder):
+    """Lane 182-b006: the bitrate the encoder really gets (`encoder_mbit`, the run log's `encoder bitrate` line) when
+    the NVENC per-fps cap lowers the set `mbit`, for the window's "40 Mbit/s (set 50)"; None when nothing is cut or
+    a number is missing."""
+    try:
+        fps, mbit = int(fps or 0), float(mbit or 0)
+    except (TypeError, ValueError):
+        return None
+    if fps <= 0 or mbit <= 0:
+        return None
+    real = encoder_mbit(fps, mbit, encoder)
+    return float(real) if real != mbit else None
 
 
 def buffer_ms_in_use(plan, encoder, mbit=None):

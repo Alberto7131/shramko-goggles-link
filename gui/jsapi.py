@@ -57,7 +57,8 @@ EVENTS = {
     # u161-quality B1 item 2 (lead 28): the settings the session runs with, from its own run-log lines and plan
     'settings':    "{'path': 'receiver'|'bridge', 'preset': str|None, 'fps': int|None, 'mbit': float|None, "
                    "'vbv_frames': int|None, 'encoder': str|None, 'encoder_preset': str|None, 'capture': str|None, "
-                   "'chain': 'gpu'|'copy'|None, "
+                   "'chain': 'gpu'|'copy'|None, 'encoder_mbit': float|None (lane 182-b006: the bitrate the "
+                   "encoder really gets when the NVENC per-fps cap lowers 'mbit', else None), "
                    "'change': None | {'why': 'step_down'|'step_up'|'idr_cap'|'bridge_fallback'|'bridge_slow', "
                    "'from': {'fps', 'mbit'}, 'to': {'fps', 'mbit'}}}  (gui/stream.Events.settings_line). "
                    "encoder_preset = the words the sender passes to the encoder (eyepiece_pc.encoder_words, review 29 "
@@ -188,7 +189,7 @@ class HomeApi:
         `preset` = the chip shown as chosen ('' | None = Auto). Reads no goggles (Home's last listing gives the path);
         autotune.analyse() reads this PC's graphics cards and monitors on every call.
         ok(chosen=str, path='receiver'|'bridge', problem=str ('' or why the Goggles 3 plan could not be read),
-        receiver={'' (Auto) | preset: {'preset', 'fps', 'mbit', 'vbv_frames', 'encoder', 'encoder_preset',
+        receiver={'' (Auto) | preset: {'preset', 'fps', 'mbit', 'encoder_mbit', 'vbv_frames', 'encoder', 'encoder_preset',
         'may_step': bool, 'measured': bool}} | None  (autotune.plan with the sender's ffmpeg, as the sender's start;
         measured = from this PC's `--tune-full` cache; encoder_preset = the words the sender passes to the encoder,
         eyepiece_pc.encoder_words),

@@ -467,6 +467,7 @@
  "picture.what_changes": "Apa yang diatur setiap pilihan di PC ini",
  "picture.part_fps": "{n} fps",
  "picture.part_mbit": "{n} Mbit/s",
+ "picture.part_mbit_capped": "{n} Mbit/s (diatur {set})",
  "picture.part_buffer": "buffer gambar: {n}",
  "picture.part_buffer_ms": "buffer gambar: {n} ms",
  "picture.part_buffer_ms_cut": "buffer gambar: {n} ms (dipotong ke batas 1 MiB kacamata)",

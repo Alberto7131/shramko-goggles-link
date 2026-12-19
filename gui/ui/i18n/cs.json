@@ -467,6 +467,7 @@
  "picture.what_changes": "Co každá volba nastaví na tomto počítači",
  "picture.part_fps": "{n} fps",
  "picture.part_mbit": "{n} Mbit/s",
+ "picture.part_mbit_capped": "{n} Mbit/s (nastaveno {set})",
  "picture.part_buffer": "bufor snímků: {n}",
  "picture.part_buffer_ms": "bufor snímků: {n} ms",
  "picture.part_buffer_ms_cut": "bufor snímků: {n} ms (zkráceno na limit 1 MiB brýlí)",

@@ -467,6 +467,7 @@
  "picture.what_changes": "Che cosa ogni scelta imposta su questo PC",
  "picture.part_fps": "{n} fps",
  "picture.part_mbit": "{n} Mbit/s",
+ "picture.part_mbit_capped": "{n} Mbit/s (impostato {set})",
  "picture.part_buffer": "buffer immagine: {n}",
  "picture.part_buffer_ms": "buffer immagine: {n} ms",
  "picture.part_buffer_ms_cut": "buffer immagine: {n} ms (tagliato al limite di 1 MiB delle Goggles)",

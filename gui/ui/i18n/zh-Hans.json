@@ -482,6 +482,7 @@
  "picture.what_changes": "各画质选项在本机对应的参数",
  "picture.part_fps": "{n} 帧/秒",
  "picture.part_mbit": "{n} Mbit/s",
+ "picture.part_mbit_capped": "{n} Mbit/s（设定 {set}）",
  "picture.part_buffer": "画面缓冲：{n}",
  "picture.part_buffer_ms": "画面缓冲：{n} ms",
  "picture.part_buffer_ms_cut": "画面缓冲：{n} ms（受眼镜 1 MiB 上限裁切）",

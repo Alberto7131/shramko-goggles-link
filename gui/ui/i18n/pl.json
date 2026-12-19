@@ -484,6 +484,7 @@
  "picture.what_changes": "Co każda opcja ustawia na tym PC",
  "picture.part_fps": "{n} kl./s",
  "picture.part_mbit": "{n} Mb/s",
+ "picture.part_mbit_capped": "{n} Mb/s (ustawiono {set})",
  "picture.part_buffer": "bufor klatek: {n}",
  "picture.part_buffer_ms": "bufor kodera: {n} ms",
  "picture.part_buffer_ms_cut": "bufor kodera: {n} ms (przycięty do limitu gogli 1 MiB)",

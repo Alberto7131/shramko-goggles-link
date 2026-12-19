@@ -467,6 +467,7 @@
  "picture.what_changes": "Ce que chaque choix règle sur ce PC",
  "picture.part_fps": "{n} fps",
  "picture.part_mbit": "{n} Mbit/s",
+ "picture.part_mbit_capped": "{n} Mbit/s (réglé sur {set})",
  "picture.part_buffer": "tampon d'image : {n}",
  "picture.part_buffer_ms": "tampon d'image : {n} ms",
  "picture.part_buffer_ms_cut": "tampon d'image : {n} ms (réduit à la limite de 1 Mio des lunettes)",

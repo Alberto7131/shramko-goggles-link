@@ -482,6 +482,7 @@
  "picture.what_changes": "Mit állít be az egyes választás ezen a PC-n",
  "picture.part_fps": "{n} fps",
  "picture.part_mbit": "{n} Mbit/s",
+ "picture.part_mbit_capped": "{n} Mbit/s (beállítva: {set})",
  "picture.part_buffer": "képpuffer: {n}",
  "picture.part_buffer_ms": "képpuffer: {n} ms",
  "picture.part_buffer_ms_cut": "képpuffer: {n} ms (a szemüveg 1 MiB korlátjára vágva)",
