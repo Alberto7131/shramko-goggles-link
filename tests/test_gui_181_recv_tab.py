@@ -150,6 +150,28 @@ def test_start_sends_record_from_start_and_the_picture_is_set_once_per_url(out):
     assert out['error']['img'] is None and not out['error']['imgShown'], out['error']
 
 
+def test_the_service_mode_step_shows_an_enabled_stop_and_no_record(out):
+    """G8 59c28050 F1: for the whole service-mode step the button is Stop, enabled, and it calls stop()."""
+    st = out['step']
+    assert st['run'] == 'Stop' and st['runStop'] and not st['runDisabled'] and st['runIcon'] == 'icons.svg#stop', st
+    assert st['recordDisabled'] is True and st['status'] == EN['shell.rx_msg_service_mode'], st
+    assert out['stepStopCalls'] == ['stop'], out['stepStopCalls']             # no consent card, no second start
+    sp = out['stepStopping']
+    assert sp['runDisabled'] is True and sp['status'] == EN['shell.rx_msg_service_stopping'], sp
+    # NEG: the same Stop button outside a running phase is Start (idle), so the check above is not always true
+    assert out['idle']['run'] == 'Start' and not out['idle']['runStop'], out['idle']
+
+
+def test_the_fallback_reason_is_in_the_status_line(out):
+    """G8 59c28050 F2a: the OTG path that runs because service mode was not used says why."""
+    why = EN['shell.rx_msg_fallback'].replace('{why}', 'adb does not see the goggles')
+    assert out['fbStep']['status'] == why and out['fbStep']['runStop'], out['fbStep']
+    assert out['fbWaiting']['status'] == why + ' ' + EN['shell.rx_msg_waiting_picture'], out['fbWaiting']
+    assert out['fbWaiting']['ph'] == EN['shell.rx_msg_waiting_picture'], out['fbWaiting']   # the picture's own text
+    # NEG: without a reason the same phase shows only its own text
+    assert out['waiting']['status'] == EN['shell.rx_msg_waiting_picture'], out['waiting']
+
+
 def test_stats_line_and_quality_hide_unknown_parts(out):
     assert out['live']['stats'] == '1920\u00d71080 \u00b7 30 fps \u00b7 6.5 Mbit/s \u00b7 12 dropped \u00b7 00:42', out['live']
     assert out['live']['quality'] == 'Now: 1920\u00d71080 \u00b7 30 fps', out['live']

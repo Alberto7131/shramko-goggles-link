@@ -646,6 +646,8 @@
  "shell.rx_msg_playback": "正在显示眼镜中播放的文件：{name}",
  "shell.rx_msg_playback_copy": "正在从眼镜复制文件：{pct}%",
  "shell.rx_msg_service_mode": "正在将眼镜切换至服务模式（直到眼镜关机）...",
+ "shell.rx_msg_service_stopping": "正在停止：不再向眼镜发送任何内容。这需要几秒钟...",
+ "shell.rx_msg_fallback": "未使用服务模式（{why}）。只有无人机的实时画面，通过眼镜的 USB 网络传来。",
  "shell.rx_consent_t": "第一次按开始之前：眼镜上会改变什么",
  "shell.rx_consent_service": "眼镜会进入服务模式，直到关机为止。关机即结束；不会向眼镜系统写入任何内容。",
  "shell.rx_consent_share": "\"Share Liveview to Mobile Device via Wi-Fi\" 图块会被打开。如果是本程序打开的，按停止会把它关回去。",

@@ -484,7 +484,10 @@ class ReceiveApi:
         'recording': bool, 'record_file': str, 'folder': str, 'stats': {'width', 'height', 'fps', 'mbps',
         'pictures', 'dropped', 'seconds'} (numbers or None), 'can_start': bool,
         'net': 'no_adapter'|'several'|'needs_setup'|'ready'|'unknown', 'source': 'live'|'screencast' (of the last
-        start), 'sources': ['live'] or ['live', 'screencast'] (while goggles in tinkerglass' USB mode are found)}.
+        start), 'sources': ['live'] or ['live', 'screencast'] (while goggles in tinkerglass' USB mode are found),
+        'step': 'service_mode' while Start's service-mode step runs (phase 'preparing': the button is an enabled Stop)
+        else '', 'fallback': why service mode was not used while the session on the goggles' USB network path runs
+        because of it, else ''}.
         Never waits for the network read or the USB look."""
         raise NotImplementedError
 

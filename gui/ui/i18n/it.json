@@ -631,6 +631,8 @@
  "shell.rx_msg_playback": "Mostro il file in riproduzione nelle goggles: {name}",
  "shell.rx_msg_playback_copy": "Copia del file dalle goggles: {pct}%",
  "shell.rx_msg_service_mode": "Passaggio delle Goggles in modalità di servizio (fino allo spegnimento)...",
+ "shell.rx_msg_service_stopping": "Arresto in corso: alle goggles non viene più inviato nulla. Ci vogliono alcuni secondi...",
+ "shell.rx_msg_fallback": "La modalità di servizio non è stata usata ({why}). Arriva solo l'immagine dal vivo del drone, tramite la rete USB delle goggles.",
  "shell.rx_consent_t": "Prima del primo Avvia: che cosa cambia sulle goggles",
  "shell.rx_consent_service": "Le goggles passano in modalità di servizio finché non le spegni. Spegnerle la chiude; nel sistema delle goggles non viene scritto nulla.",
  "shell.rx_consent_share": "Il riquadro \"Share Liveview to Mobile Device via Wi-Fi\" viene attivato. Stop lo disattiva di nuovo se l'aveva attivato questo programma.",

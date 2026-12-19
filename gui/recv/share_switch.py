@@ -42,10 +42,11 @@ _REASON = re.compile(r'(fail|error|not started|not found|denied|timed out|refus)
 
 
 def run_log(text):
-    """One line to the program's run log (nothing when the launcher module is not there, as in a bare test)."""
+    """One line to the program's run log: a PC -> goggles session's open log, else this tab's own (gui/recv/runlog.py,
+    G8 59c28050 F2a). Nothing when the launcher module is not there, as in a bare test."""
     try:
-        import shramko_goggles_link as sl
-        sl.log_only(text, mark=False)
+        from gui.recv import runlog
+        runlog.line(text)
     except Exception:  # noqa: BLE001 - a log line never ends the receive session
         pass
 

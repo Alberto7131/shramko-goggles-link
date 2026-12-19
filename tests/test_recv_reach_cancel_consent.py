@@ -54,8 +54,9 @@ class Rig:
         self.calls.append('find_service')
         return object() if self.service else None
 
-    def reach(self, bus, total_s):
+    def reach(self, bus, total_s, cancel=None):
         self.calls.append('reach')
+        self.cancel = cancel
         self.in_reach.set()
         assert self.end_reach.wait(10)
         if not self.reach_ok:
@@ -135,9 +136,10 @@ def test_stop_during_the_service_mode_step_begins_nothing(make, how, reach_ok):
     out = getattr(api, how)()
     if how == 'stop':
         assert out == {'ok': True, 'message': 'shell.rx_msg_idle', 'detail': ''}
-    state = api.state()                                 # the step still runs: idle shown, no second Start yet
-    assert state['phase'] == 'idle' and state['message'] == 'shell.rx_msg_idle', state
-    assert state['can_start'] is False
+    state = api.state()         # the step still runs until its next check: stopping shown, no second Start yet (G8 F1)
+    assert state['phase'] == 'stopping' and state['message'] == 'shell.rx_msg_service_stopping', state
+    assert state['can_start'] is False and state['step'] == 'service_mode' and state['fallback'] == ''
+    assert rig.cancel is api._cancel and rig.cancel.is_set()      # the reach itself was told (launcher's reach_total)
     assert api.start({'consent': True})['ok'] is False and api._cancel.is_set()    # refused, the cancel stays
     rig.end_reach.set()
     api._reach_thread.join(10)

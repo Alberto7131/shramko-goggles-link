@@ -648,6 +648,8 @@
  "shell.rx_msg_playback": "Pokazuję plik odtwarzany w goglach: {name}",
  "shell.rx_msg_playback_copy": "Kopiowanie pliku z gogli: {pct}%",
  "shell.rx_msg_service_mode": "Przełączam gogle w tryb serwisowy (do ich wyłączenia)...",
+ "shell.rx_msg_service_stopping": "Zatrzymuję: do gogli nic więcej nie jest wysyłane. To potrwa kilka sekund...",
+ "shell.rx_msg_fallback": "Tryb serwisowy nie został użyty ({why}). Przychodzi tylko obraz na żywo z drona, przez sieć USB gogli.",
  "shell.rx_consent_t": "Przed pierwszym naciśnięciem Start: co się zmienia w goglach",
  "shell.rx_consent_service": "Gogle przechodzą w tryb serwisowy, dopóki ich nie wyłączysz. Wyłączenie go kończy; nic nie jest zapisywane w systemie gogli.",
  "shell.rx_consent_share": "Kafelek \"Share Liveview to Mobile Device via Wi-Fi\" zostaje włączony. Stop wyłącza go z powrotem, jeśli włączył go ten program.",

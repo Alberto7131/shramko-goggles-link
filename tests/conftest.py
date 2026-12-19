@@ -211,11 +211,31 @@ def _no_real_adb_for_the_receive_tab(monkeypatch):
     except Exception:  # noqa: BLE001
         return
 
-    def _no_real_reach(bus, total_s):
+    def _no_real_reach(bus, total_s, cancel=None):
         raise AssertionError('a test reached the real service-mode step (gui/recv/api.reach_service)')
     # Start's service-mode step reads the PnP list (normal_goggles) and reaches the goggles: by default none are found
     monkeypatch.setattr(api, 'normal_goggles', lambda: None)
     monkeypatch.setattr(api, 'reach_service', _no_real_reach)
+
+
+@pytest.fixture(autouse=True)
+def _receive_run_log_stays_in_its_test():
+    """G8 59c28050 F2a: a Start of the Goggles -> PC tab opens the tab's own run log (gui/recv/runlog.py) in this test's
+    %LOCALAPPDATA% and points the launcher's LOG['path'] at it; neither outlives the test."""
+    try:
+        from gui.recv import runlog
+    except Exception:  # noqa: BLE001 - a test without gui/ imports
+        yield
+        return
+    launcher = sys.modules.get('shramko_goggles_link')
+    before = launcher.LOG.get('path') if launcher is not None and isinstance(getattr(launcher, 'LOG', None), dict) else None
+    runlog._CUR['path'] = None
+    yield
+    made, runlog._CUR['path'] = runlog._CUR['path'], None
+    launcher = sys.modules.get('shramko_goggles_link')
+    if made is not None and launcher is not None and isinstance(getattr(launcher, 'LOG', None), dict) \
+            and launcher.LOG.get('path') == made:
+        launcher.LOG['path'] = before
 
 
 @pytest.fixture(autouse=True)

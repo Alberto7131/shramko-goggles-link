@@ -631,6 +631,8 @@
  "shell.rx_msg_playback": "Het bestand dat in de goggles speelt: {name}",
  "shell.rx_msg_playback_copy": "Bestand kopiëren van de goggles: {pct}%",
  "shell.rx_msg_service_mode": "De Goggles omzetten naar servicemodus (tot ze worden uitgeschakeld)...",
+ "shell.rx_msg_service_stopping": "Bezig met stoppen: er wordt niets meer naar de goggles gestuurd. Dit duurt een paar seconden...",
+ "shell.rx_msg_fallback": "De servicemodus is niet gebruikt ({why}). Alleen het livebeeld van de drone komt binnen, via het USB-netwerk van de goggles.",
  "shell.rx_consent_t": "Voor de eerste Start: wat er op de goggles verandert",
  "shell.rx_consent_service": "De goggles gaan in servicemodus tot je ze uitzet. Uitzetten beëindigt die; er wordt niets in het systeem van de goggles geschreven.",
  "shell.rx_consent_share": "De tegel \"Share Liveview to Mobile Device via Wi-Fi\" wordt aangezet. Stop zet hem weer uit als dit programma hem had aangezet.",

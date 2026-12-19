@@ -631,6 +631,8 @@
  "shell.rx_msg_playback": "Zobrazuji soubor přehrávaný v brýlích: {name}",
  "shell.rx_msg_playback_copy": "Kopíruji soubor z brýlí: {pct} %",
  "shell.rx_msg_service_mode": "Přepínám brýle do servisního režimu (do jejich vypnutí)...",
+ "shell.rx_msg_service_stopping": "Zastavuji: do brýlí se už nic neposílá. Trvá to několik sekund...",
+ "shell.rx_msg_fallback": "Servisní režim nebyl použit ({why}). Přichází jen živý obraz z dronu, přes síť USB brýlí.",
  "shell.rx_consent_t": "Před prvním stisknutím Start: co se v brýlích změní",
  "shell.rx_consent_service": "Brýle přejdou do servisního režimu, dokud je nevypnete. Vypnutím skončí; do systému brýlí se nic nezapisuje.",
  "shell.rx_consent_share": "Dlaždice \"Share Liveview to Mobile Device via Wi-Fi\" se zapne. Stop ji zase vypne, pokud ji zapnul tento program.",
