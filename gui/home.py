@@ -565,6 +565,16 @@ def _buffer(plan, encoder, mbit=None, cap_steps=0, fps=None):
     return eyepiece_pc.buffer_in_use(plan, encoder, mbit, cap_steps, fps)
 
 
+def _buffer_values(plan, encoder, mbit=None, cap_steps=0, fps=None):
+    """The buffer fields of a Quality row and of the `settings` event. Lane 182-b006 (1.8.2): the screens show
+    `vbv_bytes` ("largest picture: 878 KB"), the largest one picture may be; `vbv_ms` stays for tests and
+    developers only (shown as ms it read as a delay from game to goggles, which it is not)."""
+    import eyepiece_pc
+    ms, cut = eyepiece_pc.buffer_in_use(plan, encoder, mbit, cap_steps, fps)
+    return {'vbv_ms': ms, 'vbv_cut': cut,
+            'vbv_bytes': eyepiece_pc.buffer_bytes_in_use(plan, encoder, mbit, cap_steps, fps)[0]}
+
+
 def _encoder_mbit(fps, mbit, encoder):
     """Lane 182-b006: the bitrate the encoder really gets when the NVENC per-fps cap lowers the set one (the run
     log's `encoder bitrate` line, eyepiece_pc.encoder_mbit), else None. The window shows "40 Mbit/s (set 50)"."""
@@ -577,9 +587,10 @@ def plan_row(plan, hybrid_note=False):
     """One chip's row from an autotune Plan: the numbers the sender starts with (first encoder of its order).
     `measured`: the plan comes from this PC's tuning cache (`--tune-full`), not the fixed table (m5)."""
     enc = plan.pipelines[0].encoder if plan.pipelines else None
-    ms, cut = _buffer(plan, enc)         # m: what the encoder really uses; the window shows it, not the pictures
+    # m: what the encoder really uses; the window shows it, not the pictures. u164-hz F2: after the goggles' 1 MiB
+    # cut. 182-b006: shown as the size `vbv_bytes`, not `vbv_ms`
     return {'preset': plan.preset, 'fps': int(plan.fps), 'mbit': plan.mbit, 'vbv_frames': int(plan.vbv_frames),
-            'vbv_ms': ms, 'vbv_cut': cut,     # u164-hz F2: after the goggles' 1 MiB cut (50 Mbit/s: ~151 ms)
+            **_buffer_values(plan, enc),
             'encoder_mbit': _encoder_mbit(plan.fps, plan.mbit, enc),    # 182-b006: NVENC cap, None = the set one
             'encoder': enc,
             'encoder_preset': encoder_words(enc, (plan.encoder_preset or {}).get(enc, '')) if enc else '',

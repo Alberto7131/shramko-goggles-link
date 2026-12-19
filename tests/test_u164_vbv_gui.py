@@ -36,7 +36,8 @@ def test_row_shows_the_users_pictures_when_chosen():
 def test_new_strings_in_every_language(lang):
     with open(os.path.join(UI, 'i18n', lang + '.json'), encoding='utf-8') as f:
         t = json.load(f)
-    assert '{n}' in t['picture.part_buffer_ms'] and '{n}' in t['picture.part_ms']
+    # lane 182-b006 (1.8.2): the buffer is shown as a size (KB), the ms strings are gone
+    assert '{n}' in t['picture.part_largest_kb'] and '{n}' in t['picture.part_kb']
 
 
 def test_u164_hz_row_shows_the_buffer_after_the_1_mib_cut():
@@ -69,11 +70,11 @@ def test_u164_hz_running_window_resizes_the_buffer_on_a_bitrate_step():
 def test_u164_hz_cut_strings_in_every_language(lang):
     with open(os.path.join(UI, 'i18n', lang + '.json'), encoding='utf-8') as f:
         t = json.load(f)
-    assert '{n}' in t['picture.part_buffer_ms_cut'] and '{n}' in t['picture.part_ms_cut']
-    assert any(m in t['picture.part_ms_cut'] for m in ('1 MiB', '1 МиБ', '1 МіБ'))
+    assert '{n}' in t['picture.part_largest_kb_cut'] and '{n}' in t['picture.part_kb_cut']
+    assert any(m in t['picture.part_kb_cut'] for m in ('1 MiB', '1 МиБ', '1 МіБ'))
 
 
-def test_screens_read_vbv_ms_first():
-    for name, needle in (('home.html', "s.vbv_ms"), ('picture.html', 'r.vbv_ms')):
+def test_screens_read_vbv_bytes_first():
+    for name, needle in (('home.html', "if (s.vbv_bytes)"), ('picture.html', 'if (r && r.vbv_bytes)')):
         with open(os.path.join(UI, 'screens', name), encoding='utf-8') as f:
             assert needle in f.read()

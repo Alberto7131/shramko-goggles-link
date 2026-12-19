@@ -2554,29 +2554,53 @@ def plan_encoder_numbers(plan, encoder):
 
 
 def buffer_in_use(plan, encoder, mbit=None, cap_steps=0, fps=None):
-    """(ms, cut) of the encoder buffer the window shows when the user chose no pictures: the milliseconds of the
+    """(ms, cut) of the encoder buffer when the user chose no pictures (since 1.8.2 the window shows its size,
+    `buffer_bytes_in_use`; the ms stay for tests and developers): the milliseconds of the
     bitrate `vbv_size` really gives the encoder at `mbit` (the plan's when not given) and `fps` (the running rate,
     the plan's when not given), cut = True when the goggles' 1 MiB rule cut it (lane u164-hz F2: 50 Mbit/s gets
     ~151 ms, not VBV_DEFAULT_MS). Lane 182-b006: milliseconds of `encoder_mbit` (the bitrate the encoder gets, as the
     run log's `encoder buffer` line), so 50 fps / 50 Mbit/s on NVENC shows ~180 ms at 40, not 143.8 at 50.
     (None, False) when the user chose pictures (the window shows those), for the encoders that keep the 1.6.3
     buffer and for vaapi (no buffer)."""
+    n = _buffer_numbers(plan, encoder, mbit, cap_steps, fps)
+    if n is None:
+        return None, False
+    bits, real, cut = n
+    if bits is None:
+        return VBV_DEFAULT_MS, False
+    return round(bits * 1000.0 / (real * 1_000_000), 1), cut
+
+
+def buffer_bytes_in_use(plan, encoder, mbit=None, cap_steps=0, fps=None):
+    """Lane 182-b006 (1.8.2): (bytes, cut) of the same buffer as `buffer_in_use`, the size the window shows: the
+    largest one picture may be (`vbv_size` / 8, the run log's `encoder buffer ... = N bytes`). Not milliseconds:
+    "179.7 ms" read as a delay from game to goggles, and it is none (pictures are decoded as they arrive over USB).
+    (None, False) where `buffer_in_use` gives (None, False) and when no bitrate is known."""
+    n = _buffer_numbers(plan, encoder, mbit, cap_steps, fps)
+    if n is None or n[0] is None:
+        return None, False
+    return n[0] // 8, n[2]
+
+
+def _buffer_numbers(plan, encoder, mbit, cap_steps, fps):
+    """(bits, encoder Mbit/s, cut) for `buffer_in_use` and `buffer_bytes_in_use`; bits None = no bitrate known;
+    None = the window shows the pictures or nothing."""
     if encoder in VBV_LEGACY_ENCODERS or encoder == 'h264_vaapi' or not encoder:
-        return None, False
+        return None
     if plan_encoder_numbers(plan, encoder)[1]:
-        return None, False
+        return None
     try:
         mbit = float(mbit or getattr(plan, 'mbit', 0) or 0)
     except (TypeError, ValueError):
         mbit = 0.0
     if mbit <= 0:
-        return VBV_DEFAULT_MS, False
+        return None, 0.0, False
     try:
         fps = int(fps or getattr(plan, 'fps', 0) or 0) or 100
     except (TypeError, ValueError):
         fps = 100
     bits, _source, cut = vbv_size(mbit, fps, encoder=encoder, cap_steps=cap_steps)
-    return round(bits * 1000.0 / (encoder_mbit(fps, mbit, encoder) * 1_000_000), 1), bool(cut)
+    return bits, encoder_mbit(fps, mbit, encoder), bool(cut)
 
 
 def encoder_mbit_shown(fps, mbit, encoder):
