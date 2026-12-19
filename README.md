@@ -146,7 +146,7 @@ A double-click opens a window with our icon. Home shows only what you can use no
 
 ## What 1.8.1 changes
 
-Full list: [release notes](docs/releases/1.8.1.md). Live check: pending.
+Full list: [release notes](docs/releases/1.8.1.md). Live check on our Goggles 3 (firmware 01.00.1600) and Integra on 2026-12-19 ([report](docs/wip/181-g8.md)); the N3, Goggles 2 and Mac parts have not run on those goggles or on a Mac.
 
 - **Goggles → PC (beta, Goggles 3):** a tab on Home shows the goggles' whole screen on the PC, records it and plays the goggles' Album; it starts only after you agree to what it copies to the goggles and what stays there if the program crashes or the cable is pulled.
 - **N3 analog in one start (beta, behind `--experimental-n3-analog`, firmware 01.00.0900 only):** not run on an N3 by us.
