@@ -631,6 +631,8 @@
  "shell.rx_msg_playback": "Zeige die Datei, die in der Goggles läuft: {name}",
  "shell.rx_msg_playback_copy": "Kopiere die Datei von der Goggles: {pct} %",
  "shell.rx_msg_service_mode": "Die Goggles werden in den Service-Modus versetzt (bis sie ausgeschaltet werden)...",
+ "shell.rx_msg_service_stopping": "Wird gestoppt: An die Goggles wird nichts mehr gesendet. Das dauert einige Sekunden...",
+ "shell.rx_msg_fallback": "Der Service-Modus wurde nicht verwendet ({why}). Es kommt nur das Live-Bild der Drohne, über das USB-Netzwerk der Goggles.",
  "shell.rx_consent_t": "Vor dem ersten Start: was sich an den Goggles ändert",
  "shell.rx_consent_service": "Die Goggles wechseln in den Service-Modus, bis du sie ausschaltest. Ausschalten beendet ihn; ins System der Goggles wird nichts geschrieben.",
  "shell.rx_consent_share": "Die Kachel \"Share Liveview to Mobile Device via Wi-Fi\" wird eingeschaltet. Stopp schaltet sie wieder aus, wenn dieses Programm sie eingeschaltet hat.",

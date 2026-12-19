@@ -633,6 +633,8 @@
  "shell.rx_msg_playback": "Showing the file playing on the goggles: {name}",
  "shell.rx_msg_playback_copy": "Copying the file from the goggles: {pct}%",
  "shell.rx_msg_service_mode": "Switching the goggles to service mode (until they are switched off)...",
+ "shell.rx_msg_service_stopping": "Stopping: nothing more is sent to the goggles. This takes a few seconds...",
+ "shell.rx_msg_fallback": "Service mode was not used ({why}). Only the drone's live view comes, over the goggles' USB network.",
  "shell.rx_consent_t": "Before the first Start: what changes on the goggles",
  "shell.rx_consent_service": "The goggles switch to service mode until you power them off. Powering off ends it; nothing is written to the goggles' system.",
  "shell.rx_consent_share": "The \"Share Liveview to Mobile Device via Wi-Fi\" tile is switched on. Stop switches it back off if this program switched it on.",

@@ -77,8 +77,18 @@ def link_address(host, port):
     return mine if mine.rsplit('.', 1)[0] == theirs.rsplit('.', 1)[0] else None
 
 
-def open_socket(address, host, port, local_port):
-    """A UDP socket on this PC's own side of the link, that hears only the goggles."""
+def open_socket(address, host, port, local_port=None):
+    """A UDP socket on this PC's own side of the link, that hears only the goggles.
+
+    A client socket (G8 59c28050 F2b): connect() only, no bind(). Windows picks this PC's address on the goggles'
+    network and a free port, and the goggles answer the port the handshake came from (gogglecast sends from 54321,
+    knpuma's probe from 12346; both are answered). A bind() to an address and port of our choosing made Windows Firewall
+    ask, on the first Start, whether to allow ShramkoGogglesLink on the network (measured 19.12 on a PC without a rule
+    for the program: bind to 192.168.60.1:12346 then connect, a prompt in 3 s; connect only, none). The connected socket
+    still hears only the goggles' address and port; a socket whose address is not `address` (the route changed between
+    link_address() and here) is closed with OSError. `local_port` binds that port first: only the developer tool
+    tools/goggles-recv/recv.py passes one (its --local-port); the window's UdpLiveSource never does on Windows (its
+    local_port is for the macOS RNDIS socket of gui/recv/usbnet.py)."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         # Windows would let a second program share the port and take half of the packets.
@@ -86,8 +96,12 @@ def open_socket(address, host, port, local_port):
         if exclusive is not None:
             sock.setsockopt(socket.SOL_SOCKET, exclusive, 1)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2 * 1024 * 1024)
-        sock.bind((address, local_port))
+        if local_port is not None:      # tools/goggles-recv/recv.py --local-port only: the developer asked for it
+            sock.bind((address, local_port))
         sock.connect((host, port))
+        mine = sock.getsockname()[0]
+        if mine != address:
+            raise OSError('the route to %s now leaves through %s, not the goggles network (%s)' % (host, mine, address))
         sock.settimeout(0.25)
     except OSError:
         sock.close()
@@ -176,7 +190,7 @@ class UdpLiveSource(Source):
         if address is not None:
             if pending is not None:
                 pending.close()             # the OS network is there after all: the normal socket
-            self._sock, self.via = open_socket(address, self.host, self.port, self.local_port), 'udp'
+            self._sock, self.via = open_socket(address, self.host, self.port), 'udp'   # G8 F2b: no bind()
         elif pending is not None:
             try:
                 pending.connect((self.host, self.port))

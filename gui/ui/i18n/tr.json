@@ -646,6 +646,8 @@
  "shell.rx_msg_playback": "Gözlükte oynatılan dosya gösteriliyor: {name}",
  "shell.rx_msg_playback_copy": "Dosya gözlükten kopyalanıyor: %{pct}",
  "shell.rx_msg_service_mode": "Gözlük servis moduna alınıyor (kapatılana kadar)...",
+ "shell.rx_msg_service_stopping": "Durduruluyor: gözlüğe artık hiçbir şey gönderilmiyor. Bu birkaç saniye sürer...",
+ "shell.rx_msg_fallback": "Servis modu kullanılmadı ({why}). Yalnızca dronun canlı görüntüsü, gözlüğün USB ağı üzerinden geliyor.",
  "shell.rx_consent_t": "İlk Başlat'tan önce: gözlükte neler değişir",
  "shell.rx_consent_service": "Gözlük, siz kapatana kadar servis moduna geçer. Kapatmak bunu bitirir; gözlüğün sistemine hiçbir şey yazılmaz.",
  "shell.rx_consent_share": "\"Share Liveview to Mobile Device via Wi-Fi\" kutucuğu açılır. Onu bu program açtıysa Durdur yeniden kapatır.",

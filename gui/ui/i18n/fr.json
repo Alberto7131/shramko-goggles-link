@@ -631,6 +631,8 @@
  "shell.rx_msg_playback": "Affichage du fichier lu dans les lunettes : {name}",
  "shell.rx_msg_playback_copy": "Copie du fichier depuis les lunettes : {pct} %",
  "shell.rx_msg_service_mode": "Passage des lunettes en mode service (jusqu'à leur extinction)...",
+ "shell.rx_msg_service_stopping": "Arrêt en cours : plus rien n'est envoyé aux lunettes. Cela prend quelques secondes...",
+ "shell.rx_msg_fallback": "Le mode service n'a pas été utilisé ({why}). Seule l'image en direct du drone arrive, par le réseau USB des lunettes.",
  "shell.rx_consent_t": "Avant le premier Démarrer : ce qui change sur les lunettes",
  "shell.rx_consent_service": "Les lunettes passent en mode service jusqu'à ce que vous les éteigniez. Les éteindre y met fin ; rien n'est écrit dans le système des lunettes.",
  "shell.rx_consent_share": "La vignette \"Share Liveview to Mobile Device via Wi-Fi\" est activée. Arrêter la désactive si c'est ce programme qui l'a activée.",

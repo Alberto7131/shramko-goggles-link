@@ -74,6 +74,17 @@
     $('rx-run').click(); await wait(300);
     $('rx-consent-ok').click(); await wait(50); out.consentTicked = card();
     $('rx-consent-yes').click(); await wait(300); out.startCalls = acts(); out.consentAfterYes = card();
+    // G8 59c28050 F1: Start's service-mode step is phase preparing, step service_mode: an enabled Stop, no Record
+    S.phase = 'preparing'; S.step = 'service_mode'; S.message = 'shell.rx_msg_service_mode'; S.can_start = false;
+    await wait(700); out.step = snap();
+    calls.length = 0; $('rx-run').click(); await wait(300); out.stepStopCalls = acts();
+    S.phase = 'stopping'; S.message = 'shell.rx_msg_service_stopping'; await wait(700); out.stepStopping = snap();
+    // F2a: after a failed step the OTG path says why, first in its network step, then beside the picture's own text
+    S.phase = 'preparing'; S.step = ''; S.message = 'shell.rx_msg_fallback'; S.vars = {why: 'adb does not see the goggles'};
+    await wait(700); out.fbStep = snap();
+    S.phase = 'waiting_picture'; S.message = 'shell.rx_msg_waiting_picture'; S.vars = {}; S.fallback = 'adb does not see the goggles';
+    await wait(700); out.fbWaiting = snap();
+    S.fallback = ''; S.can_start = true;
     S.phase = 'waiting_picture'; S.message = 'shell.rx_msg_waiting_picture'; S.preview_url = '/recv/live.mjpg?k=abc';
     await wait(700); out.waiting = snap();
     S.phase = 'live'; S.message = 'shell.rx_msg_live';

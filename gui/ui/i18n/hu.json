@@ -646,6 +646,8 @@
  "shell.rx_msg_playback": "A szemüvegen lejátszott fájl látható: {name}",
  "shell.rx_msg_playback_copy": "A fájl másolása a szemüvegről: {pct}%",
  "shell.rx_msg_service_mode": "Szemüveg szervizmódba kapcsolása (a kikapcsolásáig)...",
+ "shell.rx_msg_service_stopping": "Leállítás: a szemüvegnek már semmi sem megy. Ez néhány másodpercig tart...",
+ "shell.rx_msg_fallback": "A szervizmód nem volt használva ({why}). Csak a drón élőképe jön, a szemüveg USB-hálózatán át.",
  "shell.rx_consent_t": "Az első Indítás előtt: mi változik a szemüvegen",
  "shell.rx_consent_service": "A szemüveg szervizmódba vált, amíg ki nem kapcsolod. A kikapcsolás véget vet neki; a szemüveg rendszerébe semmi sem íródik.",
  "shell.rx_consent_share": "A \"Share Liveview to Mobile Device via Wi-Fi\" csempe bekapcsol. A Leállítás kikapcsolja, ha ez a program kapcsolta be.",

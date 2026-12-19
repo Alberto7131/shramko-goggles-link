@@ -50,6 +50,7 @@ from gui.recv import record as record_mod
 from gui.recv import source as source_mod
 from gui.recv.preview import find_ffmpeg
 from gui.recv.session import ReceiveSession
+from gui.recv import runlog
 from gui.recv.source import AdbLiveSource, UdpLiveSource
 
 #: The only message keys the window gets (gui/ui/i18n has their texts).
@@ -57,7 +58,7 @@ MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
     'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
     'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off', 'share_paused',
-    'playback', 'playback_copy', 'service_mode', 'consent_needed'))
+    'playback', 'playback_copy', 'service_mode', 'consent_needed', 'service_stopping', 'fallback'))
 #: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
 SOURCES = ('live', 'screencast')
 
@@ -125,16 +126,20 @@ def normal_goggles():
     return {'bus': facts['bus'], 'why': ''}
 
 
-def reach_service(bus, total_s):
+def reach_service(bus, total_s, cancel=None):
     """Service mode on the goggles named `bus` (Windows bus name), as the Analog FPV panel raises it (gui/analog.py
     _default_reach): the launcher's own reach_service_mode with close_assistant=False, the bus name pinned (only that
-    device is opened, adb is tied to it), the whole step bounded by `total_s` (reach_within). Raises on any failure."""
+    device is opened, adb is tied to it), the whole step bounded by `total_s` (reach_within). `cancel` (the tab's Stop
+    and the window close, G8 59c28050 F1): once set, the step ends at its next check (the top of a round, or just
+    before the service-mode command) with ServiceModeCancelled. Its lines go to this tab's run log (runlog.capture,
+    F2a). Raises on any failure."""
     import shramko_goggles_link as sl
     import deploy_goggles3
     from gui import analog
-    adb = deploy_goggles3.Adb(deploy_goggles3.find_adb(log=lambda *_a, **_k: None))
-    with analog.pinned(bus):
-        sl.reach_within(adb, 1, {'close_assistant': False}, total_s, total_s=total_s)
+    with runlog.capture(sl):
+        adb = deploy_goggles3.Adb(deploy_goggles3.find_adb(log=lambda *_a, **_k: None))
+        with analog.pinned(bus):
+            sl.reach_within(adb, 1, {'close_assistant': False}, total_s, total_s=total_s, cancel=cancel)
 
 
 def saved_folder(base=None):
@@ -191,6 +196,8 @@ class ReceiveApi(js.ReceiveApi):
         self._reach_thread = None
         self._cancel = threading.Event()        # Stop / the window close during the service-mode step: begin nothing
         self._late = None                      # the answer of a Start whose service-mode step ended without a session
+        self._fallback = None                   # why service mode was not used and the OTG path runs (shown, F2a)
+        self._fallback_rx = None                # the session that path made: the reason shows while it runs
         self._make_playback = make_playback or playback.for_source   # service mode only: Album playback on the PC
         self._service_goggles = service_goggles     # None: source_mod.find_service_goggles, looked up at each Start
         self._make_adb_source = make_adb_source or AdbLiveSource
@@ -302,15 +309,25 @@ class ReceiveApi(js.ReceiveApi):
         pc_busy = self._pc_busy()
         running = self._running()
         out['can_start'] = not running and not self._setting_up and not self._reaching and not pc_busy
-        late = self._late
-        if self._reaching and not running and self._cancel.is_set():   # stopped: the step ends without a session
-            out['phase'], out['message'], out['detail'], out['vars'] = 'idle', 'shell.rx_msg_idle', '', {}
-        elif self._reaching and not running:
-            out['message'], out['detail'], out['vars'] = 'shell.rx_msg_service_mode', '', {}
+        late, fallback = self._late, self._fallback
+        stepping = self._reaching and not running
+        # G8 59c28050 F1: the whole service-mode step counts as running for the page (phase preparing: an enabled Stop);
+        # after Stop it is stopping until the step's thread has ended (its next check, then nothing more is sent)
+        if stepping and self._cancel.is_set():
+            out['phase'], out['message'], out['detail'], out['vars'] = 'stopping', 'shell.rx_msg_service_stopping', '', {}
+        elif stepping and fallback is not None:     # failed: the reason shows before the OTG path starts (F2a)
+            out['phase'], out['message'], out['detail'], out['vars'] = ('preparing', 'shell.rx_msg_fallback', '',
+                                                                        {'why': fallback})
+        elif stepping:
+            out['phase'], out['message'], out['detail'], out['vars'] = 'preparing', 'shell.rx_msg_service_mode', '', {}
         elif late is not None and not running and out['phase'] in ('idle', 'error'):
             out['message'], out['detail'] = late['message'], late['detail']
         if pc_busy and out['phase'] in ('idle', 'error'):
             out['message'], out['detail'] = 'shell.rx_msg_busy_pc', ''
+        out['step'] = 'service_mode' if stepping else ''
+        # F2a: the OTG path that runs because service mode was not used says why, as long as it runs
+        out['fallback'] = fallback if (fallback is not None and running and rx is not None
+                                       and rx is self._fallback_rx) else ''
         return out
 
     def _refused(self, own=False):
@@ -369,6 +386,7 @@ class ReceiveApi(js.ReceiveApi):
             found = {'bus': '', 'why': 'the USB list could not be read: %s' % _first_line(error)}
         if found is not None and found.get('why'):
             self._run_log('Goggles -> PC: service mode not tried (%s); the USB network path is used' % found['why'])
+            self._fallback = found['why']      # F2a: the window shows it while that path runs
             return None
         return found
 
@@ -380,8 +398,10 @@ class ReceiveApi(js.ReceiveApi):
         with self._lock:
             refused = self._refused()
             if refused is None:         # no service-mode step runs (a cancelled one counts until it has ended)
-                self._late = None
+                self._late = self._fallback = self._fallback_rx = None
                 self._cancel.clear()
+        if refused is None:             # F2a: one run log per Start of this tab (runlog.py)
+            runlog.begin('Start, source %s, record %s' % (source, bool(opts.get('record'))))
         adb_mode = False
         if refused is None and source == 'live':
             adb_mode = self._in_service_mode()
@@ -418,7 +438,7 @@ class ReceiveApi(js.ReceiveApi):
         answer = None
         try:
             try:
-                (self._reach_service or reach_service)(bus, self._reach_total_s)
+                (self._reach_service or reach_service)(bus, self._reach_total_s, cancel=self._cancel)
                 why = ''
             except (Exception, SystemExit) as error:  # noqa: BLE001 - sl.Fatal, the time limit, no adb: the OTG path
                 why = _first_line(error)
@@ -428,8 +448,9 @@ class ReceiveApi(js.ReceiveApi):
             if not adb_mode:
                 if self._cancelled(why):
                     return
-                self._run_log('Goggles -> PC: service mode was not reached (%s); the USB network path is used'
-                              % (why or 'adb does not see the goggles'))
+                why = why or 'adb does not see the goggles'
+                self._run_log('Goggles -> PC: service mode was not reached (%s); the USB network path is used' % why)
+                self._fallback = why            # F1/F2a: shown from here on (state()), never after a Stop
                 answer = self._network_first()
                 if self._cancelled(why):        # Stop during the network step: its answer is not kept either
                     answer = None
@@ -480,6 +501,8 @@ class ReceiveApi(js.ReceiveApi):
             rx.start()
             self._rx = rx
             self._source = source
+            if self._fallback is not None and not adb_mode and source == 'live':
+                self._fallback_rx = rx          # F2a: this session is the OTG path service mode was not used for
         snap = rx.snapshot()
         return _answer(True, snap['message'], snap['detail'])
 
@@ -492,6 +515,7 @@ class ReceiveApi(js.ReceiveApi):
             return self._rx
 
     def stop(self):
+        self._run_log('Goggles -> PC: Stop pressed')
         rx = self._cancel_reach()
         if rx is None or not rx.running():
             return _answer(True, 'shell.rx_msg_idle')
