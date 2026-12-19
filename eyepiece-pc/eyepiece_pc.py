@@ -270,6 +270,28 @@ def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     return max(min(want, cap), VBV_FLOOR_BITS), source, want > cap
 
 
+# Start stall (lane 182-startstall, B-048). The stock receiver (natartos f51ba1d, eyepiece_bridge.c) opens DJI's
+# decoder only when the first key picture reaches its decode thread; on the bench (19.12.2026, 9 runs) that took
+# 0.36-2.79 s. Meanwhile its decode queue (RECEIVER_QUEUE access units) fills up: full, it empties itself and waits
+# for the next key picture ("decode queue overflow -> waiting for next keyframe"); a key picture empties it too. With
+# one key picture a second it overflowed 1-3 times (59/119/179 pictures dropped) and the picture stood still another
+# 0.19-0.62 s. A key picture every START_KEY_EVERY pictures for the first START_KEYS_S seconds keeps the queue under
+# its size while the decoder opens, so the decoder goes on from a key picture at most START_KEY_EVERY pictures old.
+RECEIVER_QUEUE = 16
+START_KEY_EVERY = RECEIVER_QUEUE - 1
+START_KEYS_S = 5
+
+
+def key_frames_expr(fps, period, start_keys=False):
+    """The -force_key_frames expression: an IDR every `period` pictures; with `start_keys` also one every
+    START_KEY_EVERY pictures during the first START_KEYS_S seconds, when that is more often than `period`."""
+    expr = 'expr:not(mod(n,%d))' % period
+    start_n = int(round(fps * START_KEYS_S))
+    if start_keys and period > START_KEY_EVERY and start_n > 0:
+        expr += '+lt(n,%d)*not(mod(n,%d))' % (start_n, START_KEY_EVERY)
+    return expr
+
+
 def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv_frames=0, vbv_ms=0,
                   cap_steps=0):
     """Encoder settings the goggles' hardware decoder accepts.
@@ -295,7 +317,8 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
         nv_preset, nv_tune = words
         return (['-c:v', 'h264_nvenc', '-preset', nv_preset, '-tune', nv_tune, '-rc', 'cbr', '-zerolatency', '1',
                  '-delay', '0', '-profile:v', 'high', '-level:v', '5.1'] + rate +
-                ['-bf', '0', '-refs', '1', '-forced-idr', '1', '-aud', '1'] + gop)
+                ['-bf', '0', '-refs', '1', '-forced-idr', '1', '-aud', '1'] +
+                ['-g', str(period), '-force_key_frames', key_frames_expr(fps, period, start_keys=True)])
     if encoder == 'h264_amf':
         return (['-c:v', 'h264_amf', '-usage', words[0], '-quality', words[1], '-rc', 'cbr',
                  '-latency', '1', '-profile:v', 'high', '-level', '5.1'] + rate +

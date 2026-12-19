@@ -22,7 +22,8 @@ def _opt(cmd, name):
 
 def _gop(cmd, encoder):
     """Every place the GOP length appears in the ffmpeg line of `encoder`."""
-    out = {'g': _opt(cmd, '-g'), 'force': _opt(cmd, '-force_key_frames')}
+    # h264_nvenc adds start key pictures after the GOP term (lane 182-startstall, tests/test_182_startstall.py)
+    out = {'g': _opt(cmd, '-g'), 'force': _opt(cmd, '-force_key_frames').split('+lt(n,')[0]}
     if encoder == 'h264_amf':
         out['header'] = _opt(cmd, '-header_spacing')
     if encoder == 'libx264':

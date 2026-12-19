@@ -164,6 +164,16 @@ def _with_qsv_bt709(args):
             for a in args]
 
 
+def _with_start_keys(args):
+    """The one change lane 182-startstall makes to a 1.4.0 command: h264_nvenc's `-force_key_frames` gets the start
+    key pictures of `key_frames_expr`. keyframe_s is 1 in these commands, so the GOP in pictures is the fps."""
+    if 'h264_nvenc' not in args or '-force_key_frames' not in args:
+        return args
+    i = args.index('-force_key_frames') + 1
+    period = int(re.fullmatch(r'expr:not\(mod\(n,(\d+)\)\)', args[i]).group(1))
+    return args[:i] + [ep_pc.key_frames_expr(period, period, start_keys=True)] + args[i + 1:]
+
+
 @pytest.mark.parametrize('vdenc', [True, False], ids=['vdenc', 'no-vdenc'])
 @pytest.mark.parametrize('pc', sorted(PCS))
 def test_without_web360_the_ladder_and_its_commands_are_those_of_1_4_0(monkeypatch, ep140, pc, vdenc):
@@ -195,7 +205,7 @@ def test_without_web360_the_ladder_and_its_commands_are_those_of_1_4_0(monkeypat
     base = [_with_vbv(c) for c in old[3]]
     want = [_with_vdenc(c) for c in base] if vdenc else base
     assert sys.platform != 'win32' or want == base
-    want = [_with_qsv_bt709(_with_bt709(c)) for c in want]
+    want = [_with_start_keys(_with_qsv_bt709(_with_bt709(c))) for c in want]      # + lane 182-startstall
     assert sys.platform == 'win32' or want == ([_with_vdenc(c) for c in base] if vdenc else base)
     assert now[3] == want
     # the probes: 1.4.0 also ran the nvenc/amf scale_d3d11 probe, which always failed on the option name `w=`;
@@ -209,7 +219,7 @@ def test_without_web360_the_ladder_and_its_commands_are_those_of_1_4_0(monkeypat
         c = ' '.join(_with_vbv(c.split(' ')))
         lp = ' '.join(_with_vdenc(c.split(' ')))
         probes += [lp] if lp == c or vdenc else [lp, c]
-    assert now[2] == [' '.join(_with_qsv_bt709(_with_bt709(c.split(' ')))) for c in probes]
+    assert now[2] == [' '.join(_with_start_keys(_with_qsv_bt709(_with_bt709(c.split(' '))))) for c in probes]
 
 
 def _quick_fail_walk(mod, monkeypatch, encoder, web360):
