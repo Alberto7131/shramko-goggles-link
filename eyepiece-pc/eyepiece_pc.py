@@ -599,22 +599,22 @@ def refresh_capture_fps(fps, hz, rates=DESKTOP_PROVEN_RATES):
     return hz if hz in rates and hz < fps else fps
 
 
-def planned_stream_hz(cur, modes, match=None):
+def planned_stream_hz(cur, modes, match=None, keeps=True):
     """Lane 182-b006, A/B fixes 20.12: the refresh the stream will capture at, before any start (the Quality rows):
-    `match_display_switch`'s own choice through web360.display (`match_wanted` for 'auto', `choose_match`: the
-    1920x1080 mode of the highest refresh >= 60 Hz the monitor offers), else the screen's current refresh. `cur` a
-    web360.display Mode, `modes` the monitor's own list; `match` False (switch off), True (`--match-display`) or
-    MATCH_AUTO (the default, None too). 0 = unknown. The rows counted at the plan's 100 fps showed 922 KB for every
-    preset while Home > Current settings showed the stream's 878 KB (60 Hz, NVENC at 48)."""
+    the mode `match_display_switch` -> `DisplayHold.apply('match')` aims at (web360.display `match_wanted` for
+    'auto', then `match_target`: `choose_match`'s 1920x1080 mode, and a monitor at 60 Hz or more keeps its own
+    refresh on a backend that keeps the signal), else the screen's current refresh. `cur` a web360.display Mode,
+    `modes` the monitor's own list; `match` False (switch off), True (`--match-display`) or MATCH_AUTO (the default,
+    None too); `keeps` the backend's `keeps_signal`. 0 = unknown. The rows counted at the plan's 100 fps showed
+    922 KB for every preset while Home > Current settings showed the stream's 878 KB (60 Hz, NVENC at 48)."""
     if cur is None:
         return 0
-    from web360.display import TARGET, choose_match, match_wanted
+    from web360.display import match_target, match_wanted
     match = MATCH_AUTO if match is None else match
     if match is True or (match == MATCH_AUTO and match_wanted(cur)):
-        if (cur.width, cur.height) != TARGET:
-            pick, _why = choose_match(cur, modes or [])
-            if pick is not None:
-                return pick.hz
+        aimed = match_target(cur, modes or [], keeps)
+        if aimed is not None:
+            return aimed.hz
     return cur.hz
 
 
