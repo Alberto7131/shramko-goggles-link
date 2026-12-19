@@ -335,7 +335,8 @@ class ReceiveSession:
             hint = getattr(self.source, 'waiting_key', None)
             key = hint() if callable(hint) else ''
             if key:                     # the source knows why no picture comes (AdbLiveSource: the share tile is off)
-                return _key(key), ''
+                detail = getattr(self.source, 'waiting_detail', None)   # UdpLiveSource: the goggles never answered
+                return _key(key), (str(detail() or '') if callable(detail) else '')
             if self._stalled:           # a source that knows why the picture stops names it (AdbLiveSource)
                 return _key(getattr(self.source, 'stopped_key', '') or 'picture_stopped'), ''
             return _key('waiting_picture'), ''

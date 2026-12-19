@@ -296,6 +296,20 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
       3 skipped; ruff clean. NEG OK: old api.py (item 1: 9 failed 8 errors; item 2: 11 failed 7 errors), mutation
       without the `_begin` lock check -> 1 failed, `_cancelled` always False -> 6 failed, old host.py -> 6 failed 1 passed.
 
+- [x] Review 3ef20ed0 (verdict FIX, 19.12): 1. `UdpLiveSource` (OTG) gets `waiting_key`/`waiting_detail`: nothing at
+      all from the goggles for `OTG_ANSWER_S` = 15 s -> `shell.rx_msg_goggles_silent` (new key, 14 languages, MESSAGES
+      28) with the reason (host:port, this PC's side, refused N times or no reply) and one run-log line; the request
+      still goes every second; confirmed without video for 4 s -> `tile_off`. 15 s is measured: worst request-to-first-
+      unit 4.31 s on 18.12 (evidence `U:/Temp/goggles-video/181/train/g8-59c2805/otg-limit-source.txt`). 2. Stop: the
+      driver prompt's wait in `setup_winusb` ends on Stop (`winpnp.run_elevated(cancel=)`, `_cancellable`; the prompt
+      and a Yes in it stay Windows'); `reach_stopped()` right after `detect()`; a check after `find_adb` in
+      `api.reach_service`. Not cancelled, said in `rx_msg_service_stopping`: a detect() already running (up to ~17 s)
+      and the USB network step's prompt (`netsetup`, ~2 min). 3. `rx_msg_fallback`: the goggles' screen over OTG,
+      without the Album videos. 4. `feedback._ids`: padded `adb devices -l` rows, lower-case serials next to an adb
+      state, values after a serial key, `adb -s <serial>`. Tests `tests/test_recv_review_3ef20ed0_fixes.py` 35 passed;
+      targeted 1405 passed, 12 skipped; NEG 15/15 (each fix reverted alone fails its test); G1 G2 G5 G6 LINKS PASS;
+      no G4 on the lane (the train runs it). Not verified: live OTG with an ephemeral port (G8 list), a real UAC prompt.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

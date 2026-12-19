@@ -56,6 +56,13 @@ RELAY_COMMAND = RELAY_REMOTE + ' - 0 2>/dev/null'
 RELAY_SHA256 = '2a3f7c1bbb192fd6bef8479ae4d759b70fc3106d9049eaaf9a4694e2e35dfa7e'
 #: Confirmed by the goggles but no video unit for this long: the share tile is off (message rx_msg_tile_off).
 TILE_HINT_S = 4.0
+#: OTG (UdpLiveSource): nothing at all from the goggles this long after open() (the request goes every 1 s): the tab
+#: says so with the reason (message rx_msg_goggles_silent) and one run-log line, and keeps asking. Measured, not
+#: guessed (18.12.2026, Goggles 3 firmware 01.00.16.00, the goggles' own service on 127.0.0.1:9003, the one OTG
+#: reaches at 192.168.60.2:9003): request to the first video unit 0.10-0.29 s in 21 runs, 2.28-4.31 s in 3 cold starts
+#: that also started adb and the relay, 1.47 s after switching the share tile on. Worst 4.31 s; 15 s is about 3.5
+#: times that. Evidence: U:/Temp/goggles-video/181/train/g8-59c2805/otg-limit-source.txt (lane 181-recv).
+OTG_ANSWER_S = 15.0
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -146,9 +153,11 @@ class UdpLiveSource(Source):
     name = 'udp'
 
     def __init__(self, host=GOGGLES_HOST, port=GOGGLES_PORT, local_port=LOCAL_PORT, clock=time.monotonic,
-                 platform=None, usb_opener=None):
+                 platform=None, usb_opener=None, log=None, answer_s=OTG_ANSWER_S):
         self.host, self.port, self.local_port = host, port, local_port
         self._clock = clock
+        self._log = log or share_switch.run_log
+        self._answer_s = answer_s
         self._platform = sys.platform if platform is None else platform
         self._usb_opener = usb_opener
         self._usb_sock = None           # an opened USB link waiting for open()
@@ -161,6 +170,13 @@ class UdpLiveSource(Source):
         self._streaming = False
         self.dropped = 0
         self.confirmed = False
+        self._opened_at = None          # review 3ef20ed0 #1: when this link was opened (the no-answer limit)
+        self._heard = False             # any datagram from the goggles since open()
+        self._refused = 0               # requests the PC was told nobody listens on the port for (ICMP)
+        self._confirmed_at = None
+        self._had_video = False
+        self._silent_said = False
+        self._mine = ''                 # this PC's side of the link, for the reason
 
     def _open_usb(self):
         opener = self._usb_opener
@@ -201,12 +217,57 @@ class UdpLiveSource(Source):
             self._sock, self.via = pending, 'usb'
         else:
             raise OSError('this PC has no address on the goggles network (%s)' % self.host)
+        try:
+            self._mine = '%s:%s' % self._sock.getsockname()[:2]
+        except (OSError, TypeError, ValueError, AttributeError):
+            self._mine = ''
+        self._opened_at = self._clock()
+        self._heard, self._refused, self._silent_said = False, 0, False
+        self._confirmed_at, self._had_video = None, False
         self.restart()
 
     def restart(self):
         self._protocol = LiveProtocol()
         self._last_request = None
         self._streaming = False
+
+    def _silent(self):
+        """review 3ef20ed0 #1: True once the goggles sent nothing at all for OTG_ANSWER_S since open()."""
+        at = self._opened_at
+        return at is not None and not self._heard and self._clock() - at >= self._answer_s
+
+    def silent_reason(self):
+        """Why no picture comes when the goggles sent nothing since open(): for the status line and the run log."""
+        seconds = int(self._clock() - self._opened_at) if self._opened_at is not None else 0
+        asked = 'asked from %s' % self._mine if self._mine else 'asked'
+        if self._refused:
+            why = 'the PC was told nothing listens on that port (%d times): their live view is not running yet' \
+                  % self._refused
+        else:
+            why = 'no reply at all: the goggles may still be starting, or Windows Firewall or another security ' \
+                  'program drops the reply'
+        return 'no answer from %s:%s in %d s (%s, every second); %s' % (self.host, self.port, seconds, asked, why)
+
+    def waiting_key(self):
+        """What the tab says while no picture comes (ReceiveSession._message): 'goggles_silent' after OTG_ANSWER_S
+        with nothing from the goggles (written once to the run log too; the request still goes every second, so a
+        late answer starts the picture by itself), 'tile_off' when the goggles confirmed the request but sent no video
+        for TILE_HINT_S (the share tile is off, as with AdbLiveSource), else ''."""
+        if self._had_video:
+            return ''
+        if self._silent():
+            if not self._silent_said:
+                self._silent_said = True
+                self._log('Goggles -> PC (USB network): ' + self.silent_reason())
+            return 'goggles_silent'
+        at = self._confirmed_at
+        if at is not None and self._clock() - at >= TILE_HINT_S:
+            return 'tile_off'
+        return ''
+
+    def waiting_detail(self):
+        """The reason shown under the message of waiting_key() ('' when it has none)."""
+        return self.silent_reason() if not self._had_video and self._silent() else ''
 
     def read(self):
         sock = self._sock
@@ -217,17 +278,24 @@ class UdpLiveSource(Source):
             try:
                 sock.send(self._protocol.create_handshake())
             except NOT_LISTENING:
-                pass
+                self._refused += 1
             self._last_request = now
         try:
             data = sock.recv(65536)
-        except (socket.timeout, *NOT_LISTENING):
+        except socket.timeout:
             return None
+        except NOT_LISTENING:
+            self._refused += 1
+            return None
+        if data:
+            self._heard = True
         before = self._protocol.dropped_units
         result = self._protocol.accept(data)
         self.dropped += self._protocol.dropped_units - before
         if result.confirmed:
             self.confirmed = True
+            if self._confirmed_at is None:
+                self._confirmed_at = self._clock()
         if result.acknowledgement is not None:
             try:
                 sock.send(result.acknowledgement)
@@ -236,6 +304,7 @@ class UdpLiveSource(Source):
         if result.video is None:
             return None
         self._streaming = True
+        self._had_video = True
         return result.video
 
     def close(self):
