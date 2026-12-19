@@ -480,7 +480,7 @@ class Plan:
 #   No readable temperature (empty dict, nvml missing, an error) = not hot and not blocking a step up
 #   (fail open: the fps rule still works).
 # - Down steps: 100 -> 50 fps (bitrate kept: preset cap), then bitrate x0.75. No step below that: the
-#   link is never dropped by the policy.
+#   link is never dropped by the policy. Heat steps only where the fps falls (L39-1, `_fewer_frames_left`).
 # - Up: after 60 s of good windows (not low as defined above, not paused) with the GPU <= 80 C or no
 #   reading, one step back. Any change (down or up) waits 30 s after the previous one.
 # - `idr_over_cap` (a new count since the last call; t2-a's send guard) steps the bitrate by 10 % at once,
@@ -705,6 +705,14 @@ class StepPolicy:
             self.stable_since = now
         return True
 
+    def _fewer_frames_left(self):
+        """L39-1: heat steps only to a level with fewer pictures (M1: heat is relieved by fewer frames, not by
+        bitrate). At the lowest fps a heat window makes no step: on the owner's hybrid laptop (RTX 3070 Laptop,
+        Liftoff, NVENC) the RTX read 95-96 C before and after both heat steps, each step froze the goggles for
+        about 1.5 s (encoder restart), and the bitrate step left 30 Mbit/s set at 10-14 Mbit/s real."""
+        steps = self.steps()
+        return any(f < steps[self.level][0] for f, _ in steps[self.level + 1:])
+
     def _gap_ok(self):
         return self.last_change is None or self.clock() - self.last_change >= STEP_MIN_GAP_S
 
@@ -741,7 +749,7 @@ class StepPolicy:
                 why += ', the capture helper busy (>= %.0f %% of the time)' % (STEP_BUSY_FRAC * 100)
             if self.temp is not None:
                 why += ', GPU %.0f C' % self.temp
-        elif self.hot:
+        elif self.hot and self._fewer_frames_left():
             why = 'temperature %.0f C (GPU, >= %d C)' % (self.temp, STEP_HOT_C)
             heat = True
         else:

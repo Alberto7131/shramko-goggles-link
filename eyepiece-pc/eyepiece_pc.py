@@ -2643,14 +2643,18 @@ def tester_encoder_line(args, fps, encoder=''):
     return 'tester options: ' + '; '.join(parts)
 
 
-def encoder_buffer_line(mbit, fps, encoder, vbv_frames=0, vbv_ms=0, cap_steps=0):
+def encoder_buffer_line(mbit, fps, encoder, vbv_frames=0, vbv_ms=0, cap_steps=0, chosen=None):
     """Lane u164-vbv V3: the encoder buffer as it reaches ffmpeg (`vbv_size`), in ms and bytes, and where it comes
     from: (default), (--vbv-ms) or (N pictures chosen in the settings), + the cut to the goggles' 1 MiB rule.
-    None for h264_vaapi (constant quality: no buffer)."""
+    None for h264_vaapi (constant quality: no buffer). `chosen` (L39-1): the plan's `vbv_frames_set`; False for a
+    VBV_LEGACY_ENCODERS encoder says (N pictures, 1.6.3), because `plan_encoder_numbers` hands such an encoder the
+    preset's pictures though the user chose none."""
     if encoder == 'h264_vaapi':
         return None
     bits, source, cut = vbv_size(mbit, fps, vbv_frames, vbv_ms, encoder, cap_steps)
     mbit = encoder_mbit(fps, mbit, encoder)     # lane 182-b006: ms and Mbit/s of the bitrate the encoder gets
+    if chosen is False and encoder in VBV_LEGACY_ENCODERS and source.endswith(' pictures'):
+        source += ', 1.6.3'
     why = source if source in ('default', '--vbv-ms') or source.endswith('1.6.3') else source + ' chosen in the settings'
     if cut:
         why += ', cut to %d bytes: the goggles drop a picture over 1 MiB' % (bits // 8)
@@ -3123,9 +3127,9 @@ def session(args, ffmpeg, capture, encoder, fps):
             rate_said[0] = rate_line
             if rate_line:
                 args.on_stats(rate_line)
-        said = None if is_native else encoder_buffer_line(args.mbit, fps, encoder, vbv_frames,
-                                                          getattr(args, 'vbv_ms', None) or 0,
-                                                          getattr(args, 'idr_cap_steps', 0))
+        said = None if is_native else encoder_buffer_line(
+            args.mbit, fps, encoder, vbv_frames, getattr(args, 'vbv_ms', None) or 0, getattr(args, 'idr_cap_steps', 0),
+            chosen=getattr(getattr(args, 'plan', None), 'vbv_frames_set', False) is True)
         if said and said != buffer_said[0]:
             buffer_said[0] = said
             args.on_stats(said)
