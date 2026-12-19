@@ -634,6 +634,7 @@
  "shell.rx_msg_service_stopping": "Bezig met stoppen: er wordt niets meer naar de goggles gestuurd. Een verzoek dat al onderweg is, wordt eerst afgemaakt, tot ongeveer 20 seconden. Vraagt Windows om toestemming voor het USB-netwerk, dan wacht Stop op die vraag: beantwoord hem, of hij sluit vanzelf na ongeveer 2 minuten.",
  "shell.rx_msg_fallback": "De servicemodus is niet gebruikt ({why}). Het scherm van de goggles komt in plaats daarvan via hun USB-netwerk (OTG), zonder de video's die in het Album van de goggles worden afgespeeld.",
  "shell.rx_msg_goggles_silent": "Geen antwoord van de goggles via hun USB-netwerk. Goggles die uit staan en alleen laden, lijken toch verbonden: zet ze aan en wacht op hun normale weergave. Tonen ze die, sta Shramko Goggles Link toe in Windows Firewall of je beveiligingsprogramma. Het tabblad blijft elke seconde vragen.",
+ "shell.rx_msg_goggles_off": "De goggles zitten aan USB maar antwoorden niet: waarschijnlijk staan ze uit en laden ze alleen, wat toch verbonden lijkt. Zet ze aan: druk één keer op de aan/uit-knop, druk dan opnieuw en houd hem 2 seconden vast. Staan ze aan, zet ze dan uit en weer aan.",
  "shell.rx_consent_t": "Voor de eerste Start: wat er op de goggles verandert",
  "shell.rx_consent_service": "De goggles gaan in servicemodus tot je ze uitzet. Uitzetten beëindigt die; er wordt niets in het systeem van de goggles geschreven.",
  "shell.rx_consent_share": "De tegel \"Share Liveview to Mobile Device via Wi-Fi\" wordt aangezet. Stop zet hem weer uit als dit programma hem had aangezet.",

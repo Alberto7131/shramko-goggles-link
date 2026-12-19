@@ -34,6 +34,12 @@ Stop during the service-mode step (review 18.12, item 1): stop() and _close() se
 step's thread checks it after reach_service returns, before the network step and (under the lock) in the session's own
 start, so a cancelled step begins nothing (no source, no relay copy, no tile, no network step) and state() shows idle.
 reach_service has no cancel hook (a launcher step of up to REACH_TOTAL_S): Start stays refused until it has ended.
+
+Goggles switched off, only charging (review aba57bae #1): they show their USB interfaces and answer nothing. The
+launcher's own silent detection (on USB, no answer to detect() for its SILENT_HINT_S, the moment its console says "most
+likely switched off and only charging") sets the step's `silent` flag; from then on state() shows rx_msg_goggles_off.
+When the step ends with the flag set, Start takes no USB network path (no administrator prompt, no OTG wait: neither
+can help goggles that are off) and the tab keeps that message until the next Start.
 """
 import os
 import sys
@@ -58,7 +64,8 @@ MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
     'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
     'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off', 'share_paused',
-    'playback', 'playback_copy', 'service_mode', 'consent_needed', 'service_stopping', 'fallback', 'goggles_silent'))
+    'playback', 'playback_copy', 'service_mode', 'consent_needed', 'service_stopping', 'fallback', 'goggles_silent',
+    'goggles_off'))
 #: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
 SOURCES = ('live', 'screencast')
 
@@ -126,13 +133,15 @@ def normal_goggles():
     return {'bus': facts['bus'], 'why': ''}
 
 
-def reach_service(bus, total_s, cancel=None):
+def reach_service(bus, total_s, cancel=None, silent=None):
     """Service mode on the goggles named `bus` (Windows bus name), as the Analog FPV panel raises it (gui/analog.py
     _default_reach): the launcher's own reach_service_mode with close_assistant=False, the bus name pinned (only that
     device is opened, adb is tied to it), the whole step bounded by `total_s` (reach_within). `cancel` (the tab's Stop
     and the window close, G8 59c28050 F1): once set, the step ends at its next check (the top of a round, or just
-    before the service-mode command) with ServiceModeCancelled. Its lines go to this tab's run log (runlog.capture,
-    F2a). Raises on any failure."""
+    before the service-mode command) with ServiceModeCancelled. `silent` (a threading.Event, review aba57bae #1): set
+    while the launcher's own silent detection is sure (sl.reach_silent: on USB, no answer for SILENT_HINT_S), cleared
+    when the goggles answer or leave USB. Its lines go to this tab's run log (runlog.capture, F2a). Raises on any
+    failure."""
     import shramko_goggles_link as sl
     import deploy_goggles3
     from gui import analog
@@ -141,7 +150,7 @@ def reach_service(bus, total_s, cancel=None):
         if cancel is not None and cancel.is_set():      # review 3ef20ed0 #2: Stop came while adb was looked up
             raise sl.ServiceModeCancelled(sl.REACH_STOPPED_TEXT)
         with analog.pinned(bus):
-            sl.reach_within(adb, 1, {'close_assistant': False}, total_s, total_s=total_s, cancel=cancel)
+            sl.reach_within(adb, 1, {'close_assistant': False}, total_s, total_s=total_s, cancel=cancel, silent=silent)
 
 
 def saved_folder(base=None):
@@ -197,6 +206,7 @@ class ReceiveApi(js.ReceiveApi):
         self._reaching = False                  # Start's service-mode step runs (a thread of its own)
         self._reach_thread = None
         self._cancel = threading.Event()        # Stop / the window close during the service-mode step: begin nothing
+        self._silent = threading.Event()        # review aba57bae #1: the launcher is sure the goggles are silent
         self._late = None                      # the answer of a Start whose service-mode step ended without a session
         self._fallback = None                   # why service mode was not used and the OTG path runs (shown, F2a)
         self._fallback_rx = None                # the session that path made: the reason shows while it runs
@@ -317,6 +327,8 @@ class ReceiveApi(js.ReceiveApi):
         # after Stop it is stopping until the step's thread has ended (its next check, then nothing more is sent)
         if stepping and self._cancel.is_set():
             out['phase'], out['message'], out['detail'], out['vars'] = 'stopping', 'shell.rx_msg_service_stopping', '', {}
+        elif stepping and self._silent.is_set():    # review aba57bae #1: the launcher's own silent detection is sure
+            out['phase'], out['message'], out['detail'], out['vars'] = 'preparing', 'shell.rx_msg_goggles_off', '', {}
         elif stepping and fallback is not None:     # failed: the reason shows before the OTG path starts (F2a)
             out['phase'], out['message'], out['detail'], out['vars'] = ('preparing', 'shell.rx_msg_fallback', '',
                                                                         {'why': fallback})
@@ -402,6 +414,7 @@ class ReceiveApi(js.ReceiveApi):
             if refused is None:         # no service-mode step runs (a cancelled one counts until it has ended)
                 self._late = self._fallback = self._fallback_rx = None
                 self._cancel.clear()
+                self._silent.clear()
         if refused is None:             # F2a: one run log per Start of this tab (runlog.py)
             runlog.begin('Start, source %s, record %s' % (source, bool(opts.get('record'))))
         adb_mode = False
@@ -440,11 +453,17 @@ class ReceiveApi(js.ReceiveApi):
         answer = None
         try:
             try:
-                (self._reach_service or reach_service)(bus, self._reach_total_s, cancel=self._cancel)
+                (self._reach_service or reach_service)(bus, self._reach_total_s, cancel=self._cancel,
+                                                       silent=self._silent)
                 why = ''
             except (Exception, SystemExit) as error:  # noqa: BLE001 - sl.Fatal, the time limit, no adb: the OTG path
                 why = _first_line(error)
             if self._cancelled(why):
+                return
+            if why and self._silent.is_set():   # review aba57bae #1: switched off, only charging: no OTG path, no prompt
+                self._run_log('Goggles -> PC: the goggles are on USB but silent (%s); no USB network path and no '
+                              'prompt: they answer nothing until they are switched on' % why)
+                answer = _answer(False, 'shell.rx_msg_goggles_off', why)
                 return
             adb_mode = not why and self._in_service_mode()
             if not adb_mode:

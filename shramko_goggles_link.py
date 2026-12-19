@@ -1802,6 +1802,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             if wait is not None:
                 wait.tick()
             reach_clock(False)         # review-39 F1: gone from USB: no limit, no count (1.7.3's wait)
+            reach_silent(False)        # review aba57bae #1: gone from USB is not "switched off, only charging"
             adb_since = silent_since = None
             unsettled = 0
             time.sleep(1.0)
@@ -1931,6 +1932,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             quiet = now - silent_since
             if quiet >= SILENT_HINT_S and not silent_line:
                 silent_line = now
+                reach_silent(True)     # review aba57bae #1: the Goggles -> PC tab shows rx_msg_goggles_off from here
                 say()
                 say('The goggles are on USB but have been silent for %d seconds.' % quiet)
                 say('  Most likely they are switched off and only charging: goggles that were left alone fall\n'
@@ -1946,6 +1948,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             time.sleep(2.0)
             continue
         silent_since = None
+        reach_silent(False)            # review aba57bae #1: they answer
         # 1.8.0 B-001 / review-39 F1: on USB, answering, still not in service mode; only stream_rounds' reconnect sets a
         # limit, so for every other caller this is a no-op. Never a service-mode command past the limit.
         reach_clock(True)
@@ -2758,7 +2761,8 @@ RECONNECT = {'count': 0, 'in_row': 0, 'last_code': None}
 # 'until' (a time.monotonic value): the Goggles -> PC tab's Start (gui/recv/api.py) bounds the whole reach, whatever the
 # goggles do (switched off but charging answers nothing, and the wait for them has no end); None for every other caller.
 # 'cancel' (a threading.Event): the same tab's Stop or window close (G8 59c28050 F1); set, the reach ends at its next check.
-REACH_DEADLINE = {'at': None, 's': None, 'until': None, 'cancel': None}
+# 'silent' (a threading.Event, review aba57bae #1): the same tab's goggles-off flag, set by reach_silent.
+REACH_DEADLINE = {'at': None, 's': None, 'until': None, 'cancel': None, 'silent': None}
 SERVICE_MODE_TIMEOUT_CODE = 'service_mode_timeout'     # the report's last code for such a round, never -1001
 SERVICE_MODE_TIMEOUT_LINE = 'The goggles are on USB but did not go into service mode within %d s.'
 # the stop when the last of LINK_DROP_MAX problems in a row was such a round: what happened and what helps (no cable)
@@ -2922,6 +2926,17 @@ REACH_SILENT_TEXT = ('the goggles are on USB but silent for %d s: most likely sw
                      'switch them on (if they are on, switch them off and on again)')
 
 
+def reach_silent(on):
+    """review aba57bae #1: the Goggles -> PC tab's goggles-off flag (REACH_DEADLINE 'silent'). Set when the reach loop's
+    own silent detection is sure: on USB, no answer to detect() for SILENT_HINT_S, the moment the console says "most
+    likely they are switched off and only charging". Cleared when the goggles answer or leave USB. The tab shows
+    rx_msg_goggles_off while it is set and, when the step ends with it set, takes no USB network path and raises no
+    prompt. Not set (every caller but that tab's Start): a no-op."""
+    flag = REACH_DEADLINE.get('silent')
+    if flag is not None:
+        flag.set() if on else flag.clear()
+
+
 def reach_total(silent_since=None):
     """REACH_DEADLINE 'until' passed: ServiceModeTimeout at the top of the next round of reach_service_mode, whatever
     the goggles do; its 'cancel' set (the tab's Stop): ServiceModeCancelled. Also checked just before the service-mode
@@ -2936,18 +2951,19 @@ def reach_total(silent_since=None):
         raise ServiceModeTimeout('Service mode was not reached within the time this step allows.')
 
 
-def reach_within(adb, rounds, bridge_kw, limit_s, total_s=None, cancel=None):
+def reach_within(adb, rounds, bridge_kw, limit_s, total_s=None, cancel=None, silent=None):
     """reach_service_mode as before; with `limit_s` (a round after a stream) it ends with ServiceModeTimeout once the
     goggles answered that long on USB without going into service mode (reach_clock). With `total_s` (the Goggles -> PC
     tab's Start) the whole call ends with ServiceModeTimeout after that many seconds (reach_total); with `cancel` (the
-    same tab's Stop, a threading.Event) it ends with ServiceModeCancelled at the next check once the event is set. The
-    limits never outlive this call, so no other caller of reach_service_mode ever sees them."""
+    same tab's Stop, a threading.Event) it ends with ServiceModeCancelled at the next check once the event is set; with
+    `silent` (that tab's goggles-off flag, a threading.Event) reach_silent sets and clears it. The limits never outlive
+    this call, so no other caller of reach_service_mode ever sees them."""
     REACH_DEADLINE.update(at=None, s=limit_s, until=None if total_s is None else time.monotonic() + total_s,
-                          cancel=cancel)
+                          cancel=cancel, silent=silent)
     try:
         reach_service_mode(adb, first=(rounds == 1), **bridge_kw)
     finally:
-        REACH_DEADLINE.update(at=None, s=None, until=None, cancel=None)
+        REACH_DEADLINE.update(at=None, s=None, until=None, cancel=None, silent=None)
 
 
 def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):

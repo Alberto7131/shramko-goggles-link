@@ -161,6 +161,16 @@ struct ReceiveTab: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// review aba57bae #5: the goggles are on USB but silent (backend/gl_receive.py message 'goggles_off', the same
+    /// detection as the Windows tab's rx_msg_goggles_off).
+    private var gogglesOffText: Text {
+        Text("""
+            The goggles are on USB but do not answer: most likely they are switched off and only charging, which \
+            still looks connected. Switch them on: press the power button once, then press it again and hold it \
+            for 2 seconds. If they are on, switch them off and on again.
+            """)
+    }
+
     private var statusText: Text? {
         let status = receiver.status
         if model.isSending && !receiver.isRunning {
@@ -169,6 +179,9 @@ struct ReceiveTab: View {
         if status.phase == .error {
             if status.message == "busy" {
                 return Text("Another Goggles Link session is using the goggles. Stop it first.")
+            }
+            if status.message == "goggles_off" {
+                return gogglesOffText
             }
             return Text("Receiving stopped: \(status.detail)")
         }
@@ -182,7 +195,7 @@ struct ReceiveTab: View {
         case .idle, .error:
             return receiver.isRunning ? nil : Text("Press Start when the goggles are ready.")
         case .preparing:
-            return Text("Starting…")
+            return status.message == "goggles_off" ? gogglesOffText : Text("Starting…")
         case .waitingLink:
             return Text("""
                 Looking for the goggles on USB. Use a data cable. Is “OTG Wired Connection to Computer” on? \
@@ -191,6 +204,13 @@ struct ReceiveTab: View {
         case .waitingPicture:
             if status.message == "picture_stopped" {
                 return Text("The picture stopped. Asking the goggles for it again.")
+            }
+            if status.message == "goggles_silent" {     // backend/gl_receive.py: the RNDIS path heard nothing
+                return Text("""
+                    No answer from the goggles over USB. Goggles that are switched off and only charging still \
+                    look connected: switch them on and wait for their normal view. Then check that “OTG Wired \
+                    Connection to Computer” is on. The app keeps asking every second.
+                    """)
             }
             return Text("""
                 Goggles found. Waiting for the picture: is the drone on, and “Share Liveview to Mobile \

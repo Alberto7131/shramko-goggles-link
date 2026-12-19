@@ -580,7 +580,7 @@ class ServiceMode(unittest.TestCase):
         adb = FakeAdb('/app/bin/adb', service=False)
         opened = []
 
-        def enable(adb_, wait, say, on_state, on_device, sleep, clock, usb, guard):
+        def enable(adb_, wait, say, on_state, on_device, sleep, clock, usb, guard, on_silent=None):
             opened.append(wait())
             on_device({'model': 'DJI Goggles 3', 'firmware': '01.00.16.00'})
             on_state('enabling_service')
@@ -615,7 +615,7 @@ class ServiceMode(unittest.TestCase):
     def test_the_way_to_service_mode_has_a_time_limit(self):
         now = [0.0]
 
-        def forever(adb, wait, say, on_state, on_device, sleep, clock, usb, guard):
+        def forever(adb, wait, say, on_state, on_device, sleep, clock, usb, guard, on_silent=None):
             while True:                                               # goggles that stay silent
                 sleep(2)
                 now[0] += 2
@@ -625,8 +625,77 @@ class ServiceMode(unittest.TestCase):
         self.assertLessEqual(now[0], 12)
         self.assertIn('not reached within 10 s', self.fallback_lines()[0]['detail'])
 
+    def silent_goggles(self, now, answer_after=None):
+        """service_mode.reach's own silent branch, on a fake clock: on USB, no answer; on_silent at SILENT_HINT_S;
+        with answer_after the goggles answer from then on (the next state) and stay in the reach."""
+        def reach(adb, wait, say, on_state, on_device, sleep, clock, usb, guard, on_silent=None):
+            wait()
+            on_state('goggles_silent')
+            start, hinted, answers = now[0], False, [answer_after]
+            while True:
+                quiet = now[0] - start
+                if answers[0] is not None and quiet >= answers[0]:
+                    on_state('enabling_service')
+                    answers[0] = None
+                if quiet >= 25 and not hinted:
+                    hinted = True
+                    on_silent(quiet)
+                sleep(2)
+                now[0] += 2
+        return reach
+
+    def test_goggles_off_is_shown_once_the_reach_is_sure_and_ends_without_the_rndis_path(self):
+        # review aba57bae #5: the same detection as the Windows tab's rx_msg_goggles_off (service_mode.reach)
+        now = [0.0]
+        with self.assertRaises(gl_receive.GogglesOff) as end:
+            self.choose(self.silent_goggles(now), FakeAdb('/app/bin/adb'),
+                        udp=lambda: self.fail('the RNDIS path for silent goggles'), limit_s=90, clock=lambda: now[0])
+        lines = [(e['phase'], e['message']) for e in events_of(self.err, 'receive')]
+        self.assertEqual(lines, [('preparing', 'goggles_silent'), ('preparing', 'goggles_off')])
+        off = [e for e in events_of(self.err, 'receive') if e['message'] == 'goggles_off'][0]
+        self.assertIn('silent for 26 s', off['detail'])                 # the moment the reach was sure, not a guess
+        self.assertIn('switched off, only charging; switch them on', str(end.exception))
+        self.assertIn('silent for 90 s', str(end.exception))
+        self.assertEqual(self.fallback_lines(), [])
+
+    def test_neg_goggles_that_answer_after_the_hint_take_the_rndis_path_as_before(self):
+        now = [0.0]
+        source = self.choose(self.silent_goggles(now, answer_after=40), FakeAdb('/app/bin/adb'), udp=lambda: 'rndis',
+                             limit_s=90, clock=lambda: now[0])
+        self.assertEqual(source, 'rndis')
+        self.assertIn('not reached within 90 s', self.fallback_lines()[0]['detail'])
+
+    def test_neg_stop_during_goggles_off_is_the_old_stop(self):
+        now = [0.0]
+        reach = self.silent_goggles(now)
+
+        def stopped(*a, **k):
+            threading.Timer(0, self.controls.request_stop).run()
+            return reach(*a, **k)
+        self.assertEqual(self.choose(stopped, FakeAdb('/app/bin/adb'), udp=lambda: 'rndis', limit_s=90,
+                                     clock=lambda: now[0]), 'rndis')
+        self.assertEqual(self.fallback_lines(), [])
+
+    def test_main_ends_on_goggles_off_with_that_message(self):
+        err = io.StringIO()
+        events = gl_events.Emitter(stream=err)
+        guard = types.SimpleNamespace(release=lambda: None)
+
+        def off(events_, controls):
+            raise gl_receive.GogglesOff(gl_receive.SILENT_TEXT % 90)
+        with mock.patch.object(gl_receive.gl_backend, 'prime_libusb'), \
+                mock.patch.object(gl_receive, 'take_guard', return_value=guard), \
+                mock.patch.object(gl_receive, 'signal', mock.MagicMock()), \
+                mock.patch.object(gl_receive, 'choose_source', off), \
+                mock.patch.object(gl_receive, 'run', lambda *a, **k: self.fail('a run for goggles that are off')):
+            code = gl_receive.main(['--consent-service-mode', '--folder', self.folder], events=events)
+        self.assertEqual(code, gl_receive.EXIT_PROBLEM)
+        last = events_of(err, 'receive')[-1]
+        self.assertEqual((last['phase'], last['message']), ('error', 'goggles_off'))
+        self.assertIn('switched off, only charging', last['detail'])
+
     def test_stop_on_the_way_ends_it_without_a_fallback_line(self):
-        def forever(adb, wait, say, on_state, on_device, sleep, clock, usb, guard):
+        def forever(adb, wait, say, on_state, on_device, sleep, clock, usb, guard, on_silent=None):
             self.controls.request_stop()
             while True:
                 sleep(2)

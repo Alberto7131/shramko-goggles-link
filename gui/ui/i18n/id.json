@@ -634,6 +634,7 @@
  "shell.rx_msg_service_stopping": "Menghentikan: tidak ada lagi yang dikirim ke kacamata. Permintaan yang sudah berjalan selesai dulu, hingga sekitar 20 detik. Jika Windows sedang meminta izin untuk jaringan USB, Stop menunggu permintaan itu: jawablah, atau ia tertutup sendiri dalam sekitar 2 menit.",
  "shell.rx_msg_fallback": "Mode servis tidak dipakai ({why}). Layar kacamata masuk lewat jaringan USB-nya (OTG) sebagai gantinya, tanpa video yang diputar di Album kacamata.",
  "shell.rx_msg_goggles_silent": "Tidak ada jawaban dari kacamata lewat jaringan USB-nya. Kacamata yang mati dan hanya mengisi daya tetap terlihat terhubung: nyalakan dan tunggu tampilan biasanya. Jika sudah tampil, izinkan Shramko Goggles Link di Windows Firewall atau program keamanan Anda. Tab ini terus bertanya setiap detik.",
+ "shell.rx_msg_goggles_off": "Kacamata terhubung lewat USB tetapi tidak menjawab: kemungkinan besar kacamata mati dan hanya mengisi daya, yang tetap terlihat terhubung. Nyalakan: tekan tombol daya sekali, lalu tekan lagi dan tahan selama 2 detik. Jika sudah menyala, matikan lalu nyalakan lagi.",
  "shell.rx_consent_t": "Sebelum Mulai yang pertama: apa yang berubah pada kacamata",
  "shell.rx_consent_service": "Kacamata beralih ke mode servis sampai Anda mematikannya. Mematikannya mengakhiri mode ini; tidak ada yang ditulis ke sistem kacamata.",
  "shell.rx_consent_share": "Ubin \"Share Liveview to Mobile Device via Wi-Fi\" dinyalakan. Berhenti mematikannya lagi jika program ini yang menyalakannya.",

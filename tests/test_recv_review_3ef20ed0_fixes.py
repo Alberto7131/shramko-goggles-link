@@ -388,7 +388,7 @@ def test_neg_goggles_that_answer_keep_the_old_time_limit_reason(monkeypatch):
 def test_the_tab_shows_that_reason_in_the_fallback_line(monkeypatch):
     usb = _silent_reach(monkeypatch)
 
-    def reach(bus, total_s, cancel=None):
+    def reach(bus, total_s, cancel=None, silent=None):
         sl.reach_within(usb, 1, {'close_assistant': False}, 90.0, total_s=total_s, cancel=cancel)
     api = api_mod.ReceiveApi(reach_service=reach, log=lambda line: None)
     seen = []

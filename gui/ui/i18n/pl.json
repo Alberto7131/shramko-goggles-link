@@ -651,6 +651,7 @@
  "shell.rx_msg_service_stopping": "Zatrzymuję: do gogli nic więcej nie jest wysyłane. Zapytanie, które już jest w drodze, najpierw się kończy, do około 20 sekund. Jeśli Windows prosi o zgodę na sieć USB, Stop czeka na to okno: odpowiedz w nim albo zamknie się samo po około 2 minutach.",
  "shell.rx_msg_fallback": "Tryb serwisowy nie został użyty ({why}). Ekran gogli przychodzi zamiast tego przez ich sieć USB (OTG), bez filmów odtwarzanych w Albumie gogli.",
  "shell.rx_msg_goggles_silent": "Brak odpowiedzi z gogli przez ich sieć USB. Wyłączone gogle, które tylko się ładują, wyglądają na podłączone: włącz je i poczekaj na zwykły widok. Jeśli go pokazują, zezwól Shramko Goggles Link w Zaporze systemu Windows lub w swoim programie zabezpieczającym. Karta pyta dalej co sekundę.",
+ "shell.rx_msg_goggles_off": "Gogle są podłączone przez USB, ale nie odpowiadają: najpewniej są wyłączone i tylko się ładują, co nadal wygląda na podłączenie. Włącz je: naciśnij raz przycisk zasilania, potem naciśnij go ponownie i przytrzymaj 2 sekundy. Jeśli są włączone, wyłącz je i włącz ponownie.",
  "shell.rx_consent_t": "Przed pierwszym naciśnięciem Start: co się zmienia w goglach",
  "shell.rx_consent_service": "Gogle przechodzą w tryb serwisowy, dopóki ich nie wyłączysz. Wyłączenie go kończy; nic nie jest zapisywane w systemie gogli.",
  "shell.rx_consent_share": "Kafelek \"Share Liveview to Mobile Device via Wi-Fi\" zostaje włączony. Stop wyłącza go z powrotem, jeśli włączył go ten program.",

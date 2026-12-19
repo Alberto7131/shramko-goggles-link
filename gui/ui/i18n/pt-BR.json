@@ -634,6 +634,7 @@
  "shell.rx_msg_service_stopping": "Parando: nada mais é enviado aos goggles. Um pedido já a caminho termina primeiro, até cerca de 20 segundos. Se o Windows estiver pedindo permissão para a rede USB, o Stop espera esse aviso: responda, ou ele fecha sozinho em cerca de 2 minutos.",
  "shell.rx_msg_fallback": "O modo de serviço não foi usado ({why}). A tela dos goggles chega pela rede USB deles (OTG) no lugar, sem os vídeos reproduzidos no Álbum dos goggles.",
  "shell.rx_msg_goggles_silent": "Nenhuma resposta dos goggles pela rede USB deles. Goggles desligados que só estão carregando parecem conectados: ligue-os e espere a visão normal. Se ela aparecer, permita o Shramko Goggles Link no Firewall do Windows ou no seu programa de segurança. A aba continua perguntando a cada segundo.",
+ "shell.rx_msg_goggles_off": "Os goggles estão no USB, mas não respondem: muito provavelmente estão desligados e só carregando, o que ainda parece conectado. Ligue-os: aperte o botão de energia uma vez, depois aperte de novo e segure por 2 segundos. Se estiverem ligados, desligue-os e ligue de novo.",
  "shell.rx_consent_t": "Antes do primeiro Iniciar: o que muda nos goggles",
  "shell.rx_consent_service": "Os goggles entram no modo de serviço até você desligá-los. Desligar encerra o modo; nada é gravado no sistema dos goggles.",
  "shell.rx_consent_share": "O bloco \"Share Liveview to Mobile Device via Wi-Fi\" é ativado. Parar o desativa de novo se foi este programa que o ativou.",

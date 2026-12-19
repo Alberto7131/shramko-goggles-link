@@ -649,6 +649,7 @@
  "shell.rx_msg_service_stopping": "正在停止：不再向眼镜发送任何内容。已在进行中的请求会先完成，最多约 20 秒。如果 Windows 正在请求 USB 网络的权限，停止会等待该提示：请作答，或它约 2 分钟后自行关闭。",
  "shell.rx_msg_fallback": "未使用服务模式（{why}）。眼镜的屏幕改为通过其 USB 网络（OTG）传来，但不包括在眼镜相册中播放的视频。",
  "shell.rx_msg_goggles_silent": "眼镜没有通过其 USB 网络应答。关机且仅在充电的眼镜看起来仍是已连接：请开机并等待正常画面。如果已显示，请在 Windows 防火墙或您的安全软件中允许 Shramko Goggles Link。此标签页每秒继续询问。",
+ "shell.rx_msg_goggles_off": "眼镜已通过 USB 连接但没有应答：很可能已关机且仅在充电，这种状态看起来仍是已连接。请开机：按一下电源键，然后再按住 2 秒。如果已开机，请关机后再开机。",
  "shell.rx_consent_t": "第一次按开始之前：眼镜上会改变什么",
  "shell.rx_consent_service": "眼镜会进入服务模式，直到关机为止。关机即结束；不会向眼镜系统写入任何内容。",
  "shell.rx_consent_share": "\"Share Liveview to Mobile Device via Wi-Fi\" 图块会被打开。如果是本程序打开的，按停止会把它关回去。",
