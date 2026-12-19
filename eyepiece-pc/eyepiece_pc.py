@@ -2605,12 +2605,22 @@ def encoder_buffer_line(mbit, fps, encoder, vbv_frames=0, vbv_ms=0, cap_steps=0)
     if encoder == 'h264_vaapi':
         return None
     bits, source, cut = vbv_size(mbit, fps, vbv_frames, vbv_ms, encoder, cap_steps)
+    mbit = encoder_mbit(fps, mbit, encoder)     # lane 182-b006: ms and Mbit/s of the bitrate the encoder gets
     why = source if source in ('default', '--vbv-ms') or source.endswith('1.6.3') else source + ' chosen in the settings'
     if cut:
         why += ', cut to %d bytes: the goggles drop a picture over 1 MiB' % (bits // 8)
     return ('encoder buffer %.0f ms = %d bytes (%d bits) at %g Mbit/s (%s)'
             % (bits * 1000.0 / max(mbit * 1_000_000, 1), bits // 8, bits, mbit, why))
 
+
+def encoder_bitrate_line(mbit, fps, encoder):
+    """Lane 182-b006: when `encoder_mbit` cuts the set bitrate (NVENC, ENCODER_MBIT_PER_FPS per picture a second),
+    the bitrate the encoder really gets, said at the encoder start so the run log does not show only the set
+    value; None when nothing is cut."""
+    real = encoder_mbit(fps, mbit, encoder)
+    if real == mbit:
+        return None
+    return 'encoder bitrate %g Mbit/s (set %g, capped for %g fps)' % (real, mbit, fps)
 
 
 def ask_step_down(plan, stats, log):
@@ -3031,6 +3041,7 @@ def session(args, ffmpeg, capture, encoder, fps):
     if version_line:
         print(version_line)
     buffer_said = [None]
+    rate_said = [None]
 
     def native_opts():
         """Keywords of native_sender.native_command for this session (capture 'native')."""
@@ -3061,6 +3072,12 @@ def session(args, ffmpeg, capture, encoder, fps):
                           'size)' % (WIDTH, HEIGHT, encoder))
         # u164-vbv V3: the buffer of this start (a step re-sizes it from the new bitrate), said when it changes
         # (not with the native helper: it sizes its own buffer, `vbv_frames` pictures, see native_sender)
+        # lane 182-b006: the bitrate the encoder gets when the NVENC per-fps cap lowers it, said when it changes
+        rate_line = None if is_native else encoder_bitrate_line(args.mbit, fps, encoder)
+        if rate_line != rate_said[0]:
+            rate_said[0] = rate_line
+            if rate_line:
+                args.on_stats(rate_line)
         said = None if is_native else encoder_buffer_line(args.mbit, fps, encoder, vbv_frames,
                                                           getattr(args, 'vbv_ms', None) or 0,
                                                           getattr(args, 'idr_cap_steps', 0))
