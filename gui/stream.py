@@ -336,7 +336,7 @@ NVENC_OLD_CARD_LINE = re.compile(r"This program's FFmpeg needs NVIDIA driver (\d
                                  r'a driver update does not help and the processor encodes')
 SLOW_GPU_UNKNOWN = "this PC's graphics"     # = web360.session.SLOW_GPU_UNKNOWN (tests check they are equal)
 SETTINGS_KEYS = ('preset', 'fps', 'mbit', 'vbv_frames', 'vbv_ms', 'vbv_cut', 'encoder', 'encoder_preset', 'capture',
-                 'chain', 'encoder_mbit')
+                 'chain', 'encoder_mbit', 'vbv_bytes')
 
 STATS_KEYS = ('shown', 'dropped', 'decode_us', 'lat_p50_ms', 'lat_p95_ms', 'send_fps', 'paused', 'health')
 POSE_EVERY_S = 0.2            # the 'pose' event: at most this often, only when the sender read a new head pose
@@ -646,10 +646,10 @@ class Events:
             self._cap_steps = getattr(self, '_cap_steps', 0) + 1      # review 34 m2: the encoder's cut shrinks per event
         if self._buffer_for is not None and 'mbit' in values and 'vbv_ms' not in values:
             try:        # u164-hz F2: a step to another bitrate gets another buffer (the 1 MiB cut depends on it)
-                from gui.home import _buffer
-                values['vbv_ms'], values['vbv_cut'] = _buffer(*self._buffer_for, mbit=values['mbit'],
-                                                                cap_steps=getattr(self, '_cap_steps', 0),
-                                                                fps=values.get('fps') or self._now.get('fps'))
+                from gui.home import _buffer_values
+                values.update(_buffer_values(*self._buffer_for, mbit=values['mbit'],
+                                             cap_steps=getattr(self, '_cap_steps', 0),
+                                             fps=values.get('fps') or self._now.get('fps')))
             except Exception:  # noqa: BLE001 - the window never breaks the stream
                 pass
         self._now.update(values)
@@ -742,9 +742,8 @@ class Events:
             if isinstance(mbit, (int, float)) and not isinstance(mbit, bool) and mbit > 0:
                 values['mbit'] = float(mbit)
             if plan is not None:
-                from gui.home import _buffer
-                values['vbv_ms'], values['vbv_cut'] = _buffer(plan, str(encoder), values.get('mbit'),
-                                                                fps=values.get('fps'))
+                from gui.home import _buffer_values     # 182-b006: the window shows vbv_bytes, not vbv_ms
+                values.update(_buffer_values(plan, str(encoder), values.get('mbit'), fps=values.get('fps')))
             self._settings(**values)
         except Exception:  # noqa: BLE001 - the window never breaks the stream
             pass
