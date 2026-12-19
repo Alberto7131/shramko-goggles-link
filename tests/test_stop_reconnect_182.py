@@ -176,8 +176,11 @@ def test_a_reconnect_pause_looks_at_the_park_point_between_short_slices(monkeypa
             raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        sl.parked_sleep(park, 20)
+        sl.parked_sleep(park, 20, hooks=object())        # the window
     assert len(slept) == 2 and max(slept) <= sl.PARK_STEP_S
+    calls[:], slept[:] = [], []
+    sl.parked_sleep(lambda: calls.append('park'), 3)    # the console: one sleep, as before
+    assert slept == [3] and calls == []
 
 
 class WdAdb:
