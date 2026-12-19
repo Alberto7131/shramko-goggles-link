@@ -253,6 +253,14 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       named as switched off, only charging after `SILENT_HINT_S` = 25 s, no OTG path and no prompt then; Mac texts EN
       and DE; Stop-before-prompt test; scrubber; no gate file touched, `RELAY_SHA256` unchanged) `--no-ff`, clean:
       `19cbe5eb`. `docs/releases/1.8.1.md`: the switched-off goggles point.
+- [x] Gates on `9dba3082` (merge + notes): 7 run, 0 failed (`gates18-9dba308.log`). G3 PASS 235.0 s; G4 8747 passed,
+      159 skipped, 3377.6 s; G6 0 hard, 6 notice, the same six as signed (no diff in those files since `a4a70893`).
+      Pushed `origin/train-181` = `9dba3082` (no `[skip ci]`). `macos` dispatch run 50443326725; `macos` on the PR
+      50443324966 success; `ci` 50443325114 was still running at the time of writing.
+- [x] G7 on `9dba3082`: relay `build.sh` = `RELAY_SHA256`; check-only rc 0 (`g7-9dba308-check.log`); build rc 0
+      (`g7-9dba308-build.log`). `C:/dev/ggl-wt/builds/build-9dba308/ShramkoGogglesLink-Setup-1.8.1.exe`, SHA-256
+      `cf4261a1590e5c8e2fa0a5ccb6bf5b8865af00c0862c1d314653782753950ef5`, 63576616 bytes; manifest version 1.8.1,
+      commit `9dba3082`, bundled `ggl_lvrelay` = `RELAY_SHA256` (NDK r26d).
 
 ## Lead sign-off (G6 notices)
 
@@ -314,3 +322,6 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 - NEG + bump + G7: most turns went to collecting the lanes' facts for the release notes (six lane files read by
   slices). Cheaper: each lane writes its two release-note lines (what is new, what is not verified) at the top of
   its notes file. One NEG run was lost because the bump was written while it ran (clean-tree check).
+- SHIP 7861a8b7: most turns went to waiting for G4 (about 56 min, about 20 polls at 176 s each). Cheaper: one
+  background waiter that ends when the log has its end line, with no progress polls. G7 check-only cost one extra
+  turn: build_release.sh needs the worktree path as its first argument.
