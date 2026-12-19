@@ -261,6 +261,15 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       (`g7-9dba308-build.log`). `C:/dev/ggl-wt/builds/build-9dba308/ShramkoGogglesLink-Setup-1.8.1.exe`, SHA-256
       `cf4261a1590e5c8e2fa0a5ccb6bf5b8865af00c0862c1d314653782753950ef5`, 63576616 bytes; manifest version 1.8.1,
       commit `9dba3082`, bundled `ggl_lvrelay` = `RELAY_SHA256` (NDK r26d).
+- [x] Release prep, nothing published: `docs/releases/1.8.1.md` Live check from G8 on `cf4261a1` (G8 PASS items,
+      Integra A/B 9+9 +0.5 %), Not verified (OTG with replies, Mac and Linux on goggles, other graphics cards, the
+      items other lanes still run), Known problems (Record during Album playback, low frame rate B-006 / #77, delay
+      and stutters B-048, AMD #36); `docs/wip/181-g8.md` masked G8 summary naming the SHA. Doc-reading tests (31
+      files): 754 passed, 43 skipped. macOS artifacts of 50443326725 downloaded to `build-9dba308/mac/`
+      (`build_info.txt` names `9dba308`).
+- [ ] Before the release: G8-13, the Analog FPV panel buttons, the main simulator scenario and A-UX (other lanes);
+      the notes' "Still running" line changes when they pass. Site: `tools/goggles/notes/1.8.0-lacks.json` does not
+      exist yet. Mac package on the site only after a tester's "works on goggles" for these files.
 
 ## Lead sign-off (G6 notices)
 
@@ -325,3 +334,5 @@ is recorded here, as in `docs/wip/180-train-tests.md`.
 - SHIP 7861a8b7: most turns went to waiting for G4 (about 56 min, about 20 polls at 176 s each). Cheaper: one
   background waiter that ends when the log has its end line, with no progress polls. G7 check-only cost one extra
   turn: build_release.sh needs the worktree path as its first argument.
+- Release prep: most turns went to waiting for `gh run download` (about 10 minutes per macOS artifact, one after
+  another). Cheaper: start the four downloads in parallel in the background as the first step.
