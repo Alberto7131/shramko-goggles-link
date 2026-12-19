@@ -83,7 +83,6 @@
  "home.nvenc_old_card": "FFmpeg tohoto programu potřebuje ovladač NVIDIA {need} nebo novější k kódování na grafické kartě, a ovladače NVIDIA pro {card} končí před touto verzí, takže obraz kóduje procesor. Aktualizace ovladače zde nepomůže. Zvolte 50 v Kvalita > Ruční nastavení > Snímky za sekundu: nechá hře více procesoru.",
  "home.game_load": "Obraz klesl na {fps} snímků za sekundu, protože tento počítač posílal jen {n} za sekundu. Něco jiného v tomto počítači možná používá grafickou kartu (často hra bez fps limitu). Omezení frame rate hry nechá více karty pro obraz.",
  "home.low_fps_link": "Do brýlí dorazí jen {n} snímků za sekundu: snímky se cestou ztrácejí. Zkuste jiný USB port nebo kabel, bez rozbočovače.",
- "home.low_fps_bitrate": "Do brýlí dorazí jen {n} snímků za sekundu: datový tok je pro tento obraz příliš nízký. Na stránce Kvalita zvolte vyšší datový tok.",
  "home.processor": "Tento obraz kóduje procesor (x264) při {n} snímcích za sekundu, ne grafická karta. Hra bere procesoru čas: pokud obraz seká, omezte frame rate hry nebo zvolte 50 v Kvalita > Ruční nastavení > Snímky za sekundu.",
  "home.encoder_stall": "Enkodér dvakrát po sobě nedal žádný obraz, přestože běžel. Pokud běží hra, omezte její frame rate nebo zavřete jiné programy, které používají grafickou kartu; pokud se to opakuje, odešlete hlášení (Nahlásit problém).",
  "home.fps": "fps",

@@ -3,7 +3,9 @@
 1. The Goggles 3 `latency` and `fps` presets run at 50 Mbit/s; `quality`, the buffer's byte cap and the bridge models
    keep their numbers.
 2. A separate 3 s counters line (frame bytes, captured against asked fps, drops by kind); the stats line is untouched.
-3. The window names the measured cause of a low rate (link or bitrate) instead of always blaming the graphics card.
+3. The window names a low rate's cause only when it is measured (the link); otherwise the game-load notice speaks.
+4. Adversary review: the encoder buffer leaves 1.5 pictures under 1 MiB (50 fps / 50 Mbit/s keyframes), and the
+   counters lines are never progress for the goggles' keep-alive.
 """
 import json
 import re
@@ -40,6 +42,29 @@ def test_the_buffer_byte_cap_and_the_bridge_numbers_stay():
     assert ep.vbv_size(50, 100, vbv_frames=1, encoder='h264_amf')[0] == 500_000    # AMF: the plan's 1 picture, kept
     import bridge_goggles2
     assert bridge_goggles2.BITRATE_CHOICES == (8, 10, 12, 16, 20, 24, 30, 32, 40)
+
+
+def test_the_buffer_leaves_a_keyframe_room_under_1_mib_at_50_fps():
+    # Adversary review: a keyframe can take the whole buffer plus one picture's refill (1,062,267 B measured on NVENC
+    # at 50 fps / 50 Mbit/s under the old 943,718 B cut). The buffer leaves 1.5 pictures of the rate under 1 MiB.
+    mib = 1 << 20
+    want = {(100, 30): 937_500, (100, 50): 943_718, (100, 60): 936_076,
+            (50, 30): 936_076, (50, 50): 861_076, (50, 60): 823_576}
+    for (fps, mbit), size in want.items():
+        picture = mbit * 1_000_000 // 8 // fps
+        for enc in ('h264_nvenc', 'libx264', 'h264_qsv'):
+            bits, _src, _cut = ep.vbv_size(mbit, fps, encoder=enc)
+            assert bits == size * 8, (enc, fps, mbit, bits // 8)
+            assert bits // 8 + 1.5 * picture <= mib, (enc, fps, mbit)
+            args = ep._encoder_args(enc, fps, mbit, 1)
+            assert int(args[args.index('-bufsize') + 1]) == size * 8, (enc, fps, mbit)
+    assert ep.vbv_size(50, 50, encoder='h264_nvenc')[2] is True                     # cut, as the buffer line says
+    assert ep.vbv_cap_bytes() == int(ep.VBV_CAP_SHARE * mib)                        # the bound without a rate stays
+    # an over-cap step still shrinks the cut of this rate, never under its floor
+    assert ep.vbv_size(50, 50, encoder='h264_nvenc', cap_steps=1)[0] == int(861_076 * 8 * ep.STEP_DOWN)
+    assert ep.vbv_size(50, 50, encoder='h264_nvenc', cap_steps=99)[0] == int(861_076 * 8 * ep.VBV_CAP_FLOOR_SCALE)
+    # a picture budget of 1 MiB or more: the floor, never a negative buffer
+    assert ep.vbv_size(60, 5, encoder='h264_nvenc')[0] == ep.VBV_FLOOR_BITS
 
 
 # 2. counters ---------------------------------------------------------------------------------------------------------
@@ -138,11 +163,35 @@ def test_link_drops_give_one_link_line_after_two_windows():
     assert not [ln for ln in _low_windows(fw, late=10, chain=20) if ln.startswith(ep.LOW_RATE_PREFIX)]  # < 60 s
 
 
-def test_starved_pictures_or_over_cap_keyframes_say_bitrate():
-    big = _low_windows(ep.FlowWatch(), late=0, chain=0, avg=37_000, key=400_000)
-    assert 'measured cause: bitrate (average picture' in big[-1] and stream.LOW_RATE_LINE.search(big[-1])
-    cap = _low_windows(ep.FlowWatch(), late=0, chain=0, cap=3)
-    assert 'measured cause: bitrate' in cap[-1]
+def _lows(lines):
+    return [ln for ln in lines if ln.startswith(ep.LOW_RATE_PREFIX)]
+
+
+def test_a_capture_limit_with_full_picture_budgets_names_no_cause():
+    # The reviewer's blame.py: NVENC at the lane's 100 fps / 50 Mbit/s, a capture of 70 pictures a second, every one
+    # sent and shown. Real sizes fill the per-picture budget (62,500 B) and a keyframe takes 8+ budgets; 1.8.2 at
+    # 05c13d4a said "measured cause: bitrate" for this capture limit.
+    t = [0.0]
+    fw, fc = ep.FlowWatch(clock=lambda: t[0]), ep.FlowCounters()
+    out = []
+    for i in range(4):
+        _fill(fc, 210, 61_000, 707_000)
+        out += fw.window(_stats(fc, sent=210 * (i + 1)), Q(), 3.0, 100, 50.0)
+        t[0] += 3.0
+    assert 'budget 62500 | captured 70.0/100 fps sent 70.0' in out[0]
+    assert len(out) == 4 and not _lows(out)
+
+
+def test_keyframes_over_the_cap_or_chain_drops_alone_name_no_cause():
+    # blame.py's second case: keyframes over 1 MiB (and the pictures after them) are not a bitrate to raise
+    assert not _lows(_low_windows(ep.FlowWatch(), late=0, chain=0, cap=3, n=3))
+    assert not _lows(_low_windows(ep.FlowWatch(), late=0, chain=0, avg=37_000, key=400_000, n=3))
+    # chain drops with no late or receiver drop follow a sized-cut doubt, not the link
+    assert not _lows(_low_windows(ep.FlowWatch(), late=0, chain=30, n=3))
+    w = ep.flow_numbers(dict(frames=200, bytes=0, max_bytes=0, key_bytes=0),
+                        dict(late=0, chain=0, cap=0, first_key=0, goggles=30), 200, 3.0, 100, 50)
+    assert ep.flow_cause(w) == 'link'                                    # receiver drops alone are the link
+    assert not hasattr(ep, 'FLOW_BITS_AVG') and not hasattr(ep, 'FLOW_BITS_KEY')
 
 
 def test_a_still_screen_or_a_busy_card_says_no_cause():
@@ -168,6 +217,32 @@ def test_the_launcher_keeps_counters_lines_out_of_progress_and_the_stats_count()
     assert launcher.flow_stats_line(low, state, lambda ln, mark=True: logged.append(ln))
     assert not launcher.flow_stats_line('send 99.0 fps avg | 30.0 Mbit/s', state, lambda ln, mark=True: None)
     assert logged == [flow, flow, low] and state['n'] == 0
+
+
+def test_counters_lines_are_never_keep_alive_progress_on_a_frozen_picture():
+    import deadman
+    stats = '1.0 Mbit/s | shown 500 dropped 0 | send 70.0 fps | lat p50 9.0 p95 12.0 ms | shown 0.0 fps | paused False'
+    flow = ep.FLOW_PREFIX + ' frame bytes avg 1 max 1 key 1 budget 62500 | captured 0.0/100 fps sent 0.0'
+    low = 'Low picture rate: 0 of 100 pictures a second reach the goggles; measured cause: link (9 pictures lost).'
+    marks = []
+    orig = deadman.progress
+    deadman.progress = lambda: marks.append(1)
+    try:
+        deadman.reset_stats_progress()
+        log = deadman.stats_marking(lambda line: None)        # mac/goggles_link_mac.py, deploy_goggles3 (run_stream)
+        log(stats)
+        assert marks == [1]                                    # the first count is a picture
+        for _ in range(20):                                    # `shown` stays at 500: a frozen picture
+            log(stats)
+            log(flow)
+            log(low)
+        assert marks == [1]
+        log(stats.replace('shown 500', 'shown 650'))
+        assert marks == [1, 1]
+        assert deadman.FLOW_LINES == (ep.FLOW_PREFIX, ep.LOW_RATE_PREFIX)
+    finally:
+        deadman.progress = orig
+        deadman.reset_stats_progress()
 
 
 # 3. the window -------------------------------------------------------------------------------------------------------
@@ -197,24 +272,32 @@ def _notes(*lines):
 
 def test_a_low_rate_between_55_and_95_names_its_cause():
     assert _notes(LINK) == [('low_fps', 'link', 61)]
-    assert _notes(BITS) == [('low_fps', 'bitrate', 48)]
+    assert _notes(BITS) == []                    # the 05c13d4a bitrate line is no notice (the sender no longer says it)
+    assert not stream.LOW_RATE_LINE.search(BITS)
 
 
-def test_a_step_under_55_after_a_measured_cause_does_not_blame_the_card():
-    assert _notes(BITS, STEP) == [('low_fps', 'bitrate', 48)]       # one notice: the cause, not game_load
-    assert _notes(STEP) == [('game_load', None, 41)]                 # nothing measured: the card, as before
+def test_a_step_under_55_keeps_the_game_load_advice():
+    # 05c13d4a turned a step-down within 30 s of a cause line into that cause, so "cap the game's frame rate" never
+    # showed. Now the step-down is always its own game_load notice, as in 1.8.1; a measured link is said beside it.
+    assert _notes(BITS, STEP) == [('game_load', None, 41)]
+    assert _notes(LINK, STEP) == [('low_fps', 'link', 61), ('game_load', None, 41)]
+    assert _notes(STEP) == [('game_load', None, 41)]
+    assert not hasattr(stream, 'LOW_CAUSE_S')
 
 
 def test_home_shows_the_cause_in_every_language():
     home = (ROOT / 'gui' / 'ui' / 'screens' / 'home.html').read_text(encoding='utf-8')
-    assert 'id="home-pic-lowfps"' in home and "low_fps: ['home-pic-lowfps'," in home
-    assert "link: 'home.low_fps_link'" in home and "bitrate: 'home.low_fps_bitrate'" in home
+    assert 'id="home-pic-lowfps"' in home and "low_fps: ['home-pic-lowfps', 'home.low_fps_link']" in home
     assert "'low_fps'" in jsapi.EVENTS['notice'] and 'home.low_fps_link' in jsapi.EVENTS['notice']
+    shell = (ROOT / 'gui' / 'ui' / 'shell.html').read_text(encoding='utf-8')
+    for text in (home, jsapi.EVENTS['notice'], shell):
+        assert 'low_fps_bitrate' not in text                     # the bitrate cause is gone, its string too
     langs = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in LANGS}
     assert len(langs) >= 14
-    for key in ('home.low_fps_link', 'home.low_fps_bitrate'):
-        en = langs['en'][key]
-        for name, data in langs.items():
-            assert '{n}' in data[key] and len(data[key]) <= 160, (name, key)
-            assert name == 'en' or data[key] != en, (name, key)
-    assert 'USB' in langs['en']['home.low_fps_link'] and 'bitrate' in langs['en']['home.low_fps_bitrate']
+    key = 'home.low_fps_link'
+    en = langs['en'][key]
+    for name, data in langs.items():
+        assert '{n}' in data[key] and len(data[key]) <= 160, (name, key)
+        assert name == 'en' or data[key] != en, (name, key)
+        assert 'home.low_fps_bitrate' not in data, name
+    assert 'USB' in en

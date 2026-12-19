@@ -83,7 +83,6 @@
  "home.nvenc_old_card": "O FFmpeg deste programa precisa do driver da NVIDIA {need} ou mais novo para codificar na placa de vídeo, e os drivers da NVIDIA para a {card} terminam antes dessa versão, então o processador codifica a imagem. Atualizar o driver não resolve aqui. Escolha 50 em Qualidade > Configurações manuais > Quadros por segundo: isso deixa mais do processador para o jogo.",
  "home.game_load": "A imagem caiu para {fps} quadros por segundo porque este PC enviou só {n} por segundo. Algo mais neste PC pode estar usando a placa de vídeo (frequentemente um jogo sem limite de fps). Limitar a taxa de quadros do jogo deixa mais da placa para a imagem.",
  "home.low_fps_link": "Só {n} quadros por segundo chegam aos óculos: imagens se perdem no caminho. Tente outra porta USB ou outro cabo, sem hub.",
- "home.low_fps_bitrate": "Só {n} quadros por segundo chegam aos óculos: a taxa de bits está baixa demais para esta imagem. Escolha uma taxa de bits maior na página Qualidade.",
  "home.processor": "O processador (x264) codifica esta imagem a {n} quadros por segundo, não a placa de vídeo. Um jogo tira tempo de processador dele: se a imagem travar, limite a taxa de quadros do jogo ou escolha 50 em Qualidade > Configurações manuais > Quadros por segundo.",
  "home.encoder_stall": "O codificador não deu imagem duas vezes seguidas enquanto continuava rodando. Se há um jogo rodando, limite a taxa de quadros dele ou feche outros programas que usam a placa de vídeo; se continuar acontecendo, envie um relatório (Relatar um problema).",
  "home.fps": "fps",

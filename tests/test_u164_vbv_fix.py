@@ -60,7 +60,7 @@ def test_every_over_cap_event_shrinks_a_cut_buffer(enc, mbit):
 
 def test_cut_has_a_floor_and_never_grows_the_buffer():
     far = vbv_size(60, 100, 0, 0, 'h264_nvenc', 50)[0]
-    assert far == int(eyepiece_pc.vbv_cap_bytes() * 8 * eyepiece_pc.VBV_CAP_FLOOR_SCALE)
+    assert far == int(eyepiece_pc.vbv_cap_bytes(60, 100) * 8 * eyepiece_pc.VBV_CAP_FLOOR_SCALE)   # cut of this rate
     assert vbv_size(20, 100, 0, 0, 'h264_nvenc', 3)[0] == 5_000_000     # not cut: the steps do not touch it
 
 

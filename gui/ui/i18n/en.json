@@ -79,7 +79,6 @@
  "home.nvenc_old_card": "This program's FFmpeg needs NVIDIA driver {need} or newer to encode on the graphics card, and NVIDIA's drivers for the {card} end before that version, so the processor encodes the picture. A driver update does not help here. Choose 50 in Quality > Manual settings > Frames per second: it leaves the game more of the processor.",
  "home.game_load": "The picture went down to {fps} frames per second because this PC sent only {n} per second. Something else on this PC may be using the graphics card (often a game with no fps cap). Capping the game's frame rate leaves more of the card for the picture.",
  "home.low_fps_link": "Only {n} frames per second reach the goggles: pictures are lost on the way. Try another USB port or cable, without a hub.",
- "home.low_fps_bitrate": "Only {n} frames per second reach the goggles: the bitrate is too low for this picture. Choose a higher bitrate on the Quality page.",
  "home.processor": "The processor (x264) encodes this picture at {n} frames per second, not the graphics card. A game takes processor time from it: if the picture stutters, cap the game's frame rate or choose 50 in Quality > Manual settings > Frames per second.",
  "home.encoder_stall": "The encoder gave no picture twice in a row while it kept running. If a game is running, cap its frame rate or close other programs that use the graphics card; if it keeps happening, send a report (Report a problem).",
  "home.fps": "fps",

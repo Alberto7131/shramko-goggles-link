@@ -31,7 +31,9 @@ def _bufsize(encoder, fps, mbit, **kw):
 @pytest.mark.parametrize('encoder', MEASURED)
 @pytest.mark.parametrize('fps', (50, 100))
 def test_default_is_250_ms_of_the_bitrate_at_30_mbit(encoder, fps):
-    assert _bufsize(encoder, fps, 30) == 7_500_000           # 250 ms of 30 Mbit/s, whatever the frame rate
+    # 250 ms of 30 Mbit/s at 100 fps; lane 182-b006: at 50 fps the buffer also leaves 1.5 pictures (112,500 B) under
+    # 1 MiB, so it is 936,076 B = 249.6 ms
+    assert _bufsize(encoder, fps, 30) == {100: 7_500_000, 50: 936_076 * 8}[fps]
 
 
 @pytest.mark.parametrize('encoder', WINDOWS)

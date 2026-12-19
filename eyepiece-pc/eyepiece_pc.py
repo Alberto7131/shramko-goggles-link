@@ -234,6 +234,12 @@ VBV_DEFAULT_MS = 250.0
 # may fill the whole buffer, so no buffer is bigger than this share of it: 0.9 keeps the measured 250 ms at 30 Mbit/s
 # (937500 bytes) and leaves ~100 KB for the headers and the encoder's overshoot. 50 Mbit/s -> 151 ms, 60 -> 126 ms.
 VBV_CAP_SHARE = 0.9
+# Lane 182-b006 (adversary review): a keyframe can take the whole buffer plus the one picture the buffer refills
+# meanwhile (bitrate / fps): measured 1,062,267 B on NVENC at 50 fps / 50 Mbit/s under the 0.9 MiB cut (943,718 +
+# 125,000 a picture), 60 s of still picture switching to heavy noise. So the buffer also leaves 1.5 pictures of the
+# current rate under 1 MiB: 50 fps / 50 Mbit/s -> 861,076 B, 50 / 60 -> 823,576 B; 100 fps / 50 Mbit/s keeps
+# 943,718 B (1.5 pictures = 93,750 B < the 0.9 share's ~100 KB). Measurements in docs/wip/182-b006.md.
+VBV_KEY_HEADROOM_PICTURES = 1.5
 VBV_FLOOR_BITS = 200_000
 # M2 (review 34): the 250 ms default is measured only on h264_nvenc, h264_qsv (owner's laptop by camera) and libx264
 # (self-test). h264_amf (no -enforce_hrd, no AMD card here) and h264_videotoolbox (-bufsize use unverified, no Mac)
@@ -243,15 +249,20 @@ VBV_LEGACY_ENCODERS = ('h264_amf', 'h264_videotoolbox')
 VBV_CAP_FLOOR_SCALE = 0.5
 
 
-def vbv_cap_bytes():
-    """The largest encoder buffer in bytes: VBV_CAP_SHARE of the goggles' 1 MiB a picture (IDR_CAP_BYTES)."""
-    return int(IDR_CAP_BYTES * VBV_CAP_SHARE)
+def vbv_cap_bytes(mbit=0, fps=0):
+    """The largest encoder buffer in bytes: VBV_CAP_SHARE of the goggles' 1 MiB a picture (IDR_CAP_BYTES); with
+    `mbit` and `fps` also never more than 1 MiB less VBV_KEY_HEADROOM_PICTURES pictures of that rate."""
+    cap = int(IDR_CAP_BYTES * VBV_CAP_SHARE)
+    if mbit and fps:
+        picture = float(mbit) * 1_000_000 / 8 / max(float(fps), 1.0)
+        cap = min(cap, max(IDR_CAP_BYTES - int(VBV_KEY_HEADROOM_PICTURES * picture), VBV_FLOOR_BITS // 8))
+    return cap
 
 
 def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     """The one rule for the encoder buffer: (bits, source, cut). The tester's `vbv_ms` milliseconds of the bitrate,
     else `vbv_frames` pictures at `fps` (the user's own choice), else VBV_DEFAULT_MS of the bitrate; then never over
-    vbv_cap_bytes() (cut = True when that cut it) and never under VBV_FLOOR_BITS. Called on every encoder start, so
+    vbv_cap_bytes(mbit, fps) (cut = True when that cut it) and never under VBV_FLOOR_BITS. Called on every encoder start, so
     a step to another bitrate sizes it again. source: '--vbv-ms', 'N pictures' or 'default'. `encoder` in
     VBV_LEGACY_ENCODERS without a choice: the 1.6.3 buffer (source 'N pictures, 1.6.3'). `cap_steps` (M1): picture
     over-cap events of this session; the cut shrinks by STEP_DOWN ** cap_steps (floor VBV_CAP_FLOOR_SCALE), so the
@@ -266,7 +277,7 @@ def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     else:
         want, source = int(bitrate * VBV_DEFAULT_MS / 1000), 'default'
     scale = max(STEP_DOWN ** max(int(cap_steps or 0), 0), VBV_CAP_FLOOR_SCALE)
-    cap = int(vbv_cap_bytes() * 8 * scale)
+    cap = int(vbv_cap_bytes(mbit, fps) * 8 * scale)
     return max(min(want, cap), VBV_FLOOR_BITS), source, want > cap
 
 
@@ -2317,8 +2328,10 @@ FLOW_PREFIX = 'picture flow 3 s:'
 LOW_RATE_PREFIX = 'Low picture rate:'
 FLOW_LOW_FRAC = 0.95        # under 95 % of the asked rate reach the goggles (the step rule's bar)
 FLOW_LINK_FRAC = 0.05       # link: pictures lost on the way (late, chain, goggles) >= 5 % of the asked rate
-FLOW_BITS_AVG = 0.9         # bitrate: the average picture uses >= 90 % of its budget (rate control is the limit) ...
-FLOW_BITS_KEY = 8           # ... and a keyframe takes >= 8 budgets (the 1 s pulse); not measured on the rig yet
+# Adversary review (lead's decision): the only cause named is the measured one, the link. "bitrate" is gone: real
+# NVENC pictures of a 70-a-second capture with nothing lost used ~90 % of their budget and 8+ budgets a keyframe, so
+# a capture limit was blamed on the bitrate; keyframes over 1 MiB want a smaller buffer, not a higher bitrate. A low
+# bitrate shows as a soft picture, not as a low rate. Without a measured cause the step rule's game-load notice speaks.
 FLOW_CAUSE_WINDOWS = 2      # the same cause in 2 windows in a row before it is said
 FLOW_CAUSE_REPEAT_S = 60.0  # one line per cause and minute at most
 
@@ -2364,30 +2377,25 @@ def flow_line(w):
 
 
 def flow_cause(w):
-    """'bitrate', 'link' or None: why fewer than FLOW_LOW_FRAC of the asked pictures reached the goggles in the
-    window, when the counters show it. A busy graphics card or a still screen leaves no trace here (None)."""
+    """'link' or None: fewer than FLOW_LOW_FRAC of the asked pictures reached the goggles in the window and the
+    receiver's or the late drops show pictures lost on the way. Everything else (a busy graphics card, a slow or
+    still capture, keyframes over 1 MiB, full picture budgets) is None: not measured here."""
     if not w['asked']:
         return None
     reach = (w['sent'] - w['goggles']) / w['dt']
     if reach >= FLOW_LOW_FRAC * w['asked']:
         return None
-    if w['cap']:
-        return 'bitrate'                    # keyframes over 1 MiB and the pictures after them
+    if not (w['late'] or w['goggles']):
+        return None                         # chain drops alone follow a sized-cut doubt, not the link
     if (w['late'] + w['chain'] + w['goggles']) / w['dt'] >= FLOW_LINK_FRAC * w['asked']:
         return 'link'
-    if w['budget'] and w['avg'] >= FLOW_BITS_AVG * w['budget'] and w['key'] >= FLOW_BITS_KEY * w['budget']:
-        return 'bitrate'
     return None
 
 
 def low_rate_line(w, cause):
-    """The event line for a cause (always logged; gui/stream.py LOW_RATE_LINE reads it)."""
+    """The event line for the 'link' cause (always logged; gui/stream.py LOW_RATE_LINE reads it)."""
     reach = max(0.0, (w['sent'] - w['goggles']) / w['dt'])
-    if cause == 'link':
-        why = 'link (%d pictures lost on the way in %.0f s)' % (w['late'] + w['chain'] + w['goggles'], w['dt'])
-    else:
-        why = ('bitrate (average picture %d of its %d bytes, keyframe %d bytes, %d over the 1 MiB cap)'
-               % (w['avg'], w['budget'], w['key'], w['cap']))
+    why = '%s (%d pictures lost on the way in %.0f s)' % (cause, w['late'] + w['chain'] + w['goggles'], w['dt'])
     return '%s %d of %d pictures a second reach the goggles; measured cause: %s.' % (
         LOW_RATE_PREFIX, round(reach), w['asked'], why)
 
