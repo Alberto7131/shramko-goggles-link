@@ -1012,7 +1012,12 @@ def setup_winusb(instance_id, model, why):
     if winpnp.is_admin():
         code = bind_winusb_elevated(args[1:])
     else:
-        code = winpnp.run_elevated(args)
+        # review 3ef20ed0 #2: the Goggles -> PC tab's Stop ends this wait (REACH_DEADLINE 'cancel'; None elsewhere)
+        code = winpnp.run_elevated(args, cancel=REACH_DEADLINE.get('cancel'))
+        if code == winpnp.ELEVATION_CANCELLED:
+            log_only('driver setup: Stop came while Windows asked for permission; nothing more is sent to the '
+                     'goggles (a Yes in that prompt still sets up the driver on this PC)')
+            raise ServiceModeCancelled(REACH_STOPPED_TEXT)
     text = ''
     try:
         text = open(result, encoding='utf-8').read()
@@ -1882,6 +1887,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         log_only('USB link: %s; interfaces: %s' % (g.driver, '; '.join(g.iface_summary)))
         try:
             info = g.detect()
+            reach_stopped()   # review 3ef20ed0 #2: Stop during detect() (up to ~17 s, silent goggles): nothing more
         except goggles_usb.UsbBusy as e:
             busy_rounds += 1
             log_only('USB link busy: %s' % e)
@@ -2899,14 +2905,23 @@ def deploy_limit_s():
     return deploy_goggles3.REACH_AGAIN_S
 
 
+REACH_STOPPED_TEXT = 'Stop came during the service-mode step; nothing more was sent to the goggles.'
+
+
+def reach_stopped():
+    """REACH_DEADLINE 'cancel' set (the Goggles -> PC tab's Stop): ServiceModeCancelled; else a no-op. reach_total
+    checks it too; alone after detect() (review 3ef20ed0 #2), where the time limit keeps its old checks."""
+    cancel = REACH_DEADLINE.get('cancel')
+    if cancel is not None and cancel.is_set():
+        raise ServiceModeCancelled(REACH_STOPPED_TEXT)
+
+
 def reach_total():
     """REACH_DEADLINE 'until' passed: ServiceModeTimeout at the top of the next round of reach_service_mode, whatever
     the goggles do; its 'cancel' set (the tab's Stop): ServiceModeCancelled. Also checked just before the service-mode
     command, so neither a Stop nor the end of the time limit is followed by one. Not set (every caller but the Goggles
     -> PC tab's Start): a no-op."""
-    cancel = REACH_DEADLINE.get('cancel')
-    if cancel is not None and cancel.is_set():
-        raise ServiceModeCancelled('Stop came during the service-mode step; nothing more was sent to the goggles.')
+    reach_stopped()
     until = REACH_DEADLINE.get('until')
     if until is not None and time.monotonic() >= until:
         raise ServiceModeTimeout('Service mode was not reached within the time this step allows.')

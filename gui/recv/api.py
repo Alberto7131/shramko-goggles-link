@@ -58,7 +58,7 @@ MESSAGES = tuple('shell.rx_msg_' + k for k in (
     'idle', 'busy_pc', 'no_adapter', 'several', 'needs_setup', 'setup_cancelled', 'setup_failed', 'waiting_picture',
     'live', 'picture_stopped', 'no_ffmpeg', 'saved', 'record_failed', 'error',
     'tg_no_goggles', 'tg_not_installed', 'tg_busy', 'tg_no_frames', 'tg_ended', 'tile_off', 'share_paused',
-    'playback', 'playback_copy', 'service_mode', 'consent_needed', 'service_stopping', 'fallback'))
+    'playback', 'playback_copy', 'service_mode', 'consent_needed', 'service_stopping', 'fallback', 'goggles_silent'))
 #: The sources start() takes: DJI's Live View (OTG network) and tinkerglass' Screen Cast (tinkerglass USB mode).
 SOURCES = ('live', 'screencast')
 
@@ -138,6 +138,8 @@ def reach_service(bus, total_s, cancel=None):
     from gui import analog
     with runlog.capture(sl):
         adb = deploy_goggles3.Adb(deploy_goggles3.find_adb(log=lambda *_a, **_k: None))
+        if cancel is not None and cancel.is_set():      # review 3ef20ed0 #2: Stop came while adb was looked up
+            raise sl.ServiceModeCancelled(sl.REACH_STOPPED_TEXT)
         with analog.pinned(bus):
             sl.reach_within(adb, 1, {'close_assistant': False}, total_s, total_s=total_s, cancel=cancel)
 
