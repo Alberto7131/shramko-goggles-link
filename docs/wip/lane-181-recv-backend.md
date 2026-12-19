@@ -310,6 +310,13 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
       targeted 1405 passed, 12 skipped; NEG 15/15 (each fix reverted alone fails its test); G1 G2 G5 G6 LINKS PASS;
       no G4 on the lane (the train runs it). Not verified: live OTG with an ephemeral port (G8 list), a real UAC prompt.
 
+- [x] Lead 39, 19.12 (B1): silent goggles named as switched off, only charging. `reach_total(silent_since)`: the reach
+      loop's own silent branch (on USB, detect() without handshake_ok) makes the tab's time limit end with
+      `REACH_SILENT_TEXT` ("the goggles are on USB but silent for N s: most likely switched off, only charging; switch
+      them on (if they are on, switch them off and on again)"), shown as rx_msg_fallback {why}; goggles that answer keep
+      the old text. `rx_msg_goggles_silent` (14 languages) and the OTG detail name switched-off charging goggles. Tests
+      +6 in tests/test_recv_review_3ef20ed0_fixes.py (40); NEG 4/4; targeted 3343 passed, 15 skipped; G1 G2 G5 G6 LINKS.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

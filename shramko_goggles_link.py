@@ -1770,7 +1770,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
         # review 21 m1: once dead-man fired (only a --web360 session sets it) no adb query and no service-mode
         # switch; the thread waits for dead-man's exit. Without --web360 STOPPING is never set: a no-op.
         park_if_deadman_stopping()
-        reach_total()         # the Goggles -> PC tab's Start only (REACH_DEADLINE 'until'); else a no-op
+        reach_total(silent_since)   # the Goggles -> PC tab's Start only (REACH_DEADLINE 'until'); else a no-op
         assistant_gate()      # no question in a round: it may have been opened after the start, to update the goggles
         if tinkerglass_guard.present(log=log_only):  # read-only; before every adb query and DUML packet of this round
             log_only('tinkerglass guard: the goggles are in its USB mode; nothing was sent and nothing installed')
@@ -2916,14 +2916,23 @@ def reach_stopped():
         raise ServiceModeCancelled(REACH_STOPPED_TEXT)
 
 
-def reach_total():
+# The Goggles -> PC tab shows the first line of the reach's end as its reason (gui/recv/api.py, rx_msg_fallback {why}).
+# Lead 39, 19.12 (B1): goggles on USB that do not answer get the same words as the reach loop's silent branch.
+REACH_SILENT_TEXT = ('the goggles are on USB but silent for %d s: most likely switched off, only charging; '
+                     'switch them on (if they are on, switch them off and on again)')
+
+
+def reach_total(silent_since=None):
     """REACH_DEADLINE 'until' passed: ServiceModeTimeout at the top of the next round of reach_service_mode, whatever
     the goggles do; its 'cancel' set (the tab's Stop): ServiceModeCancelled. Also checked just before the service-mode
     command, so neither a Stop nor the end of the time limit is followed by one. Not set (every caller but the Goggles
-    -> PC tab's Start): a no-op."""
+    -> PC tab's Start): a no-op. `silent_since`: the reach loop's own silent detection (on USB, no answer to detect(),
+    the branch that tells the console "most likely switched off and only charging"); set, the timeout says that."""
     reach_stopped()
     until = REACH_DEADLINE.get('until')
     if until is not None and time.monotonic() >= until:
+        if silent_since is not None:
+            raise ServiceModeTimeout(REACH_SILENT_TEXT % max(0, time.monotonic() - silent_since))
         raise ServiceModeTimeout('Service mode was not reached within the time this step allows.')
 
 

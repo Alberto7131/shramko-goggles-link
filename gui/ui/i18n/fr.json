@@ -633,7 +633,7 @@
  "shell.rx_msg_service_mode": "Passage des lunettes en mode service (jusqu'à leur extinction)...",
  "shell.rx_msg_service_stopping": "Arrêt en cours : plus rien n'est envoyé aux lunettes. Une requête déjà en cours se termine d'abord, jusqu'à environ 20 secondes. Si Windows demande une autorisation pour le réseau USB, l'arrêt attend cette demande : répondez-y, ou elle se ferme seule au bout d'environ 2 minutes.",
  "shell.rx_msg_fallback": "Le mode service n'a pas été utilisé ({why}). L'écran des lunettes arrive à la place par leur réseau USB (OTG), sans les vidéos lues dans l'Album des lunettes.",
- "shell.rx_msg_goggles_silent": "Aucune réponse des lunettes par leur réseau USB. Vérifiez qu'elles sont allumées et affichent leur vue normale. Si c'est le cas, autorisez Shramko Goggles Link dans le pare-feu Windows ou votre logiciel de sécurité. L'onglet redemande chaque seconde.",
+ "shell.rx_msg_goggles_silent": "Aucune réponse des lunettes par leur réseau USB. Des lunettes éteintes qui ne font que charger semblent quand même connectées : allumez-les et attendez leur vue normale. Si elles l'affichent, autorisez Shramko Goggles Link dans le pare-feu Windows ou votre logiciel de sécurité. L'onglet redemande chaque seconde.",
  "shell.rx_consent_t": "Avant le premier Démarrer : ce qui change sur les lunettes",
  "shell.rx_consent_service": "Les lunettes passent en mode service jusqu'à ce que vous les éteigniez. Les éteindre y met fin ; rien n'est écrit dans le système des lunettes.",
  "shell.rx_consent_share": "La vignette \"Share Liveview to Mobile Device via Wi-Fi\" est activée. Arrêter la désactive si c'est ce programme qui l'a activée.",
