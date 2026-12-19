@@ -13,7 +13,18 @@ Code and unit tests only; no goggles, adb, USB, app start or gates: **not live-v
   lands). T1 is reproduced only when that one Ctrl+C is lost during the re-install or the stream.
 - [x] 3. Fix + test, NEG OK (see below).
 - [x] 4. `_watchdog_survives`: reads every 0.5 s, the first read without a watchdog decides at once.
-- [ ] 5. Nearby tests (57 files that drive stream_rounds / LauncherCore / take_guard), commit, push.
+- [x] 5. Nearby tests (57 files that drive stream_rounds / LauncherCore / take_guard): 964 passed, 12 skipped.
+  The first try of `parked_sleep` looped on `time.monotonic` and hung tests with a frozen clock; now the console
+  keeps one `time.sleep(pause)` (1.8.1 shape) and the window slices the pause by count. Pushed to
+  `lane/182-stopreconnect`.
+
+## Only a live run can prove
+
+- That T1's lost Stop is this mechanism (the run log of 22:37:35 is gone; the rig keeps only grep lines).
+- Stop pressed during a real reconnect (goggles' watchdog ends the receiver, PC re-installs) ends in "Stopped",
+  with SELinux enforcing and /vendor ro after it; G4/G8 "Stop after DeoVR" with a drop, as the rig asked.
+- The window pill after a stop that gave up (STOP_LATE): it showed "Stopping" for minutes in T1; not checked here
+  (the shell's mapping of `busy` + 'error' was not read).
 
 ## Cause (code reading; the device log line for line is not available)
 
@@ -45,3 +56,8 @@ exception raised inside a finalizer or callback ("Exception ignored in").
 controls). With the fix: 11 passed.
 
 ## Cost notes
+
+- Most turns: hunting for where T1's one Ctrl+C was swallowed without the full run log (rotated away), reading
+  stream.py, host.py, jsapi.py, deadman.py and deploy by hand; a copy of the run log kept next to try.txt (or the
+  rig writing the stop's log lines with stamps) would have cut it to a few reads. Second: a 10-minute nearby run
+  that hung on a frozen test clock; running the reconnect tests (13 files, 20 s) first would have shown it at once.
