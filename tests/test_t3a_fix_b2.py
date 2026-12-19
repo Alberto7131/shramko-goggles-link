@@ -133,7 +133,8 @@ def _with_vbv(args):
 
 def _with_time_keyframes(args):
     """The one change lane 182-b006 makes to a 1.4.0 command: `-force_key_frames expr:not(mod(n,N))` becomes the
-    same period by picture time (`keyframe_force_expr`, fps from the grabber's rate); -g N is left as it is."""
+    same period by picture time (`keyframe_force_expr`, fps from the grabber's rate), with the start keys of lane
+    182-startstall on every encoder; -g N is left as it is."""
     args = list(args)
     if '-force_key_frames' not in args:
         return args

@@ -299,19 +299,39 @@ def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     return max(min(want, cap), VBV_FLOOR_BITS), source, want > cap
 
 
+# Start stall (lane 182-startstall, B-048). The stock receiver (natartos f51ba1d, eyepiece_bridge.c) opens DJI's
+# decoder only when the first key picture reaches its decode thread; on the bench (19.12.2026, 9 runs) that took
+# 0.36-2.79 s. Meanwhile its decode queue (RECEIVER_QUEUE access units) fills up: full, it empties itself and waits
+# for the next key picture ("decode queue overflow -> waiting for next keyframe"); a key picture empties it too. With
+# one key picture a second it overflowed 1-3 times (59/119/179 pictures dropped) and the picture stood still another
+# 0.19-0.62 s. A key picture every START_KEY_EVERY pictures for the first START_KEYS_S seconds of picture time keeps
+# the queue under its size while the decoder opens, so the decoder goes on from a key picture at most START_KEY_EVERY
+# pictures old. Every encoder of the ffmpeg path gets it (one `-force_key_frames` for all, `keyframe_force_expr`).
+RECEIVER_QUEUE = 16
+START_KEY_EVERY = RECEIVER_QUEUE - 1
+START_KEYS_S = 5
+
+
 def keyframe_force_expr(fps, period):
-    """`-force_key_frames` of the ffmpeg path: a keyframe on the first picture, then on the first picture whose time
-    is at least `period` pictures of `fps` (the GOP of `_encoder_args`) after the last forced one, less half a
-    picture so a picture exactly on the tick counts despite float rounding.
+    """`-force_key_frames` of the ffmpeg path: a keyframe on the first picture; for the first START_KEYS_S seconds of
+    picture time one every START_KEY_EVERY pictures (the start stall, lane 182-startstall); always one on the first
+    picture whose time is at least `period` pictures of `fps` (the GOP of `_encoder_args`) after the last forced
+    one, less half a picture so a picture exactly on the tick counts despite float rounding.
 
     Lane 182-b006 (B-006/B-048, 1.8.0 Goggles 3 reports: stutters and freezes of up to ~2 s): the capture is
     change-driven (-fps_mode vfr), so a count of pictures (the old `not(mod(n,period))`) stretched in time with the
     capture rate: at 45 pictures a second a late or dropped picture waited ~2.2 s for the next keyframe. By time
-    the wait is at most period/fps seconds at any capture rate; at the full rate the keyframes fall on the same
-    pictures as before. `prev_forced_t`, not `n_forced * K`: with -copyts (flv framing) `t` does not start at 0."""
+    the wait is at most period/fps seconds at any capture rate. `prev_forced_t`, not `n_forced * K`: with -copyts
+    (flv framing) `t` does not start at 0, so the first picture's time is kept in ffmpeg's expression variable 0
+    (`st(0,t)`, read back by `ld(0)`) and the start keys count from it. -g `period` stays the upper bound: the start
+    keys come every START_KEY_EVERY < `period` pictures, and a `period` of START_KEY_EVERY pictures or less gets no
+    start keys (its own keyframes are at least that frequent at the full rate)."""
     fps = max(int(fps or 0), 1)
     gap = period / float(fps) - 0.5 / fps
-    return 'expr:if(isnan(prev_forced_t),1,gte(t-prev_forced_t,%g))' % gap
+    if period <= START_KEY_EVERY:
+        return 'expr:if(isnan(prev_forced_t),1,gte(t-prev_forced_t,%g))' % gap
+    return ('expr:if(isnan(prev_forced_t),1+0*st(0,t),gte(t-prev_forced_t,%g)+lt(t-ld(0),%d)*gte(n-prev_forced_n,%d))'
+            % (gap, START_KEYS_S, START_KEY_EVERY))
 
 
 def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv_frames=0, vbv_ms=0,
@@ -328,8 +348,9 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
     user chose, `plan_encoder_numbers`) x bitrate / fps, else (0, 0) VBV_DEFAULT_MS of the bitrate; never over
     the goggles' 1 MiB rule (`vbv_cap_bytes`). `keyframe_s` may be a
     float (the tester's `--keyframe-interval=0.5`): the GOP is fps x keyframe_s pictures, rounded, at least 1.
-    Keyframes are forced by picture time (`keyframe_force_expr`, lane 182-b006); -g and the encoders' own GOP
-    words (x264 keyint, AMF header_spacing) stay that number of pictures, an upper bound the time rule always
+    Keyframes are forced by picture time (`keyframe_force_expr`, lane 182-b006), with one every START_KEY_EVERY
+    pictures in the first START_KEYS_S seconds (lane 182-startstall) on every encoder here; -g and the encoders' own
+    GOP words (x264 keyint, AMF header_spacing) stay that number of pictures, an upper bound the time rule always
     reaches first, because a capture never gives more than fps pictures a second. The bitrate is
     `encoder_mbit(fps, mbit, encoder)`: NVENC at most 0.8 Mbit/s per picture a second (lane 182-b006, keyframes
     at 50 fps).
@@ -2589,6 +2610,7 @@ def encoder_buffer_line(mbit, fps, encoder, vbv_frames=0, vbv_ms=0, cap_steps=0)
         why += ', cut to %d bytes: the goggles drop a picture over 1 MiB' % (bits // 8)
     return ('encoder buffer %.0f ms = %d bytes (%d bits) at %g Mbit/s (%s)'
             % (bits * 1000.0 / max(mbit * 1_000_000, 1), bits // 8, bits, mbit, why))
+
 
 
 def ask_step_down(plan, stats, log):
