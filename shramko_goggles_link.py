@@ -2984,6 +2984,22 @@ def reach_within(adb, rounds, bridge_kw, limit_s, total_s=None, cancel=None, sil
         REACH_DEADLINE.update(at=None, s=None, until=None, cancel=None, silent=None)
 
 
+PARK_STEP_S = 0.2                        # 182-stopreconnect: a pause of stream_rounds looks at the park point this often
+
+
+def parked_sleep(park, seconds, step_s=PARK_STEP_S):
+    """182-stopreconnect (G8 train T1): a pause of the reconnect loop, with the park point between short slices, so
+    a Stop during the pause ends it within step_s even when the stop's one Ctrl+C was lost earlier in the round
+    (the window's park raises KeyboardInterrupt once its stop began; the console's returns unless dead-man fired)."""
+    end = time.monotonic() + seconds
+    while True:
+        park()
+        left = end - time.monotonic()
+        if left <= 0:
+            return
+        time.sleep(min(step_s, left))
+
+
 def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
     """Deploy and stream until the user quits; redeploys after the goggles come back. `hooks` (the program
     window's, see Hooks) takes the park points; None = the console."""
@@ -3027,8 +3043,9 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                      % (RECONNECT['count'], dropped, SERVICE_MODE_TIMEOUT_CODE, pause))
             if dropped >= 2:
                 say(RECONNECT_WAIT_LINE % (pause, dropped, LINK_DROP_MAX))
-            time.sleep(pause)
+            parked_sleep(park, pause)
             continue
+        park()                           # 182-stopreconnect: a Stop during the reach starts no install
         if dropped >= LINK_DROP_MAX:     # I1: ADB is up again here, so main()'s stop_once reaches the goggles
             log_only('short connections in a row: %d; no new install' % dropped)
             raise Fatal(LINK_DROP_TEXT % dropped)
@@ -3068,7 +3085,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                 if rounds < 5:
                     held = 0
                     say('The goggles went away during setup. Starting over...')
-                    time.sleep(2)
+                    parked_sleep(park, 2)
                     continue
                 # I5: this round lost the goggles too; its error only says what they did not answer
                 log_only('the last setup round ended with: %s' % e)
@@ -3078,6 +3095,9 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
             also = SETUP_LOST_LINE % lost + '\n' if lost else ''    # I5: the goggles stayed this time, not before
             raise Fatal('Setting up the receiver in the goggles failed: %s\n%s%s%s' % (
                 e, also, again, REPORT_FW_LINE if RUN_SEEN['firmware'] else REPORT_LINE))
+        # 182-stopreconnect (G8 train T1): a Stop that came during this install starts no stream; main()'s finally
+        # (stop_once) stops the receiver this round just started, even when the stop's one Ctrl+C was lost in it
+        park()
         if buttons and rounds > 1:       # the cable came back: the new bridge took the buttons again
             say('The receiver on the goggles holds the goggles buttons again (--goggles-buttons).')
         say('Receiver is running. Starting the picture...')
@@ -3120,7 +3140,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
                 log_only('short connections in a row: %d; last code: %s; no reconnect'
                          % (dropped, RECONNECT['last_code'] or 'none'))
                 say(LINK_DROP_LAST)
-                time.sleep(RECONNECT_PAUSES_S[0])
+                parked_sleep(park, RECONNECT_PAUSES_S[0])
                 continue
             pause = reconnect_pause(dropped)
             RECONNECT['count'] += 1
@@ -3129,7 +3149,7 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
             say('Leave this window open: the picture comes back by itself when the goggles are there again.')
             if dropped >= 2:                 # B-001: a single drop says and waits as in 1.7.0
                 say(RECONNECT_WAIT_LINE % (pause, dropped, LINK_DROP_MAX))
-            time.sleep(pause)
+            parked_sleep(park, pause)
         except eyepiece_pc.PictureStopped as e:   # t3-b (#76): measured: the goggles stopped showing frames
             raise Fatal(str(e))                   # no "could not encode", no reconnect, no redeploy; stop_once runs
         except eyepiece_pc.StreamError as e:

@@ -1189,6 +1189,7 @@ class LauncherCore:
         self.requested.set()
         self.finished = False         # main() returned: its own finally (stop_once, web360_stop) has run
         self._plock = threading.Lock()   # phase changes and the Ctrl+C injection never interleave
+        self._owner = None            # the thread that runs main() (the stream's park point acts only there)
 
     def begin_stop(self):
         self.requested.clear()        # Session._stop sends the dead-man request right after this
@@ -1207,6 +1208,7 @@ class LauncherCore:
 
         def on_stats(line):
             base_stats(line)
+            self._park_in_stream()       # 182-stopreconnect: a stream after a lost Ctrl+C ends at its next stats line
             try:
                 events.stats(line, held.get('stats'))
             except Exception:  # noqa: BLE001
@@ -1234,6 +1236,16 @@ class LauncherCore:
                 pass
 
         args.on_stats, args.on_picture, args.on_goggles_log = on_stats, on_picture, on_goggles_log
+
+    def _park_in_stream(self):
+        """182-stopreconnect (G8 train T1): the stream's park point. The stop's Ctrl+C is one asynchronous exception;
+        CPython drops one raised inside a finalizer or callback ("Exception ignored in"), and then the session
+        streamed on after Stop until the window closed. Once the stop began, the session thread's next stats line
+        raises KeyboardInterrupt (= console Ctrl+C) after the dead-man request; other threads are never touched."""
+        if (self.stopping.is_set() and self.phase in ('setup', 'stream')
+                and threading.current_thread() is self._owner):
+            self.requested.wait(REQUEST_BUDGET_S + 0.5)
+            raise KeyboardInterrupt
 
     def _pose_pump(self, held, events, every_s=None):
         """Section 12 item 1: the 'pose' event for the 360 indicator from the sender's stats dict (the one on_picture
@@ -1293,6 +1305,7 @@ class LauncherCore:
         self.stopping.clear()
         self.requested.set()
         self.finished = False
+        self._owner = threading.current_thread()
         self.phase = 'setup'
         code, text = 0, ''
         streams = (sys.stdout, sys.stderr)
@@ -1350,9 +1363,15 @@ class LauncherCore:
 
     # -- S1 steps -------------------------------------------------------------------------------------------
     def interrupt(self, th):
-        with self._plock:             # never once main()'s finally may have begun (phase 'stop' / 'idle')
+        # never once main()'s finally may have begun (phase 'stop' / 'idle'); bounded (182-stopreconnect): a stop
+        # step never waits without end, the park points end the session when this Ctrl+C is not sent
+        if not self._plock.acquire(timeout=REQUEST_BUDGET_S):
+            return
+        try:
             if self.phase in ('setup', 'stream') and th.ident is not None:
                 _interrupt_thread(th)
+        finally:
+            self._plock.release()
 
     def active(self):
         if self.deploy is None:
