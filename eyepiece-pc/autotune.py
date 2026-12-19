@@ -16,12 +16,15 @@ MAX_KEYFRAME_S = 3          # u161-quality B2: 1 runs every day, 2-3 allowed (no
 ALLOWED_FPS = (50, 100)
 
 # preset: fps, Mbit/s, VBV in frames, IDR period in seconds, Mbit/s cap of the preset
-# Lane 182-b006 (B-006, 1.8.2): latency and fps went 30 -> 50 Mbit/s. At 30 a picture had 37.5 KB at 100 fps and the
-# keyframe of every second took up to 25 pictures' worth of bits (a slideshow at 30, smooth at 60 in the reports).
-# Receiver path (Goggles 3) only: the bridge models and N3 keep their own numbers; the 0.9 MiB buffer cap stays.
+# Lane 182-b006 (1.8.2): latency and fps keep 1.8.1's 30 Mbit/s. The lane's 50 (48 after the NVENC per-fps cap at the
+# desktop's 60 Hz) was measured live on the train build (19.12.2026, ABBA against 1.8.1 build-9dba308): send->push
+# p95 34.7 ms against 24.1 at Auto, and 3-5x the pictures read from ffmpeg in bursts and the late drops after them
+# (docs/wip/182-b006.md, "A/B fixes 20.12"). The release rule: an encoder change is not worse than the previous release
+# at p95. 50 stays the Sharpest preset (quality), as in 1.8.1. Receiver path (Goggles 3) only: the bridge models and N3
+# keep their own numbers; the 0.9 MiB buffer cap, the NVENC per-fps cap and the start keyframes stay.
 PRESETS = {
-    'latency': dict(fps=100, mbit=50, vbv_frames=1, keyframe_s=1, mbit_cap=50),
-    'fps': dict(fps=100, mbit=50, vbv_frames=2, keyframe_s=1, mbit_cap=50),
+    'latency': dict(fps=100, mbit=30, vbv_frames=1, keyframe_s=1, mbit_cap=30),
+    'fps': dict(fps=100, mbit=30, vbv_frames=2, keyframe_s=1, mbit_cap=30),
     'quality': dict(fps=100, mbit=50, vbv_frames=2, keyframe_s=1, mbit_cap=MAX_MBIT),
 }
 

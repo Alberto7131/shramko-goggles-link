@@ -127,8 +127,8 @@ def test_quality_plan_rows_are_the_senders_own_plan(program_settings_file):
     out = home.receiver_plan((), analysis=a)
     for preset in home.PRESETS:
         assert _shown(out['receiver'][preset]) == _row(autotune.plan(a, autotune.Options(preset=preset))), preset
-    assert _shown(out['receiver']['latency']) == ('latency', 100, 50, 1, 'h264_nvenc', 'p1 ull')   # 182-b006: 30 -> 50
-    assert _shown(out['receiver']['fps']) == ('fps', 100, 50, 2, 'h264_nvenc', 'p1 ull')
+    assert _shown(out['receiver']['latency']) == ('latency', 100, 30, 1, 'h264_nvenc', 'p1 ull')
+    assert _shown(out['receiver']['fps']) == ('fps', 100, 30, 2, 'h264_nvenc', 'p1 ull')
     assert _shown(out['receiver']['quality']) == ('quality', 100, 50, 2, 'h264_nvenc', 'p4 ull')
     assert _shown(out['receiver']['']) == _shown(out['receiver']['latency'])
     assert out['auto'] == {'preset': 'latency', 'why': 'one_gpu'}

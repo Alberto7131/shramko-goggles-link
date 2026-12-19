@@ -583,15 +583,27 @@ def _encoder_mbit(fps, mbit, encoder):
     return eyepiece_pc.encoder_mbit_shown(fps, mbit, encoder)
 
 
-def plan_row(plan, hybrid_note=False):
+def _row_fps(plan, screen_hz):
+    """The rate the stream will capture this plan at on a screen of `screen_hz` (eyepiece_pc.planned_capture_fps);
+    the plan's fps when the refresh is unknown."""
+    import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
+    import eyepiece_pc
+    capture = getattr(plan.pipelines[0], 'capture', None) if plan.pipelines else None
+    return eyepiece_pc.planned_capture_fps(int(plan.fps), screen_hz, capture)
+
+
+def plan_row(plan, hybrid_note=False, screen_hz=None):
     """One chip's row from an autotune Plan: the numbers the sender starts with (first encoder of its order).
-    `measured`: the plan comes from this PC's tuning cache (`--tune-full`), not the fixed table (m5)."""
+    `measured`: the plan comes from this PC's tuning cache (`--tune-full`), not the fixed table (m5). A/B fixes
+    20.12: the largest picture and the encoder's bitrate are counted at the rate the stream captures at on a screen
+    of `screen_hz` (as Home > Current settings counts them while streaming), not at the plan's 100 fps."""
     enc = plan.pipelines[0].encoder if plan.pipelines else None
+    run_fps = _row_fps(plan, screen_hz)
     # m: what the encoder really uses; the window shows it, not the pictures. u164-hz F2: after the goggles' 1 MiB
     # cut. 182-b006: shown as the size `vbv_bytes`, not `vbv_ms`
     return {'preset': plan.preset, 'fps': int(plan.fps), 'mbit': plan.mbit, 'vbv_frames': int(plan.vbv_frames),
-            **_buffer_values(plan, enc),
-            'encoder_mbit': _encoder_mbit(plan.fps, plan.mbit, enc),    # 182-b006: NVENC cap, None = the set one
+            **_buffer_values(plan, enc, fps=run_fps),
+            'encoder_mbit': _encoder_mbit(run_fps, plan.mbit, enc),     # 182-b006: NVENC cap, None = the set one
             'encoder': enc,
             'encoder_preset': encoder_words(enc, (plan.encoder_preset or {}).get(enc, '')) if enc else '',
             'may_step': bool(hybrid_note), 'measured': getattr(plan, 'source', 'static') == 'cache'}
@@ -660,7 +672,7 @@ def receiver_plan(base=(), analysis=None, autotune=None):
         enc = p.pipelines[0].encoder if p.pipelines else None
         # the plan's own note (autotune.plan, "Quality encodes on a GPU without a monitor"): may step to 50 fps
         rows[preset] = plan_row(p, p.preset == 'quality' and p.source == 'static' and t['hybrid'] and enc is not None
-                                and enc != owner_enc)
+                                and enc != owner_enc, screen_hz=(t['monitor'] or {}).get('refresh_hz'))
     if option_value(base, '--preset'):
         why = 'option'
     elif autotune.options_from_settings(autotune.Options(**kw))[0].preset in PRESETS:
