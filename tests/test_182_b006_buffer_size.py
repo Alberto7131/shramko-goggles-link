@@ -99,6 +99,18 @@ def test_size_strings_in_every_language_without_ms(lang):
     assert not any(k in t for k in GONE_KEYS), lang
 
 
+AGREES = {'fr': 'réduite', 'it': 'tagliata', 'pt-BR': 'cortada', 'pl': 'przycięta', 'nl': 'beperkt'}
+
+
+@pytest.mark.parametrize('lang', sorted(AGREES))
+def test_cut_note_agrees_with_the_feminine_picture(lang):
+    """The old note agreed with the masculine "buffer"; "image"/"immagine"/"imagem"/"klatka" are feminine (nl: the
+    participle, not the imperative "beperk"). de, ru, cs, uk: participle or impersonal form, no change needed."""
+    t = _table(lang)
+    for key in ('picture.part_kb_cut', 'picture.part_largest_kb_cut'):
+        assert ('(' + AGREES[lang] + ' ') in t[key], (lang, key, t[key])
+
+
 def test_fourteen_languages():
     assert len(LANGS) == 14
 
