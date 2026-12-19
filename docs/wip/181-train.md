@@ -232,6 +232,11 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       sizes): `ShramkoGogglesLink-macOS-app-1.8.1-arm64.zip` 58142897, `ShramkoGogglesLink-macOS-app-1.8.1-x86_64.zip`
       63668096, `ShramkoGogglesLink-macOS-1.8.1-arm64.zip` 42855758, `ShramkoGogglesLink-macOS-1.8.1-x86_64.zip`
       48883186, `mac-shots` 1818415. Log: `macos-dispatch-50415284116.log`. This notes commit is local (not pushed).
+- [x] Merged `origin/lane/181-recv` 3ef20ed0 (one commit on top of a4a70893: G8 59c28050 fixes F1 Stop during the
+      service-mode step, F2a fallback reason in 14 locales + `run-*-recv.log`, F2b connect-only UDP socket; 28 files,
+      `RELAY_SHA256` unchanged) `--no-ff`, clean: `bf89fe24`, the local notes commit 7b1f98d8 kept. Not pushed (lead:
+      adversary review of the delta). `docs/releases/1.8.1.md`: the three fixes in plain words, "checked by tests
+      only, not yet on the goggles; G8 will check them".
 
 ## Lead sign-off (G6 notices)
 
