@@ -2092,16 +2092,16 @@ def _watchdog_survives(adb, step_s=WD_SURVIVE_STEP_S, span_s=WD_SURVIVE_S):
     'watching'. Doubt (no full WD_PROC answer) is not True: the closed order works on every unit. Read-only.
     182-stopreconnect (review of 182-360stop): decided by the reads, not by one sleep: a read at once and then every
     step_s; the first full answer without a watchdog ends it at once (False), True only from a read made after
-    reads spanning span_s (its first tick, 1 s after 'watching', is then behind it). Only WD_PROC, as before."""
+    reads spanning span_s (its first tick, 1 s after 'watching', is then behind it). Only WD_PROC, as before.
+    Review of b99dae91 item 1: a read with no full answer (adb silent, each read up to 10 s) ends it at once too:
+    doubt is never True, so more reads would only make a silent unit wait longer for the same False."""
     reads = 1 + max(1, int(round(span_s / step_s)))
-    runs = None
     for i in range(reads):
         if i:
             time.sleep(step_s)
-        runs = _watchdog_runs(adb)
-        if runs is False:
+        if _watchdog_runs(adb) is not True:
             return False
-    return runs is True
+    return True
 
 
 # -- fix-tmp-order (#131 #136 #85 #76 #128 #71 #79 #87 #122) -------------------------------------------------

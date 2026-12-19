@@ -136,6 +136,7 @@ def _pause_scope(on):
 EXIT_WAIT_TEXT = ('Stopping: the goggles finish their current step safely, then the program closes. '
                   'Keep the cable in.')
 EXIT_WAIT_SLICE_S = 0.5
+EXIT_WAIT_MAX_S = 90.0        # review of b99dae91 item 3: the window-close wait for the session thread, at most
 WAITING_TEXT = 'Waiting for the goggles...'
 PICTURE_TEXT = 'The goggles are showing your screen.'
 
@@ -944,13 +945,19 @@ class Session(js.Session):
         with self._lock:
             self._closing = True
 
-    def wait_ended(self, slice_s=EXIT_WAIT_SLICE_S):
+    def wait_ended(self, slice_s=EXIT_WAIT_SLICE_S, max_s=None):
         """Block until no session thread of this process is alive. Every exit calls it after clean_stop: a stop
         that gave up (STOP_LATE: a launcher step, e.g. an adb call inside a deploy step, has not reached its own
         safe point) is never followed by a process exit that kills that thread mid-step (rule 5: a killed run
         leaves permissive, /vendor rw). No upper bound: the launcher's own steps end by their own time-outs; while
-        it waits the window shows 'stopping' with EXIT_WAIT_TEXT. Returns True when it had to wait."""
+        it waits the window shows 'stopping' with EXIT_WAIT_TEXT. Returns True when it had to wait.
+        Review of b99dae91 item 3: bounded by EXIT_WAIT_MAX_S (every launcher step that can wait longer, the
+        service-mode wait included, ends at the stop's park points; adb commands end by their own 60-s time-out).
+        Past it the exit goes on with STOP_LATE_TEXT in the window and in the run log: the goggles' watchdog and
+        keep-alive time-out finish the stop, as for a stop that gave up."""
         told = False
+        limit = EXIT_WAIT_MAX_S if max_s is None else max_s
+        end = time.monotonic() + limit
         while True:
             with self._lock:
                 th, kind = self._thread, self._kind
@@ -960,7 +967,15 @@ class Session(js.Session):
                 told = True
                 self._emit('status', {'state': 'stopping', 'kind': kind, 'text': shown(EXIT_WAIT_TEXT),
                                       'step': shown(EXIT_WAIT_TEXT)})
-            th.join(slice_s)
+            left = end - time.monotonic()
+            if left <= 0:
+                log = getattr(self._core, '_log', None)
+                if log is not None:
+                    self._call(log, 'window exit: the session thread still runs after %.0f s; the exit goes on '
+                                    '(the goggles return to their own state by themselves)' % limit)
+                self._emit('status', {'state': 'error', 'kind': None, **shown_pair(STOP_LATE_TEXT)})
+                return told
+            th.join(min(slice_s, left))
 
     # -- internals ------------------------------------------------------------------------------------------
     def _call(self, fn, *a):
@@ -1140,6 +1155,12 @@ class WindowHooks:
                 core.phase = 'stop'      # main()'s finally (stop_once, web360_stop) runs next: never interrupted
             _flush()                     # a Ctrl+C sent just before lands here, not inside that finally
 
+    @property
+    def reach_cancel(self):
+        """Review of b99dae91 item 3: the service-mode wait of stream_rounds (reach_within's `cancel`) ends at its next
+        check once the window's stop began (ServiceModeCancelled, then this park point), with no time limit there."""
+        return self.core.stopping
+
     def park(self):
         if self.core.stopping.is_set() and self.core.phase in ('setup', 'stream'):
             self.core.requested.wait(REQUEST_BUDGET_S + 0.5)   # the dead-man request first, then the launcher's stop
@@ -1190,6 +1211,7 @@ class LauncherCore:
         self.finished = False         # main() returned: its own finally (stop_once, web360_stop) has run
         self._plock = threading.Lock()   # phase changes and the Ctrl+C injection never interleave
         self._owner = None            # the thread that runs main() (the stream's park point acts only there)
+        self._stream_parked = False   # the stream's park point raised for this session's stop (once)
 
     def begin_stop(self):
         self.requested.clear()        # Session._stop sends the dead-man request right after this
@@ -1241,9 +1263,15 @@ class LauncherCore:
         """182-stopreconnect (G8 train T1): the stream's park point. The stop's Ctrl+C is one asynchronous exception;
         CPython drops one raised inside a finalizer or callback ("Exception ignored in"), and then the session
         streamed on after Stop until the window closed. Once the stop began, the session thread's next stats line
-        raises KeyboardInterrupt (= console Ctrl+C) after the dead-man request; other threads are never touched."""
-        if (self.stopping.is_set() and self.phase in ('setup', 'stream')
+        raises KeyboardInterrupt (= console Ctrl+C) after the dead-man request; other threads are never touched.
+        Review of b99dae91 item 2: once per stop, and never from a line of the stream's own cleanup (eyepiece_pc
+        in_cleanup: ffmpeg's end, the reader, the pan thread and the socket are always ended)."""
+        if (self.stopping.is_set() and not self._stream_parked and self.phase in ('setup', 'stream')
                 and threading.current_thread() is self._owner):
+            cleaning = getattr(self._ep, 'in_cleanup', None)
+            if cleaning is not None and cleaning():
+                return
+            self._stream_parked = True
             self.requested.wait(REQUEST_BUDGET_S + 0.5)
             raise KeyboardInterrupt
 
@@ -1306,6 +1334,7 @@ class LauncherCore:
         self.requested.set()
         self.finished = False
         self._owner = threading.current_thread()
+        self._stream_parked = False
         self.phase = 'setup'
         code, text = 0, ''
         streams = (sys.stdout, sys.stderr)

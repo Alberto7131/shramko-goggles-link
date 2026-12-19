@@ -3030,7 +3030,12 @@ def stream_rounds(argv, adb, args, deploy, eyepiece_pc, hooks=None):
         # as in 1.7.3, so main()'s stop_once finds them over ADB whenever they come back
         limit = deploy_limit_s() if streamed and dropped < LINK_DROP_MAX else None
         try:
-            reach_within(adb, rounds, bridge_kw, limit)
+            # review of b99dae91 item 3: the window's stop ends the service-mode wait at its next check (no time
+            # limit there in the first round and after LINK_DROP_MAX); the console has no such event (None)
+            reach_within(adb, rounds, bridge_kw, limit, cancel=getattr(hooks, 'reach_cancel', None))
+        except ServiceModeCancelled:
+            park()                       # the window's park: KeyboardInterrupt (= console Ctrl+C), a clean stop
+            raise
         except ServiceModeTimeout as e:  # B-001: counted with the short connections: the same pauses, limit, dialog
             dropped = min(dropped + 1, LINK_DROP_MAX)
             RECONNECT.update(in_row=dropped, last_code=SERVICE_MODE_TIMEOUT_CODE)
