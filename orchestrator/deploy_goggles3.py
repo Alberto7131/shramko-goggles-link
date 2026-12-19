@@ -2019,11 +2019,22 @@ def take_guard(adb, want_sha, log=print, warn=None):
     SELinux write of an earlier session did not read back) with SELinux still permissive = the goggles were
     not restarted since: this session writes nothing and stops with the power-cycle text. 'blocked' with
     enforcing = restarted since; start_watchdog clears the stale value."""
+    SESSION['wd_left_acting'] = False
     stop_by_watchdog(adb, log=log)
     stop_watchdog(adb)
     # fix-tmp-order: the probe comes after the earlier watchdog is ended (its own stop can set enforcing back
     # and change the answer) and before the first write of this session
     refused, mode = tmp_probe(adb)
+    kept = False
+    if refused and SESSION.get('tmp_shut'):
+        SESSION['closed_seen'] = True
+    elif not refused and SESSION.get('closed_seen'):
+        # lane 182-360stop (G8 1.8.1, 13:37): 5 s after the closed watchdog of the previous session set SELinux back,
+        # the probe's write passed on these closed-folder goggles; the 1.5.0 order followed and its watchdog, started
+        # under enforcing, ended within seconds (cg_noread), so the session streamed unguarded and left SELinux
+        # permissive. A folder seen closed once in this process stays closed for it (the closed order works on every
+        # unit); a new process has only the 'acting' trace, checked after the start below.
+        refused = kept = True
     SESSION['closed_tmp'], SESSION['tmp_mode'], SESSION['wd_pending'] = refused, mode, False
     # adversary r3 A1/A2: rule B for both orders (a permissive start takes the closed order now, and
     # permissive_first would adopt a 'blocked' permissive state without a write and log "restarted since")
@@ -2033,6 +2044,10 @@ def take_guard(adb, want_sha, log=print, warn=None):
             raise SelinuxWriteMismatch('an earlier SELinux write on these goggles did not read back and they '
                                        'have not been restarted since; nothing was written')
         log('      an earlier SELinux write did not read back, but the goggles were restarted since')
+    if kept:
+        log('      this window found /data/local/tmp closed on these goggles earlier (a write there can pass for a few '
+            'seconds after a stop): SELinux is switched first, then the watchdog is started')
+        return 'selinux_first'
     if refused:
         log('      /data/local/tmp is closed to this PC while SELinux is enforcing (or SELinux is permissive '
             'already, so a write there proves nothing): SELinux is switched first, then the watchdog is started')
@@ -2046,17 +2061,36 @@ def take_guard(adb, want_sha, log=print, warn=None):
         if not H8_REMOTE_REFUSAL.search(str(e)):
             raise
         raise TmpRefused(tmp_refusal_report(adb, log=log)) from e
-    if start_watchdog(adb, log=log, warn=warn, env=_wd_env(), quiet=True):  # first-client grace covers deploy
+    started = start_watchdog(adb, log=log, warn=warn, env=_wd_env(), quiet=True)  # first-client grace covers deploy
+    if started and (not SESSION.get('wd_left_acting') or _watchdog_survives(adb)):
         return 'guarded'
     # Round 3 (item 2, live C12): no SELinux write in this order without a watchdog that watches. The folder may
     # refuse what the probe did not try (a passing probe is not proof), so a late watchdog is ended and the
     # closed order follows: SELinux first, the watchdog pushed and started while permissive; if it does not
     # start there either, permissive_first stops and the PC sets SELinux back (restore_enforcing).
     stop_watchdog(adb)
-    SESSION['closed_tmp'] = True
-    log('      the watchdog on the goggles could not be started while SELinux is enforcing: SELinux is switched '
-        'first, then the watchdog is started again')
+    SESSION['closed_tmp'] = SESSION['closed_seen'] = True
+    if started:
+        log('      the watchdog on the goggles ended within its first seconds while SELinux is enforcing: SELinux is '
+            'switched first, then the watchdog is started again')
+    else:
+        log('      the watchdog on the goggles could not be started while SELinux is enforcing: SELinux is switched '
+            'first, then the watchdog is started again')
     return 'selinux_first'
+
+
+# Lane 182-360stop: the watchdog checks its pid file 1 s after it writes 'watching' and exits without a log line when
+# it cannot read it. 2 s is an estimate, not measured: the 13:37 watchdog was gone by the cgroup read right after
+# [1/6], about 1-3 s after the PC read 'watching' (order of the run log lines, no timestamps on the PC side).
+WD_SURVIVE_S = 2
+
+
+def _watchdog_survives(adb):
+    """Lane 182-360stop: take_guard, 1.5.0 order, only after an 'acting' trace (the last session on these goggles
+    ended in the closed path): True when this session's watchdog still runs WD_SURVIVE_S after it reported
+    'watching'. Doubt (no full WD_PROC answer) is not True: the closed order works on every unit. Read-only."""
+    time.sleep(WD_SURVIVE_S)
+    return _watchdog_runs(adb) is True
 
 
 # -- fix-tmp-order (#131 #136 #85 #76 #128 #71 #79 #87 #122) -------------------------------------------------
@@ -2123,8 +2157,11 @@ def tmp_probe(adb):
     # keeps it permissive until power-off (no stop of ours ends under enforcing), so Permissive is ignored there
     permissive = (SESSION.get('selinux_owner') != 'tinkerglass'
                   and any(ln.strip() in ('Permissive', '0') for ln in out.splitlines()))
-    return (permissive or 'tmp_write=refused' in out
-            or (mode is None and bool(TMP_PROBE_DENIED.search(out)))), mode
+    # lane 182-360stop: a refusal of the folder itself (not a permissive start) marks these goggles closed for the
+    # rest of this process (take_guard, SESSION['closed_seen'])
+    shut = 'tmp_write=refused' in out or (mode is None and bool(TMP_PROBE_DENIED.search(out)))
+    SESSION['tmp_shut'] = shut and not permissive
+    return permissive or shut, mode
 
 
 def _tmp_mode(adb):
@@ -2383,6 +2420,7 @@ def stop_by_watchdog(adb, log=print, wait_s=WD_FINISH_S):
         # SELinux write (F1) and then exits, and some units let the root shell read that file under enforcing;
         # with no watchdog process left there is nothing to wait for (a living one is still waited for)
         log("      the watchdog state on the goggles reads 'acting' but no watchdog runs any more; nothing to wait for")
+        SESSION['wd_left_acting'] = True    # lane 182-360stop: take_guard checks its next watchdog (closed path trace)
         return False
     if first == 'done':
         # start_watchdog clears the state file each session, so 'done' is this session's watchdog: it saw the
