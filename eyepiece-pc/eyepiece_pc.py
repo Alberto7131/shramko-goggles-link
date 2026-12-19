@@ -240,6 +240,14 @@ VBV_CAP_SHARE = 0.9
 # current rate under 1 MiB: 50 fps / 50 Mbit/s -> 861,076 B, 50 / 60 -> 823,576 B; 100 fps / 50 Mbit/s keeps
 # 943,718 B (1.5 pictures = 93,750 B < the 0.9 share's ~100 KB). Measurements in docs/wip/182-b006.md.
 VBV_KEY_HEADROOM_PICTURES = 1.5
+# Measured after that rule (kf_cap.py, NVENC, 50 fps, still picture then heavy noise): the keyframe on the first switch
+# does not follow the buffer once a picture's budget is large. 50 Mbit/s (125,000 B a picture) gave 1,062,267 B with
+# the 943,718 or the 861,076 B buffer alike, 60 Mbit/s 1,057,248 B; 45 Mbit/s gave 823,084 B and 40 Mbit/s 756,004 B.
+# So NVENC never gets more than ENCODER_MBIT_PER_FPS Mbit/s per picture a second (100,000 B a picture): 50 fps runs
+# at most 40 Mbit/s, 60 fps 48; 100 fps is never cut (MAX_MBIT 60). x264 kept its buffer in every run (not cut);
+# h264_qsv is not measured here (no Intel encoder on this PC); AMF and VideoToolbox keep the 1.6.3 numbers.
+ENCODER_MBIT_PER_FPS = 0.8
+ENCODER_MBIT_CUT = ('h264_nvenc',)
 VBV_FLOOR_BITS = 200_000
 # M2 (review 34): the 250 ms default is measured only on h264_nvenc, h264_qsv (owner's laptop by camera) and libx264
 # (self-test). h264_amf (no -enforce_hrd, no AMD card here) and h264_videotoolbox (-bufsize use unverified, no Mac)
@@ -247,6 +255,15 @@ VBV_FLOOR_BITS = 200_000
 VBV_LEGACY_ENCODERS = ('h264_amf', 'h264_videotoolbox')
 # M1 (review 34): each keyframe over 1 MiB shrinks the cut by STEP_DOWN (the sender's step), never under this share
 VBV_CAP_FLOOR_SCALE = 0.5
+
+
+def encoder_mbit(fps, mbit, encoder=''):
+    """The bitrate the encoder gets: `mbit`; for ENCODER_MBIT_CUT never over ENCODER_MBIT_PER_FPS x `fps` (lane
+    182-b006)."""
+    if encoder not in ENCODER_MBIT_CUT or not fps or not mbit:
+        return mbit
+    cut = round(ENCODER_MBIT_PER_FPS * float(fps), 3)
+    return cut if mbit > cut else mbit
 
 
 def vbv_cap_bytes(mbit=0, fps=0):
@@ -267,6 +284,7 @@ def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     VBV_LEGACY_ENCODERS without a choice: the 1.6.3 buffer (source 'N pictures, 1.6.3'). `cap_steps` (M1): picture
     over-cap events of this session; the cut shrinks by STEP_DOWN ** cap_steps (floor VBV_CAP_FLOOR_SCALE), so the
     bitrate step after a big keyframe also shrinks the bound of the next keyframe."""
+    mbit = encoder_mbit(fps, mbit, encoder)
     bitrate = int(mbit * 1_000_000)
     if vbv_ms:
         want, source = int(bitrate * float(vbv_ms) / 1000), '--vbv-ms'
@@ -312,8 +330,11 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
     float (the tester's `--keyframe-interval=0.5`): the GOP is fps x keyframe_s pictures, rounded, at least 1.
     Keyframes are forced by picture time (`keyframe_force_expr`, lane 182-b006); -g and the encoders' own GOP
     words (x264 keyint, AMF header_spacing) stay that number of pictures, an upper bound the time rule always
-    reaches first, because a capture never gives more than fps pictures a second.
+    reaches first, because a capture never gives more than fps pictures a second. The bitrate is
+    `encoder_mbit(fps, mbit, encoder)`: NVENC at most 0.8 Mbit/s per picture a second (lane 182-b006, keyframes
+    at 50 fps).
     """
+    mbit = encoder_mbit(fps, mbit, encoder)
     bitrate = int(mbit * 1_000_000)
     vbv = vbv_size(mbit, fps, vbv_frames, vbv_ms, encoder, cap_steps)[0]
     period = max(1, int(round(fps * keyframe_s)))

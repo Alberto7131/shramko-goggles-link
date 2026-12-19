@@ -47,24 +47,37 @@ def test_the_buffer_byte_cap_and_the_bridge_numbers_stay():
 def test_the_buffer_leaves_a_keyframe_room_under_1_mib_at_50_fps():
     # Adversary review: a keyframe can take the whole buffer plus one picture's refill (1,062,267 B measured on NVENC
     # at 50 fps / 50 Mbit/s under the old 943,718 B cut). The buffer leaves 1.5 pictures of the rate under 1 MiB.
+    # Then measured: NVENC's first keyframe after a still picture ignores the buffer at 125,000 B a picture, so the
+    # encoder gets at most 0.8 Mbit/s per picture a second (50 fps -> 40 Mbit/s); 100 fps keeps every number.
     mib = 1 << 20
-    want = {(100, 30): 937_500, (100, 50): 943_718, (100, 60): 936_076,
-            (50, 30): 936_076, (50, 50): 861_076, (50, 60): 823_576}
-    for (fps, mbit), size in want.items():
-        picture = mbit * 1_000_000 // 8 // fps
+    # (fps, set Mbit/s): (NVENC Mbit/s, NVENC buffer B, x264 and QSV buffer B)
+    want = {(100, 30): (30, 937_500, 937_500), (100, 50): (50, 943_718, 943_718), (100, 60): (60, 936_076, 936_076),
+            (50, 30): (30, 936_076, 936_076), (50, 50): (40, 898_576, 861_076), (50, 60): (40, 898_576, 823_576),
+            (60, 50): (48, 898_576, 892_326)}
+    for (fps, set_mbit), (nv_mbit, nv_size, other_size) in want.items():
+        assert ep.encoder_mbit(fps, set_mbit, 'h264_nvenc') == nv_mbit, (fps, set_mbit)
+        assert nv_mbit * 1_000_000 // 8 // fps <= 100_000, (fps, set_mbit)
         for enc in ('h264_nvenc', 'libx264', 'h264_qsv'):
+            enc_mbit, size = (nv_mbit, nv_size) if enc == 'h264_nvenc' else (set_mbit, other_size)
+            mbit, picture = set_mbit, enc_mbit * 1_000_000 // 8 // fps
             bits, _src, _cut = ep.vbv_size(mbit, fps, encoder=enc)
             assert bits == size * 8, (enc, fps, mbit, bits // 8)
             assert bits // 8 + 1.5 * picture <= mib, (enc, fps, mbit)
             args = ep._encoder_args(enc, fps, mbit, 1)
             assert int(args[args.index('-bufsize') + 1]) == size * 8, (enc, fps, mbit)
+            assert args[args.index('-b:v') + 1] == args[args.index('-maxrate') + 1] == str(enc_mbit * 1_000_000)
+    assert ep.encoder_mbit(50, 37.5, 'h264_nvenc') == 37.5 and ep.encoder_mbit(0, 50, 'h264_nvenc') == 50
+    for enc in ('libx264', 'h264_qsv', 'h264_amf', 'h264_videotoolbox', ''):
+        assert ep.encoder_mbit(50, 60, enc) == 60, enc                       # measured only on NVENC
+    args = ep._encoder_args('h264_amf', 30, 30, 1)
+    assert args[args.index('-b:v') + 1] == '30000000'                         # AMF keeps the 1.6.3 numbers
     assert ep.vbv_size(50, 50, encoder='h264_nvenc')[2] is True                     # cut, as the buffer line says
     assert ep.vbv_cap_bytes() == int(ep.VBV_CAP_SHARE * mib)                        # the bound without a rate stays
     # an over-cap step still shrinks the cut of this rate, never under its floor
-    assert ep.vbv_size(50, 50, encoder='h264_nvenc', cap_steps=1)[0] == int(861_076 * 8 * ep.STEP_DOWN)
-    assert ep.vbv_size(50, 50, encoder='h264_nvenc', cap_steps=99)[0] == int(861_076 * 8 * ep.VBV_CAP_FLOOR_SCALE)
+    assert ep.vbv_size(50, 50, encoder='h264_nvenc', cap_steps=1)[0] == int(898_576 * 8 * ep.STEP_DOWN)
+    assert ep.vbv_size(50, 50, encoder='h264_nvenc', cap_steps=99)[0] == int(898_576 * 8 * ep.VBV_CAP_FLOOR_SCALE)
     # a picture budget of 1 MiB or more: the floor, never a negative buffer
-    assert ep.vbv_size(60, 5, encoder='h264_nvenc')[0] == ep.VBV_FLOOR_BITS
+    assert ep.vbv_cap_bytes(60, 5) == ep.VBV_FLOOR_BITS // 8
 
 
 # 2. counters ---------------------------------------------------------------------------------------------------------
