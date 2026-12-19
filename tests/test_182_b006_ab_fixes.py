@@ -181,7 +181,36 @@ def test_the_switch_picks_the_highest_1080p_mode(auto):
     assert _hz(3840, 2160, 30, rig, base=[home.NO_MATCH_FLAG]) == 30                 # switch off: 30 Hz, 100 fps
     assert _hz(3840, 2160, 30, []) == 30                                             # no 1080p mode offered
     assert _hz(1600, 900, 60, [(1920, 1080, 75)]) == 60                              # auto: a smaller 16:9 stays
-    assert _hz(1600, 900, 60, [(1920, 1080, 75)], base=[home.MATCH_FLAG]) == 75      # --match-display: switched
+    # --match-display switches it, and at 60 Hz the monitor keeps its own refresh (only the desktop changes)
+    assert _hz(1600, 900, 60, [(1920, 1080, 75)], base=[home.MATCH_FLAG]) == 60
+
+
+def _hz_keeps(w, h, hz, modes, keeps):
+    return home.stream_hz({'name': 'X', 'width': w, 'height': h, 'refresh_hz': hz}, [],
+                          [Mode(mw, mh, mhz, 0) for mw, mh, mhz in modes], keeps)
+
+
+def test_a_monitor_at_60_hz_or_more_keeps_its_refresh_as_the_switch_does(auto):
+    # re-review of d4c10e46: the rows took the 1080p mode's refresh; DisplayHold.apply keeps the monitor's own
+    # (tests/test_display_keep_signal.py, the same two monitors)
+    uhd = [(1920, 1080, 60), (1920, 1080, 120), (3840, 2160, 60)]
+    assert _hz(3840, 2160, 60, uhd) == 60
+    sharp = _row('quality', 50.0, 60)
+    assert (sharp['vbv_bytes'], sharp['encoder_mbit']) == (898576, 48.0)              # Home: 878 KB, "48 (set 50)"
+    assert sharp['vbv_bytes'] == _home(60, 50.0)['vbv_bytes']
+    qhd = [(1920, 1080, 60), (2560, 1440, 60), (2560, 1440, 144)]
+    assert _hz(2560, 1440, 144, qhd) == 144 and _row('quality', 50.0, 144)['vbv_bytes'] == 943718    # Home: 922 KB
+    # a backend without the kept signal sets the 1080p mode itself
+    assert _hz_keeps(3840, 2160, 60, uhd, keeps=False) == 120 and _hz_keeps(2560, 1440, 144, qhd, keeps=False) == 60
+
+
+def test_the_rows_and_the_switch_share_one_function():
+    from web360 import display
+    for cur, modes in (((3840, 2160, 60), [(1920, 1080, 120)]), ((3840, 2160, 30), [(1920, 1080, 60)]),
+                       ((2560, 1440, 50), [(1920, 1080, 144)]), ((1920, 1080, 50), [(1920, 1080, 60)])):
+        c, ms = Mode(*cur, 32), [Mode(*m, 32) for m in modes]
+        aimed = display.match_target(c, ms)
+        assert e.planned_stream_hz(c, ms, True) == (aimed.hz if aimed else c.hz)
 
 
 def test_a_fast_screen_or_another_grabber_keeps_the_plans_rate():

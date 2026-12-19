@@ -608,19 +608,23 @@ def _match_choice(base):
 
 
 def _live_modes(name):
-    """The monitor's own mode list (EnumDisplaySettingsW, read only), [] when unreadable."""
+    """(the monitor's own mode list, the backend's `keeps_signal`), read only (EnumDisplaySettingsW); ([], True)
+    when unreadable."""
     import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
     import eyepiece_pc
     try:
         backend = eyepiece_pc._display_backend() if name else None
-        return list(backend.modes(name)) if backend is not None else []
+        if backend is None:
+            return [], True
+        return list(backend.modes(name)), getattr(backend, 'keeps_signal', False) is True
     except Exception:  # noqa: BLE001 - unread: the screen's current refresh, as a run without a switch
-        return []
+        return [], True
 
 
-def stream_hz(monitor, base=(), modes=None):
+def stream_hz(monitor, base=(), modes=None, keeps=True):
     """A/B fixes 20.12: the refresh the stream will capture at on `monitor` (autotune topology's dict): the 1920x1080
-    switch's own choice (eyepiece_pc.planned_stream_hz) with this Start's switch setting; `modes` None = read live."""
+    switch's own choice (eyepiece_pc.planned_stream_hz -> web360.display.match_target, the function the switch
+    uses) with this Start's switch setting; `modes` None = read live (with the backend's `keeps_signal`)."""
     import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
     import eyepiece_pc
     from web360.display import Mode
@@ -628,8 +632,9 @@ def stream_hz(monitor, base=(), modes=None):
     if not (m.get('width') and m.get('height') and m.get('refresh_hz')):
         return None
     cur = Mode(int(m['width']), int(m['height']), int(m['refresh_hz']), 0)
-    modes = _live_modes(m.get('name')) if modes is None else modes
-    return eyepiece_pc.planned_stream_hz(cur, modes, _match_choice(base)) or None
+    if modes is None:
+        modes, keeps = _live_modes(m.get('name'))
+    return eyepiece_pc.planned_stream_hz(cur, modes, _match_choice(base), keeps) or None
 
 
 def plan_row(plan, hybrid_note=False, screen_hz=None):
