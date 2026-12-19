@@ -161,6 +161,22 @@ def console_status(line, mark=True):
         pass
 
 
+FLOW_PREFIX = 'picture flow 3 s:'      # = eyepiece_pc.FLOW_PREFIX (lane 182-b006, the 3 s counters line)
+LOW_RATE_PREFIX = 'Low picture rate:'   # = eyepiece_pc.LOW_RATE_PREFIX (its cause line)
+
+
+def flow_stats_line(line, state, log_only):
+    """Lane 182-b006: True for the sender's counters and cause lines, handled here. They are not progress (#76: only a
+    stats line with growing `shown` is), not the console's status line and not in the stats line's one-in-ten count;
+    the counters line goes to the log one in ten, the cause line always (the window reads it from the log)."""
+    if not line.startswith((FLOW_PREFIX, LOW_RATE_PREFIX)):
+        return False
+    state['flow'] = state.get('flow', 0) + 1
+    if line.startswith(LOW_RATE_PREFIX) or state['flow'] % 10 == 1:
+        log_only(line, mark=False)
+    return True
+
+
 def plain_stats_line(line):
     """An ordinary periodic stats line (logged one in ten); every other `on_stats` line is an event and is always
     logged (d1.2: `picture stopped:`, `picture back:`, restarts, capture restart were thinned away)."""
@@ -2413,6 +2429,8 @@ def main(argv=None, hooks=None):
                     % LATPROBE_SESSION_ENV))
 
     def on_stats(line):
+        if flow_stats_line(line, state, log_only):
+            return
         state['n'] += 1
         if deadman.stats_progress(line):      # t3-b: a stats line with a flat `shown` is not progress (#76)
             _progress()

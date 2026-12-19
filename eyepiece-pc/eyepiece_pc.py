@@ -1689,6 +1689,8 @@ class FreshQueue:
         self.puts = 0                   # pictures put so far
         self.idr_wait_puts = 0          # self.puts when the current IDR wait began
         self.dropped = 0                # late pictures and the ones after them up to the next keyframe
+        self.late_dropped = 0           # lane 182-b006: of `dropped`, the late ones themselves ...
+        self.chain_dropped = 0          # ... and the ones dropped only while waiting for the keyframe after a drop
         # u161: pictures a pause (idle dim, health) held back, up to the first keyframe after it. Not late: the
         # stats line's `late-dropped` climbing ~fps a second in a dim read as a frozen sender (#159 live D1)
         self.held = 0
@@ -1760,6 +1762,10 @@ class FreshQueue:
                     self.held += 1
                 else:
                     self.dropped += 1
+                    if late:
+                        self.late_dropped += 1
+                    else:
+                        self.chain_dropped += 1
                 if self.on_drop is not None:        # held or dropped: it will not be sent
                     self.on_drop()
                 if disposable and not self.need_idr:
@@ -1976,6 +1982,8 @@ def encoder_reader(stdout, fq, guard, stats, pts_clock, clock=time.monotonic, on
             key = is_idr(au)
             au, cut = strip_filler(au)
             stats['filler_bytes'] += cut
+            if stats.get('flow_counters') is not None:
+                stats['flow_counters'].add(len(au), key)     # lane 182-b006: every picture the encoder gave
             if guard.count(now):
                 fq.pileup = True
             # send-side IDR cap (R22): the goggles take at most 1 MiB per AU. An AU above it never
@@ -2280,6 +2288,122 @@ def stats_tail(stats, w):
     if stats.get('health') is not None:
         tail += f" | health {stats['health']}"
     return tail
+
+
+# Lane 182-b006 (B-006, low fps at 30 Mbit/s): the counters the stats line lacks, every 3 s in a line of their own. Never
+# appended to the stats line: timeline.STATS_TAIL ends at `\s*$` and gui/stream.py reads that line to its end. Numbers
+# only (no serial, path or name). `captured` = pictures out of the encoder: ffmpeg runs with -loglevel error and drops
+# vfr pictures without a message, so encoder skips cannot be told apart from a screen that did not change.
+FLOW_PREFIX = 'picture flow 3 s:'
+LOW_RATE_PREFIX = 'Low picture rate:'
+FLOW_LOW_FRAC = 0.95        # under 95 % of the asked rate reach the goggles (the step rule's bar)
+FLOW_LINK_FRAC = 0.05       # link: pictures lost on the way (late, chain, goggles) >= 5 % of the asked rate
+FLOW_BITS_AVG = 0.9         # bitrate: the average picture uses >= 90 % of its budget (rate control is the limit) ...
+FLOW_BITS_KEY = 8           # ... and a keyframe takes >= 8 budgets (the 1 s pulse); not measured on the rig yet
+FLOW_CAUSE_WINDOWS = 2      # the same cause in 2 windows in a row before it is said
+FLOW_CAUSE_REPEAT_S = 60.0  # one line per cause and minute at most
+
+
+class FlowCounters:
+    """Pictures from the encoder in the current window: count, bytes, largest, largest keyframe. The reader thread
+    adds, the session takes (and so starts a new window)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.frames = self.bytes = self.max_bytes = self.key_bytes = 0
+
+    def add(self, size, key):
+        with self.lock:
+            self.frames += 1
+            self.bytes += size
+            self.max_bytes = max(self.max_bytes, size)
+            if key:
+                self.key_bytes = max(self.key_bytes, size)
+
+    def take(self):
+        with self.lock:
+            out = dict(frames=self.frames, bytes=self.bytes, max_bytes=self.max_bytes, key_bytes=self.key_bytes)
+            self.frames = self.bytes = self.max_bytes = self.key_bytes = 0
+            return out
+
+
+def flow_numbers(enc, drops, sent, dt, asked_fps, mbit):
+    """One window: `enc` from FlowCounters.take(), `drops` = {late, chain, cap, first_key, goggles} in the window,
+    `sent` = pictures sent in it. `budget` = bytes a picture at the asked rate (bitrate / fps)."""
+    dt = max(dt, 1e-6)
+    n = enc['frames']
+    budget = int(mbit * 1_000_000 / 8 / asked_fps) if asked_fps and mbit else 0
+    return dict(drops, dt=dt, frames=n, avg=enc['bytes'] // n if n else 0, max=enc['max_bytes'],
+                key=enc['key_bytes'], budget=budget, asked=int(asked_fps or 0), sent=sent)
+
+
+def flow_line(w):
+    return ('%s frame bytes avg %d max %d key %d budget %d | captured %.1f/%d fps sent %.1f | dropped late %d '
+            'chain %d over-cap %d first-key %d goggles %d | encoder skips not counted'
+            % (FLOW_PREFIX, w['avg'], w['max'], w['key'], w['budget'], w['frames'] / w['dt'], w['asked'],
+               w['sent'] / w['dt'], w['late'], w['chain'], w['cap'], w['first_key'], w['goggles']))
+
+
+def flow_cause(w):
+    """'bitrate', 'link' or None: why fewer than FLOW_LOW_FRAC of the asked pictures reached the goggles in the
+    window, when the counters show it. A busy graphics card or a still screen leaves no trace here (None)."""
+    if not w['asked']:
+        return None
+    reach = (w['sent'] - w['goggles']) / w['dt']
+    if reach >= FLOW_LOW_FRAC * w['asked']:
+        return None
+    if w['cap']:
+        return 'bitrate'                    # keyframes over 1 MiB and the pictures after them
+    if (w['late'] + w['chain'] + w['goggles']) / w['dt'] >= FLOW_LINK_FRAC * w['asked']:
+        return 'link'
+    if w['budget'] and w['avg'] >= FLOW_BITS_AVG * w['budget'] and w['key'] >= FLOW_BITS_KEY * w['budget']:
+        return 'bitrate'
+    return None
+
+
+def low_rate_line(w, cause):
+    """The event line for a cause (always logged; gui/stream.py LOW_RATE_LINE reads it)."""
+    reach = max(0.0, (w['sent'] - w['goggles']) / w['dt'])
+    if cause == 'link':
+        why = 'link (%d pictures lost on the way in %.0f s)' % (w['late'] + w['chain'] + w['goggles'], w['dt'])
+    else:
+        why = ('bitrate (average picture %d of its %d bytes, keyframe %d bytes, %d over the 1 MiB cap)'
+               % (w['avg'], w['budget'], w['key'], w['cap']))
+    return '%s %d of %d pictures a second reach the goggles; measured cause: %s.' % (
+        LOW_RATE_PREFIX, round(reach), w['asked'], why)
+
+
+class FlowWatch:
+    """Per session: turns the cumulative counters into 3 s windows; window() -> the lines to log."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.prev = {}
+        self.run = (None, 0)
+        self.said = {}
+
+    def _delta(self, name, cur):
+        prev, self.prev[name] = self.prev.get(name, 0), cur
+        return cur - prev if cur >= prev else cur          # a new queue or connection starts from 0
+
+    def window(self, stats, fq, dt, fps, mbit, judge=True):
+        """judge=False (paused, picture not confirmed yet): the counters line only, no cause."""
+        fc = stats.get('flow_counters')
+        enc = fc.take() if fc is not None else dict(frames=0, bytes=0, max_bytes=0, key_bytes=0)
+        drops = dict(late=self._delta('late', getattr(fq, 'late_dropped', 0)),
+                     chain=self._delta('chain', getattr(fq, 'chain_dropped', 0)),
+                     cap=self._delta('cap', stats.get('cap_dropped', 0)) + self._delta('over', stats.get('idr_over_cap', 0)),
+                     first_key=self._delta('first', stats.get('before_first_key_dropped', 0)),
+                     goggles=self._delta('goggles', stats.get('dropped', 0)))
+        w = flow_numbers(enc, drops, self._delta('sent', stats.get('sent', 0)), dt, fps, mbit)
+        out = [flow_line(w)]
+        cause = flow_cause(w) if judge else None
+        self.run = (cause, self.run[1] + 1 if cause and cause == self.run[0] else 1)
+        now = self.clock()
+        if cause and self.run[1] >= FLOW_CAUSE_WINDOWS and now - self.said.get(cause, -1e9) >= FLOW_CAUSE_REPEAT_S:
+            self.said[cause] = now
+            out.append(low_rate_line(w, cause))
+        return out
 
 
 def tune_kwargs(autotune, args):
@@ -3008,6 +3132,7 @@ def session(args, ffmpeg, capture, encoder, fps):
     sock, proto = connect_goggles(args)
     stats = dict(window=FrameWindow(), paused=False, sent=0, keys=0, filler_bytes=0, stale_dropped=0, bytes=0, shown=0, dropped=0, decode_us=0, pose=None, info=None,
                  goggles_log=[], lost=False, idr_over_cap=0, encoder=encoder, capture=capture,
+                 flow_counters=FlowCounters(), flow_watch=FlowWatch(),
                  latency=latency.FrameJoin(), lat_lock=threading.Lock(),
                  recorder=getattr(args, 'recorder', None))
     stats.update(dict.fromkeys(LAT_KEYS))
@@ -3331,6 +3456,10 @@ def session(args, ffmpeg, capture, encoder, fps):
                     player.predict_ms = predict360_ms(args, stats)
                     line = player.status_line() + ' | ' + line
                 args.on_stats(line)
+                # lane 182-b006: the counters line after the stats line (FLOW_PREFIX), and a cause line when it holds
+                for note in stats['flow_watch'].window(stats, fq, dt, fps, getattr(args, 'mbit', None),
+                                                       judge=confirmed and not held):
+                    args.on_stats(note)
                 stats['bytes'] = 0
                 last = now
     except OSError as e:

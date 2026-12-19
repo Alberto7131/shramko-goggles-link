@@ -78,6 +78,8 @@
  "home.mode_change": "Gra w wyłącznym trybie pełnoekranowym zmieniła tryb ekranu, więc obraz uruchomił się od nowa. Ustaw w grze pełny ekran bez ramek (w oknie) albo rozdzielczość 1920x1080.",
  "home.nvenc_old_card": "FFmpeg tego programu potrzebuje do kodowania na karcie graficznej sterownika NVIDIA {need} lub nowszego, a sterowniki NVIDIA dla {card} kończą się przed tą wersją, więc obraz koduje procesor. Aktualizacja sterownika tu nie pomoże. Wybierz 50 w: Jakość > Ręczne ustawienia > Klatki na sekundę. Gra dostanie wtedy więcej procesora.",
  "home.game_load": "Obraz spadł do {fps} klatek na sekundę, bo ten komputer wysyłał tylko {n} na sekundę. Możliwe, że coś innego na tym komputerze używa karty graficznej (często gra bez limitu fps). Ograniczenie klatek w grze zostawia obrazowi więcej karty.",
+ "home.low_fps_link": "Do gogli dociera tylko {n} klatek na sekundę: obrazy giną po drodze. Spróbuj innego portu USB lub kabla, bez huba.",
+ "home.low_fps_bitrate": "Do gogli dociera tylko {n} klatek na sekundę: bitrate jest za niski dla tego obrazu. Wybierz wyższy bitrate na stronie Jakość.",
  "home.processor": "Ten obraz koduje procesor (x264) z prędkością {n} klatek na sekundę, nie karta graficzna. Gra zabiera mu czas procesora: jeśli obraz się przycina, ogranicz klatki w grze albo wybierz 50 w: Jakość > Ręczne ustawienia > Klatki na sekundę.",
  "home.encoder_stall": "Koder dwa razy z rzędu nie dał obrazu, choć dalej działał. Jeśli działa gra, ogranicz jej klatki na sekundę albo zamknij inne programy, które używają karty graficznej; jeśli to się powtarza, wyślij raport („Zgłoś problem”).",
  "home.fps": "kl./s",

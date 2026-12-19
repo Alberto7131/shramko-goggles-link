@@ -323,6 +323,13 @@ MODE_CHANGE_LINE = 'A game in exclusive fullscreen changed the screen mode, so t
 GAME_LOAD_LINE = re.compile(r'autotune step-down: \d+ fps [\d.]+ Mbit/s -> (\d+) fps [\d.]+ Mbit/s, restarting[^\n]*?'
                             r'\(reason: low send fps ([\d.]+)/55 over ')
 BUSY_REASON = 'the capture helper busy'
+# Lane 182-b006 (B-006): eyepiece_pc.low_rate_line -> ONE 'notice' event {kind, id 'low_fps', n = pictures a second
+# that reach the goggles, fps = the asked rate, cause 'link'|'bitrate', gpu None, text}; Home shows home.low_fps_<cause>.
+# It speaks between 55 and 95 fps too (no step there). A game_load step-down within LOW_CAUSE_S of such a line becomes
+# that low_fps notice (n = its send rate): the counters measured the cause, so the graphics card is not blamed.
+LOW_RATE_LINE = re.compile(r'Low picture rate: (\d+) of (\d+) pictures a second reach the goggles; measured cause: '
+                           r'(link|bitrate) ')
+LOW_CAUSE_S = 30.0
 PROCESSOR_LINE = re.compile(r'Streaming with processor \(x264\) \(\w+[^)]*\), (\d+) frames per second\.')
 STALL_LINE = 'The encoder gave no picture for '
 NVENC_OLD_CARD_LINE = re.compile(r"This program's FFmpeg needs NVIDIA driver (\d+)[\d.]* or newer for NVENC, and "
@@ -408,6 +415,7 @@ class Events:
         self._driver_said = False    # 1.6.7 F2: the NVIDIA driver notice went out (once per session)
         self._mode_said = False      # 1.6.9 C1: the exclusive-fullscreen mode change notice went out (once per session)
         self._noticed = set()        # 1.7.0 lane 3: the ids of notice_line's notices that went out (once per session)
+        self._low_cause = None       # lane 182-b006: (cause, monotonic time) of the last LOW_RATE_LINE
         self._hint = None            # the hint of the last status (a hint line re-sends the same step with its hint)
 
     def _emit(self, name, payload):
@@ -566,8 +574,17 @@ class Events:
         try:
             found = None
             m = GAME_LOAD_LINE.search(s)
-            if m and BUSY_REASON not in s:
-                found = ('game_load', {'n': int(float(m.group(2))), 'fps': int(m.group(1))})
+            low = LOW_RATE_LINE.search(s)
+            if low:
+                self._low_cause = (low.group(3), time.monotonic())
+                found = ('low_fps', {'n': int(low.group(1)), 'fps': int(low.group(2)), 'cause': low.group(3)})
+            elif m and BUSY_REASON not in s:
+                n, fps = int(float(m.group(2))), int(m.group(1))
+                cause = self._low_cause
+                if cause is not None and time.monotonic() - cause[1] <= LOW_CAUSE_S:
+                    found = ('low_fps', {'n': n, 'fps': fps, 'cause': cause[0]})     # measured: not the card
+                else:
+                    found = ('game_load', {'n': n, 'fps': fps})
             elif PROCESSOR_LINE.search(s):
                 found = ('processor', {'n': int(PROCESSOR_LINE.search(s).group(1))})
             elif STALL_LINE in s:

@@ -78,6 +78,8 @@
  "home.mode_change": "Özel tam ekran modundaki bir oyun ekran modunu değiştirdi, bu yüzden görüntü yeniden başladı. Oyunu kenarlıksız (pencereli) tam ekrana veya 1920x1080 çözünürlüğe ayarlayın.",
  "home.nvenc_old_card": "Bu programın FFmpeg'i ekran kartında kodlama için {need} veya daha yeni NVIDIA sürücüsü gerektiriyor, {card} için NVIDIA sürücüleri ise bu sürümden önce bitiyor, bu yüzden görüntüyü işlemci kodluyor. Burada sürücü güncellemesi işe yaramaz. Kalite > Elle yapılan ayarlar > Saniyedeki kare sayısı bölümünde 50 seçin: oyuna daha fazla işlemci gücü kalır.",
  "home.game_load": "Görüntü saniyede {fps} kareye düştü, çünkü bu bilgisayar saniyede yalnızca {n} kare gönderdi. Bu bilgisayarda başka bir şey ekran kartını kullanıyor olabilir (çoğu zaman fps sınırı olmayan bir oyun). Oyunun kare hızını sınırlamak görüntüye ekran kartından daha fazla pay bırakır.",
+ "home.low_fps_link": "Gözlüğe saniyede yalnızca {n} kare ulaşıyor: görüntülerin bir kısmı yolda kayboluyor. Başka bir USB bağlantı noktası veya kablo deneyin, hub olmadan.",
+ "home.low_fps_bitrate": "Gözlüğe saniyede yalnızca {n} kare ulaşıyor: bit hızı bu görüntü için çok düşük. Kalite sayfasında daha yüksek bir bit hızı seçin.",
  "home.processor": "Bu görüntüyü ekran kartı değil, işlemci (x264) saniyede {n} kareyle kodluyor. Bir oyun ondan işlemci zamanı alır: görüntü takılırsa oyunun kare hızını sınırlayın veya Kalite > Elle yapılan ayarlar > Saniyedeki kare sayısı bölümünde 50 seçin.",
  "home.encoder_stall": "Kodlayıcı çalışmaya devam ederken art arda iki kez görüntü vermedi. Bir oyun çalışıyorsa kare hızını sınırlayın veya ekran kartını kullanan diğer programları kapatın; devam ederse bir rapor gönderin (\"Sorun bildir\").",
  "home.fps": "fps",

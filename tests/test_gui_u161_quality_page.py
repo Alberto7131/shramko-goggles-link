@@ -93,15 +93,17 @@ def test_item4_a_click_before_the_saved_answer_wins(shell):
 def test_item1_every_chip_line_and_the_difference_on_a_click(shell):
     out = run(shell, 'click')
     assert out['rows'] == [
-        'Auto = Lowest latency on this PC (one graphics card draws the screen and runs games): 100 fps, 30 Mbit/s, '
-        'picture buffer: 250 ms, encoder NVENC p1 ull.',
+        'Auto = Lowest latency on this PC (one graphics card draws the screen and runs games): 100 fps, 50 Mbit/s, '
+        "picture buffer: 151 ms (cut to the goggles' 1 MiB limit), encoder NVENC p1 ull.",
         # review 29 M1: the sender's words; u164-hz F2: 50 Mbit/s gets 151 ms under the 1 MiB rule, not 250
+        # (lane 182-b006: Smooth and Lowest latency run at 50 Mbit/s too, B-006)
         "Sharpest: 100 fps, 50 Mbit/s, picture buffer: 151 ms (cut to the goggles' 1 MiB limit), encoder NVENC p4 ull",
-        'Smooth: 100 fps, 30 Mbit/s, picture buffer: 250 ms, encoder NVENC p1 ull',
-        'Lowest latency: 100 fps, 30 Mbit/s, picture buffer: 250 ms, encoder NVENC p1 ull'], out['rows']
+        "Smooth: 100 fps, 50 Mbit/s, picture buffer: 151 ms (cut to the goggles' 1 MiB limit), encoder NVENC p1 ull",
+        "Lowest latency: 100 fps, 50 Mbit/s, picture buffer: 151 ms (cut to the goggles' 1 MiB limit), encoder NVENC "
+        'p1 ull'], out['rows']
     assert out['on_row'].startswith('Sharpest:'), out
     assert out['heading'] == 'What each choice sets on this PC (DJI Goggles 3)', out     # m3: the device is named
-    assert out['diff'] == ('Auto → Sharpest: 30 → 50 Mbit/s, encoder NVENC p1 ull → NVENC p4 ull.'), out
+    assert out['diff'] == ('Auto → Sharpest: encoder NVENC p1 ull → NVENC p4 ull.'), out     # 182-b006: both 50
     assert out['led'] == ['Sharper on motion; more data over USB and more work for the encoder.'], out['led']   # u164-vbv: both 250 ms
     assert out['rule'] == ('While streaming, if pictures are late, if too few pictures a second get through, or if the '
                            'graphics card reaches 87 °C, the program steps down to 50 fps by itself.'), out
