@@ -592,18 +592,30 @@ def refresh_hz(hz):
     return 60 if 59 <= (hz or 0) <= 61 else int(hz or 0)
 
 
-def planned_capture_fps(fps, hz, capture='ddagrab', match_display=True):
-    """Lane 182-b006, A/B fixes 20.12: the rate `capture_rate` will give a plan of `fps` on a screen of `hz` Hz,
-    known before any start, for the Quality rows: the screen's refresh when it is in DESKTOP_PROVEN_RATES and lower
-    than `fps` (ddagrab only). A screen under 60 Hz is switched to 1920x1080 at 60 Hz or more for the stream
-    (`match_display_switch`, web360.display MIN_HZ) and counts as 60. The rows counted at the plan's 100 fps showed
-    922 KB for every preset while Home > Current settings showed the stream's 878 KB (60 Hz, NVENC at 48)."""
+def refresh_capture_fps(fps, hz, rates=DESKTOP_PROVEN_RATES):
+    """`capture_rate`'s rule for a screen of `hz` Hz: its refresh when it is in `rates` and lower than `fps`, else
+    `fps`. Also the Quality rows' rate before any start (A/B fixes 20.12, gui/home.plan_row)."""
     hz = refresh_hz(hz)
-    if not CAPTURE_AT_REFRESH or capture != 'ddagrab' or not fps or not hz:
-        return fps
-    if hz < 60 and match_display:
-        hz = 60
-    return hz if hz in DESKTOP_PROVEN_RATES and hz < fps else fps
+    return hz if hz in rates and hz < fps else fps
+
+
+def planned_stream_hz(cur, modes, match=None):
+    """Lane 182-b006, A/B fixes 20.12: the refresh the stream will capture at, before any start (the Quality rows):
+    `match_display_switch`'s own choice through web360.display (`match_wanted` for 'auto', `choose_match`: the
+    1920x1080 mode of the highest refresh >= 60 Hz the monitor offers), else the screen's current refresh. `cur` a
+    web360.display Mode, `modes` the monitor's own list; `match` False (switch off), True (`--match-display`) or
+    MATCH_AUTO (the default, None too). 0 = unknown. The rows counted at the plan's 100 fps showed 922 KB for every
+    preset while Home > Current settings showed the stream's 878 KB (60 Hz, NVENC at 48)."""
+    if cur is None:
+        return 0
+    from web360.display import TARGET, choose_match, match_wanted
+    match = MATCH_AUTO if match is None else match
+    if match is True or (match == MATCH_AUTO and match_wanted(cur)):
+        if (cur.width, cur.height) != TARGET:
+            pick, _why = choose_match(cur, modes or [])
+            if pick is not None:
+                return pick.hz
+    return cur.hz
 
 
 def capture_rate(args, capture, display, fps, log=print):
@@ -629,7 +641,7 @@ def capture_rate(args, capture, display, fps, log=print):
     cap = stream_fps_cap(log)
     if cap and cap < fps and not (hz in rates and hz <= cap):
         hz, why = cap, 'capture at %d fps instead of %d (%s, a measurement setting)' % (cap, fps, FPS_CAP_ENV)
-    elif hz not in rates or hz >= fps:
+    elif refresh_capture_fps(fps, hz, rates) == fps:
         return fps
     else:
         # live run 2: the latency probe still counted repeated and skipped captures at the desktop's rate (R2:
@@ -1570,12 +1582,17 @@ FRESH_PERIODS = 2          # never send a picture older than 2 frame periods
 # dropped one picture as late (`late-dropped` 15, 33, 39 in the 3 s window) and every one after it up to the next
 # keyframe, which ffmpeg makes only by time (every 15 pictures in the first 5 s, then 1 s). Annex-B pictures carry
 # their read time, and pictures read from the pipe together count each one period older than the one behind it, so
-# 3 read in one go made the oldest "2 periods + 1 us" old. On the ffmpeg path a broken chain cannot ask for a key, so
-# for a reference picture (a key too) that guess from the pictures behind it must pass CHAIN_FRESH_PERIODS: a burst
-# of 3 goes out in a few ms, 4 or more queued (50 ms at 60 Hz) are still dropped. A picture's own age keeps
+# 3 read in one go made the oldest "2 periods + the pick delay" old. On the ffmpeg path a broken chain cannot ask for a
+# key, so for a reference picture (a key too) that guess from the pictures behind it may pass FRESH_PERIODS by
+# BURST_MARGIN_S. Measured on the A/B's sends.csv (`margin.py`): read-together groups went out 0.62-0.69 ms (p50)
+# after their read in r2/r6/r7/r11, at most 1.79 ms there and 2.68 ms in all 12 runs; 3 ms is the smallest whole ms
+# over every one. The lead's rule: at most 10 ms over 1.8.1's 2 periods at any fps (30/50/60/100 Hz: 69.7/43/36.3/23
+# ms). Never more than half a period, so 4 queued are a backlog and dropped whatever the clock's step (the installer's
+# Python 3.13.3: time.monotonic is QueryPerformanceCounter on Windows, no 15.6 ms tick). A picture's own age keeps
 # FRESH_PERIODS everywhere; pictures nothing refers to and the native helper (it can be asked for a key at once) keep
 # FRESH_PERIODS for the guess too.
-CHAIN_FRESH_PERIODS = 3
+BURST_MARGIN_S = 0.003
+BURST_MARGIN_MAX_S = 0.010     # the lead's ceiling over 1.8.1's limit
 GUARD_FPS = 105            # encoder output above this rate means it is draining a backlog
 GUARD_WINDOW_S = 3
 GUARD_WINDOWS = 2          # consecutive windows above GUARD_FPS before the pipeline restarts
@@ -1813,7 +1830,8 @@ class FreshQueue:
         with self.cond:
             self.period = 1.0 / fps
             self.limit = FRESH_PERIODS * self.period
-            self.chain_limit = CHAIN_FRESH_PERIODS * self.period     # A/B fixes 20.12: see CHAIN_FRESH_PERIODS
+            # A/B fixes 20.12: see BURST_MARGIN_S
+            self.chain_limit = self.limit + min(BURST_MARGIN_S, BURST_MARGIN_MAX_S, 0.5 * self.period)
             # the encoder's GOP bound in pictures (-g fps*keyframe_s); since lane 182-b006 the keyframes are forced
             # by time (keyframe_force_expr), so a wait is at most that many pictures and keyframe_s seconds
             self.gop = max(1, round(fps * max(self.keyframe_s, 1)))
@@ -1855,8 +1873,8 @@ class FreshQueue:
             del self.items[0]
             # A/B fixes 20.12: the pictures behind it count it at least `newer` periods old; for a drop that breaks
             # the chain on a path that cannot ask for a key (ffmpeg: the picture freezes up to the next key by
-            # time) that guess must pass CHAIN_FRESH_PERIODS, as pictures read from the pipe together are no
-            # backlog. Its own age keeps FRESH_PERIODS
+            # time) that guess may pass FRESH_PERIODS by BURST_MARGIN_S, as pictures read from the pipe together
+            # are no backlog. Its own age keeps FRESH_PERIODS
             blimit = self.chain_limit if not disposable and self.on_need_idr is None else self.limit
             # a late IDR still goes out when nothing newer is queued: it is the freshest picture
             # there is and it restores the reference chain (with the native helper any late picture does)

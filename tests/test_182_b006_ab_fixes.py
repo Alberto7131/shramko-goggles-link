@@ -12,9 +12,12 @@
 """
 from types import SimpleNamespace
 
+import pytest
+
 import autotune
 import eyepiece_pc as e
 from gui import home, stream
+from web360.display import Mode
 
 P60 = 1 / 60
 
@@ -71,8 +74,28 @@ def test_the_native_helper_keeps_two_periods_for_the_guess():
 
 
 def test_constants():
-    assert (e.FRESH_PERIODS, e.CHAIN_FRESH_PERIODS) == (2, 3)
-    assert round(_q().chain_limit * 1000, 1) == 50.0
+    # adversary of 0c45977f: 3 periods let the queue alone reach 60 ms at 50 Hz; the lead's rule is 1.8.1's
+    # 2 periods + at most 10 ms; the A/B's read-together groups went out at most 2.68 ms after their read
+    assert (e.FRESH_PERIODS, e.BURST_MARGIN_S, e.BURST_MARGIN_MAX_S) == (2, 0.003, 0.010)
+    assert not hasattr(e, 'CHAIN_FRESH_PERIODS')
+
+
+@pytest.mark.parametrize('hz, bound_ms', [(30, 69.7), (50, 43.0), (60, 36.3), (100, 23.0)])
+def test_the_burst_bound_is_two_periods_and_3_ms_at_each_rate(hz, bound_ms):
+    q = e.FreshQueue(hz, 1, clock=lambda: 0.0)
+    assert round(q.chain_limit * 1000, 1) == bound_ms
+    assert q.chain_limit - 2 / hz <= 0.010 + 1e-12                                   # the lead's rule
+    assert q.chain_limit < 0.060 or 2 / hz > 0.060      # Andrii's 60 ms (30 Hz: 1.8.1's own 2 periods are 66.7 ms)
+    for delay, dropped in ((0.0025, 0), (0.0035, 1)):          # 3 read together, picked 2.5 / 3.5 ms after the read
+        q = e.FreshQueue(hz, 1, clock=lambda: 0.0)
+        for name in ('P1', 'P2', 'P3'):
+            q.put(name, False, t=1.0)
+        q.pick(1.0 + delay)
+        assert q.late_dropped == dropped, (hz, delay)
+    q = e.FreshQueue(hz, 1, clock=lambda: 0.0)                  # 4 queued: dropped even with no time at all passed
+    for name in ('P1', 'P2', 'P3', 'P4'):
+        q.put(name, False, t=1.0)
+    assert q.pick(1.0) is None and q.late_dropped == 1
 
 
 # 2. presets -----------------------------------------------------------------------------------------------------------
@@ -119,14 +142,52 @@ def test_rows_follow_the_preset():
     assert _home(60, 30.0)['vbv_bytes'] == 937500
 
 
-def test_a_screen_under_60_hz_is_switched_to_60_and_counts_so():
-    # the rig: 3840x2160 at 30 Hz, the stream at 1920x1080 at 60 Hz
-    assert home.plan_row(_plan('quality', 100, 50.0), screen_hz=30)['vbv_bytes'] == 898576
-    assert e.planned_capture_fps(100, 30, 'ddagrab', match_display=False) == 100
+def _hz(w, h, hz, modes=(), base=()):
+    """The refresh the stream captures at (home.stream_hz) with the monitor's own mode list `modes` (w, h, hz)."""
+    return home.stream_hz({'name': 'X', 'width': w, 'height': h, 'refresh_hz': hz}, list(base),
+                          [Mode(mw, mh, mhz, 0) for mw, mh, mhz in modes])
+
+
+@pytest.fixture
+def auto(monkeypatch):
+    monkeypatch.setattr(home, 'match_display_choice', lambda base=None: None)     # never set: the launcher's 'auto'
+
+
+def _row(preset, mbit, hz):
+    return home.plan_row(_plan(preset, 100, mbit), screen_hz=hz)
+
+
+def test_a_1080p_screen_at_50_hz_or_the_switch_off_runs_at_50(auto):
+    # adversary of 0c45977f: every screen under 60 Hz was counted as 60
+    for hz in (_hz(1920, 1080, 50, [(1920, 1080, 60)]), _hz(1920, 1080, 50, base=[home.NO_MATCH_FLAG])):
+        assert hz == 50
+        assert _row('latency', 30.0, hz)['vbv_bytes'] == _home(50, 30.0)['vbv_bytes'] == 936076      # 914 KB
+        sharp = _row('quality', 50.0, hz)
+        assert (sharp['mbit'], sharp['encoder_mbit']) == (50.0, 40.0)                                 # 40 (set 50)
+        assert sharp['vbv_bytes'] == _home(50, 50.0)['vbv_bytes'] == 898576
+
+
+def test_a_1080p_screen_at_30_hz_stays_at_100_fps(auto):
+    hz = _hz(1920, 1080, 30, [(1920, 1080, 60)])            # already 1920x1080: the switch does nothing ('same')
+    assert hz == 30 and _row('quality', 50.0, hz)['vbv_bytes'] == 943718 and _row('quality', 50.0, hz)['encoder_mbit'] is None
+
+
+def test_the_switch_picks_the_highest_1080p_mode(auto):
+    assert _hz(2560, 1440, 50, [(2560, 1440, 50), (1920, 1080, 60), (1920, 1080, 144)]) == 144
+    assert _row('quality', 50.0, 144)['vbv_bytes'] == 943718
+    # the rig: 3840x2160 at 30 Hz, the stream at 1920x1080 at 60 Hz = Home's 878 KB
+    rig = [(3840, 2160, 30), (1920, 1080, 60)]
+    assert _hz(3840, 2160, 30, rig) == 60 and _row('quality', 50.0, 60)['vbv_bytes'] == 898576
+    assert _hz(3840, 2160, 30, rig, base=[home.NO_MATCH_FLAG]) == 30                 # switch off: 30 Hz, 100 fps
+    assert _hz(3840, 2160, 30, []) == 30                                             # no 1080p mode offered
+    assert _hz(1600, 900, 60, [(1920, 1080, 75)]) == 60                              # auto: a smaller 16:9 stays
+    assert _hz(1600, 900, 60, [(1920, 1080, 75)], base=[home.MATCH_FLAG]) == 75      # --match-display: switched
 
 
 def test_a_fast_screen_or_another_grabber_keeps_the_plans_rate():
-    assert home.plan_row(_plan('quality', 100, 50.0), screen_hz=144)['vbv_bytes'] == 943718
+    assert _row('quality', 50.0, 144)['vbv_bytes'] == 943718
     assert home.plan_row(_plan('quality', 100, 50.0, capture='gdigrab'), screen_hz=60)['vbv_bytes'] == 943718
     assert home.plan_row(_plan('quality', 100, 50.0))['vbv_bytes'] == 943718              # refresh unknown
-    assert e.planned_capture_fps(100, 59, 'ddagrab') == 60 and e.planned_capture_fps(50, 60, 'ddagrab') == 50
+    assert home.stream_hz({'width': 1920, 'height': 1080}) is None
+    assert e.refresh_capture_fps(100, 59) == 60 and e.refresh_capture_fps(50, 60) == 50
+    assert not hasattr(e, 'planned_capture_fps')

@@ -584,12 +584,52 @@ def _encoder_mbit(fps, mbit, encoder):
 
 
 def _row_fps(plan, screen_hz):
-    """The rate the stream will capture this plan at on a screen of `screen_hz` (eyepiece_pc.planned_capture_fps);
-    the plan's fps when the refresh is unknown."""
+    """The rate the stream will capture this plan at when its screen runs `screen_hz` (`stream_hz`), by the sender's
+    own rule (eyepiece_pc.capture_rate -> refresh_capture_fps, ddagrab only); the plan's fps when unknown."""
     import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
     import eyepiece_pc
     capture = getattr(plan.pipelines[0], 'capture', None) if plan.pipelines else None
-    return eyepiece_pc.planned_capture_fps(int(plan.fps), screen_hz, capture)
+    if not eyepiece_pc.CAPTURE_AT_REFRESH or capture != 'ddagrab' or not screen_hz:
+        return int(plan.fps)
+    return eyepiece_pc.refresh_capture_fps(int(plan.fps), screen_hz)
+
+
+def _match_choice(base):
+    """The 1920x1080 switch the next Start runs with (`Home.start`): a flag in the options, else the saved toggle,
+    else the launcher's default 'auto'."""
+    import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
+    import eyepiece_pc
+    if NO_MATCH_FLAG in base:
+        return False
+    if MATCH_FLAG in base:
+        return True
+    choice = match_display_choice()
+    return eyepiece_pc.MATCH_AUTO if choice is None else choice
+
+
+def _live_modes(name):
+    """The monitor's own mode list (EnumDisplaySettingsW, read only), [] when unreadable."""
+    import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
+    import eyepiece_pc
+    try:
+        backend = eyepiece_pc._display_backend() if name else None
+        return list(backend.modes(name)) if backend is not None else []
+    except Exception:  # noqa: BLE001 - unread: the screen's current refresh, as a run without a switch
+        return []
+
+
+def stream_hz(monitor, base=(), modes=None):
+    """A/B fixes 20.12: the refresh the stream will capture at on `monitor` (autotune topology's dict): the 1920x1080
+    switch's own choice (eyepiece_pc.planned_stream_hz) with this Start's switch setting; `modes` None = read live."""
+    import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
+    import eyepiece_pc
+    from web360.display import Mode
+    m = monitor or {}
+    if not (m.get('width') and m.get('height') and m.get('refresh_hz')):
+        return None
+    cur = Mode(int(m['width']), int(m['height']), int(m['refresh_hz']), 0)
+    modes = _live_modes(m.get('name')) if modes is None else modes
+    return eyepiece_pc.planned_stream_hz(cur, modes, _match_choice(base)) or None
 
 
 def plan_row(plan, hybrid_note=False, screen_hz=None):
@@ -644,7 +684,7 @@ def bridge_plan(manual=None):
     return out
 
 
-def receiver_plan(base=(), analysis=None, autotune=None):
+def receiver_plan(base=(), analysis=None, autotune=None, modes=None):
     """Goggles 3: {'receiver': {'' | preset: row}, 'auto': {'preset', 'why'}, 'step': {'fps', 'hot_c'}, 'screen': {...}}.
     why: 'option' (the program was started with --preset), 'settings' (a preset in the settings file's options),
     'hybrid' (Intel draws the screen, a second GPU without one: autotune.default_preset), 'one_gpu' (one GPU draws the
@@ -654,6 +694,8 @@ def receiver_plan(base=(), analysis=None, autotune=None):
         import autotune
     if analysis is None:
         analysis = autotune.analyse()
+    elif modes is None:
+        modes = []          # A/B fixes 20.12: a given analysis (a fixture) never reads this PC's monitors
     kw = {}
     for key, flag in PLAN_FLAGS.items():
         v = option_value(base, flag)
@@ -667,12 +709,13 @@ def receiver_plan(base=(), analysis=None, autotune=None):
     ffmpeg = sender_ffmpeg()
     fkw = {'ffmpeg': ffmpeg} if ffmpeg else {}      # = eyepiece_pc.load_plan's call: the same cache key
     rows = {}
+    hz = stream_hz(t['monitor'], base, modes)        # A/B fixes 20.12: the rate the stream captures at
     for preset in ('',) + PRESETS:
         p = autotune.plan(analysis, autotune.Options(preset=preset or option_value(base, '--preset'), **kw), **fkw)
         enc = p.pipelines[0].encoder if p.pipelines else None
         # the plan's own note (autotune.plan, "Quality encodes on a GPU without a monitor"): may step to 50 fps
         rows[preset] = plan_row(p, p.preset == 'quality' and p.source == 'static' and t['hybrid'] and enc is not None
-                                and enc != owner_enc, screen_hz=(t['monitor'] or {}).get('refresh_hz'))
+                                and enc != owner_enc, screen_hz=hz)
     if option_value(base, '--preset'):
         why = 'option'
     elif autotune.options_from_settings(autotune.Options(**kw))[0].preset in PRESETS:
