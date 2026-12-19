@@ -51,9 +51,10 @@ def test_legacy_encoder_user_choice_still_wins():
 @pytest.mark.parametrize('enc', ['h264_nvenc', 'h264_qsv', 'libx264', 'h264_amf', 'h264_videotoolbox'])
 @pytest.mark.parametrize('mbit', [60, 50, 40, 35])
 def test_every_over_cap_event_shrinks_a_cut_buffer(enc, mbit):
-    sizes = [vbv_size(mbit, 100, 3, 0, enc, n)[0] for n in range(0, 5)] if enc in eyepiece_pc.VBV_LEGACY_ENCODERS \
-        else [vbv_size(mbit, 100, 0, 0, enc, n)[0] for n in range(0, 5)]
-    if sizes[0] < eyepiece_pc.vbv_cap_bytes() * 8:
+    fps = 100
+    sizes = [vbv_size(mbit, fps, 3, 0, enc, n)[0] for n in range(0, 5)] if enc in eyepiece_pc.VBV_LEGACY_ENCODERS \
+        else [vbv_size(mbit, fps, 0, 0, enc, n)[0] for n in range(0, 5)]
+    if sizes[0] < eyepiece_pc.vbv_cap_bytes(mbit, fps) * 8:   # lane 182-b006: the cap of this rate and fps
         pytest.skip('not cut at this bitrate')
     assert all(b < a for a, b in zip(sizes, sizes[1:]))
 
