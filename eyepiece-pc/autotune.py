@@ -16,9 +16,12 @@ MAX_KEYFRAME_S = 3          # u161-quality B2: 1 runs every day, 2-3 allowed (no
 ALLOWED_FPS = (50, 100)
 
 # preset: fps, Mbit/s, VBV in frames, IDR period in seconds, Mbit/s cap of the preset
+# Lane 182-b006 (B-006, 1.8.2): latency and fps went 30 -> 50 Mbit/s. At 30 a picture had 37.5 KB at 100 fps and the
+# keyframe of every second took up to 25 pictures' worth of bits (a slideshow at 30, smooth at 60 in the reports).
+# Receiver path (Goggles 3) only: the bridge models and N3 keep their own numbers; the 0.9 MiB buffer cap stays.
 PRESETS = {
-    'latency': dict(fps=100, mbit=30, vbv_frames=1, keyframe_s=1, mbit_cap=30),
-    'fps': dict(fps=100, mbit=30, vbv_frames=2, keyframe_s=1, mbit_cap=30),
+    'latency': dict(fps=100, mbit=50, vbv_frames=1, keyframe_s=1, mbit_cap=50),
+    'fps': dict(fps=100, mbit=50, vbv_frames=2, keyframe_s=1, mbit_cap=50),
     'quality': dict(fps=100, mbit=50, vbv_frames=2, keyframe_s=1, mbit_cap=MAX_MBIT),
 }
 

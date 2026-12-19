@@ -323,6 +323,12 @@ MODE_CHANGE_LINE = 'A game in exclusive fullscreen changed the screen mode, so t
 GAME_LOAD_LINE = re.compile(r'autotune step-down: \d+ fps [\d.]+ Mbit/s -> (\d+) fps [\d.]+ Mbit/s, restarting[^\n]*?'
                             r'\(reason: low send fps ([\d.]+)/55 over ')
 BUSY_REASON = 'the capture helper busy'
+# Lane 182-b006 (B-006): eyepiece_pc.low_rate_line -> ONE 'notice' event {kind, id 'low_fps', n = pictures a second
+# that reach the goggles, fps = the asked rate, cause 'link', gpu None, text}; Home shows home.low_fps_link. It speaks
+# between 55 and 95 fps too (no step there). Only the measured link is named (adversary review, lead's decision): a
+# game_load step-down stays its own notice with the advice to cap the game's frame rate, as in 1.8.1.
+LOW_RATE_LINE = re.compile(r'Low picture rate: (\d+) of (\d+) pictures a second reach the goggles; measured cause: '
+                           r'(link) ')
 PROCESSOR_LINE = re.compile(r'Streaming with processor \(x264\) \(\w+[^)]*\), (\d+) frames per second\.')
 STALL_LINE = 'The encoder gave no picture for '
 NVENC_OLD_CARD_LINE = re.compile(r"This program's FFmpeg needs NVIDIA driver (\d+)[\d.]* or newer for NVENC, and "
@@ -330,7 +336,7 @@ NVENC_OLD_CARD_LINE = re.compile(r"This program's FFmpeg needs NVIDIA driver (\d
                                  r'a driver update does not help and the processor encodes')
 SLOW_GPU_UNKNOWN = "this PC's graphics"     # = web360.session.SLOW_GPU_UNKNOWN (tests check they are equal)
 SETTINGS_KEYS = ('preset', 'fps', 'mbit', 'vbv_frames', 'vbv_ms', 'vbv_cut', 'encoder', 'encoder_preset', 'capture',
-                 'chain')
+                 'chain', 'encoder_mbit')
 
 STATS_KEYS = ('shown', 'dropped', 'decode_us', 'lat_p50_ms', 'lat_p95_ms', 'send_fps', 'paused', 'health')
 POSE_EVERY_S = 0.2            # the 'pose' event: at most this often, only when the sender read a new head pose
@@ -566,7 +572,10 @@ class Events:
         try:
             found = None
             m = GAME_LOAD_LINE.search(s)
-            if m and BUSY_REASON not in s:
+            low = LOW_RATE_LINE.search(s)
+            if low:
+                found = ('low_fps', {'n': int(low.group(1)), 'fps': int(low.group(2)), 'cause': low.group(3)})
+            elif m and BUSY_REASON not in s:
                 found = ('game_load', {'n': int(float(m.group(2))), 'fps': int(m.group(1))})
             elif PROCESSOR_LINE.search(s):
                 found = ('processor', {'n': int(PROCESSOR_LINE.search(s).group(1))})
@@ -639,10 +648,18 @@ class Events:
             try:        # u164-hz F2: a step to another bitrate gets another buffer (the 1 MiB cut depends on it)
                 from gui.home import _buffer
                 values['vbv_ms'], values['vbv_cut'] = _buffer(*self._buffer_for, mbit=values['mbit'],
-                                                                cap_steps=getattr(self, '_cap_steps', 0))
+                                                                cap_steps=getattr(self, '_cap_steps', 0),
+                                                                fps=values.get('fps') or self._now.get('fps'))
             except Exception:  # noqa: BLE001 - the window never breaks the stream
                 pass
         self._now.update(values)
+        if self._steps is not BRIDGE_STEPS:
+            try:        # lane 182-b006: the NVENC per-fps cap (the run log's `encoder bitrate` line), None = not cut
+                from gui.home import _encoder_mbit
+                self._now['encoder_mbit'] = _encoder_mbit(self._now.get('fps'), self._now.get('mbit'),
+                                                          self._now.get('encoder'))
+            except Exception:  # noqa: BLE001 - the window never breaks the stream
+                self._now['encoder_mbit'] = None
         if change is not False:
             self._change = change
         payload = dict(self._now, path='bridge' if self._steps is BRIDGE_STEPS else 'receiver', change=self._change)
@@ -726,7 +743,8 @@ class Events:
                 values['mbit'] = float(mbit)
             if plan is not None:
                 from gui.home import _buffer
-                values['vbv_ms'], values['vbv_cut'] = _buffer(plan, str(encoder), values.get('mbit'))
+                values['vbv_ms'], values['vbv_cut'] = _buffer(plan, str(encoder), values.get('mbit'),
+                                                                fps=values.get('fps'))
             self._settings(**values)
         except Exception:  # noqa: BLE001 - the window never breaks the stream
             pass

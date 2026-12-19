@@ -558,10 +558,19 @@ def _buffer_ms(plan, encoder, mbit=None):
     return _buffer(plan, encoder, mbit)[0]
 
 
-def _buffer(plan, encoder, mbit=None, cap_steps=0):
-    """(ms, cut) of the buffer the encoder really uses (eyepiece_pc.buffer_in_use, the sender's `vbv_size`)."""
+def _buffer(plan, encoder, mbit=None, cap_steps=0, fps=None):
+    """(ms, cut) of the buffer the encoder really uses (eyepiece_pc.buffer_in_use, the sender's `vbv_size`), at the
+    running `fps` when given (else the plan's)."""
     import eyepiece_pc
-    return eyepiece_pc.buffer_in_use(plan, encoder, mbit, cap_steps)
+    return eyepiece_pc.buffer_in_use(plan, encoder, mbit, cap_steps, fps)
+
+
+def _encoder_mbit(fps, mbit, encoder):
+    """Lane 182-b006: the bitrate the encoder really gets when the NVENC per-fps cap lowers the set one (the run
+    log's `encoder bitrate` line, eyepiece_pc.encoder_mbit), else None. The window shows "40 Mbit/s (set 50)"."""
+    import shramko_goggles_link  # noqa: F401,F811 - puts eyepiece-pc/ on sys.path
+    import eyepiece_pc
+    return eyepiece_pc.encoder_mbit_shown(fps, mbit, encoder)
 
 
 def plan_row(plan, hybrid_note=False):
@@ -571,6 +580,7 @@ def plan_row(plan, hybrid_note=False):
     ms, cut = _buffer(plan, enc)         # m: what the encoder really uses; the window shows it, not the pictures
     return {'preset': plan.preset, 'fps': int(plan.fps), 'mbit': plan.mbit, 'vbv_frames': int(plan.vbv_frames),
             'vbv_ms': ms, 'vbv_cut': cut,     # u164-hz F2: after the goggles' 1 MiB cut (50 Mbit/s: ~151 ms)
+            'encoder_mbit': _encoder_mbit(plan.fps, plan.mbit, enc),    # 182-b006: NVENC cap, None = the set one
             'encoder': enc,
             'encoder_preset': encoder_words(enc, (plan.encoder_preset or {}).get(enc, '')) if enc else '',
             'may_step': bool(hybrid_note), 'measured': getattr(plan, 'source', 'static') == 'cache'}

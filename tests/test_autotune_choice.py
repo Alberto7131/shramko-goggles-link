@@ -75,7 +75,7 @@ def test_hybrid_laptop_static_order(tmp_path):
     assert fps.preset == 'fps' and fps.source == 'static'
     assert [(p.scale, p.encoder) for p in fps.pipelines] == [
         (SCALE_GPU, 'h264_qsv'), (SCALE_OWNER + 'intel', 'h264_nvenc'), ('', 'libx264')]
-    assert (fps.fps, fps.mbit, fps.vbv_frames, fps.keyframe_s) == (100, 30, 2, 1)
+    assert (fps.fps, fps.mbit, fps.vbv_frames, fps.keyframe_s) == (100, 50, 2, 1)     # lane 182-b006: 30 -> 50
     assert fps.step_down({'send_fps': 40}) is None and fps.step_up({}) is None      # stage 6 policy
     assert any(m.startswith('This laptop draws the screen on Intel(R) UHD Graphics') for m in fps.messages)
 

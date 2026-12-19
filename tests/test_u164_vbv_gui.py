@@ -58,7 +58,9 @@ def test_u164_hz_running_window_resizes_the_buffer_on_a_bitrate_step():
     plan = _plan()
     plan.mbit = 50.0
     ev.plan_settings(plan, 'ddagrab', 'h264_nvenc', 60)
-    assert (sent[-1]['vbv_ms'], sent[-1]['vbv_cut']) == (151.0, True)
+    # lane 182-b006: at the running 60 fps NVENC gets 48 Mbit/s (per-fps cap) and the buffer counts at that rate,
+    # as the run log's `encoder buffer 150 ms ... at 48 Mbit/s`; before, the plan's 100 fps gave 151.0 at 50
+    assert (sent[-1]['vbv_ms'], sent[-1]['vbv_cut'], sent[-1]['encoder_mbit']) == (149.8, True, 48.0)
     ev._settings({'why': 'step_down'}, fps=60, mbit=30.0)
     assert (sent[-1]['vbv_ms'], sent[-1]['vbv_cut']) == (250.0, False)
 

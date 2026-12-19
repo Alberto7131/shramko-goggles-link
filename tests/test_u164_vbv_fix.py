@@ -25,6 +25,8 @@ def test_amf_videotoolbox_command_is_byte_identical_to_7a8552b(row):
     enc, fps, mbit, frames, ms, old = row
     plan = SimpleNamespace(encoder_preset={}, vbv_frames=frames, vbv_frames_set=False)   # a preset's pictures
     _, vf = plan_encoder_numbers(plan, enc)
+    # lane 182-b006: the one intended change since 7a8552b is the keyframe rule (by picture time, -g unchanged)
+    old = [eyepiece_pc.keyframe_force_expr(fps, fps) if a == 'expr:not(mod(n,%d))' % fps else a for a in old]
     assert _encoder_args(enc, fps, mbit, 1, 1, '', vf, ms) == old
 
 
@@ -58,7 +60,7 @@ def test_every_over_cap_event_shrinks_a_cut_buffer(enc, mbit):
 
 def test_cut_has_a_floor_and_never_grows_the_buffer():
     far = vbv_size(60, 100, 0, 0, 'h264_nvenc', 50)[0]
-    assert far == int(eyepiece_pc.vbv_cap_bytes() * 8 * eyepiece_pc.VBV_CAP_FLOOR_SCALE)
+    assert far == int(eyepiece_pc.vbv_cap_bytes(60, 100) * 8 * eyepiece_pc.VBV_CAP_FLOOR_SCALE)   # cut of this rate
     assert vbv_size(20, 100, 0, 0, 'h264_nvenc', 3)[0] == 5_000_000     # not cut: the steps do not touch it
 
 

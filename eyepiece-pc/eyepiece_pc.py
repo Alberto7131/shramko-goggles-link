@@ -234,6 +234,20 @@ VBV_DEFAULT_MS = 250.0
 # may fill the whole buffer, so no buffer is bigger than this share of it: 0.9 keeps the measured 250 ms at 30 Mbit/s
 # (937500 bytes) and leaves ~100 KB for the headers and the encoder's overshoot. 50 Mbit/s -> 151 ms, 60 -> 126 ms.
 VBV_CAP_SHARE = 0.9
+# Lane 182-b006 (adversary review): a keyframe can take the whole buffer plus the one picture the buffer refills
+# meanwhile (bitrate / fps): measured 1,062,267 B on NVENC at 50 fps / 50 Mbit/s under the 0.9 MiB cut (943,718 +
+# 125,000 a picture), 60 s of still picture switching to heavy noise. So the buffer also leaves 1.5 pictures of the
+# current rate under 1 MiB: 50 fps / 50 Mbit/s -> 861,076 B, 50 / 60 -> 823,576 B; 100 fps / 50 Mbit/s keeps
+# 943,718 B (1.5 pictures = 93,750 B < the 0.9 share's ~100 KB). Measurements in docs/wip/182-b006.md.
+VBV_KEY_HEADROOM_PICTURES = 1.5
+# Measured after that rule (kf_cap.py, NVENC, 50 fps, still picture then heavy noise): the keyframe on the first switch
+# does not follow the buffer once a picture's budget is large. 50 Mbit/s (125,000 B a picture) gave 1,062,267 B with
+# the 943,718 or the 861,076 B buffer alike, 60 Mbit/s 1,057,248 B; 45 Mbit/s gave 823,084 B and 40 Mbit/s 756,004 B.
+# So NVENC never gets more than ENCODER_MBIT_PER_FPS Mbit/s per picture a second (100,000 B a picture): 50 fps runs
+# at most 40 Mbit/s, 60 fps 48; 100 fps is never cut (MAX_MBIT 60). x264 kept its buffer in every run (not cut);
+# h264_qsv is not measured here (no Intel encoder on this PC); AMF and VideoToolbox keep the 1.6.3 numbers.
+ENCODER_MBIT_PER_FPS = 0.8
+ENCODER_MBIT_CUT = ('h264_nvenc',)
 VBV_FLOOR_BITS = 200_000
 # M2 (review 34): the 250 ms default is measured only on h264_nvenc, h264_qsv (owner's laptop by camera) and libx264
 # (self-test). h264_amf (no -enforce_hrd, no AMD card here) and h264_videotoolbox (-bufsize use unverified, no Mac)
@@ -243,19 +257,34 @@ VBV_LEGACY_ENCODERS = ('h264_amf', 'h264_videotoolbox')
 VBV_CAP_FLOOR_SCALE = 0.5
 
 
-def vbv_cap_bytes():
-    """The largest encoder buffer in bytes: VBV_CAP_SHARE of the goggles' 1 MiB a picture (IDR_CAP_BYTES)."""
-    return int(IDR_CAP_BYTES * VBV_CAP_SHARE)
+def encoder_mbit(fps, mbit, encoder=''):
+    """The bitrate the encoder gets: `mbit`; for ENCODER_MBIT_CUT never over ENCODER_MBIT_PER_FPS x `fps` (lane
+    182-b006)."""
+    if encoder not in ENCODER_MBIT_CUT or not fps or not mbit:
+        return mbit
+    cut = round(ENCODER_MBIT_PER_FPS * float(fps), 3)
+    return cut if mbit > cut else mbit
+
+
+def vbv_cap_bytes(mbit=0, fps=0):
+    """The largest encoder buffer in bytes: VBV_CAP_SHARE of the goggles' 1 MiB a picture (IDR_CAP_BYTES); with
+    `mbit` and `fps` also never more than 1 MiB less VBV_KEY_HEADROOM_PICTURES pictures of that rate."""
+    cap = int(IDR_CAP_BYTES * VBV_CAP_SHARE)
+    if mbit and fps:
+        picture = float(mbit) * 1_000_000 / 8 / max(float(fps), 1.0)
+        cap = min(cap, max(IDR_CAP_BYTES - int(VBV_KEY_HEADROOM_PICTURES * picture), VBV_FLOOR_BITS // 8))
+    return cap
 
 
 def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     """The one rule for the encoder buffer: (bits, source, cut). The tester's `vbv_ms` milliseconds of the bitrate,
     else `vbv_frames` pictures at `fps` (the user's own choice), else VBV_DEFAULT_MS of the bitrate; then never over
-    vbv_cap_bytes() (cut = True when that cut it) and never under VBV_FLOOR_BITS. Called on every encoder start, so
+    vbv_cap_bytes(mbit, fps) (cut = True when that cut it) and never under VBV_FLOOR_BITS. Called on every encoder start, so
     a step to another bitrate sizes it again. source: '--vbv-ms', 'N pictures' or 'default'. `encoder` in
     VBV_LEGACY_ENCODERS without a choice: the 1.6.3 buffer (source 'N pictures, 1.6.3'). `cap_steps` (M1): picture
     over-cap events of this session; the cut shrinks by STEP_DOWN ** cap_steps (floor VBV_CAP_FLOOR_SCALE), so the
     bitrate step after a big keyframe also shrinks the bound of the next keyframe."""
+    mbit = encoder_mbit(fps, mbit, encoder)
     bitrate = int(mbit * 1_000_000)
     if vbv_ms:
         want, source = int(bitrate * float(vbv_ms) / 1000), '--vbv-ms'
@@ -266,8 +295,43 @@ def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     else:
         want, source = int(bitrate * VBV_DEFAULT_MS / 1000), 'default'
     scale = max(STEP_DOWN ** max(int(cap_steps or 0), 0), VBV_CAP_FLOOR_SCALE)
-    cap = int(vbv_cap_bytes() * 8 * scale)
+    cap = int(vbv_cap_bytes(mbit, fps) * 8 * scale)
     return max(min(want, cap), VBV_FLOOR_BITS), source, want > cap
+
+
+# Start stall (lane 182-startstall, B-048). The stock receiver (natartos f51ba1d, eyepiece_bridge.c) opens DJI's
+# decoder only when the first key picture reaches its decode thread; on the bench (19.12.2026, 9 runs) that took
+# 0.36-2.79 s. Meanwhile its decode queue (RECEIVER_QUEUE access units) fills up: full, it empties itself and waits
+# for the next key picture ("decode queue overflow -> waiting for next keyframe"); a key picture empties it too. With
+# one key picture a second it overflowed 1-3 times (59/119/179 pictures dropped) and the picture stood still another
+# 0.19-0.62 s. A key picture every START_KEY_EVERY pictures for the first START_KEYS_S seconds of picture time keeps
+# the queue under its size while the decoder opens, so the decoder goes on from a key picture at most START_KEY_EVERY
+# pictures old. Every encoder of the ffmpeg path gets it (one `-force_key_frames` for all, `keyframe_force_expr`).
+RECEIVER_QUEUE = 16
+START_KEY_EVERY = RECEIVER_QUEUE - 1
+START_KEYS_S = 5
+
+
+def keyframe_force_expr(fps, period):
+    """`-force_key_frames` of the ffmpeg path: a keyframe on the first picture; for the first START_KEYS_S seconds of
+    picture time one every START_KEY_EVERY pictures (the start stall, lane 182-startstall); always one on the first
+    picture whose time is at least `period` pictures of `fps` (the GOP of `_encoder_args`) after the last forced
+    one, less half a picture so a picture exactly on the tick counts despite float rounding.
+
+    Lane 182-b006 (B-006/B-048, 1.8.0 Goggles 3 reports: stutters and freezes of up to ~2 s): the capture is
+    change-driven (-fps_mode vfr), so a count of pictures (the old `not(mod(n,period))`) stretched in time with the
+    capture rate: at 45 pictures a second a late or dropped picture waited ~2.2 s for the next keyframe. By time
+    the wait is at most period/fps seconds at any capture rate. `prev_forced_t`, not `n_forced * K`: with -copyts
+    (flv framing) `t` does not start at 0, so the first picture's time is kept in ffmpeg's expression variable 0
+    (`st(0,t)`, read back by `ld(0)`) and the start keys count from it. -g `period` stays the upper bound: the start
+    keys come every START_KEY_EVERY < `period` pictures, and a `period` of START_KEY_EVERY pictures or less gets no
+    start keys (its own keyframes are at least that frequent at the full rate)."""
+    fps = max(int(fps or 0), 1)
+    gap = period / float(fps) - 0.5 / fps
+    if period <= START_KEY_EVERY:
+        return 'expr:if(isnan(prev_forced_t),1,gte(t-prev_forced_t,%g))' % gap
+    return ('expr:if(isnan(prev_forced_t),1+0*st(0,t),gte(t-prev_forced_t,%g)+lt(t-ld(0),%d)*gte(n-prev_forced_n,%d))'
+            % (gap, START_KEYS_S, START_KEY_EVERY))
 
 
 def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv_frames=0, vbv_ms=0,
@@ -284,12 +348,19 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
     user chose, `plan_encoder_numbers`) x bitrate / fps, else (0, 0) VBV_DEFAULT_MS of the bitrate; never over
     the goggles' 1 MiB rule (`vbv_cap_bytes`). `keyframe_s` may be a
     float (the tester's `--keyframe-interval=0.5`): the GOP is fps x keyframe_s pictures, rounded, at least 1.
+    Keyframes are forced by picture time (`keyframe_force_expr`, lane 182-b006), with one every START_KEY_EVERY
+    pictures in the first START_KEYS_S seconds (lane 182-startstall) on every encoder here; -g and the encoders' own
+    GOP words (x264 keyint, AMF header_spacing) stay that number of pictures, an upper bound the time rule always
+    reaches first, because a capture never gives more than fps pictures a second. The bitrate is
+    `encoder_mbit(fps, mbit, encoder)`: NVENC at most 0.8 Mbit/s per picture a second (lane 182-b006, keyframes
+    at 50 fps).
     """
+    mbit = encoder_mbit(fps, mbit, encoder)
     bitrate = int(mbit * 1_000_000)
     vbv = vbv_size(mbit, fps, vbv_frames, vbv_ms, encoder, cap_steps)[0]
     period = max(1, int(round(fps * keyframe_s)))
     rate = ['-b:v', str(bitrate), '-maxrate', str(bitrate), '-bufsize', str(vbv)]
-    gop = ['-g', str(period), '-force_key_frames', 'expr:not(mod(n,%d))' % period]
+    gop = ['-g', str(period), '-force_key_frames', keyframe_force_expr(fps, period)]
     words = encoder_words(encoder, preset).split()      # M1: the one source of these words (the window shows them)
     if encoder == 'h264_nvenc':
         nv_preset, nv_tune = words
@@ -1689,6 +1760,8 @@ class FreshQueue:
         self.puts = 0                   # pictures put so far
         self.idr_wait_puts = 0          # self.puts when the current IDR wait began
         self.dropped = 0                # late pictures and the ones after them up to the next keyframe
+        self.late_dropped = 0           # lane 182-b006: of `dropped`, the late ones themselves ...
+        self.chain_dropped = 0          # ... and the ones dropped only while waiting for the keyframe after a drop
         # u161: pictures a pause (idle dim, health) held back, up to the first keyframe after it. Not late: the
         # stats line's `late-dropped` climbing ~fps a second in a dim read as a frozen sender (#159 live D1)
         self.held = 0
@@ -1715,7 +1788,8 @@ class FreshQueue:
         with self.cond:
             self.period = 1.0 / fps
             self.limit = FRESH_PERIODS * self.period
-            # the encoder's GOP is counted in pictures (-g fps*keyframe_s, force_key_frames mod(n, period))
+            # the encoder's GOP bound in pictures (-g fps*keyframe_s); since lane 182-b006 the keyframes are forced
+            # by time (keyframe_force_expr), so a wait is at most that many pictures and keyframe_s seconds
             self.gop = max(1, round(fps * max(self.keyframe_s, 1)))
 
     def put(self, item, key, t=None, disposable=False):
@@ -1760,6 +1834,10 @@ class FreshQueue:
                     self.held += 1
                 else:
                     self.dropped += 1
+                    if late:
+                        self.late_dropped += 1
+                    else:
+                        self.chain_dropped += 1
                 if self.on_drop is not None:        # held or dropped: it will not be sent
                     self.on_drop()
                 if disposable and not self.need_idr:
@@ -1805,8 +1883,8 @@ class FreshQueue:
     def need_restart(self, now):
         """True when the IDR wait is a real stall: it has lasted 2 keyframe periods and either 2 GOPs of
         pictures came without a keyframe that could go out, or the encoder has been silent that long.
-        A capture slower than fps stretches a legitimate keyframe wait in time, not in pictures (the GOP
-        is counted in pictures), so it never restarts the pipeline; a pause restarts the wait
+        Since lane 182-b006 keyframes come by time (keyframe_force_expr), so a slow capture shortens a legitimate
+        wait in pictures and never stretches it past a keyframe period; a pause restarts the wait
         (wait_for_key on every paused tick). TN000 #159 F1."""
         with self.cond:
             since = self.idr_wait_since
@@ -1976,6 +2054,8 @@ def encoder_reader(stdout, fq, guard, stats, pts_clock, clock=time.monotonic, on
             key = is_idr(au)
             au, cut = strip_filler(au)
             stats['filler_bytes'] += cut
+            if stats.get('flow_counters') is not None:
+                stats['flow_counters'].add(len(au), key)     # lane 182-b006: every picture the encoder gave
             if guard.count(now):
                 fq.pileup = True
             # send-side IDR cap (R22): the goggles take at most 1 MiB per AU. An AU above it never
@@ -2282,6 +2362,119 @@ def stats_tail(stats, w):
     return tail
 
 
+# Lane 182-b006 (B-006, low fps at 30 Mbit/s): the counters the stats line lacks, every 3 s in a line of their own. Never
+# appended to the stats line: timeline.STATS_TAIL ends at `\s*$` and gui/stream.py reads that line to its end. Numbers
+# only (no serial, path or name). `captured` = pictures out of the encoder: ffmpeg runs with -loglevel error and drops
+# vfr pictures without a message, so encoder skips cannot be told apart from a screen that did not change.
+FLOW_PREFIX = 'picture flow 3 s:'
+LOW_RATE_PREFIX = 'Low picture rate:'
+FLOW_LOW_FRAC = 0.95        # under 95 % of the asked rate reach the goggles (the step rule's bar)
+FLOW_LINK_FRAC = 0.05       # link: pictures lost on the way (late, chain, goggles) >= 5 % of the asked rate
+# Adversary review (lead's decision): the only cause named is the measured one, the link. "bitrate" is gone: real
+# NVENC pictures of a 70-a-second capture with nothing lost used ~90 % of their budget and 8+ budgets a keyframe, so
+# a capture limit was blamed on the bitrate; keyframes over 1 MiB want a smaller buffer, not a higher bitrate. A low
+# bitrate shows as a soft picture, not as a low rate. Without a measured cause the step rule's game-load notice speaks.
+FLOW_CAUSE_WINDOWS = 2      # the same cause in 2 windows in a row before it is said
+FLOW_CAUSE_REPEAT_S = 60.0  # one line per cause and minute at most
+
+
+class FlowCounters:
+    """Pictures from the encoder in the current window: count, bytes, largest, largest keyframe. The reader thread
+    adds, the session takes (and so starts a new window)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.frames = self.bytes = self.max_bytes = self.key_bytes = 0
+
+    def add(self, size, key):
+        with self.lock:
+            self.frames += 1
+            self.bytes += size
+            self.max_bytes = max(self.max_bytes, size)
+            if key:
+                self.key_bytes = max(self.key_bytes, size)
+
+    def take(self):
+        with self.lock:
+            out = dict(frames=self.frames, bytes=self.bytes, max_bytes=self.max_bytes, key_bytes=self.key_bytes)
+            self.frames = self.bytes = self.max_bytes = self.key_bytes = 0
+            return out
+
+
+def flow_numbers(enc, drops, sent, dt, asked_fps, mbit):
+    """One window: `enc` from FlowCounters.take(), `drops` = {late, chain, cap, first_key, goggles} in the window,
+    `sent` = pictures sent in it. `budget` = bytes a picture at the asked rate (bitrate / fps)."""
+    dt = max(dt, 1e-6)
+    n = enc['frames']
+    budget = int(mbit * 1_000_000 / 8 / asked_fps) if asked_fps and mbit else 0
+    return dict(drops, dt=dt, frames=n, avg=enc['bytes'] // n if n else 0, max=enc['max_bytes'],
+                key=enc['key_bytes'], budget=budget, asked=int(asked_fps or 0), sent=sent)
+
+
+def flow_line(w):
+    return ('%s frame bytes avg %d max %d key %d budget %d | captured %.1f/%d fps sent %.1f | dropped late %d '
+            'chain %d over-cap %d first-key %d goggles %d | encoder skips not counted'
+            % (FLOW_PREFIX, w['avg'], w['max'], w['key'], w['budget'], w['frames'] / w['dt'], w['asked'],
+               w['sent'] / w['dt'], w['late'], w['chain'], w['cap'], w['first_key'], w['goggles']))
+
+
+def flow_cause(w):
+    """'link' or None: fewer than FLOW_LOW_FRAC of the asked pictures reached the goggles in the window and the
+    receiver's or the late drops show pictures lost on the way. Everything else (a busy graphics card, a slow or
+    still capture, keyframes over 1 MiB, full picture budgets) is None: not measured here."""
+    if not w['asked']:
+        return None
+    reach = (w['sent'] - w['goggles']) / w['dt']
+    if reach >= FLOW_LOW_FRAC * w['asked']:
+        return None
+    if not (w['late'] or w['goggles']):
+        return None                         # chain drops alone follow a sized-cut doubt, not the link
+    if (w['late'] + w['chain'] + w['goggles']) / w['dt'] >= FLOW_LINK_FRAC * w['asked']:
+        return 'link'
+    return None
+
+
+def low_rate_line(w, cause):
+    """The event line for the 'link' cause (always logged; gui/stream.py LOW_RATE_LINE reads it)."""
+    reach = max(0.0, (w['sent'] - w['goggles']) / w['dt'])
+    why = '%s (%d pictures lost on the way in %.0f s)' % (cause, w['late'] + w['chain'] + w['goggles'], w['dt'])
+    return '%s %d of %d pictures a second reach the goggles; measured cause: %s.' % (
+        LOW_RATE_PREFIX, round(reach), w['asked'], why)
+
+
+class FlowWatch:
+    """Per session: turns the cumulative counters into 3 s windows; window() -> the lines to log."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.prev = {}
+        self.run = (None, 0)
+        self.said = {}
+
+    def _delta(self, name, cur):
+        prev, self.prev[name] = self.prev.get(name, 0), cur
+        return cur - prev if cur >= prev else cur          # a new queue or connection starts from 0
+
+    def window(self, stats, fq, dt, fps, mbit, judge=True):
+        """judge=False (paused, picture not confirmed yet): the counters line only, no cause."""
+        fc = stats.get('flow_counters')
+        enc = fc.take() if fc is not None else dict(frames=0, bytes=0, max_bytes=0, key_bytes=0)
+        drops = dict(late=self._delta('late', getattr(fq, 'late_dropped', 0)),
+                     chain=self._delta('chain', getattr(fq, 'chain_dropped', 0)),
+                     cap=self._delta('cap', stats.get('cap_dropped', 0)) + self._delta('over', stats.get('idr_over_cap', 0)),
+                     first_key=self._delta('first', stats.get('before_first_key_dropped', 0)),
+                     goggles=self._delta('goggles', stats.get('dropped', 0)))
+        w = flow_numbers(enc, drops, self._delta('sent', stats.get('sent', 0)), dt, fps, mbit)
+        out = [flow_line(w)]
+        cause = flow_cause(w) if judge else None
+        self.run = (cause, self.run[1] + 1 if cause and cause == self.run[0] else 1)
+        now = self.clock()
+        if cause and self.run[1] >= FLOW_CAUSE_WINDOWS and now - self.said.get(cause, -1e9) >= FLOW_CAUSE_REPEAT_S:
+            self.said[cause] = now
+            out.append(low_rate_line(w, cause))
+        return out
+
+
 def tune_kwargs(autotune, args):
     """Extra `autotune.Options` fields from the contract 9 flags (only ones this Options has)."""
     fields = getattr(autotune.Options, '__dataclass_fields__', None)
@@ -2360,11 +2553,14 @@ def plan_encoder_numbers(plan, encoder):
     return str(preset or ''), max(vbv, 0)
 
 
-def buffer_in_use(plan, encoder, mbit=None, cap_steps=0):
+def buffer_in_use(plan, encoder, mbit=None, cap_steps=0, fps=None):
     """(ms, cut) of the encoder buffer the window shows when the user chose no pictures: the milliseconds of the
-    bitrate `vbv_size` really gives the encoder at `mbit` (the plan's when not given), cut = True when the goggles'
-    1 MiB rule cut it (lane u164-hz F2: 50 Mbit/s gets ~151 ms, not VBV_DEFAULT_MS). (None, False) when the user
-    chose pictures (the window shows those), for the encoders that keep the 1.6.3 buffer and for vaapi (no buffer)."""
+    bitrate `vbv_size` really gives the encoder at `mbit` (the plan's when not given) and `fps` (the running rate,
+    the plan's when not given), cut = True when the goggles' 1 MiB rule cut it (lane u164-hz F2: 50 Mbit/s gets
+    ~151 ms, not VBV_DEFAULT_MS). Lane 182-b006: milliseconds of `encoder_mbit` (the bitrate the encoder gets, as the
+    run log's `encoder buffer` line), so 50 fps / 50 Mbit/s on NVENC shows ~180 ms at 40, not 143.8 at 50.
+    (None, False) when the user chose pictures (the window shows those), for the encoders that keep the 1.6.3
+    buffer and for vaapi (no buffer)."""
     if encoder in VBV_LEGACY_ENCODERS or encoder == 'h264_vaapi' or not encoder:
         return None, False
     if plan_encoder_numbers(plan, encoder)[1]:
@@ -2375,8 +2571,26 @@ def buffer_in_use(plan, encoder, mbit=None, cap_steps=0):
         mbit = 0.0
     if mbit <= 0:
         return VBV_DEFAULT_MS, False
-    bits, _source, cut = vbv_size(mbit, int(getattr(plan, 'fps', 0) or 0) or 100, encoder=encoder, cap_steps=cap_steps)
-    return round(bits * 1000.0 / (mbit * 1_000_000), 1), bool(cut)
+    try:
+        fps = int(fps or getattr(plan, 'fps', 0) or 0) or 100
+    except (TypeError, ValueError):
+        fps = 100
+    bits, _source, cut = vbv_size(mbit, fps, encoder=encoder, cap_steps=cap_steps)
+    return round(bits * 1000.0 / (encoder_mbit(fps, mbit, encoder) * 1_000_000), 1), bool(cut)
+
+
+def encoder_mbit_shown(fps, mbit, encoder):
+    """Lane 182-b006: the bitrate the encoder really gets (`encoder_mbit`, the run log's `encoder bitrate` line) when
+    the NVENC per-fps cap lowers the set `mbit`, for the window's "40 Mbit/s (set 50)"; None when nothing is cut or
+    a number is missing."""
+    try:
+        fps, mbit = int(fps or 0), float(mbit or 0)
+    except (TypeError, ValueError):
+        return None
+    if fps <= 0 or mbit <= 0:
+        return None
+    real = encoder_mbit(fps, mbit, encoder)
+    return float(real) if real != mbit else None
 
 
 def buffer_ms_in_use(plan, encoder, mbit=None):
@@ -2412,11 +2626,22 @@ def encoder_buffer_line(mbit, fps, encoder, vbv_frames=0, vbv_ms=0, cap_steps=0)
     if encoder == 'h264_vaapi':
         return None
     bits, source, cut = vbv_size(mbit, fps, vbv_frames, vbv_ms, encoder, cap_steps)
+    mbit = encoder_mbit(fps, mbit, encoder)     # lane 182-b006: ms and Mbit/s of the bitrate the encoder gets
     why = source if source in ('default', '--vbv-ms') or source.endswith('1.6.3') else source + ' chosen in the settings'
     if cut:
         why += ', cut to %d bytes: the goggles drop a picture over 1 MiB' % (bits // 8)
     return ('encoder buffer %.0f ms = %d bytes (%d bits) at %g Mbit/s (%s)'
             % (bits * 1000.0 / max(mbit * 1_000_000, 1), bits // 8, bits, mbit, why))
+
+
+def encoder_bitrate_line(mbit, fps, encoder):
+    """Lane 182-b006: when `encoder_mbit` cuts the set bitrate (NVENC, ENCODER_MBIT_PER_FPS per picture a second),
+    the bitrate the encoder really gets, said at the encoder start so the run log does not show only the set
+    value; None when nothing is cut."""
+    real = encoder_mbit(fps, mbit, encoder)
+    if real == mbit:
+        return None
+    return 'encoder bitrate %g Mbit/s (set %g, capped for %g fps)' % (real, mbit, fps)
 
 
 def ask_step_down(plan, stats, log):
@@ -2837,6 +3062,7 @@ def session(args, ffmpeg, capture, encoder, fps):
     if version_line:
         print(version_line)
     buffer_said = [None]
+    rate_said = [None]
 
     def native_opts():
         """Keywords of native_sender.native_command for this session (capture 'native')."""
@@ -2867,6 +3093,12 @@ def session(args, ffmpeg, capture, encoder, fps):
                           'size)' % (WIDTH, HEIGHT, encoder))
         # u164-vbv V3: the buffer of this start (a step re-sizes it from the new bitrate), said when it changes
         # (not with the native helper: it sizes its own buffer, `vbv_frames` pictures, see native_sender)
+        # lane 182-b006: the bitrate the encoder gets when the NVENC per-fps cap lowers it, said when it changes
+        rate_line = None if is_native else encoder_bitrate_line(args.mbit, fps, encoder)
+        if rate_line != rate_said[0]:
+            rate_said[0] = rate_line
+            if rate_line:
+                args.on_stats(rate_line)
         said = None if is_native else encoder_buffer_line(args.mbit, fps, encoder, vbv_frames,
                                                           getattr(args, 'vbv_ms', None) or 0,
                                                           getattr(args, 'idr_cap_steps', 0))
@@ -3008,6 +3240,7 @@ def session(args, ffmpeg, capture, encoder, fps):
     sock, proto = connect_goggles(args)
     stats = dict(window=FrameWindow(), paused=False, sent=0, keys=0, filler_bytes=0, stale_dropped=0, bytes=0, shown=0, dropped=0, decode_us=0, pose=None, info=None,
                  goggles_log=[], lost=False, idr_over_cap=0, encoder=encoder, capture=capture,
+                 flow_counters=FlowCounters(), flow_watch=FlowWatch(),
                  latency=latency.FrameJoin(), lat_lock=threading.Lock(),
                  recorder=getattr(args, 'recorder', None))
     stats.update(dict.fromkeys(LAT_KEYS))
@@ -3331,6 +3564,10 @@ def session(args, ffmpeg, capture, encoder, fps):
                     player.predict_ms = predict360_ms(args, stats)
                     line = player.status_line() + ' | ' + line
                 args.on_stats(line)
+                # lane 182-b006: the counters line after the stats line (FLOW_PREFIX), and a cause line when it holds
+                for note in stats['flow_watch'].window(stats, fq, dt, fps, getattr(args, 'mbit', None),
+                                                       judge=confirmed and not held):
+                    args.on_stats(note)
                 stats['bytes'] = 0
                 last = now
     except OSError as e:
