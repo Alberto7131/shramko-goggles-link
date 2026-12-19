@@ -1,7 +1,7 @@
 """Lane 182-b006 (B-006: 40-67 fps that feels like 30 on the Goggles 3 at the default 30 Mbit/s).
 
-1. The Goggles 3 `latency` and `fps` presets run at 50 Mbit/s; `quality`, the buffer's byte cap and the bridge models
-   keep their numbers.
+1. The Goggles 3 `latency` and `fps` presets run at 1.8.1's 30 Mbit/s again (A/B fixes 20.12: 48 Mbit/s cost 10 ms of
+   send->push p95 at Auto); `quality`, the buffer's byte cap and the bridge models keep their numbers.
 2. A separate 3 s counters line (frame bytes, captured against asked fps, drops by kind); the stats line is untouched.
 3. The window names a low rate's cause only when it is measured (the link); otherwise the game-load notice speaks.
 4. Adversary review: the encoder buffer leaves 1.5 pictures under 1 MiB (50 fps / 50 Mbit/s keyframes), and the
@@ -24,12 +24,12 @@ LANGS = sorted((ROOT / 'gui' / 'ui' / 'i18n').glob('*.json'))
 
 # 1. presets ----------------------------------------------------------------------------------------------------------
 
-def test_goggles3_default_presets_run_at_50_mbit():
+def test_goggles3_default_presets_run_at_30_mbit():
     lat = autotune.limits(autotune.Options())                  # default on a desktop: latency
     fps = autotune.limits(autotune.Options(), hybrid=True)     # default on a hybrid laptop: fps
-    assert (lat.preset, lat.fps, lat.mbit, lat.vbv_frames) == ('latency', 100, 50, 1)
-    assert (fps.preset, fps.fps, fps.mbit, fps.vbv_frames) == ('fps', 100, 50, 2)
-    assert autotune.PRESETS['latency']['mbit_cap'] == autotune.PRESETS['fps']['mbit_cap'] == 50
+    assert (lat.preset, lat.fps, lat.mbit, lat.vbv_frames) == ('latency', 100, 30, 1)
+    assert (fps.preset, fps.fps, fps.mbit, fps.vbv_frames) == ('fps', 100, 30, 2)
+    assert autotune.PRESETS['latency']['mbit_cap'] == autotune.PRESETS['fps']['mbit_cap'] == 30
     assert autotune.limits(autotune.Options(preset='quality')).mbit == 50          # unchanged
     assert autotune.PRESETS['quality']['mbit_cap'] == autotune.MAX_MBIT == 60
 

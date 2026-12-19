@@ -1,9 +1,9 @@
 """Stage 5 of lane t2-b: linked limits and the preset table."""
 import autotune as at
 
-TABLE = {  # fps, Mbit/s, vbv frames, IDR s (lane 182-b006: latency and fps 30 -> 50 Mbit/s, B-006)
-    'latency': (100, 50, 1, 1),
-    'fps': (100, 50, 2, 1),
+TABLE = {  # fps, Mbit/s, vbv frames, IDR s
+    'latency': (100, 30, 1, 1),
+    'fps': (100, 30, 2, 1),
     'quality': (100, 50, 2, 1),
 }
 
@@ -16,14 +16,14 @@ def test_each_preset_equals_the_table():
 
 
 def test_bits_per_pixel_of_the_table():
-    assert abs(at.limits(at.Options(preset='latency')).bpp - 0.241) < 0.002
+    assert abs(at.limits(at.Options(preset='latency')).bpp - 0.145) < 0.002
     assert abs(at.limits(at.Options(preset='quality')).bpp - 0.24) < 0.002
 
 
-def test_fps_50_keeps_50_mbit_cap_wins():
+def test_fps_50_keeps_30_mbit_cap_wins():
     o = at.limits(at.Options(preset='fps', fps=50))
-    assert o.fps == 50 and o.mbit == 50
-    assert abs(o.bpp - 0.482) < 0.002
+    assert o.fps == 50 and o.mbit == 30
+    assert abs(o.bpp - 0.29) < 0.002
     assert len(o.notes) == 1 and 'cap' in o.notes[0]
 
 
