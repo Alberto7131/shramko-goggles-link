@@ -237,6 +237,16 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       `RELAY_SHA256` unchanged) `--no-ff`, clean: `bf89fe24`, the local notes commit 7b1f98d8 kept. Not pushed (lead:
       adversary review of the delta). `docs/releases/1.8.1.md`: the three fixes in plain words, "checked by tests
       only, not yet on the goggles; G8 will check them".
+- [x] All gates (default base origin/main) on `447ed710` (3ef20ed0 merge + notes; `gates16-447ed71.log`, 02:56 to
+      03:58): 7 run, 0 failed. G1 0.1 s; G2 6.9 s; G3 235.8 s; G4 8672 passed, 0 failed, 159 skipped, 1456 subtests,
+      3469.7 s; G5 0.1 s; G6 0 hard, 6 notices (the six signed off below, none new); LINKS 0.1 s. Review of 3ef20ed0:
+      FIX.
+- [x] Merged `origin/lane/181-recv` aba57bae (review 3ef20ed0 fixes: OTG answer limit 15 s with reason, Stop during
+      prompt/detect/find_adb, OTG fallback text, serial masking; `RELAY_SHA256` unchanged) `--no-ff`, clean:
+      `ebaafec8`. Early check only: the review of aba57bae is FIX too; full G3/G4 wait for the final recv head
+      (lane head on origin is already 607a6495, not merged: the lead names the final head). `docs/releases/1.8.1.md`
+      updated to the five points of the lead (two waits Stop cannot cut, 15 s limit, OTG screen, run log, firewall
+      not yet checked on the goggles). Not pushed.
 
 ## Lead sign-off (G6 notices)
 
