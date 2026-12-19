@@ -247,6 +247,12 @@ No goggles, read-only on GitHub. Logs: `U:/Temp/goggles-video/181/train/`.
       (lane head on origin is already 607a6495, not merged: the lead names the final head). `docs/releases/1.8.1.md`
       updated to the five points of the lead (two waits Stop cannot cut, 15 s limit, OTG screen, run log, firewall
       not yet checked on the goggles). Not pushed.
+- [x] Early check on `cb0ad6a1` (aba57bae merge + notes): G1 G2 G5 G6 LINKS 5 run, 0 failed (`gates17-fast.log`);
+      recv, i18n, feedback, winpnp tests (32 files): 635 passed, 12 skipped (`tests17.log`).
+- [x] SHIP of the recv review at 7861a8b7: merged `origin/lane/181-recv` 7861a8b7 (607a6495 + 7861a8b7: silent goggles
+      named as switched off, only charging after `SILENT_HINT_S` = 25 s, no OTG path and no prompt then; Mac texts EN
+      and DE; Stop-before-prompt test; scrubber; no gate file touched, `RELAY_SHA256` unchanged) `--no-ff`, clean:
+      `19cbe5eb`. `docs/releases/1.8.1.md`: the switched-off goggles point.
 
 ## Lead sign-off (G6 notices)
 
