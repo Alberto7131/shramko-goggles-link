@@ -104,7 +104,8 @@ def test_item1_every_chip_line_and_the_difference_on_a_click(shell):
     assert out['on_row'].startswith('Sharpest:'), out
     assert out['heading'] == 'What each choice sets on this PC (DJI Goggles 3)', out     # m3: the device is named
     assert out['diff'] == ('Auto → Sharpest: encoder NVENC p1 ull → NVENC p4 ull.'), out     # 182-b006: both 50
-    assert out['led'] == ['Sharper on motion; more data over USB and more work for the encoder.'], out['led']   # u164-vbv: both 250 ms
+    # lane 182-b006: Auto and Sharpest both run 50 Mbit/s with the same buffer, so no bitrate sentence is led
+    assert out['led'] == [], out['led']
     assert out['rule'] == ('While streaming, if pictures are late, if too few pictures a second get through, or if the '
                            'graphics card reaches 87 °C, the program steps down to 50 fps by itself.'), out
     assert out['screen'] == ('Your screen is 5120x1440; the goggles show 1920x1080; the PC shrinks every picture and '
