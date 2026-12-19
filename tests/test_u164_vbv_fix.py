@@ -25,6 +25,8 @@ def test_amf_videotoolbox_command_is_byte_identical_to_7a8552b(row):
     enc, fps, mbit, frames, ms, old = row
     plan = SimpleNamespace(encoder_preset={}, vbv_frames=frames, vbv_frames_set=False)   # a preset's pictures
     _, vf = plan_encoder_numbers(plan, enc)
+    # lane 182-b006: the one intended change since 7a8552b is the keyframe rule (by picture time, -g unchanged)
+    old = [eyepiece_pc.keyframe_force_expr(fps, fps) if a == 'expr:not(mod(n,%d))' % fps else a for a in old]
     assert _encoder_args(enc, fps, mbit, 1, 1, '', vf, ms) == old
 
 

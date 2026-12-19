@@ -270,6 +270,21 @@ def vbv_size(mbit, fps, vbv_frames=0, vbv_ms=0, encoder='', cap_steps=0):
     return max(min(want, cap), VBV_FLOOR_BITS), source, want > cap
 
 
+def keyframe_force_expr(fps, period):
+    """`-force_key_frames` of the ffmpeg path: a keyframe on the first picture, then on the first picture whose time
+    is at least `period` pictures of `fps` (the GOP of `_encoder_args`) after the last forced one, less half a
+    picture so a picture exactly on the tick counts despite float rounding.
+
+    Lane 182-b006 (B-006/B-048, 1.8.0 Goggles 3 reports: stutters and freezes of up to ~2 s): the capture is
+    change-driven (-fps_mode vfr), so a count of pictures (the old `not(mod(n,period))`) stretched in time with the
+    capture rate: at 45 pictures a second a late or dropped picture waited ~2.2 s for the next keyframe. By time
+    the wait is at most period/fps seconds at any capture rate; at the full rate the keyframes fall on the same
+    pictures as before. `prev_forced_t`, not `n_forced * K`: with -copyts (flv framing) `t` does not start at 0."""
+    fps = max(int(fps or 0), 1)
+    gap = period / float(fps) - 0.5 / fps
+    return 'expr:if(isnan(prev_forced_t),1,gte(t-prev_forced_t,%g))' % gap
+
+
 def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv_frames=0, vbv_ms=0,
                   cap_steps=0):
     """Encoder settings the goggles' hardware decoder accepts.
@@ -284,12 +299,15 @@ def _encoder_args(encoder, fps, mbit, keyframe_s, x264_threads=1, preset='', vbv
     user chose, `plan_encoder_numbers`) x bitrate / fps, else (0, 0) VBV_DEFAULT_MS of the bitrate; never over
     the goggles' 1 MiB rule (`vbv_cap_bytes`). `keyframe_s` may be a
     float (the tester's `--keyframe-interval=0.5`): the GOP is fps x keyframe_s pictures, rounded, at least 1.
+    Keyframes are forced by picture time (`keyframe_force_expr`, lane 182-b006); -g and the encoders' own GOP
+    words (x264 keyint, AMF header_spacing) stay that number of pictures, an upper bound the time rule always
+    reaches first, because a capture never gives more than fps pictures a second.
     """
     bitrate = int(mbit * 1_000_000)
     vbv = vbv_size(mbit, fps, vbv_frames, vbv_ms, encoder, cap_steps)[0]
     period = max(1, int(round(fps * keyframe_s)))
     rate = ['-b:v', str(bitrate), '-maxrate', str(bitrate), '-bufsize', str(vbv)]
-    gop = ['-g', str(period), '-force_key_frames', 'expr:not(mod(n,%d))' % period]
+    gop = ['-g', str(period), '-force_key_frames', keyframe_force_expr(fps, period)]
     words = encoder_words(encoder, preset).split()      # M1: the one source of these words (the window shows them)
     if encoder == 'h264_nvenc':
         nv_preset, nv_tune = words
@@ -1717,7 +1735,8 @@ class FreshQueue:
         with self.cond:
             self.period = 1.0 / fps
             self.limit = FRESH_PERIODS * self.period
-            # the encoder's GOP is counted in pictures (-g fps*keyframe_s, force_key_frames mod(n, period))
+            # the encoder's GOP bound in pictures (-g fps*keyframe_s); since lane 182-b006 the keyframes are forced
+            # by time (keyframe_force_expr), so a wait is at most that many pictures and keyframe_s seconds
             self.gop = max(1, round(fps * max(self.keyframe_s, 1)))
 
     def put(self, item, key, t=None, disposable=False):
@@ -1811,8 +1830,8 @@ class FreshQueue:
     def need_restart(self, now):
         """True when the IDR wait is a real stall: it has lasted 2 keyframe periods and either 2 GOPs of
         pictures came without a keyframe that could go out, or the encoder has been silent that long.
-        A capture slower than fps stretches a legitimate keyframe wait in time, not in pictures (the GOP
-        is counted in pictures), so it never restarts the pipeline; a pause restarts the wait
+        Since lane 182-b006 keyframes come by time (keyframe_force_expr), so a slow capture shortens a legitimate
+        wait in pictures and never stretches it past a keyframe period; a pause restarts the wait
         (wait_for_key on every paused tick). TN000 #159 F1."""
         with self.cond:
             since = self.idr_wait_since
