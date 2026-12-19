@@ -73,6 +73,10 @@ EXIT_OK, EXIT_PROBLEM, EXIT_BUSY = 0, 1, 3
 REACH_LIMIT_S = 90.0
 
 FALLBACK_TEXT = 'Receiving over the USB network (RNDIS) as before: %s'
+#: review aba57bae #5: the reason when the way to service mode ended while the goggles were silent (the same words as
+#: the Windows tab's, shramko_goggles_link.REACH_SILENT_TEXT); no RNDIS path then: goggles that are off answer nothing.
+SILENT_TEXT = ('the goggles are on USB but silent for %d s: most likely switched off, only charging; switch them on '
+               '(if they are on, switch them off and on again)')
 
 #: Units waiting for the app. Small on purpose: a slow reader loses units, never adds delay.
 PIPE_DEPTH = 8
@@ -217,15 +221,21 @@ class GiveUp(Exception):
     """The way to service mode ended early: its time limit, or Stop."""
 
 
+class GogglesOff(Exception):
+    """review aba57bae #5: the way to service mode ended while the goggles were on USB and silent (switched off, only
+    charging): the run ends with that reason (message 'goggles_off'), without the RNDIS path."""
+
+
 class ReachStatus:
     """gl_session's events on the way to service mode, as the tab's lines: each state a `receive` line (phase
     'waiting_link' while no goggles are on USB, else 'preparing'; message = the state; detail = the last text), each
     text a `log` line. The app reads both already (GogglesLinkCore/ReceiveStream.swift)."""
 
-    def __init__(self, events):
-        self._events = events
+    def __init__(self, events, clock=time.monotonic):
+        self._events, self._clock = events, clock
         self.detail = ''
         self.states = []
+        self.silent_since = None    # set once the silent detection is sure (service_mode.reach on_silent)
 
     def log(self, text='', level='info'):
         text = str(text)
@@ -240,6 +250,18 @@ class ReachStatus:
         self.states.append(name)
         self._events.emit('receive', phase='waiting_link' if name == 'waiting_usb' else 'preparing', message=name,
                           detail=detail or self.detail)
+
+    def silent(self, seconds):
+        """service_mode.reach is sure the goggles are silent (SILENT_HINT_S): a `receive` line with message
+        'goggles_off' (the tab's "switched off, only charging: switch them on"); a later state replaces it."""
+        self.silent_since = self._clock() - seconds
+        self._events.emit('receive', phase='preparing', message='goggles_off', detail=SILENT_TEXT % seconds)
+
+    def off(self):
+        """The reason when the way ends now, '' unless the goggles were still silent (the last state)."""
+        if self.silent_since is None or self.states[-1:] != ['goggles_silent']:
+            return ''
+        return SILENT_TEXT % max(0, self._clock() - self.silent_since)
 
     def emit(self, event, **fields):    # 'device' (model, firmware): a log line, not a line the tab would not know
         self.log('%s: %s' % (event, ', '.join('%s %s' % pair for pair in fields.items())))
@@ -331,10 +353,14 @@ def service_source(events, controls, load=None, relay=None, want=None, wrap=None
         sleep(min(seconds, left))
 
     usb = TrackedUsb(deps.goggles_usb)
+    status = ReachStatus(events, clock=clock)
     try:
         gl_session.reach_service_mode(dataclasses.replace(deps, goggles_usb=usb, sleep=limited_sleep, clock=clock),
-                                      adb, ReachStatus(events))
+                                      adb, status)
     except (GiveUp, gl_session.Fatal) as e:
+        off = '' if controls.stop else status.off()
+        if off:
+            raise GogglesOff(off) from None
         return None, str(e)
     except Exception as e:  # noqa: BLE001 - any other failure on the way: RNDIS as before
         return None, '%s: %s' % (type(e).__name__, e)
@@ -440,8 +466,8 @@ def parse_cli(argv):
     return p.parse_args(argv)
 
 
-def fail(events, text, code=EXIT_PROBLEM):
-    events.emit('receive', phase='error', message='busy' if code == EXIT_BUSY else 'error', detail=text)
+def fail(events, text, code=EXIT_PROBLEM, message=None):
+    events.emit('receive', phase='error', message=message or ('busy' if code == EXIT_BUSY else 'error'), detail=text)
     events.emit('exit', code=code)
     return code
 
@@ -472,7 +498,11 @@ def main(argv=None, events=None):
     if args.watch_parent:
         gl_backend.watch_parent(gl_backend.parent_pipe(), controls.request_stop)
     try:
-        code = run(args, sys.stdout.buffer, events, choose_source(events, controls), find_ffmpeg(), controls)
+        try:
+            source = choose_source(events, controls)
+        except GogglesOff as e:         # review aba57bae #5: switched off, only charging: no RNDIS path, the reason
+            return fail(events, str(e), message='goggles_off')
+        code = run(args, sys.stdout.buffer, events, source, find_ffmpeg(), controls)
     except Exception as e:  # noqa: BLE001 - the app must always get a reason, never a silent end
         return fail(events, '%s: %s' % (type(e).__name__, e))
     finally:

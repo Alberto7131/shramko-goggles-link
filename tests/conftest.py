@@ -211,7 +211,7 @@ def _no_real_adb_for_the_receive_tab(monkeypatch):
     except Exception:  # noqa: BLE001
         return
 
-    def _no_real_reach(bus, total_s, cancel=None):
+    def _no_real_reach(bus, total_s, cancel=None, silent=None):
         raise AssertionError('a test reached the real service-mode step (gui/recv/api.reach_service)')
     # Start's service-mode step reads the PnP list (normal_goggles) and reaches the goggles: by default none are found
     monkeypatch.setattr(api, 'normal_goggles', lambda: None)

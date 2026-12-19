@@ -355,3 +355,60 @@ def test_every_serial_form_is_masked(ids, text, secret):
 ])
 def test_neg_the_new_rules_mask_nothing_else(ids, text):
     assert ids(text) == text
+
+
+# ---- lead 39, 19.12 (B1): silent goggles are named as switched off, only charging --------------------------------
+
+def _silent_reach(monkeypatch):
+    usb = _alone(monkeypatch)
+    usb.state = lambda: 'silent'                 # on USB, no answer to detect(): the reach loop's silent branch
+    return usb
+
+
+def test_the_tabs_reason_for_silent_goggles_is_the_reach_loops_own_switched_off_charging(monkeypatch):
+    usb = _silent_reach(monkeypatch)
+    with pytest.raises(sl.ServiceModeTimeout) as end:
+        sl.reach_within(usb, 1, {'close_assistant': False}, 90.0, total_s=90.0, cancel=threading.Event())
+    why = api_mod._first_line(end.value)
+    assert 'switched off, only charging' in why and 'switch them on' in why and 'on USB but silent for' in why, why
+    assert usb.sends == []                       # nothing was sent to silent goggles
+    seconds = int(re.search(r'silent for (\d+) s', why).group(1))
+    assert 80 <= seconds <= 95, why              # from the first silent answer, not from Start
+
+
+def test_neg_goggles_that_answer_keep_the_old_time_limit_reason(monkeypatch):
+    usb = _alone(monkeypatch)
+    usb.state = lambda: 'home'                   # they keep answering on USB and take the command,
+    usb.find_goggles = lambda: None              # but adb never finds them
+    with pytest.raises(sl.ServiceModeTimeout) as end:
+        sl.reach_within(usb, 1, {'close_assistant': False}, 90.0, total_s=90.0, cancel=threading.Event())
+    assert 'charging' not in str(end.value) and usb.sends
+
+
+def test_the_tab_shows_that_reason_in_the_fallback_line(monkeypatch):
+    usb = _silent_reach(monkeypatch)
+
+    def reach(bus, total_s, cancel=None, silent=None):
+        sl.reach_within(usb, 1, {'close_assistant': False}, 90.0, total_s=total_s, cancel=cancel)
+    api = api_mod.ReceiveApi(reach_service=reach, log=lambda line: None)
+    seen = []
+    monkeypatch.setattr(api, '_network_first', lambda: seen.append(api._fallback) or api_mod._answer(False, 'x'))
+    monkeypatch.setattr(api, '_in_service_mode', lambda: False)
+    api._reach_run('bus', False, types.SimpleNamespace(release=lambda: None))
+    assert seen and 'switched off, only charging; switch them on' in seen[0], seen
+
+
+def test_the_otg_silence_text_names_switched_off_goggles_in_all_14_languages():
+    assert 'switched off and only charging still look connected: switch them on' in EN['shell.rx_msg_goggles_silent']
+    words = {'cs': 'nabíjejí', 'de': 'laden', 'fr': 'charger', 'hu': 'töltődő', 'id': 'mengisi daya', 'it': 'caricando',
+             'nl': 'laden', 'pl': 'ładują', 'pt-BR': 'carregando', 'ru': 'заряжаются', 'tr': 'şarj', 'uk': 'заряджаються',
+             'zh-Hans': '充电'}
+    for lang, word in words.items():
+        t = json.loads((I18N / ('%s.json' % lang)).read_text(encoding='utf-8'))['shell.rx_msg_goggles_silent']
+        assert word in t, lang
+
+
+def test_the_otg_silence_reason_names_switched_off_goggles(monkeypatch):
+    src, sock, clock, logs = _otg(monkeypatch)
+    _read_for(src, clock, source_mod.OTG_ANSWER_S + 0.5)
+    assert 'switched off and only charging' in src.waiting_detail() and 'Firewall' in src.waiting_detail()

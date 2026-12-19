@@ -54,7 +54,7 @@ class Rig:
         self.calls.append('find_service')
         return object() if self.service else None
 
-    def reach(self, bus, total_s, cancel=None):
+    def reach(self, bus, total_s, cancel=None, silent=None):
         self.calls.append('reach')
         self.cancel = cancel
         self.in_reach.set()

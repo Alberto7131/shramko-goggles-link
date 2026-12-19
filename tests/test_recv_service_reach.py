@@ -48,7 +48,7 @@ class Goggles:
     def find(self):
         return object() if self.service else None
 
-    def reach(self, bus, total_s, cancel=None):
+    def reach(self, bus, total_s, cancel=None, silent=None):
         self.reached.append((bus, total_s))
         self.service = True
 
@@ -101,7 +101,7 @@ def test_normal_mode_start_reaches_service_mode_then_starts_the_adb_source(make)
 def test_a_failed_reach_takes_the_usb_network_path_with_one_log_line(make):
     logs = []
 
-    def fails(bus, total_s, cancel=None):
+    def fails(bus, total_s, cancel=None, silent=None):
         raise sl.ServiceModeTimeout('Service mode was not reached within the time this step allows.')
     api = make(service_goggles=lambda: None, normal_goggles=lambda: dict(NORMAL), reach_service=fails, logs=logs)
     assert api.start({'consent': True})['message'] == 'shell.rx_msg_service_mode'
@@ -113,7 +113,7 @@ def test_a_failed_reach_takes_the_usb_network_path_with_one_log_line(make):
 def test_a_failed_reach_keeps_the_network_step_answer_for_the_tab(make):
     steps = []
 
-    def fails(bus, total_s, cancel=None):
+    def fails(bus, total_s, cancel=None, silent=None):
         raise SystemExit('no adb')
     api = make(service_goggles=lambda: None, normal_goggles=lambda: dict(NORMAL), reach_service=fails,
                net_status=lambda: 'needs_setup', net_setup=lambda: steps.append(1) or {'result': 'cancelled'})
@@ -129,7 +129,7 @@ def test_a_failed_reach_keeps_the_network_step_answer_for_the_tab(make):
 def test_goggles_that_must_not_be_reached_take_the_network_path_at_once(make, why):
     logs = []
     api = make(service_goggles=lambda: None, normal_goggles=lambda: {'bus': '', 'why': why},
-               reach_service=lambda bus, total_s, cancel=None: pytest.fail('reached'), logs=logs)
+               reach_service=lambda bus, total_s, cancel=None, silent=None: pytest.fail('reached'), logs=logs)
     out = api.start({'consent': True})
     assert out['ok'] and api._reach_thread is None and api._rx.source.name == 'udp'
     assert len(logs) == 1 and why in logs[0]
@@ -138,7 +138,7 @@ def test_goggles_that_must_not_be_reached_take_the_network_path_at_once(make, wh
 def test_no_goggles_in_normal_mode_is_the_old_start(make):
     logs = []
     api = make(service_goggles=lambda: None, normal_goggles=lambda: None,
-               reach_service=lambda bus, total_s, cancel=None: pytest.fail('reached'), logs=logs)
+               reach_service=lambda bus, total_s, cancel=None, silent=None: pytest.fail('reached'), logs=logs)
     out = api.start({'consent': True})
     assert out['ok'] and out['message'] != 'shell.rx_msg_service_mode' and api._reach_thread is None
     assert api._rx.source.name == 'udp' and logs == []
@@ -146,13 +146,13 @@ def test_no_goggles_in_normal_mode_is_the_old_start(make):
 
 def test_busy_pc_refuses_and_never_looks_or_reaches(make):
     api = make(pc=PC(busy=True), service_goggles=lambda: pytest.fail('adb asked'),
-               normal_goggles=lambda: pytest.fail('USB looked at'), reach_service=lambda b, t, cancel=None: pytest.fail('reached'))
+               normal_goggles=lambda: pytest.fail('USB looked at'), reach_service=lambda b, t, cancel=None, silent=None: pytest.fail('reached'))
     assert api.start({'consent': True})['message'] == 'shell.rx_msg_busy_pc' and api._reach_thread is None
 
 
 def test_darwin_never_looks_or_reaches(make):
     api = make(platform='darwin', service_goggles=lambda: None, normal_goggles=lambda: pytest.fail('USB looked at'),
-               reach_service=lambda b, t, cancel=None: pytest.fail('reached'))
+               reach_service=lambda b, t, cancel=None, silent=None: pytest.fail('reached'))
     out = api.start({'consent': True})
     assert out['ok'] and api._reach_thread is None and api._rx.source.name == 'udp'
 
@@ -161,7 +161,7 @@ def test_while_reaching_the_tab_waits_and_a_second_start_is_refused(make):
     go, inside = threading.Event(), threading.Event()
     g = Goggles()
 
-    def slow(bus, total_s, cancel=None):
+    def slow(bus, total_s, cancel=None, silent=None):
         inside.set()
         assert go.wait(10)
         g.reach(bus, total_s)
@@ -192,7 +192,8 @@ def test_the_launcher_bounds_the_whole_reach_only_when_asked():
         sl.reach_service_mode = real
     (bounded, kw), (old, _) = seen
     assert kw == {'close_assistant': False} and bounded['until'] > time.monotonic() + 80
-    assert old['until'] is None and sl.REACH_DEADLINE == {'at': None, 's': None, 'until': None, 'cancel': None}
+    assert old['until'] is None and sl.REACH_DEADLINE == {'at': None, 's': None, 'until': None, 'cancel': None,
+                                                          'silent': None}
 
 
 def test_reach_service_mode_ends_at_the_top_of_a_round_once_the_total_passed(monkeypatch):

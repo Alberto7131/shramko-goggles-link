@@ -244,8 +244,8 @@ class UdpLiveSource(Source):
             why = 'the PC was told nothing listens on that port (%d times): their live view is not running yet' \
                   % self._refused
         else:
-            why = 'no reply at all: the goggles may still be starting, or Windows Firewall or another security ' \
-                  'program drops the reply'
+            why = ('no reply at all: the goggles may be switched off and only charging, or still starting, or Windows '
+                   'Firewall or another security program drops the reply')
         return 'no answer from %s:%s in %d s (%s, every second); %s' % (self.host, self.port, seconds, asked, why)
 
     def waiting_key(self):

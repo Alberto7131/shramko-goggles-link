@@ -310,6 +310,27 @@ Goal (lead): after the goggles are switched on, the tab's Start gives the pictur
       targeted 1405 passed, 12 skipped; NEG 15/15 (each fix reverted alone fails its test); G1 G2 G5 G6 LINKS PASS;
       no G4 on the lane (the train runs it). Not verified: live OTG with an ephemeral port (G8 list), a real UAC prompt.
 
+- [x] Lead 39, 19.12 (B1): silent goggles named as switched off, only charging. `reach_total(silent_since)`: the reach
+      loop's own silent branch (on USB, detect() without handshake_ok) makes the tab's time limit end with
+      `REACH_SILENT_TEXT` ("the goggles are on USB but silent for N s: most likely switched off, only charging; switch
+      them on (if they are on, switch them off and on again)"), shown as rx_msg_fallback {why}; goggles that answer keep
+      the old text. `rx_msg_goggles_silent` (14 languages) and the OTG detail name switched-off charging goggles. Tests
+      +6 in tests/test_recv_review_3ef20ed0_fixes.py (40); NEG 4/4; targeted 3343 passed, 15 skipped; G1 G2 G5 G6 LINKS.
+
+- [x] Review aba57bae (lead 39, 19.12), FIX list. 1. Goggles switched off, only charging: the launcher's silent
+      detection sets the step's `silent` flag (`reach_silent`, REACH_DEADLINE 'silent') at the moment its console says
+      "most likely switched off and only charging" (SILENT_HINT_S), cleared when they answer or leave USB; the tab shows
+      `shell.rx_msg_goggles_off` (14 languages) from then on, and a step that ends with the flag set takes no OTG path
+      and no network step (no administrator prompt): idle with goggles_off and the reason. 2. Test that a Stop set
+      before the prompt never starts it (winpnp `_cancellable` entry check). 3. The scrubber keeps a leading HH:MM:SS.
+      4. Serials in a Python argv list and lone lower-case hex serials (13-20 characters) are hashed; commit hashes,
+      SHA-256 and UUIDs stay. 5. Mac: `service_mode.reach(on_silent=)` -> gl_receive `receive` line `goggles_off`,
+      the run ends with message goggles_off and no RNDIS path; ReceiveTab.swift shows its own goggles-off text
+      (preparing and error) and an OTG "no answer" text (waiting_picture + goggles_silent), English and German.
+      Tests tests/test_recv_review_aba57bae_fixes.py (35) and mac-app/backend/tests/test_gl_receive.py (+4);
+      targeted 1439 passed, 4 skipped; Mac backend 177 passed, 6 skipped; NEG 23/23 (each part reverted alone fails
+      its test); G1 G2 G5 G6 LINKS PASS; no G4 on the lane. Not verified: the Swift build (no Mac here), live goggles.
+
 ## Cost notes
 - Most turns: reading the surrounding contracts (jsapi, host, stream, spec tests) before writing; the spec/contract
   tests that pin NAMESPACES and hiddenimports were found only by grepping. A line in docs/agent-map.md naming

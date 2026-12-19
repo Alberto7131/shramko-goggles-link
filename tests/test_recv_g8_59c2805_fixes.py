@@ -112,7 +112,7 @@ def test_stop_during_detect_sends_no_service_mode_command(monkeypatch):
     with pytest.raises(sl.ServiceModeCancelled):
         sl.reach_within(usb, 1, {'close_assistant': False}, 90.0, total_s=90.0, cancel=cancel)
     assert usb.sends == []
-    assert sl.REACH_DEADLINE == {'at': None, 's': None, 'until': None, 'cancel': None}
+    assert sl.REACH_DEADLINE == {'at': None, 's': None, 'until': None, 'cancel': None, 'silent': None}
 
 
 def test_neg_without_stop_the_same_reach_sends_the_command_and_ends_in_service_mode(monkeypatch):
@@ -141,7 +141,7 @@ def test_neg_no_cancel_set_is_a_no_op_and_other_callers_never_see_one():
 def test_the_real_reach_service_passes_the_cancel_and_captures_its_lines():
     text = Path(api_mod.__file__).read_text(encoding='utf-8')     # conftest fakes api_mod.reach_service itself
     body = text[text.index('def reach_service('):text.index('def saved_folder(')]
-    assert 'def reach_service(bus, total_s, cancel=None):' in body and 'cancel=cancel)' in body
+    assert 'def reach_service(bus, total_s, cancel=None' in body and 'cancel=cancel' in body
     assert 'with runlog.capture(sl):' in body
 
 
