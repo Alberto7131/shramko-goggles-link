@@ -146,12 +146,13 @@ A double-click opens a window with our icon. Home shows only what you can use no
 
 ## What 1.8.3 changes
 
-Full list: [release notes](docs/releases/1.8.3.md). It fixes the three Stop problems that the live check of 1.8.2 found on Goggles 3 (all three were in 1.8.1 too). Code and tests only so far: the live check on goggles is pending.
+Full list: [release notes](docs/releases/1.8.3.md). It fixes the three Stop problems that the live check of 1.8.2 found on Goggles 3 (all three were in 1.8.1 too). On 20 December the 1.8.3 installer ran on our Goggles 3 and Integra side by side with the previous version: no regression, and all three problems are gone ([summary](docs/wip/183-g8.md)).
 
 - **Stop after a reconnect:** when a dropped connection comes back by itself, the window now follows the reconnect to "Picture confirmed" and the Stop button works again. Before, it could hang at "Stopping" with no Stop button while the picture was back.
 - **An honest stop result:** Home says "Stopped. The goggles are back to their own state." only when the program could confirm it. If it could not (for example the goggles were no longer reachable after a drop), Home says so and asks you to switch the goggles off and on before you fly, and to send a report.
 - **Safe order after Analog Try:** after Analog Try, the next picture or 360 session on the same goggles (until you switch them off and on) uses the safe closed order, so the goggles no longer stay in the changed state while the window says "Stopped".
 - **Smaller Stop fixes:** pressing Stop while the program is still stopping after a drop waits for that stop instead of cutting it; an error inside a stop no longer blocks a later Stop; the stop lines in the run log are masked like the rest of the report.
+- **Not yet confirmed on goggles:** that the program forgets the changed state after you switch the goggles off and on (it worked on the same power-on; unit tests cover the power cycle); the full Integra comparison (one run of each version matched 1.8.2, the rest is pending because our Integra dropped off USB).
 
 ## What 1.8.2 changes
 
@@ -165,7 +166,7 @@ Full list: [release notes](docs/releases/1.8.2.md). The new keyframe and heat co
 - **The window shows the real encoder bitrate** ("40 Mbit/s (set 50)") **and the largest picture in KB** ("878 KB (cut to the goggles' 1 MiB limit)") instead of a buffer in ms.
 - **Stop after 360 DeoVR** no longer keeps saying "Problem" (Goggles 3; "Stopped" in 3 of 3 tries on our goggles).
 - **Not fixed:** the first 5 s of a stream are slightly softer (the start keyframes take bits); latency from a head turn to the picture is not measured with a camera.
-- **Known problems, also in 1.8.1, fixed in 1.8.3, pending live check (Goggles 3):** after a dropped connection that comes back by itself, the window can stay at "Stopping" with no Stop button: close the program window, which stops the session and returns the goggles; after using Analog Try, switch the goggles off and on before the next start, or a 360 session can leave them changed while the window says "Stopped"; if Home says "Stopped" but the run log says the receiver was not stopped, switch the goggles off and on before flying.
+- **Known problems, also in 1.8.1, fixed in 1.8.3 (Goggles 3):** after a dropped connection that comes back by itself, the window can stay at "Stopping" with no Stop button: close the program window, which stops the session and returns the goggles; after using Analog Try, switch the goggles off and on before the next start, or a 360 session can leave them changed while the window says "Stopped"; if Home says "Stopped" but the run log says the receiver was not stopped, switch the goggles off and on before flying.
 
 ## What 1.8.1 changes
 

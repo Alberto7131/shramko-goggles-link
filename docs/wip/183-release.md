@@ -50,6 +50,19 @@ launcher, goggles, adb or USB in this run.
 - [x] 8. Lock released (owner file and folder removed by this worker, no other process touched), Status updated,
   pushed. Logs: `C:/dev/ggl-wt/logs-183/`. Second run: the script's trap released the lock at 17:28:56.
 
+## Release run (lead decision after G8 PASS on 4684c0db, release.md §0-§4a)
+
+- [x] R1. Docs-only commit: `docs/wip/183-g8.md` (masked G8 summary, SHA 01e42301...8f49 = `manifest.json`),
+  known problems in docs/releases/1.8.3.md and docs/STATUS.md (power-cycle half of the permissive memory, Integra
+  3+3 pending), "pending live check" replaced in README.md and llms.txt. test_start_notice 12 passed; docs tests
+  293 passed, 2 skipped; `--only G1,G5,G6,LINKS --base origin/main` 4 run, 0 failed. CI: see R2.
+- [ ] R2. PR #423 ready, `gh pr merge 423 --merge --admin`; code on main = installer (4684c0db).
+- [ ] R3. Tag v1.8.3 on the merge commit, GitHub release (no installer, latest).
+- [ ] R4. Site: set_release, lacks 1.8.2, check, build, backup, deploy; live check (form SHA, verify-live,
+  outside_check, form_health); site commit.
+- [ ] R5. Update feed serial 23, latest 1.8.3, safety false; read back from Pages, jsDelivr, raw; community feed.
+- [ ] R6. §5 not done here (lane-worker): list with facts returned to the lead.
+
 ## Cost notes
 
 - train-183 worker: most turns went to waiting (foreground sleeps are moved to background after 180 s, so each CI or
