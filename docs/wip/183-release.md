@@ -16,9 +16,23 @@ launcher, goggles, adb or USB in this run.
   or links"` 290 passed, 5 skipped, 8893 deselected; `gates.py --only LINKS` PASS, 0 missing relative links.
 - [x] 4. Push `train-183` (plain), draft PR #423.
 - [ ] 5. CI on the head: `gates (windows-2022)` and `gates (ubuntu-24.04)` completed success.
+  **RED on 33cbf22f (stopped here).** `gates (ubuntu-24.04)`: G4 FAIL, 1 failed, 8940 passed, 241 skipped:
+  `tests/test_watchdog_sh.py::test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end` -
+  `FileNotFoundError: 'taskkill'`. Cause: the lane's total-cap kill in `tests/watchdog_harness.py:227` calls Windows
+  `taskkill`, which Linux does not have (from 183-stopfix review round 3, 380a9f6e follow-up). G1, G2, G6, LINKS
+  passed on ubuntu. `gates (windows-2022)`: completed success. Fix belongs to the lane
+  (kill the process group / `p.kill()` off Windows), then a new head and CI.
+  Local full gates were started in parallel under the lock (G1 PASS, G2 PASS, G3 PASS 235 s) and ended by this
+  worker during G4 when CI went red; lock released. G4 counts, base gates and G7: not run (CI red).
 - [ ] 6. Full gates under `C:/dev/.goggles-lock`: `gates.py` (G1-G6, LINKS), then `--only G1,G5,G6,LINKS --base
   origin/main`. G4 against 1.8.2: 9004 passed, 159 skipped.
 - [ ] 7. G7: build_release.sh `--check-only`, real build, selfcheck, installer_inventory diff against build-7adef91.
-- [ ] 8. Lock released, Status updated, pushed.
+- [x] 8. Lock released (owner file and folder removed by this worker, no other process touched), Status updated,
+  pushed. Logs: `C:/dev/ggl-wt/logs-183/`.
 
 ## Cost notes
+
+- train-183 worker: most turns went to waiting (foreground sleeps are moved to background after 180 s, so each CI or
+  gates poll is a turn); a Monitor-style wait or one notification per finished stage would cut about 15 turns. The
+  ubuntu-only failure would have been caught before the train by running the lane's new harness test on Linux (or a
+  grep for `taskkill` in tests without a platform guard).
