@@ -33,6 +33,13 @@ tests. Push of this branch only; no PR, nothing to main.
   line keeps `error`. `tests/test_gui_i18n.py` JS_KEEP gets ' Request: ' (English note for the developer). Test
   `tests/test_b070_ask_analog_request.py` 2 passed, NEG OK on 722b4c6a; related GUI tests 140 passed (static source
   checks; the screen was not run in a browser: that is the lead's browser regression).
-- [ ] B-020: N3 refusal names the N3 beta and how to turn it on
+- [x] B-020: both N3 refusals of a normal start (`not_goggles3_text()` for code zv300, `refuse_service_mode()`)
+  keep the 1.4.0 text and end with `N3_BETA_LINE` (`n3_beta_tail()`): `--experimental-n3-stream
+  --n3-firmware=NUMBER` (01.00.0900 / 01.00.0400 only) in the words of `usage()`, or the window's experimental N3
+  picture card. `tests/test_n3_report.py` 1.4.0 pin now expects the text + that line. Test
+  `tests/test_b020_n3_beta_line.py` 7 passed, NEG OK on 968e997d; related refusal tests 453 passed, 1 skipped.
+
+Not verified: nothing ran against goggles or USB (task rule); the window screens were not run in a browser (lead's
+browser regression); the full gates were not run (lead, once per milestone).
 
 ## Cost notes

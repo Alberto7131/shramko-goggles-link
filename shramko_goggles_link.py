@@ -1464,7 +1464,7 @@ def refuse_service_mode(info, bridge_run=False):
     if info.get('refused') or not prof.service_mode_allowed:
         raise Fatal(f'{prof.name} found on USB. It is not supported yet, so this program left it as it is:\n'
                     f'  no service mode, nothing changed on the device. {device_profiles.SUPPORTED_TEXT}\n'
-                    f'  {prof.why}')
+                    f'  {prof.why}' + n3_beta_tail(prof.code))
 
 
 # 1.7.1 field finding: said with the refusal of the e3t device whose model could not be read (no driver, no answer).
@@ -1514,7 +1514,22 @@ def not_goggles3_text(bus_name, code, bridge_run=False, unread=None):
                 '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).')
     return (f'{name} found on USB. It is not a DJI Goggles 3, so this program leaves it as it is.\n'
             f'  {device_profiles.SUPPORTED_TEXT} Nothing was sent to it and its USB driver was not changed.\n'
-            '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).')
+            '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).'
+            + n3_beta_tail(code))
+
+
+# B-020 (1.8.4): the N3 refusal of a normal start keeps its 1.4.0 text (tests/test_n3_report.py) and gets this one line:
+# the N3 beta of this same release and how to turn it on, in the words of its flag help (help_text(): N3_STREAM_FLAG,
+# --n3-firmware) and of the window's experimental N3 picture card (README "DJI Goggles N3 is experimental").
+N3_CODE = 'zv300'
+N3_BETA_LINE = ('  N3 beta (experimental, off by default): put the PC screen on the goggles over the stock USB link with\n'
+                '  %s --n3-firmware=NUMBER (01.00.0900 / 01.00.0400 only), or with the experimental N3 picture card\n'
+                '  on the Goggles screen of the window.' % N3_STREAM_FLAG)
+
+
+def n3_beta_tail(code):
+    """'\\n' + N3_BETA_LINE for an N3 (device code zv300), else ''."""
+    return '\n' + N3_BETA_LINE if code == N3_CODE else ''
 
 
 def logged_refusal(text):
