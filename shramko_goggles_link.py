@@ -1619,22 +1619,16 @@ def other_adb_running(adb, winpnp):
 
 
 def own_adb_path(path, ours):
-    """B-081 (review of 595c72f0 #5): True for our adb (`ours`) or the adb of another Goggles Link build still running:
-    adb.exe at the root of a PyInstaller folder _MEI<digits> beside our own one (the one-file build unpacks there), or
-    inside our work folder %LOCALAPPDATA%\\ShramkoGogglesLink. Both paths lower-case. Such an adb is not a mirroring
-    program's, so it never brings ADB_NOT_SEEN_TEXT."""
+    """B-081 (review of 595c72f0 #5): True for our adb (`ours`), an adb inside this program's own unpack folder
+    (sys._MEIPASS of the one-file build) or inside our work folder %LOCALAPPDATA%\\ShramkoGogglesLink. Both paths
+    lower-case. Such an adb is not a mirroring program's, so it never brings ADB_NOT_SEEN_TEXT. Review round 2 (R2-4):
+    never a sibling %TEMP%\\_MEI<digits> folder: every PyInstaller one-file program unpacks there, a mirroring tool too."""
     import ntpath
-    import re
     if path == ours:
         return True
-    folder, base = ntpath.split(path)
-    mine = ntpath.dirname(ours)
-    mei = re.compile(r'_mei\d+')
-    if (base == 'adb.exe' and mei.fullmatch(ntpath.basename(folder)) and mei.fullmatch(ntpath.basename(mine))
-            and ntpath.dirname(folder) == ntpath.dirname(mine)):
-        return True
-    local = os.environ.get('LOCALAPPDATA')
-    return bool(local) and path.startswith(ntpath.join(local, 'ShramkoGogglesLink').lower() + '\\')
+    roots = [getattr(sys, '_MEIPASS', None), ntpath.join(os.environ['LOCALAPPDATA'], 'ShramkoGogglesLink')
+             if os.environ.get('LOCALAPPDATA') else None]
+    return any(path.startswith(os.path.normcase(r).lower().rstrip('\\/') + '\\') for r in roots if r)
 
 
 def note_other_adb(adb, winpnp):

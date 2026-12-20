@@ -77,7 +77,9 @@ tests. Push of this branch only; no PR, nothing to main.
   gets the same R2-1 change from another worker: NOT VERIFIED here that it landed). Test
   `tests/test_feedback_b083_round2.py` 21 passed, 10 fail on 031b1878 (NEG OK); report and adb tests 480 passed,
   1 skipped.
-- [ ] R2-4 own adb: only sys._MEIPASS and our work folder
+- [x] R2-4 `own_adb_path()`: ours = our adb, anything inside `sys._MEIPASS` or `%LOCALAPPDATA%\ShramkoGogglesLink`;
+  a sibling `%TEMP%\_MEI*` folder is foreign again (item 5's older-build case is dropped with it). Test
+  `tests/test_b081_own_older_adb.py` 6 passed, 2 fail on 031b1878 (NEG OK).
 
 Not verified: nothing ran against goggles or USB (task rule); the window screens were not run in a browser (lead's
 browser regression); the full gates were not run (lead, once per milestone).
