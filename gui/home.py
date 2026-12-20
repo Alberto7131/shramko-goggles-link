@@ -833,6 +833,9 @@ class HomeApi(js.HomeApi):
         return self._session.run_session('picture', options)
 
     def stop(self):
+        note = getattr(self._session, 'note', None)      # 182-stopreconnect: the stop trace for the next live run
+        if note is not None:
+            note('home API: Stop arrived')
         return self._session.clean_stop('button')
 
     def status(self):

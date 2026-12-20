@@ -116,9 +116,15 @@ class WindowSink:
         self.closed = threading.Event()
         threading.Thread(target=self._run, name='ggl-window-events', daemon=True).start()
 
+    SLOW_S = 1.0       # 182-stopreconnect (re-review item 2): a page update slower than this is one run-log line
+
     def __call__(self, name, payload):
         if not self.closed.is_set():
             self.q.put((name, payload))
+            if name == 'session_end':
+                _trace('window events: session_end queued, queue depth %d' % self.q.qsize())
+        elif name == 'session_end':
+            _trace('window events: session_end dropped, the window sink is closed')
 
     def close(self, drain_s=DRAIN_S):
         end = time.monotonic() + drain_s
@@ -129,6 +135,7 @@ class WindowSink:
     def _run(self):
         while True:
             name, payload = self.q.get()
+            t0 = time.monotonic()
             try:
                 if not self.closed.is_set():
                     self.window.evaluate_js('window.ggl && window.ggl.emit(%s, %s)'
@@ -136,7 +143,24 @@ class WindowSink:
             except Exception:  # noqa: BLE001 - the window is gone or not loaded yet
                 pass
             finally:
+                took = time.monotonic() - t0
+                if took > self.SLOW_S:
+                    _trace('window events: the page update %s took %.1f s, queue depth %d'
+                           % (name, took, self.q.qsize()))
                 self.q.task_done()
+
+
+def _trace(text):
+    """182-stopreconnect: one stamped line in the session's run log (the launcher's log_only, when the launcher is
+    loaded and a log is open); never raises. No serial, no path in these lines."""
+    sl = sys.modules.get('shramko_goggles_link')
+    if sl is None:
+        return
+    try:
+        from gui.stream import clock_text
+        sl.log_only('stop trace %s: %s' % (clock_text(), text), mark=False)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 class GoneWindowFilter(logging.Filter):
