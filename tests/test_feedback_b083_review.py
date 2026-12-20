@@ -44,7 +44,7 @@ def test_a_user_name_with_a_serial_shaped_tail_is_still_user():
 @pytest.mark.parametrize('name, serial', [
     ('Integra-', '1A2B3C'), ('WM170-', '1234567890'), ('wm170-', '1581F4XYZ'), ('DJI Goggles 2-', '6F5E4D'),
     ('e3t-', '1ABCDEF'), ('e3t-', '5vpdkca00399nq'), ('DJI Goggles Integra-', '1A2B3C'), ('GogglesN3-', 'FAKE01'),
-    ('DJI Goggles N3-', '1581f6z'), ('zv902-', 'ABC123'),
+    ('DJI Goggles N3-', '1581f6z'), ('Goggles3-', '753XN9N702FSPF'), ('N3-', '1581F6Z9'),
 ])
 def test_short_digit_only_and_lower_case_dji_serials_are_masked(name, serial):
     c = ctx_for({})
@@ -58,7 +58,30 @@ def test_short_digit_only_and_lower_case_dji_serials_are_masked(name, serial):
     'goggles-bridge 3ef20ed0', 'goggles2-bridge', 'integra-measure', 'Integra-shaped', 'Goggles 3-waarden',
     '--experimental-n3-stream', 'n3-onebutton', 'VID_2CA3&PID_0020', 'h264_nvenc hevc_amf libx264', 'version 1.8.4',
     'firmware 01.00.0900', 'E3T ZV902', 'e3t_zv902', 'error 0x80070005', '[WinError 121]', 'zv902', 'WM170',
-    'DJI Goggles Integra', 'run-20261220-153000.log',
+    'DJI Goggles Integra', 'run-20261220-153000.log', 'Goggles3-Toolkit', 'N3-Firmware', 'Integra-SIMULATED',
 ])
 def test_usb_ids_versions_encoders_and_error_codes_stay(keep):
     assert fb.sanitise(keep, ctx_for({})) == keep
+
+
+def test_the_usb_instance_serial_ends_at_a_bracket_comma_or_semicolon():
+    """Site's mask (APP_USB_INSTANCE_RE): ( ) , ; end the instance part, so the line keeps its ')' and ';'."""
+    c = ctx_for({})
+    out = fb.sanitise('bridge path: device e3t-5VPDKCA00399NQ (USB\\VID_2CA3&PID_001F\\5VPDKCA00399NQ) port 1-4; '
+                      'ids USB\\VID_2CA3&PID_0020&MI_04\\6&2B1C&0&0004, USB\\VID_2CA3&PID_0020\\SYNTH01;', c)
+    assert '5VPDKCA00399NQ' not in out and 'SYNTH01' not in out and '6&2B1C' not in out
+    assert ('(USB\\VID_2CA3&PID_001F\\h:' in out and ') port 1-4; ids USB\\VID_2CA3&PID_0020&MI_04\\h:' in out
+            and out.endswith(';')), out
+    assert out.count(', USB\\VID_2CA3&PID_0020\\h:') == 1, out
+
+
+def test_the_program_masks_what_the_site_masks():
+    """Both sides mask the same strings: the site's own DJI pattern, copied here from its api/server.py."""
+    import re
+    site = re.compile(r'(?i)(?<![A-Za-z0-9.-])((?:DJI[ _]?)?Goggles[ _]?(?:2|3|N3|Integra)-|Integra-|N3-|WM170-|e3t-)'
+                      r'(?=[A-Za-z0-9]*\d)([A-Za-z0-9]{6,32})(?![A-Za-z0-9-])')
+    assert fb._DJI_SERIAL.pattern == site.pattern
+    c = ctx_for({})
+    for s in ('Goggles3-Toolkit', 'N3-Firmware', 'Integra-shaped', 'e3t-1ABCDEF', 'WM170-1234567890',
+              'DJI Goggles 2-6F5E4D', 'GogglesN3-FAKE01', 'goggles2-bridge'):
+        assert (fb.sanitise(s, c) != s) == bool(site.search(s)), s

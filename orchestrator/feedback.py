@@ -139,22 +139,22 @@ _KEEP_DRIVE = re.compile(r'^[\\/](?:Windows|Program Files(?: \(x86\))?)(?:[\\/]|
 _URL = re.compile(r'\b(?P<scheme>https?|ftp|wss?)://(?P<host>[^/\s?#"\'<>]+)[^\s"\'<>]*', re.I)
 _EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 _SSID = re.compile(r'(?i)\b(ssid)(\s*[=:]\s*)("[^"]*"|\S+)')
-_GOGGLES_SERIAL = re.compile(r'\b(Goggles\d?-)([A-Za-z0-9]{6,})\b')
 # B-083 (1.8.4): any DJI USB name is <model prefix>-<serial>: e3t-<14> (the Integra, and a Goggles 3 in its charger
-# boot), "DJI Goggles 2-<serial>", Integra-..., WM170-... . _GOGGLES_SERIAL knows only Goggles<n>- and _SERIAL never
+# boot), "DJI Goggles 2-<serial>", Integra-..., WM170-... . 1.8.3's Goggles<n>- rule and _SERIAL never
 # takes a serial after '-', so e3t-<serial> went out as it was in run.argv (--goggles), the "window session" line and
 # the "bridge path: device" line. The prefix stays (it names the model), the serial becomes its salted hash. Serial =
 # 8 to 32 upper-case letters and digits, at least one of each: never a date or a time (run-20261220-153000), a version
 # or a lower-case word. Never inside a dashed token (the last group of an allowed GUID stays as it is).
 _MODEL_SERIAL = re.compile(r'(?<![\w.-])([A-Za-z0-9]{1,16}-)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)([A-Z0-9]{8,32})(?![\w-])')
-# Review of 595c72f0, finding 2: after a known DJI model prefix (e3t, Integra, Goggles <n> / N3 / Integra, WM<nnn>,
-# zv<nnn>, with or without "DJI ") the serial is 6 to 32 letters or digits in any case: Integra-1A2B3C,
-# WM170-1234567890, DJI Goggles 2-6F5E4D, e3t-1ABCDEF, e3t-5vpdkca00399nq. With a digit or all in capitals, so words
-# stay words: goggles2-bridge, integra-measure, Integra-shaped, Goggles3-Toolkit, "Goggles 3-waarden" (nl). Never a
-# bare "Goggles-" (goggles-bridge, the upstream program) or "N3-" (n3-stream, n3-onebutton: flag and lane names).
-_DJI_SERIAL = re.compile(r'(?i)(?<![\w.-])((?:DJI[ _])?(?:Goggles[ _]?(?:\d|N\d|Integra)|Integra|e3t|WM\d{3}|zv\d{3})-)'
-                         r'(?-i:(?=[A-Za-z0-9]*\d|[A-Z0-9]+(?![\w-])))([A-Za-z0-9]{6,32})(?![\w-])')
-_USB_INSTANCE = re.compile(r'(?i)(VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?\\)([^\s\\"\']+)')
+# Review of 595c72f0, finding 2: after a known DJI model prefix the serial is 6 to 32 letters or digits in any case:
+# Integra-1A2B3C, WM170-1234567890, DJI Goggles 2-6F5E4D, e3t-1ABCDEF, e3t-5vpdkca00399nq. At least one digit, so the
+# program's own words stay (Goggles3-Toolkit, N3-Firmware, Integra-shaped, goggles2-bridge, n3-onebutton). The same
+# pattern as the site's mask for old clients (shramko-drony-bydgoszcz api/server.py APP_DJI_SERIAL_RE): both sides
+# mask the same strings. It replaces 1.8.3's _GOGGLES_SERIAL (Goggles<n>-<6+ letters or digits>, no digit needed).
+_DJI_SERIAL = re.compile(r'(?i)(?<![A-Za-z0-9.-])((?:DJI[ _]?)?Goggles[ _]?(?:2|3|N3|Integra)-|Integra-|N3-|WM170-|e3t-)'
+                         r'(?=[A-Za-z0-9]*\d)([A-Za-z0-9]{6,32})(?![A-Za-z0-9-])')
+# the instance part ends at ( ) , ; too, as on the site (APP_USB_INSTANCE_RE): "(USB\VID_..\<serial>) port" keeps ")"
+_USB_INSTANCE = re.compile(r'(?i)(VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?\\)([^\s\\"\'(),;]+)')
 _GUID = re.compile(r'\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}')
 _MAC = re.compile(r'(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])')
 _IPV4 = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
@@ -293,13 +293,12 @@ def _prefixed_serial(rx, text: str, ctx: Ctx) -> str:
 
 
 def _ids(text: str, ctx: Ctx) -> str:
-    text = _prefixed_serial(_GOGGLES_SERIAL, text, ctx)
+    text = _prefixed_serial(_DJI_SERIAL, text, ctx)
     text = _USB_INSTANCE.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)
     text = _GUID.sub(lambda m: m.group(0) if m.group(0).upper() in GUID_ALLOW else ctx.h(m.group(0).upper()), text)
     text = _MAC.sub(lambda m: ctx.h(m.group(0).lower().replace('-', ':')), text)
     text = _IPV4.sub(lambda m: m.group(0) if m.group(0).startswith(KEEP_IPS) else ctx.h(m.group(0)), text)
     text = _IPV6.sub(lambda m: m.group(0) if m.group(0) == '::1' else ctx.h(m.group(0).lower()), text)
-    text = _prefixed_serial(_DJI_SERIAL, text, ctx)
     text = _prefixed_serial(_MODEL_SERIAL, text, ctx)
     text = _ADB_LINE.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _ADB_LINE_SPACES.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)

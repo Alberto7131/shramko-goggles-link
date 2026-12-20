@@ -46,6 +46,12 @@ tests. Push of this branch only; no PR, nothing to main.
   case, with a digit or all capitals (so goggles2-bridge, integra-measure, Integra-shaped stay). Test
   `tests/test_feedback_b083_review.py` 33 passed, 13 of them fail on 595c72f0 (NEG OK); report tests 384 passed,
   1 skipped.
+- [x] Coordinator, same round (the site's mask `app_mask_serials`, live): `_USB_INSTANCE` ends the instance part at
+  `( ) , ;` (the "bridge path: device" line keeps its `)`), and `_DJI_SERIAL` is now the site's `APP_DJI_SERIAL_RE`
+  word for word (a digit required; prefixes `(DJI )Goggles 2/3/N3/Integra-`, `Integra-`, `N3-`, `WM170-`, `e3t-`);
+  1.8.3's `_GOGGLES_SERIAL` (no digit needed) is gone, so Goggles3-Toolkit, N3-Firmware, Integra-shaped stay on
+  both sides. Tests in `tests/test_feedback_b083_review.py` (39 passed; 4 fail on f8dbebd3, NEG OK); report tests
+  390 passed, 1 skipped.
 - [ ] 3 (medium) B-070 Idea chip sticks: reset in `report_open`, behaviour test
 - [ ] 4 (lead) B-075: advice at 90 s, keep watching, hard limit 300 s
 - [ ] 5 (optional) an older Goggles Link adb is not foreign
