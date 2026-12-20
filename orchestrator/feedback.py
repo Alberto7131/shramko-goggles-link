@@ -147,6 +147,13 @@ _GOGGLES_SERIAL = re.compile(r'\b(Goggles\d?-)([A-Za-z0-9]{6,})\b')
 # 8 to 32 upper-case letters and digits, at least one of each: never a date or a time (run-20261220-153000), a version
 # or a lower-case word. Never inside a dashed token (the last group of an allowed GUID stays as it is).
 _MODEL_SERIAL = re.compile(r'(?<![\w.-])([A-Za-z0-9]{1,16}-)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)([A-Z0-9]{8,32})(?![\w-])')
+# Review of 595c72f0, finding 2: after a known DJI model prefix (e3t, Integra, Goggles <n> / N3 / Integra, WM<nnn>,
+# zv<nnn>, with or without "DJI ") the serial is 6 to 32 letters or digits in any case: Integra-1A2B3C,
+# WM170-1234567890, DJI Goggles 2-6F5E4D, e3t-1ABCDEF, e3t-5vpdkca00399nq. With a digit or all in capitals, so words
+# stay words: goggles2-bridge, integra-measure, Integra-shaped, Goggles3-Toolkit, "Goggles 3-waarden" (nl). Never a
+# bare "Goggles-" (goggles-bridge, the upstream program) or "N3-" (n3-stream, n3-onebutton: flag and lane names).
+_DJI_SERIAL = re.compile(r'(?i)(?<![\w.-])((?:DJI[ _])?(?:Goggles[ _]?(?:\d|N\d|Integra)|Integra|e3t|WM\d{3}|zv\d{3})-)'
+                         r'(?-i:(?=[A-Za-z0-9]*\d|[A-Z0-9]+(?![\w-])))([A-Za-z0-9]{6,32})(?![\w-])')
 _USB_INSTANCE = re.compile(r'(?i)(VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?\\)([^\s\\"\']+)')
 _GUID = re.compile(r'\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}')
 _MAC = re.compile(r'(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])')
@@ -271,14 +278,29 @@ def _names_rule(text: str, ctx: Ctx) -> str:
     return text
 
 
+def _prefixed_serial(rx, text: str, ctx: Ctx) -> str:
+    """`rx` (group 1 the model prefix that stays, group 2 the serial that becomes its hash) on `text`, except inside a
+    PC or user name. Review of 595c72f0, finding 1: names come first. A PC named KOWALSKI-PC2024AB stays whole here,
+    so _names_rule makes it <host> as on 732d3c0f, instead of KOWALSKI-h:... with the person's name in clear."""
+    spans = [m.span() for n in ctx.users + ctx.hosts
+             for m in re.finditer(r'(?<!\w)' + re.escape(n) + r'(?!\w)', text, flags=re.I)]
+
+    def one(m):
+        if any(a < m.end() and m.start() < b for a, b in spans):
+            return m.group(0)
+        return m.group(1) + ctx.h(m.group(2))
+    return rx.sub(one, text)
+
+
 def _ids(text: str, ctx: Ctx) -> str:
-    text = _GOGGLES_SERIAL.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)
+    text = _prefixed_serial(_GOGGLES_SERIAL, text, ctx)
     text = _USB_INSTANCE.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)
     text = _GUID.sub(lambda m: m.group(0) if m.group(0).upper() in GUID_ALLOW else ctx.h(m.group(0).upper()), text)
     text = _MAC.sub(lambda m: ctx.h(m.group(0).lower().replace('-', ':')), text)
     text = _IPV4.sub(lambda m: m.group(0) if m.group(0).startswith(KEEP_IPS) else ctx.h(m.group(0)), text)
     text = _IPV6.sub(lambda m: m.group(0) if m.group(0) == '::1' else ctx.h(m.group(0).lower()), text)
-    text = _MODEL_SERIAL.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)
+    text = _prefixed_serial(_DJI_SERIAL, text, ctx)
+    text = _prefixed_serial(_MODEL_SERIAL, text, ctx)
     text = _ADB_LINE.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _ADB_LINE_SPACES.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _SERIAL_KEY.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)

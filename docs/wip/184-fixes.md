@@ -39,6 +39,17 @@ tests. Push of this branch only; no PR, nothing to main.
   picture card. `tests/test_n3_report.py` 1.4.0 pin now expects the text + that line. Test
   `tests/test_b020_n3_beta_line.py` 7 passed, NEG OK on 968e997d; related refusal tests 453 passed, 1 skipped.
 
+### Review fixes (adversary verdict FIX on 595c72f0, `C:/dev/ggl-wt/184-fixes-review.md`)
+
+- [x] 1 (high) + 2 (medium), `orchestrator/feedback.py`: `_prefixed_serial()` never cuts a PC or user name
+  (KOWALSKI-PC2024AB -> `<host>` again); new `_DJI_SERIAL` for known DJI prefixes, 6-32 letters or digits in any
+  case, with a digit or all capitals (so goggles2-bridge, integra-measure, Integra-shaped stay). Test
+  `tests/test_feedback_b083_review.py` 33 passed, 13 of them fail on 595c72f0 (NEG OK); report tests 384 passed,
+  1 skipped.
+- [ ] 3 (medium) B-070 Idea chip sticks: reset in `report_open`, behaviour test
+- [ ] 4 (lead) B-075: advice at 90 s, keep watching, hard limit 300 s
+- [ ] 5 (optional) an older Goggles Link adb is not foreign
+
 Not verified: nothing ran against goggles or USB (task rule); the window screens were not run in a browser (lead's
 browser regression); the full gates were not run (lead, once per milestone).
 
