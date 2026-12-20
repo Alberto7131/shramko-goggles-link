@@ -409,6 +409,7 @@
  "py.stream.sending": "Mengirim gambar ke kacamata…",
  "py.stream.check": "Jika kacamata masih menampilkan layar Virtual Flight, tekan Berhenti lalu Mulai lagi.",
  "py.stream.problem": "Sesi berhenti karena masalah.",
+ "py.stream.stop_unconfirmed": "Sesi berhenti dengan masalah: program ini tidak dapat memastikan bahwa kacamata sudah kembali ke keadaan semula. Matikan lalu nyalakan lagi kacamata sebelum terbang (tahan tombol daya, matikan, nyalakan). Jika setelah itu masih ada yang terlihat salah, kirim laporan.",
  "py.stream.nothing_started": "Tidak ada yang dimulai.",
  "py.stream.step.g3.starting": "Memulai",
  "py.stream.step.g3.looking": "Mencari kacamata",

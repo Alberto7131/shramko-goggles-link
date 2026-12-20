@@ -1,6 +1,8 @@
 """natartos_watchdog.sh in a POSIX shell against a made-up goggles (tests/watchdog_harness.py), lane t1-d.
 Timeouts in these runs: no client 3 ticks, first client 5, stall 4, no keep-alive 8 (5 before the first one)
 (the script's defaults are 20/90/60/45 s)."""
+import time
+
 import pytest
 
 from watchdog_harness import (ADDR, ALIVE, BYTE, ENFORCING, FLOWING, PERMISSIVE, WD_PID_OTHER, Goggles,
@@ -252,11 +254,24 @@ def test_keepalives_arriving_never_act_whatever_the_counter_does(tmp_path):
     g = Goggles(tmp_path)
     # the counter grows on 3 ticks of every 7 and stands still on the others; a keep-alive every 2 ticks
     g.hook('[ $(($1 % 7)) -lt 3 ] && { ' + FLOWING.strip() + '; }\n' + EVERY_2)
-    g.run(WD_MAX_TICKS=150)
+    # 183-stopfix: all 150 ticks are still required (the tick limit ends the run at 151); the wait only follows the
+    # clock instead of a fixed 120 s, which a loaded PC ran out of at 87 and 100 ticks
+    g.run(WD_MAX_TICKS=150, stall_s=30)
     assert g.ticks() > 150
     assert not any(c.startswith('busybox pkill') for c in g.calls()) and g.writes() == []
     assert g.state() == 'watching' and 'keep-alive back' not in g.log()
 
+
+
+def test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end(tmp_path):
+    """183-stopfix: stall_s waits while the clock ticks; should the tick limit's kill ever miss, the total cap
+    (timeout * 3) still kills the run and fails it clearly."""
+    g = Goggles(tmp_path)
+    g.hook(FLOWING + EVERY_2)
+    t0 = time.monotonic()
+    with pytest.raises(AssertionError, match='passed its total cap of 6 s'):
+        g.run(timeout=2, stall_s=30, WD_MAX_TICKS=100000)
+    assert time.monotonic() - t0 < 60
 
 def test_gap_of_15_s_that_ends_is_logged_once_and_does_not_act(tmp_path):
     g = Goggles(tmp_path)

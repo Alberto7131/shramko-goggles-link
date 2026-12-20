@@ -409,6 +409,7 @@
  "py.stream.sending": "Het beeld naar de Goggles sturen…",
  "py.stream.check": "Als de Goggles nog het Virtual Flight-scherm tonen, druk dan op Stop en opnieuw op Start.",
  "py.stream.problem": "De sessie is gestopt met een probleem.",
+ "py.stream.stop_unconfirmed": "De sessie is gestopt met een probleem: dit programma kon niet bevestigen dat de Goggles terug zijn in hun eigen staat. Zet de Goggles uit en weer aan voordat je vliegt (houd de aan/uit-knop ingedrukt, uitzetten, aanzetten). Als daarna nog iets verkeerd lijkt, stuur dan een melding.",
  "py.stream.nothing_started": "Er is niets gestart.",
  "py.stream.step.g3.starting": "Starten",
  "py.stream.step.g3.looking": "Op zoek naar de Goggles",
