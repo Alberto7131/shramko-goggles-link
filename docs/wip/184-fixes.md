@@ -78,3 +78,7 @@ browser regression); the full gates were not run (lead, once per milestone).
   grep up to 82 KB). Cheaper: agent-map rows for `report_open` / `anaReport` (shell.html, screens/report.html) and
   the window step table (`gui/stream.py` STEPS, LINE_STEPS, STEP_HINT), and a note to grep shell.html with
   `-o '.{0,160}word.{0,200}' | grep -v i18n-en`.
+- 184-fixes review round (~30 replies): most turns went to the masker (names-first guard, then matching the site's
+  pattern after a second coordinator note) and to writing a Node harness for the report screen. Cheaper: give the
+  site's live patterns in the first message, and keep a shared Node page-script harness in tests/ (only the
+  headless-Edge one existed). Final run: lane tests 71 passed; related files 916 passed, 1 skipped.
