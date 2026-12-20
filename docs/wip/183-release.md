@@ -14,7 +14,7 @@ launcher, goggles, adb or USB in this run.
   docs/i18n/README.ko.md status line, llms.txt (Version 1.8.3 line), AGENTS.md (current version + stop verdict rule),
   docs/releases/1.8.3.md, this file. Checks: test_start_notice 12 passed; `-k "version or status or readme or llms or agents or release or docs
   or links"` 290 passed, 5 skipped, 8893 deselected; `gates.py --only LINKS` PASS, 0 missing relative links.
-- [ ] 4. Push `train-183` (plain), draft PR.
+- [x] 4. Push `train-183` (plain), draft PR #423.
 - [ ] 5. CI on the head: `gates (windows-2022)` and `gates (ubuntu-24.04)` completed success.
 - [ ] 6. Full gates under `C:/dev/.goggles-lock`: `gates.py` (G1-G6, LINKS), then `--only G1,G5,G6,LINKS --base
   origin/main`. G4 against 1.8.2: 9004 passed, 159 skipped.
