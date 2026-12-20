@@ -24,11 +24,31 @@ launcher, goggles, adb or USB in this run.
   (kill the process group / `p.kill()` off Windows), then a new head and CI.
   Local full gates were started in parallel under the lock (G1 PASS, G2 PASS, G3 PASS 235 s) and ended by this
   worker during G4 when CI went red; lock released. G4 counts, base gates and G7: not run (CI red).
+- [x] 5b. Lane fixed the POSIX kill (2de59f04: own process group + SIGKILL on POSIX, taskkill on Windows). Merge
+  4684c0db, pushed. CI on 4684c0db: `gates (ubuntu-24.04)` success (G4 8944 passed, 241 skipped: the formerly failing
+  total-cap test now passes on ubuntu, +3 new kill_tree tests, skips unchanged), `gates (windows-2022)` success.
+- [x] 6. Under the lock (16:16-17:29, owner file; gsfpv runs left alone), head 4684c0db. Full `gates.py`: G1, G2,
+  G3 (237 s), G5, G6, LINKS PASS; G4 FAIL under load: 2 failed, 9068 passed, 114 skipped in 3872 s.
+  The two failures, `test_simcaps_put_back::test_the_helper_waits_for_a_process_whose_name_only_starts_with_the_sims`
+  and `test_web360_fix20a::test_m1_stop_during_launch_leaves_no_browser` (took 20.56 s, limit 20), touch no file of
+  this train; rerun alone after the build: 2 passed in 57 s, so they fail only under load. Against 1.8.2 (9004 passed,
+  159 skipped): 9070 run (+66), 114 skipped (-45), 9184 collected (+21, the lane's new tests); the cause of the fewer
+  skips is not checked (environment-dependent skips). `--only G1,G5,G6,LINKS --base origin/main`: 4 run, 0 failed.
+- [x] 7. G7: `build_release.sh --check-only` PASS (4684c0d, 1.8.3). Build PASS: `C:/dev/ggl-wt/builds/build-4684c0d/
+  ShramkoGogglesLink-Setup-1.8.3.exe`, 63,606,788 bytes, SHA-256
+  01e42301e679fb751087eb97dfa8a58a720c8353fc887ababb7a023219018f49; selfcheck PASS (3 PASS lines, bundled ffmpeg
+  with h264_nvenc, h264_amf, h264_qsv, libx264). Inventory diff build-7adef91 -> build-4684c0d (run on each build's
+  `inventory.json`: the tool takes an exe or JSON, the folders gave PermissionError): 21 lines, all explained.
+  Changed: modules `gui.stream`, `deploy_goggles3` (lane aa7a1935, 61822395), `shramko_goggles_link` (lane + version
+  d79e1f57, 8e9aec2c), entries `shramko_goggles_link`, `gui/ui/shell.html` and the 14 `gui/ui/i18n/*.json` (61822395,
+  key `py.stream.stop_unconfirmed`), the PYZ container that holds those modules, `base_library.zip` order/metadata
+  only (members identical). Nothing added or removed. `git diff 7adef917 HEAD` outside docs and tests: exactly these
+  18 files.
 - [ ] 6. Full gates under `C:/dev/.goggles-lock`: `gates.py` (G1-G6, LINKS), then `--only G1,G5,G6,LINKS --base
   origin/main`. G4 against 1.8.2: 9004 passed, 159 skipped.
 - [ ] 7. G7: build_release.sh `--check-only`, real build, selfcheck, installer_inventory diff against build-7adef91.
 - [x] 8. Lock released (owner file and folder removed by this worker, no other process touched), Status updated,
-  pushed. Logs: `C:/dev/ggl-wt/logs-183/`.
+  pushed. Logs: `C:/dev/ggl-wt/logs-183/`. Second run: the script's trap released the lock at 17:28:56.
 
 ## Cost notes
 
@@ -36,3 +56,6 @@ launcher, goggles, adb or USB in this run.
   gates poll is a turn); a Monitor-style wait or one notification per finished stage would cut about 15 turns. The
   ubuntu-only failure would have been caught before the train by running the lane's new harness test on Linux (or a
   grep for `taskkill` in tests without a platform guard).
+- train-183 second run: again the waiting (G4 under load took 65 min against 22 on CI) cost about 20 poll turns;
+  starting gates in parallel with CI saved wall time. The inventory command in the brief passes build folders, but
+  the tool needs the exe or `inventory.json`: name the files in the brief.
