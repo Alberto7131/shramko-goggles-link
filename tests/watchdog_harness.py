@@ -14,6 +14,7 @@ the SELinux state at ADDR (word read with `devmem ADDR 32`, the enforcing byte a
 import locale
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -124,6 +125,26 @@ fi
 '''
 
 
+POSIX = os.name != 'nt'      # 183-stopfix: how a run is started and killed (CI runs on ubuntu, the rig on Windows)
+
+
+def popen_kw():
+    """On POSIX the run gets its own process group (setsid), so kill_tree reaches the sh children too."""
+    return {'start_new_session': True} if POSIX else {}
+
+
+def kill_tree(p):
+    """Kill the run and every process it started (sh children, the stubs' subshells). Windows: taskkill /T /F.
+    POSIX: SIGKILL to the run's process group (its pgid is its pid, popen_kw), else the run itself."""
+    if not POSIX:
+        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
+        return
+    try:
+        os.killpg(p.pid, getattr(signal, 'SIGKILL', 9))
+    except OSError:
+        p.kill()
+
+
 def find_sh():
     for c in (shutil.which('sh'), r'C:\Program Files\Git\bin\sh.exe', r'C:\Program Files\Git\usr\bin\sh.exe'):
         if c and os.path.isfile(c):
@@ -220,11 +241,11 @@ class Goggles:
         # spent by then, so it never lifts). Files cannot hold a reader hostage, so output goes to files.
         enc = locale.getpreferredencoding(False)
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            p = subprocess.Popen(args, env=e, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+            p = subprocess.Popen(args, env=e, stdin=subprocess.DEVNULL, stdout=out, stderr=err, **popen_kw())
             try:
                 rc = self._wait(p, timeout, stall_s)
             except subprocess.TimeoutExpired as ex:
-                subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
+                kill_tree(p)
                 rc = p.wait(30)
                 if getattr(ex, 'cap', False):
                     raise AssertionError('watchdog run passed its total cap of %g s at tick %s while the clock still '
