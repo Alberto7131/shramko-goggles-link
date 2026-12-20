@@ -2474,10 +2474,22 @@ def main(argv=None, hooks=None):
                 or deploy.SESSION.get('unrestorable')):
             FB['stop_open'] = True       # R2-m2 (b): a Ctrl+C inside the checked stop leaves it True
             FB['stop_doubt'] = ''        # 183-stopfix: the last stop decides (a lost-path stop before a reconnect too)
-            deploy.stop_receiver(adb, log=log_only,                    # RECOVERY reaches the console
-                                 warn=lambda text: stop_warn(deploy, text))
-            FB['stop_doubt'] = deploy.SESSION.get('stop_doubt') or ''  # deploy's own verdict of this stop
-            FB['stop_open'] = False
+            ended = False                # False only while a Ctrl+C (BaseException) cuts the stop
+            try:
+                deploy.stop_receiver(adb, log=log_only,                # RECOVERY reaches the console
+                                     warn=lambda text: stop_warn(deploy, text))
+                ended = True
+            except Exception as e:
+                # 183-stopfix final review: an ordinary error ends the checked stop too. stop_open left True would make
+                # the window skip every later interrupt of the run (LauncherCore.interrupt), e.g. after a lost-path stop
+                # that failed (eyepiece_pc.run logs the hook's error and the rounds reconnect). Not "Stopped" either.
+                ended = True
+                FB['stop_doubt'] = 'the checked stop of the receiver failed: %s' % e
+                raise
+            finally:
+                if ended:
+                    FB['stop_doubt'] = FB['stop_doubt'] or deploy.SESSION.get('stop_doubt') or ''  # deploy's verdict
+                    FB['stop_open'] = False
 
     args.on_stop = stop_once                                             # contract 3
     args.health_probe = lambda: deploy.read_health(adb)                  # contract 2

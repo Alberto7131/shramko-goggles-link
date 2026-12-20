@@ -505,3 +505,46 @@ def test_review6_adb_offline_after_an_unrestorable_permissive_start_is_a_doubt(u
     dg.stop_receiver(adb, log=lines.append, warn=lines.append)
     assert any('receiver not stopped' in ln for ln in lines), lines
     assert bool(dg.SESSION.get('stop_doubt')) is doubt, dg.SESSION.get('stop_doubt')
+
+
+# -- adversary review of f6b04245 (SHIP, one low item) ---------------------------------------------------------------
+
+def test_final_review_a_stop_that_raises_does_not_disable_later_interrupts(lost_path, monkeypatch):
+    """The lost path's checked stop fails with an ordinary error (the real eyepiece_pc.run logs "Stop hook failed" and
+    the rounds reconnect). Stop after the reconnect must still interrupt the stream: at f6b04245 FB['stop_open'] stayed
+    True and LauncherCore.interrupt skipped every later interrupt of the run."""
+    rec, marks, log = lost_path
+    session_dict = dg.SESSION
+    fake_run = eyepiece_pc.run
+
+    def stop_receiver(adb, log=None, warn=None, **kw):
+        rec.append('stop_receiver')
+        if rec.count('stop_receiver') == 1:
+            raise RuntimeError('adb: device offline')
+        log('      bridge stopped')
+        session_dict['receiver_started'] = session_dict['selinux_wrote'] = False
+
+    def run(args, log=None):
+        hook = args.on_stop
+
+        def guarded():                           # eyepiece_pc.run: except Exception: log('Stop hook failed: %s' % e)
+            try:
+                hook()
+            except Exception as e:  # noqa: BLE001
+                rec.append(('hook failed', str(e), sl.FB['stop_doubt']))
+        args.on_stop = guarded
+        try:
+            return fake_run(args, log=log)
+        finally:
+            args.on_stop = hook
+
+    monkeypatch.setattr(dg, 'stop_receiver', stop_receiver)
+    monkeypatch.setattr(eyepiece_pc, 'run', run)
+    bus, seen, session = _start()
+    assert marks['stream2'].wait(10), rec
+    assert ('hook failed', 'adb: device offline', 'the checked stop of the receiver failed: adb: device offline') in rec
+    t0 = time.monotonic()
+    result = session.clean_stop('button')
+    assert time.monotonic() - t0 < BOUND_S, rec
+    assert result == js.ok(clean=True, text=stream.STOPPED_TEXT), (result, rec)   # main()'s stop ran and finished
+    assert rec.count('run') == 2 and rec.count('stop_receiver') == 2 and not session_dict['receiver_started'], rec

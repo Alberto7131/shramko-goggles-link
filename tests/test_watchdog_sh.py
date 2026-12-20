@@ -252,7 +252,9 @@ def test_keepalives_arriving_never_act_whatever_the_counter_does(tmp_path):
     g = Goggles(tmp_path)
     # the counter grows on 3 ticks of every 7 and stands still on the others; a keep-alive every 2 ticks
     g.hook('[ $(($1 % 7)) -lt 3 ] && { ' + FLOWING.strip() + '; }\n' + EVERY_2)
-    g.run(WD_MAX_TICKS=150)
+    # 183-stopfix: all 150 ticks are still required (the tick limit ends the run at 151); the wait only follows the
+    # clock instead of a fixed 120 s, which a loaded PC ran out of at 87 and 100 ticks
+    g.run(WD_MAX_TICKS=150, stall_s=30)
     assert g.ticks() > 150
     assert not any(c.startswith('busybox pkill') for c in g.calls()) and g.writes() == []
     assert g.state() == 'watching' and 'keep-alive back' not in g.log()

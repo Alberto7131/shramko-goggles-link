@@ -201,7 +201,10 @@ class Goggles:
         """Shell run at every tick with $1 = tick; $ROOT is the goggles folder."""
         self.put('sim/hook.sh', body)
 
-    def run(self, timeout=120, **env):
+    def run(self, timeout=120, stall_s=None, **env):
+        """stall_s (183-stopfix): instead of one wall-clock budget, wait while the clock ticks and give up only when
+        no tick came for stall_s s. A loaded PC slows the ticks (150 ticks took more than 120 s three times); a stuck
+        script stops them. The tick limit (WD_MAX_TICKS) still ends every run."""
         sh = find_sh()
         e = dict(os.environ, ROOT=self.root.as_posix(), WD_TMP=self.tmp.as_posix(), WD_PROC=self.proc.as_posix(),
                  WD_KILL=(self.bin / 'kill').as_posix(), WD_NOCLIENT='3', WD_GRACE='5', WD_STALL='4',
@@ -217,7 +220,7 @@ class Goggles:
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             p = subprocess.Popen(args, env=e, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
             try:
-                rc = p.wait(timeout=timeout)
+                rc = self._wait(p, timeout, stall_s)
             except subprocess.TimeoutExpired:
                 subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
                 rc = p.wait(30)
@@ -225,6 +228,19 @@ class Goggles:
             err.seek(0)
             return subprocess.CompletedProcess(args, rc, out.read().decode(enc, 'replace'),
                                                err.read().decode(enc, 'replace'))
+
+    def _wait(self, p, timeout, stall_s):
+        if stall_s is None:
+            return p.wait(timeout=timeout)
+        seen = None
+        while True:
+            try:
+                return p.wait(timeout=stall_s)
+            except subprocess.TimeoutExpired:
+                now = self.read('sim/tick')
+                if now == seen:
+                    raise
+                seen = now
 
     # -- what tests look at -------------------------------------------------------------------------
     def read(self, rel):
