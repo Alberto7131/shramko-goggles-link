@@ -1291,6 +1291,40 @@ def _ago(seconds):
     return '%d min' % (seconds // 60) if seconds >= 60 else '%d s' % seconds
 
 
+# B-075 (1.8.4): the goggles on USB, but Windows never builds the interface this program talks to (MI_04). Seen live:
+# "parent driver=(none) problem=1" and no MI_xx at all, so the old wait (pull the cable, plug it in) went on every
+# 3 s for ever. Lead's decision (review of 595c72f0): a first driver setup can take longer than 90 s, so at
+# NO_DRIVER_ADVICE_S the advice (NO_DRIVER_TEXT) comes and the wait goes on; the interface may still appear and the
+# step then goes on by itself. Only NO_DRIVER_LIMIT_S without MI_04 ends it, with NO_DRIVER_FATAL_TEXT. Between them
+# one line per NO_DRIVER_REMIND_S; the window's step keeps its own words (gui/stream.py 'no_driver').
+NO_DRIVER_ADVICE_S = 90
+NO_DRIVER_LIMIT_S = 300
+NO_DRIVER_REMIND_S = 60
+NO_DRIVER_WAIT_TEXT = ('Windows shows the goggles on USB, but has not set up a driver for them yet.\n'
+                       '  The first driver setup on a PC can take a few minutes. This window waits and continues by '
+                       'itself.')
+NO_DRIVER_TEXT = ("Windows shows the goggles on USB, but has still not set up their USB connection.\n"
+                  '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
+                  '  then switch the goggles off and on again. If that does not help, restart the PC.\n'
+                  '  This window keeps watching and continues by itself once Windows has set them up.')
+NO_INTERFACE_TEXT = ('Windows shows the goggles on USB, but without the interface this program talks to.\n'
+                     '  Pull the USB-C cable out, wait 5 seconds and plug it in again.\n'
+                     '  This window continues by itself.')
+NO_DRIVER_STILL_TEXT = "Still waiting for Windows to set up the goggles' USB connection (%s)."
+NO_DRIVER_FATAL_TEXT = ("Windows did not set up the goggles' USB connection within %s.\n"
+                        '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
+                        '  switch the goggles off and on again, and run this program again.\n'
+                        '  If that does not help, restart the PC and run this program again.')
+
+
+def parent_without_driver(nodes):
+    """B-075: Windows lists only the goggles' own USB node (no MI_xx interface below it), and that one has no driver
+    or a problem code ("parent driver=(none) problem=1" in winpnp.describe)."""
+    nodes = list(nodes or ())
+    return bool(nodes) and all(n.get('mi') is None for n in nodes) \
+        and any(not n.get('service') or n.get('problem') for n in nodes)
+
+
 class AbsentWait:
     """The goggles are not on USB. Keep the person informed instead of showing one line forever.
 
@@ -1436,7 +1470,7 @@ def refuse_service_mode(info, bridge_run=False):
     if info.get('refused') or not prof.service_mode_allowed:
         raise Fatal(f'{prof.name} found on USB. It is not supported yet, so this program left it as it is:\n'
                     f'  no service mode, nothing changed on the device. {device_profiles.SUPPORTED_TEXT}\n'
-                    f'  {prof.why}')
+                    f'  {prof.why}' + n3_beta_tail(prof.code))
 
 
 # 1.7.1 field finding: said with the refusal of the e3t device whose model could not be read (no driver, no answer).
@@ -1486,7 +1520,22 @@ def not_goggles3_text(bus_name, code, bridge_run=False, unread=None):
                 '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).')
     return (f'{name} found on USB. It is not a DJI Goggles 3, so this program leaves it as it is.\n'
             f'  {device_profiles.SUPPORTED_TEXT} Nothing was sent to it and its USB driver was not changed.\n'
-            '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).')
+            '  If a Goggles 3 is connected too, run again with --goggles <its name> (see --selfcheck).'
+            + n3_beta_tail(code))
+
+
+# B-020 (1.8.4): the N3 refusal of a normal start keeps its 1.4.0 text (tests/test_n3_report.py) and gets this one line:
+# the N3 beta of this same release and how to turn it on, in the words of its flag help (help_text(): N3_STREAM_FLAG,
+# --n3-firmware) and of the window's experimental N3 picture card (README "DJI Goggles N3 is experimental").
+N3_CODE = 'zv300'
+N3_BETA_LINE = ('  N3 beta (experimental, off by default): put the PC screen on the goggles over the stock USB link with\n'
+                '  %s --n3-firmware=NUMBER (01.00.0900 / 01.00.0400 only), or with the experimental N3 picture card\n'
+                '  on the Goggles screen of the window.' % N3_STREAM_FLAG)
+
+
+def n3_beta_tail(code):
+    """'\\n' + N3_BETA_LINE for an N3 (device code zv300), else ''."""
+    return '\n' + N3_BETA_LINE if code == N3_CODE else ''
 
 
 def logged_refusal(text):
@@ -1546,6 +1595,9 @@ def adb_evidence(adb, winpnp, nodes, listed_rows=None):
         except Exception as e:  # noqa: BLE001 - evidence only, the message must still come out
             lines = ['could not be read: %r' % e]
         log_only('%s:\n%s' % (what, '\n'.join('  ' + ln for ln in lines[:12])))
+    met = getattr(adb, 'foreign_server', None)          # B-081
+    if met:
+        log_only('adb met another adb server during this run: %s' % met)
 
 
 def other_adb_running(adb, winpnp):
@@ -1558,12 +1610,42 @@ def other_adb_running(adb, winpnp):
         for pid, name in winpnp._processes():
             if name.lower().endswith('adb.exe'):
                 path = winpnp._process_path(pid)
-                if not path or os.path.normcase(path).lower() != ours:
+                if not path or not own_adb_path(os.path.normcase(path).lower(), ours):
                     return True
         return False
     except Exception as e:  # noqa: BLE001 - not knowing keeps the old sentence
         log_only('the adb programs on this PC could not be listed: %r' % e)
         return None
+
+
+def own_adb_path(path, ours):
+    """B-081 (review of 595c72f0 #5): True for our adb (`ours`), an adb inside this program's own unpack folder
+    (sys._MEIPASS of the one-file build) or inside our work folder %LOCALAPPDATA%\\ShramkoGogglesLink. Both paths
+    lower-case. Such an adb is not a mirroring program's, so it never brings ADB_NOT_SEEN_TEXT. Review round 2 (R2-4):
+    never a sibling %TEMP%\\_MEI<digits> folder: every PyInstaller one-file program unpacks there, a mirroring tool too."""
+    import ntpath
+    if path == ours:
+        return True
+    roots = [getattr(sys, '_MEIPASS', None), ntpath.join(os.environ['LOCALAPPDATA'], 'ShramkoGogglesLink')
+             if os.environ.get('LOCALAPPDATA') else None]
+    return any(path.startswith(os.path.normcase(r).lower().rstrip('\\/') + '\\') for r in roots if r)
+
+
+def note_other_adb(adb, winpnp):
+    """B-081: remember on `adb` that another program's adb ran at some point of this wait. Called before each restart
+    of the adb server in reach_service_mode(): our client kills a foreign server, so the verdict alone misses it."""
+    if other_adb_running(adb, winpnp) and not getattr(adb, 'other_adb_seen', False):
+        try:
+            adb.other_adb_seen = True
+            log_only('another adb program runs on this PC (seen during the wait)')
+        except Exception:  # noqa: BLE001 - a fake or frozen object: the verdict reads the process list as before
+            pass
+
+
+def foreign_adb_met(adb):
+    """B-081: True when this run met another program's adb: seen running during the wait (note_other_adb) or adb's
+    "adb server version (N) doesn't match this client (M)" line (deploy_goggles3.Adb.foreign_server)."""
+    return bool(getattr(adb, 'other_adb_seen', False) or getattr(adb, 'foreign_server', None))
 
 
 def adb_wait_text(adb, winpnp, nodes=None):
@@ -1579,11 +1661,12 @@ def adb_wait_text(adb, winpnp, nodes=None):
             n['mi'] == 2 and (n['service'] or '').upper() == 'WINUSB' and not n['problem'] for n in nodes or ()):
         # C3: every row offline, I2: no row at all; with no adb program but ours: the goggles' own link is stuck,
         # not a rival adb
-        stuck = (every_offline or not rows) and other_adb_running(adb, winpnp) is False
+        # B-081: an adb of another program met during the run (killed by our client since) is one too
+        stuck = (every_offline or not rows) and not foreign_adb_met(adb) and other_adb_running(adb, winpnp) is False
         head = ADB_NOT_SEEN_TEXT if not stuck else ADB_OFFLINE_TEXT if rows else ADB_NOT_LISTED_TEXT
         return '%s%s\n  Over adb: %s' % (head, '\n  Looked for: %s' % want if want else '', ', '.join(
             '%s (product %s)' % (st, p or 'unknown') for _s, st, p in rows) or 'nothing')
-    offline = every_offline and other_adb_running(adb, winpnp) is False
+    offline = every_offline and not foreign_adb_met(adb) and other_adb_running(adb, winpnp) is False
     if not want and not g3:
         return ('The goggles are in service mode but Windows did not attach them.\n'
                 '  Unplug the USB cable, plug it in again and run this program again.')
@@ -1779,6 +1862,9 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
     driver_tries = 0
     unsettled = 0
     odd_said = False
+    odd_line = 0.0
+    nodrv_since = None         # B-075: the first round on USB without the interface this program talks to (MI_04)
+    advice_said = False        # B-075: NO_DRIVER_TEXT said in this stretch without MI_04
     adb_since = None
     adb_restarted = 0.0
     adb_bound = False
@@ -1819,7 +1905,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 wait.tick()
             reach_clock(False)         # review-39 F1: gone from USB: no limit, no count (1.7.3's wait)
             reach_silent(False)        # review aba57bae #1: gone from USB is not "switched off, only charging"
-            adb_since = silent_since = None
+            adb_since = silent_since = nodrv_since = None
             unsettled = 0
             time.sleep(1.0)
             continue
@@ -1842,10 +1928,12 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 log_only('ADB interface has no driver:\n' + winpnp.describe(nodes))
                 setup_winusb(node['id'], 'ADB Device', 'service-mode interface')
                 if not _analog_run_live():
+                    note_other_adb(adb, winpnp)     # B-081: before our restart, while a foreign server may still run
                     adb.kill_server()
                 adb_restarted = time.monotonic()
             elif waited > 45 and time.monotonic() - adb_restarted >= 30:    # F5: never a second a slow round steps over
                 if not _analog_run_live():
+                    note_other_adb(adb, winpnp)     # B-081
                     adb.kill_server()      # a stale adb server sometimes misses a new device
                 adb_restarted = time.monotonic()
             if waited > 150:
@@ -1871,6 +1959,9 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             # Right after plugging in, Windows is still attaching the interfaces and installing its
             # own drivers (on a PC that sees the goggles for the first time this takes a while).
             # Acting on a half-built device list would ask for a driver setup nobody needs.
+            if e.instance_id is None and nodrv_since is None:
+                nodrv_since = time.monotonic()     # B-075: NO_DRIVER_LIMIT_S counts from here, the settling time too
+                advice_said = False
             unsettled += 1
             if unsettled <= (20 if e.instance_id is None else 4):
                 if unsettled == 6:
@@ -1880,13 +1971,24 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             log_only('no usable driver: %s\n%s' % (e, winpnp.describe(nodes)))
             if e.instance_id is None:
                 # on USB for half a minute, but the control interface never showed up
+                now = time.monotonic()
+                waited = now - (nodrv_since if nodrv_since is not None else now)
+                if waited > NO_DRIVER_LIMIT_S:          # B-075: never a wait for ever
+                    log_only('no MI_04 for %d s: stopped' % waited)
+                    raise Fatal(NO_DRIVER_FATAL_TEXT % _ago(NO_DRIVER_LIMIT_S))
                 if not odd_said:
-                    odd_said = True
-                    say('Windows shows the goggles on USB, but without the interface this program talks to.\n'
-                        '  Pull the USB-C cable out, wait 5 seconds and plug it in again.\n'
-                        '  This window continues by itself.')
+                    odd_said, odd_line = True, now
+                    say(NO_DRIVER_WAIT_TEXT if parent_without_driver(nodes) else NO_INTERFACE_TEXT)
+                elif waited >= NO_DRIVER_ADVICE_S and not advice_said:     # the advice; the wait goes on
+                    advice_said, odd_line = True, now
+                    log_only('no MI_04 for %d s: advice given, still watching\n%s' % (waited, winpnp.describe(nodes)))
+                    say(NO_DRIVER_TEXT)
+                elif now - odd_line >= NO_DRIVER_REMIND_S:
+                    odd_line = now
+                    say(NO_DRIVER_STILL_TEXT % _ago(waited))
                 time.sleep(3.0)
                 continue
+            nodrv_since = None
             if hand_over.active():         # F3: Windows had the time to settle; still never a driver for it
                 raise Fatal(logged_refusal(hand_over_driver_text(nodes)))
             driver_tries += 1
@@ -1898,6 +2000,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                         '  or install DJI Assistant 2 (Consumer Drones Series) and run this program again:\n'
                         '  %s' % DJI_ASSISTANT)
         unsettled = 0
+        nodrv_since = None
         if g.adb_mode:
             time.sleep(1.0)
             continue

@@ -419,6 +419,8 @@
  "py.stream.picture": "A szemüveg a képernyődet mutatja.",
  "py.stream.first_start": "Az első indítás akár ~40 mp-ig is tarthat.",
  "py.stream.stop_hint": "Ha ez sokáig tart, a szemüveg kb. 20 mp-en belül magától visszatér a saját állapotába.",
+ "py.stream.no_driver_hint": "Dugd a kábelt egy másik USB-portba közvetlenül a számítógépen, majd kapcsold ki és be a szemüveget. Ha ez nem segít, indítsd újra a számítógépet.",
+ "py.stream.step.g3.no_driver": "Várakozás, amíg a Windows beállítja a szemüveg USB-kapcsolatát",
  "py.stream.looking_hint": "Kapcsold be a szemüveget, és csatlakoztasd USB-kábellel ehhez a PC-hez.",
  "py.stream.bridge_wait": "A szemüvegen nyisd meg a More > DJI Virtual Flight menüt, és hagyd azon a képernyőn.",
  "py.stream.sending": "Kép küldése a szemüvegbe…",

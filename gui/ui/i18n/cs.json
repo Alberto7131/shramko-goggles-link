@@ -404,6 +404,8 @@
  "py.stream.picture": "Brýle zobrazují váš obraz.",
  "py.stream.first_start": "První spuštění může trvat až ~40 s.",
  "py.stream.stop_hint": "Pokud to trvá dlouho, brýle se samy vrátí do svého stavu během přibližně 20 s.",
+ "py.stream.no_driver_hint": "Zapojte kabel do jiného USB portu přímo na počítači a pak brýle vypněte a znovu zapněte. Pokud to nepomůže, restartujte počítač.",
+ "py.stream.step.g3.no_driver": "Čekám, až Windows nastaví USB připojení brýlí",
  "py.stream.looking_hint": "Zapněte brýle a připojte je k tomuto počítači USB kabelem.",
  "py.stream.bridge_wait": "V brýlích otevřete Více > DJI Virtual Flight a nechte tuto obrazovku.",
  "py.stream.sending": "Posílám obraz do brýlí…",

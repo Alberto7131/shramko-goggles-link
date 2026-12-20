@@ -231,6 +231,12 @@ def parse_device_row(line):
     return serial, parts[0], parts[1] if len(parts) > 1 else ''
 
 
+# B-081 (1.8.4): adb's own words when this program's adb client meets an adb server of another version (seen live:
+# SuperDisplay's adb 40 against ours 41). The client then kills that server and starts its own, so at the 150 s verdict
+# only our adb runs and other_adb_running() alone cannot tell a mirroring program was there.
+SERVER_MISMATCH = re.compile(r"adb server version \((\d+)\) doesn't match this client \((\d+)\)")
+
+
 class Adb:
     """adb pinned to the goggles, so a phone with USB debugging on the same PC does not confuse it."""
 
@@ -238,6 +244,7 @@ class Adb:
         self.adb = adb
         self.serial = serial
         self.transport = None       # adb transport id: the Goggles 3 and the Integra share one serial (D9)
+        self.foreign_server = None  # B-081: adb's own line when our client met another program's adb server
 
     def _target(self):
         if self.transport:
@@ -247,10 +254,14 @@ class Adb:
     def _run(self, args, timeout=60, targeted=True):
         cmd = [self.adb] + (self._target() if targeted else []) + list(args)
         try:
-            return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                                  timeout=timeout, env=ADB_ENV, creationflags=NO_WINDOW)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                               timeout=timeout, env=ADB_ENV, creationflags=NO_WINDOW)
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess(cmd, 124, '', 'adb timed out after %d s' % timeout)
+        m = SERVER_MISMATCH.search(r.stderr or '') if isinstance(r.stderr, str) else None
+        if m and not getattr(self, 'foreign_server', None):
+            self.foreign_server = m.group(0)     # the first one is kept: that server was another program's
+        return r
 
     def shell(self, cmd, check=False, timeout=60):
         r = self._run(['shell', cmd], timeout=timeout)
