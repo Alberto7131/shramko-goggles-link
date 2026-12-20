@@ -12,7 +12,7 @@
 
 **Mirror your PC screen into DJI Goggles 3 or DJI Goggles Integra over the USB cable — fly any FPV simulator in your goggles, with head tracking on Goggles 3. Free and open source.** No HDMI input, no capture card: one launcher turns your monitor into a USB display for the goggles and streams it at 1080p, up to 100 fps.
 
-Translations of the user part: [Français](docs/i18n/README.fr.md) · [Nederlands](docs/i18n/README.nl.md) · [Türkçe](docs/i18n/README.tr.md) · [Italiano](docs/i18n/README.it.md) · [Español](docs/i18n/README.es.md) · [简体中文](docs/i18n/README.zh-Hans.md) · [Magyar](docs/i18n/README.hu.md) · [Polski](docs/i18n/README.pl.md).
+Translations of the user part: [Français](docs/i18n/README.fr.md) · [Nederlands](docs/i18n/README.nl.md) · [Türkçe](docs/i18n/README.tr.md) · [Italiano](docs/i18n/README.it.md) · [Español](docs/i18n/README.es.md) · [简体中文](docs/i18n/README.zh-Hans.md) · [Magyar](docs/i18n/README.hu.md) · [Polski](docs/i18n/README.pl.md) · [বাংলা](docs/i18n/README.bn.md).
 
 **Talk to us on [Discord](https://discord.gg/rRDyyAXRv5):** ask, show your flight, meet the other pilots.
 
@@ -138,6 +138,8 @@ DJI goggles have no HDMI input, so you normally cannot show a computer monitor i
 ## The program window (new in 1.6.0)
 
 A double-click opens a window with our icon. Home shows only what you can use now. Screens: Home, Goggles (devices by their USB name; "Next start uses"), 360 (a Watch DeoVR 360 button), Report a problem (a preview before anything is sent), Simulator, Community, About.
+
+New to this? Read the beginner guide: [Watch 360 video in DJI Goggles 3](docs/guides/360-video.md).
 
 - **Integra (supported) and Goggles 2 (experimental).** The window names them and tells you to open More > DJI Virtual Flight on the goggles. 1.6.0 starts both only from the Goggles screen after the risk box; since 1.6.1 an Integra starts with any Start button, and only Goggles 2 needs the risk box on the Goggles screen first. No service mode and no adb for them.
 - **New-version notice.** One line on Home only when a newer version exists. The check is the same once-a-day request to GitHub as before; nothing about you or the goggles is sent.

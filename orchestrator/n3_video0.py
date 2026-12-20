@@ -74,6 +74,7 @@ DEVICE_LOG = DEVICE_SCRATCH + '/v0.log'
 RECEIVER_SHA256 = 'ae4ce5954c2e276a8f70bfc94bfac1fafdebd27c56ab4fa68e697ab7f94949eb'
 
 LISTEN_TIMEOUT_S = 15.0
+SUPPORTED_ENCODERS = ('d3d11-nvenc', 'nvenc-cpu', 'qsv-zc', 'amf-d3d11')
 
 
 def say(text):
@@ -165,7 +166,8 @@ def build_ffmpeg_cmd(ffmpeg, encoder='d3d11-nvenc', width=DEFAULT_WIDTH, height=
                   "-delay", "0", "-bf", "0", "-rc", "cbr", "-b:v", bitrate, "-maxrate", bitrate,
                   "-bufsize", bufsize, "-g", str(gop), "-aud", "1"]
     qsv_args = ["-c:v", "h264_qsv", "-preset", "veryfast", "-async_depth", "1", "-bf", "0",
-                "-low_delay_brc", "1", "-look_ahead", "0", "-b:v", bitrate, "-maxrate", bitrate,
+                "-low_delay_brc", "1", "-look_ahead", "0", "-profile:v", "high", "-refs", "1",
+                "-forced_idr", "1", "-idr_interval", "0", "-b:v", bitrate, "-maxrate", bitrate,
                 "-bufsize", bufsize, "-g", str(gop), "-aud", "1"]
     amf_args = ["-c:v", "h264_amf", "-usage", "ultralowlatency", "-quality", "speed", "-rc", "cbr",
                 "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bufsize, "-g", str(gop), "-aud", "1"]
@@ -325,6 +327,7 @@ def stream(ffmpeg, encoder='d3d11-nvenc', host=RX_HOST, port=VIDEO_PORT,
     Opens the socket to the goggles' RNDIS address first, then runs FFmpeg and
     forwards each access unit. Returns the frame count. `connector`/`_stop` are
     injectable for tests."""
+    import tempfile
     import threading
     stop = _stop or threading.Event()
     cmd = build_ffmpeg_cmd(ffmpeg, encoder, width, height, fps, bitrate, bufsize, gop)
@@ -337,49 +340,54 @@ def stream(ffmpeg, encoder='d3d11-nvenc', host=RX_HOST, port=VIDEO_PORT,
     except OSError:
         pass
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            bufsize=0, creationflags=flags)
-    buf = bytearray()
-    frames = 0
-    fd = proc.stdout.fileno()
-    try:
-        while not stop.is_set():
-            try:
-                chunk = os.read(fd, 65536)
-            except OSError:
-                break
-            if not chunk:
-                for au in split_aus(buf, flush=True):
+    with tempfile.TemporaryFile(mode='w+b') as err:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err,
+                                bufsize=0, creationflags=flags)
+        buf = bytearray()
+        frames = 0
+        fd = proc.stdout.fileno()
+        try:
+            while not stop.is_set():
+                try:
+                    chunk = os.read(fd, 65536)
+                except OSError:
+                    break
+                if not chunk:
+                    for au in split_aus(buf, flush=True):
+                        sock.sendall(frame_au(au))
+                        frames += 1
+                    break
+                buf.extend(chunk)
+                for au in split_aus(buf):
+                    if stop.is_set():
+                        break
                     sock.sendall(frame_au(au))
                     frames += 1
-                break
-            buf.extend(chunk)
-            for au in split_aus(buf):
-                if stop.is_set():
-                    break
-                sock.sendall(frame_au(au))
-                frames += 1
-    finally:
-        if proc.poll() is None:
-            proc.terminate()
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
             try:
-                proc.wait(3)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-        try:
-            proc.stdout.close()
-        except OSError:
-            pass
-        try:
-            sock.close()
-        except OSError:
-            pass
+                proc.stdout.close()
+            except OSError:
+                pass
+            try:
+                sock.close()
+            except OSError:
+                pass
+            err.seek(0)
+            tail = err.read()[-2000:].decode('utf-8', 'replace').strip()
+            if not frames and tail:
+                log('[n3] FFmpeg sent no picture: %s' % tail.splitlines()[-1])
     log('[n3] stream ended after %d frames' % frames)
     return frames
 
 
 def run(log=say, connector=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT,
-        one_shot=None, ffmpeg=None, _stop=None):
+        one_shot=None, ffmpeg=None, _stop=None, encoder='d3d11-nvenc'):
     """Do OpenN3Display's PC-screen path over the already-open stock-RNDIS root
     command channel: push the receiver, stop the DJI screen, launch the receiver,
     stream, and on any exit bring the DJI screen back and remove the receiver.
@@ -415,9 +423,9 @@ def run(log=say, connector=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT,
         log('[n3] the PC screen goes to the N3 over the stock USB link. Ctrl+C to stop; the DJI '
             'screen comes back and the receiver is removed when it stops.')
         try:
-            stream(ffmpeg, host=RX_HOST, width=width, height=height, log=log,
-                   connector=connector, _stop=_stop)
-            return 0
+            frames = stream(ffmpeg, encoder=encoder, host=RX_HOST, width=width, height=height, log=log,
+                            connector=connector, _stop=_stop)
+            return 0 if frames else 1
         except OSError as exc:
             log('[n3] the stream stopped: %s' % exc)
             return 1
@@ -432,7 +440,7 @@ def run(log=say, connector=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT,
                 'Switch the goggles off and on to be sure.' % type(exc).__name__)
 
 
-def emergency_stop(log=say, connector=None):
+def emergency_stop(log=say, connector=None, timeout=2.5):
     """Lead decisions 1 and 3 (review 39): the console-close safety net. When the console window is
     closed (or Windows logs off / shuts down) the dead man runs this inside its short budget: one
     command over the root channel that brings the DJI screen back, removes our receiver BY ITS FULL
@@ -442,7 +450,7 @@ def emergency_stop(log=say, connector=None):
     cmd = ('setprop dji.glasses_service 1; pkill -9 -f %s 2>/dev/null; rm -rf %s; '
            "pkill -9 -f 'nc -l' 2>/dev/null" % (DEVICE_RX, DEVICE_SCRATCH))
     try:
-        n3_adb.one_shot(cmd, connector=connector)
+        n3_adb.one_shot(cmd, connector=connector, timeout=timeout)
     except OSError as exc:
         log('[n3] could not reach the goggles to restore on close (%s); switch them off and on.'
             % type(exc).__name__)
