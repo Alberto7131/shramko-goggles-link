@@ -1574,6 +1574,9 @@ def adb_evidence(adb, winpnp, nodes, listed_rows=None):
         except Exception as e:  # noqa: BLE001 - evidence only, the message must still come out
             lines = ['could not be read: %r' % e]
         log_only('%s:\n%s' % (what, '\n'.join('  ' + ln for ln in lines[:12])))
+    met = getattr(adb, 'foreign_server', None)          # B-081
+    if met:
+        log_only('adb met another adb server during this run: %s' % met)
 
 
 def other_adb_running(adb, winpnp):
@@ -1594,6 +1597,23 @@ def other_adb_running(adb, winpnp):
         return None
 
 
+def note_other_adb(adb, winpnp):
+    """B-081: remember on `adb` that another program's adb ran at some point of this wait. Called before each restart
+    of the adb server in reach_service_mode(): our client kills a foreign server, so the verdict alone misses it."""
+    if other_adb_running(adb, winpnp) and not getattr(adb, 'other_adb_seen', False):
+        try:
+            adb.other_adb_seen = True
+            log_only('another adb program runs on this PC (seen during the wait)')
+        except Exception:  # noqa: BLE001 - a fake or frozen object: the verdict reads the process list as before
+            pass
+
+
+def foreign_adb_met(adb):
+    """B-081: True when this run met another program's adb: seen running during the wait (note_other_adb) or adb's
+    "adb server version (N) doesn't match this client (M)" line (deploy_goggles3.Adb.foreign_server)."""
+    return bool(getattr(adb, 'other_adb_seen', False) or getattr(adb, 'foreign_server', None))
+
+
 def adb_wait_text(adb, winpnp, nodes=None):
     """Why service mode did not come up after the wait: what was looked for and what was seen."""
     seen = getattr(adb, 'seen', None) or {}
@@ -1607,11 +1627,12 @@ def adb_wait_text(adb, winpnp, nodes=None):
             n['mi'] == 2 and (n['service'] or '').upper() == 'WINUSB' and not n['problem'] for n in nodes or ()):
         # C3: every row offline, I2: no row at all; with no adb program but ours: the goggles' own link is stuck,
         # not a rival adb
-        stuck = (every_offline or not rows) and other_adb_running(adb, winpnp) is False
+        # B-081: an adb of another program met during the run (killed by our client since) is one too
+        stuck = (every_offline or not rows) and not foreign_adb_met(adb) and other_adb_running(adb, winpnp) is False
         head = ADB_NOT_SEEN_TEXT if not stuck else ADB_OFFLINE_TEXT if rows else ADB_NOT_LISTED_TEXT
         return '%s%s\n  Over adb: %s' % (head, '\n  Looked for: %s' % want if want else '', ', '.join(
             '%s (product %s)' % (st, p or 'unknown') for _s, st, p in rows) or 'nothing')
-    offline = every_offline and other_adb_running(adb, winpnp) is False
+    offline = every_offline and not foreign_adb_met(adb) and other_adb_running(adb, winpnp) is False
     if not want and not g3:
         return ('The goggles are in service mode but Windows did not attach them.\n'
                 '  Unplug the USB cable, plug it in again and run this program again.')
@@ -1872,10 +1893,12 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 log_only('ADB interface has no driver:\n' + winpnp.describe(nodes))
                 setup_winusb(node['id'], 'ADB Device', 'service-mode interface')
                 if not _analog_run_live():
+                    note_other_adb(adb, winpnp)     # B-081: before our restart, while a foreign server may still run
                     adb.kill_server()
                 adb_restarted = time.monotonic()
             elif waited > 45 and time.monotonic() - adb_restarted >= 30:    # F5: never a second a slow round steps over
                 if not _analog_run_live():
+                    note_other_adb(adb, winpnp)     # B-081
                     adb.kill_server()      # a stale adb server sometimes misses a new device
                 adb_restarted = time.monotonic()
             if waited > 150:

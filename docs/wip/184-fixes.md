@@ -22,7 +22,11 @@ tests. Push of this branch only; no PR, nothing to main.
   shell.html synced. Test `tests/test_b075_no_driver_wait.py` 4 passed, NEG OK on 732d3c0f; related 316 passed.
   NEEDS NATIVE CHECK: the two new keys in cs, de, fr, hu, id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans are machine
   translations.
-- [ ] B-081: foreign adb server killed by our client: remember it for the verdict (ADB_NOT_SEEN_TEXT)
+- [x] B-081: foreign adb server killed by our client. `deploy_goggles3.Adb._run` keeps adb's first
+  "adb server version (N) doesn't match this client (M)" line in `Adb.foreign_server` (`SERVER_MISMATCH`);
+  `note_other_adb()` before each adb restart in `reach_service_mode()` sets `adb.other_adb_seen`; `adb_wait_text()`
+  reads `foreign_adb_met(adb)` beside `other_adb_running()`, so the verdict says ADB_NOT_SEEN_TEXT; `adb_evidence()`
+  logs the line. Test `tests/test_b081_foreign_adb.py` 5 passed, NEG OK on c245a365; related 355 passed.
 - [ ] B-070: "ask for analog" report goes as a request, not as an error
 - [ ] B-020: N3 refusal names the N3 beta and how to turn it on
 
