@@ -23,12 +23,35 @@ Template: `docs/wip/183-release.md` on origin/train-183. No launcher run against
   `C:/dev/ggl-wt/logs-184/chain.sh` (waits for the lock, full gates, base gates, G7 after CI green, inventory diff,
   reruns of G4 failures alone, releases the lock; summary `summary-<head>.txt`). No commit in this worktree while
   the chain runs, so gates and build see the same head.
-- [ ] 5. CI on the head: `gates (windows-2022)` and `gates (ubuntu-24.04)` completed success.
-- [ ] 6. Full gates under `C:/dev/.goggles-lock`: `gates.py` (G1-G6, LINKS), then `--only G1,G5,G6,LINKS --base
-  origin/main`. G4 against 1.8.3: 9068 passed, 114 skipped, 2 load-only failures.
-- [ ] 7. G7: build_release.sh `--check-only`, real build, selfcheck, installer_inventory diff against
-  `C:/dev/ggl-wt/builds/build-4684c0d/inventory.json`.
-- [ ] 8. Lock released, Status updated, pushed.
+- [x] 5. CI on f8b4511a (workflow `ci`, run 50687064335): `gates (ubuntu-24.04)` success (G4 9061 passed, 241
+  skipped), `gates (windows-2022)` success (G4 9126 passed, 155 skipped); `macos` workflow success. The first CI poll
+  asked the wrong repository (`gh` without `-R` from a folder outside the repo); killed it (my own process only) and
+  restarted with `-R`, no result was written by it.
+- [x] 6. Under the lock (23:14:18-00:27:23, holder.txt + owner `holder=train-184-gates`, free when asked, waited 0 s;
+  gsfpv runs and other processes left alone), head f8b4511a. Full `gates.py`: G1, G2, G3 (235 s), G5, G6, LINKS PASS;
+  G4 FAIL under load: 1 failed, 9134 passed, 162 skipped (1456 subtests passed) in 3839 s. The failure,
+  `test_web360_fixd9_player_error::test_page_that_stops_answering_said_once` (the stall line did not come within 16 s),
+  touches no file of this train; rerun alone after the build: 1 passed in 40 s, so it fails only under load. The two
+  load-only failures of 1.8.3 (`test_simcaps_put_back`, `test_web360_fix20a`) passed in this run. Against 1.8.3 (9068
+  passed, 114 skipped, 2 failed = 9184): 9297 collected (+113, the lanes' new tests), 9135 run without skips, 162
+  skipped (+48; environment-dependent skips, cause not checked). `--only G1,G5,G6,LINKS --base origin/main`: 4 run,
+  0 failed.
+- [x] 7. G7: `build_release.sh --check-only` PASS (f8b4511, 1.8.4, origin train-184). Build PASS:
+  `C:/dev/ggl-wt/builds/build-f8b4511/ShramkoGogglesLink-Setup-1.8.4.exe`, 63,617,268 bytes, SHA-256
+  38627e78379853060f509dc2262619b6d410c840bf40a9ef1c1eb7001988d099; selfcheck PASS (3 PASS lines, bundled ffmpeg with
+  h264_nvenc, h264_amf, h264_qsv, libx264). Inventory diff build-4684c0d -> build-f8b4511 on the two `inventory.json`
+  files: 25 lines, all changed, nothing added or removed, all explained. Modules: `feedback` (B-083 066a1682,
+  f8dbebd3, 3d0d4892, 712931c0), `deploy_goggles3` (B-081 722b4c6a), `gui.stream` (B-075 c245a365, 44816760),
+  `instance_guard` (PR #404 cad256a9), `n3_video0` (PRs #418 da61f23e, #419 f392b7e5, #422 8a1ac9ca),
+  `shramko_goggles_link` (module and entry: B-075 c245a365 44816760, B-081 722b4c6a 8aa26a68 7cf33050, B-020
+  fb41151d, PRs #419 #421 #422, version b13f3884). Entries: the 14 `gui/ui/i18n/*.json` (B-075 c245a365, keys
+  `py.stream.step.g3.no_driver`, `py.stream.no_driver_hint`), `gui/ui/shell.html` (c245a365 inline table, B-070
+  968e997d), `gui/ui/screens/report.html` (B-070 968e997d, 33602649), PYZ.pyz (holds those modules),
+  `base_library.zip` order/metadata only (members identical). `git diff 4684c0db f8b4511a` outside docs and tests:
+  these 22 files plus `mac/goggles_link_mac.py` (PR #403) and `mac-app/.../Entry.swift` (PR #409), which are not in
+  the Windows installer.
+- [x] 8. Lock released by the chain's trap at 00:27:23 (our holder files and folder only; `C:/dev/.goggles-lock`
+  absent afterwards). Status updated, pushed. Logs: `C:/dev/ggl-wt/logs-184/`.
 
 ## Notes
 
@@ -36,3 +59,9 @@ Template: `docs/wip/183-release.md` on origin/train-183. No launcher run against
   set only for the other gates). Seen once here while this file did not exist yet; not fixed in this train.
 
 ## Cost notes
+
+- train-184 worker (~45 replies): the most turns went to finding the template's tooling (lock format in
+  `lead-tools/goggles_rig.py`, `build_release.sh`, `installer_inventory.py` in lead-tools, not in the repo) and to a
+  CI poll that ran `gh` outside the repo without `-R`. One background chain (lock, gates, wait for CI, G7, inventory,
+  reruns) plus one CI loop cut the waiting to two notifications. Cheaper: keep the chain and poll scripts in
+  `lead-tools/` with the repo passed by `-R`, and name them in the brief.
