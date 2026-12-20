@@ -102,6 +102,9 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
       tick; the test still needs all 150 ticks, no kill and no write. Mutation check with temporary copies of the
       script (not committed): no stall reset on a keep-alive -> the test fails; no quiet reset -> the test fails.
 - [x] Lane, 360stop, reconnect and feedback_stop_unfinished files: 61 passed; the watchdog test alone: 1 passed in 66.5 s.
+- [x] Review of 380a9f6e (SHIP, one low item): `stall_s` had dropped the total cap. `Goggles.run` keeps the stall rule and
+      also caps the run at timeout * 3 s; at the cap it kills the run and fails with "watchdog run passed its total cap".
+      Test `test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end`. test_watchdog_sh: 34 passed in 357 s.
 
 ## Live check needed (rig, Goggles 3, closed-folder unit fw 01.00.1400)
 
@@ -130,3 +133,4 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 - 183-stopfix round 2: the first version of the new test failed on the old code for the wrong reason (the doubt text,
   and the fake stream's on_stats park point ended the session anyway); checking which assertion neg_control hit
   cost two extra turns. Write the fake without park points from the start when a test is about an interrupt.
+- 183-stopfix round 3: cheap (5 turns); the 6-minute watchdog file run is the whole cost.
