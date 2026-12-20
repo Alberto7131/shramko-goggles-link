@@ -512,10 +512,12 @@ def test_review6_adb_offline_after_an_unrestorable_permissive_start_is_a_doubt(u
 def test_final_review_a_stop_that_raises_does_not_disable_later_interrupts(lost_path, monkeypatch):
     """The lost path's checked stop fails with an ordinary error (the real eyepiece_pc.run logs "Stop hook failed" and
     the rounds reconnect). Stop after the reconnect must still interrupt the stream: at f6b04245 FB['stop_open'] stayed
-    True and LauncherCore.interrupt skipped every later interrupt of the run."""
+    True and LauncherCore.interrupt skipped every later interrupt of the run. The second round calls no park point
+    (a sender blocked in a send), so only the interrupt can end it."""
     rec, marks, log = lost_path
     session_dict = dg.SESSION
-    fake_run = eyepiece_pc.run
+    rounds = {'n': 0}
+    loop_end = threading.Event()             # ends a stream the stop could not reach, after the test
 
     def stop_receiver(adb, log=None, warn=None, **kw):
         rec.append('stop_receiver')
@@ -525,26 +527,34 @@ def test_final_review_a_stop_that_raises_does_not_disable_later_interrupts(lost_
         session_dict['receiver_started'] = session_dict['selinux_wrote'] = False
 
     def run(args, log=None):
-        hook = args.on_stop
-
-        def guarded():                           # eyepiece_pc.run: except Exception: log('Stop hook failed: %s' % e)
-            try:
-                hook()
+        rounds['n'] += 1
+        rec.append('run')
+        try:
+            args.on_picture('ddagrab', 'h264_nvenc', 100, {'shown': 3, 'dropped': 0})
+            if rounds['n'] == 1:
+                marks['lost'].set()
+                raise eyepiece_pc.GogglesLost('timed out')
+            marks['stream2'].set()
+            while not loop_end.is_set():
+                REAL_SLEEP(0.005)
+        finally:
+            try:                                 # eyepiece_pc.run: the hook's error is logged, the original kept
+                args.on_stop()
             except Exception as e:  # noqa: BLE001
                 rec.append(('hook failed', str(e), sl.FB['stop_doubt']))
-        args.on_stop = guarded
-        try:
-            return fake_run(args, log=log)
-        finally:
-            args.on_stop = hook
 
     monkeypatch.setattr(dg, 'stop_receiver', stop_receiver)
     monkeypatch.setattr(eyepiece_pc, 'run', run)
-    bus, seen, session = _start()
-    assert marks['stream2'].wait(10), rec
-    assert ('hook failed', 'adb: device offline', 'the checked stop of the receiver failed: adb: device offline') in rec
-    t0 = time.monotonic()
-    result = session.clean_stop('button')
-    assert time.monotonic() - t0 < BOUND_S, rec
-    assert result == js.ok(clean=True, text=stream.STOPPED_TEXT), (result, rec)   # main()'s stop ran and finished
-    assert rec.count('run') == 2 and rec.count('stop_receiver') == 2 and not session_dict['receiver_started'], rec
+    try:
+        bus, seen, session = _start()
+        assert marks['stream2'].wait(10), rec
+        failed = [r for r in rec if isinstance(r, tuple) and r[0] == 'hook failed']
+        assert [f[1] for f in failed] == ['adb: device offline'], rec
+        t0 = time.monotonic()
+        result = session.clean_stop('button')
+        assert time.monotonic() - t0 < BOUND_S, rec
+        assert result == js.ok(clean=True, text=stream.STOPPED_TEXT), (result, rec)   # main()'s stop ran and finished
+        assert rec.count('run') == 2 and rec.count('stop_receiver') == 2 and not session_dict['receiver_started'], rec
+        assert failed[0][2] == 'the checked stop of the receiver failed: adb: device offline'   # never read as Stopped
+    finally:
+        loop_end.set()

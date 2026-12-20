@@ -89,6 +89,20 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
       lane does not touch the script or that test, and it passed twice alone (70 s each)
 - [x] Push (plain, lane/183-stopfix)
 
+## Review round 2 (adversary of f6b04245: SHIP, one low item; plus a flaky watchdog test)
+
+- [x] `stop_once` cleared `FB['stop_open']` only after a normal return: an ordinary error in `stop_receiver` left it True,
+      so the window skipped every later interrupt of the run. Now the clear sits in a `finally`; only a Ctrl+C
+      (BaseException) inside the checked stop leaves it True (R2-m2 b). The error also becomes the doubt, so the end never
+      says Stopped for it. Test `test_final_review_a_stop_that_raises_does_not_disable_later_interrupts` (round 2 calls
+      no park point, so only the interrupt can end it). neg_control vs f6b04245: NEG OK (the old code ends "The stop did
+      not finish in time").
+- [x] `test_watchdog_sh::test_keepalives_arriving_never_act_whatever_the_counter_does` (failed 3 times under load at 87 and
+      100 of 150 ticks): `Goggles.run(stall_s=30)` waits while the tick clock moves and gives up only after 30 s without a
+      tick; the test still needs all 150 ticks, no kill and no write. Mutation check with temporary copies of the
+      script (not committed): no stall reset on a keep-alive -> the test fails; no quiet reset -> the test fails.
+- [x] Lane, 360stop, reconnect and feedback_stop_unfinished files: 61 passed; the watchdog test alone: 1 passed in 66.5 s.
+
 ## Live check needed (rig, Goggles 3, closed-folder unit fw 01.00.1400)
 
 1. 3b: picture on; pull the cable for ~3 s (or let the link drop) so the run log shows `bridge stopped`, then plug it
@@ -113,3 +127,6 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 - 183-stopfix worker: most turns went to reading the stop path across three files (gui/stream.py, the launcher, deploy_goggles3) before any edit; a lane brief naming `stop_once` / `stop_receiver` / `take_guard` line ranges and the 360stop fakes (AfterSession, Cached) would have saved about 8 turns. The related run (206 files) took several minutes: a pinned list of related test files in agent-map would cut it.
 - 183-stopfix review round: cheap (about 12 turns) because the fixes were exact string replacements in one script per
   file; the related run (~16 min) is the cost. A pinned related-test list would shorten it.
+- 183-stopfix round 2: the first version of the new test failed on the old code for the wrong reason (the doubt text,
+  and the fake stream's on_stats park point ended the session anyway); checking which assertion neg_control hit
+  cost two extra turns. Write the fake without park points from the start when a test is about an interrupt.
