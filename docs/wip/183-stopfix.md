@@ -13,7 +13,9 @@ Code and unit tests only. No app, launcher, adb or USB run in this lane: **not l
       problem text (same verdict as R1)
 - [x] Item 4: FB stop verdict reset at the top of `main()`; stop trace lines masked (`gui/stream.py masked()`)
 - [x] tests/test_183_stopfix.py; the 182 control test that pinned "a permissive start is not remembered" rewritten
-- [ ] Negative control on 7adef917
+- [x] Negative control on 7adef917 (neg_control.py, the three source files swapped): NEG OK for each group:
+      3b 3 of 3 failed, R1 1 of 1, 5c 3 of 3, item 4 3 of 3. Not in it by design: the two guard cases of a real
+      stop (pass on old code too) and `test_r1_core_verdict_words` (unit of the new `stop_end`)
 - [ ] Related tests
 - [ ] Push
 

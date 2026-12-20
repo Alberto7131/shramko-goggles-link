@@ -209,6 +209,7 @@ def test_r1_stop_with_adb_offline_says_switch_off_and_on_not_back_to_their_own_s
     bus, seen, session = _start()
     assert marks['stream2'].wait(10), rec
     result = session.clean_stop('button')
+    assert result['clean'] is False and result['text'] != stream.shown(stream.STOPPED_TEXT), result   # 1.8.2: Stopped
     assert result == js.ok(clean=False, text=stream.shown(stream.STOP_UNCONFIRMED_TEXT)), result
     assert 'off and on' in stream.STOP_UNCONFIRMED_TEXT and 'back to their own state' not in result['text'][:60]
     assert bus.last['status']['state'] == 'error' and bus.last['session_end']['clean'] is False
@@ -243,6 +244,7 @@ def test_5c_window_never_says_stopped_when_the_stop_read_selinux_permissive(rig,
     bus, seen, session = _start()
     assert marks['stream2'].wait(10), rec
     result = session.clean_stop('button')
+    assert result['clean'] is False and result['text'] != stream.shown(stream.STOPPED_TEXT), result   # 1.8.2: Stopped
     assert result == js.ok(clean=False, text=stream.shown(stream.STOP_UNCONFIRMED_TEXT)), result
     assert bus.last['status']['state'] == 'error'
 
@@ -301,7 +303,7 @@ def test_5c_a_watchdog_that_dies_after_the_check_gives_the_stop_a_doubt(unit_env
     assert_clean_end(adb, run(adb, 'deploy'))
     text = run(adb, 'deploy')
     assert adb.dead_starts == 1 and 'did not finish the stop' in text, text
-    assert RECOVERY_LINE in dg.SESSION['stop_doubt'], dg.SESSION.get('stop_doubt')
+    assert RECOVERY_LINE in (dg.SESSION.get('stop_doubt') or ''), dg.SESSION.get('stop_doubt')
 
 
 # -- item 4: stop_open at run start, masked stop trace -------------------------------------------------------------
@@ -326,7 +328,7 @@ def mask_env(monkeypatch):
     monkeypatch.setenv('USERNAME', USER)
     monkeypatch.setenv('USERPROFILE', 'C:\\Users\\' + USER)
     monkeypatch.setenv('COMPUTERNAME', PC)
-    monkeypatch.setattr(stream, '_MASK', {})
+    monkeypatch.setattr(stream, '_MASK', {}, raising=False)
 
 
 def _clean(line):
