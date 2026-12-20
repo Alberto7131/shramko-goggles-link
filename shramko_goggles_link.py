@@ -2224,6 +2224,9 @@ def main(argv=None, hooks=None):
     # 183-stopfix item 4: this run's own stop verdict starts clean; the window runs main() many times in one process,
     # and a stop_open left True by an earlier session (a Ctrl+C inside its checked stop) read as this run's stop
     FB.update(stop_open=False, stop_doubt='', stop_unfinished=False, receiver_left=False)
+    _dg = sys.modules.get('deploy_goggles3')      # review 1: and deploy's own verdict (new_run clears it again later)
+    if isinstance(getattr(_dg, 'SESSION', None), dict):
+        _dg.SESSION['stop_doubt'] = ''
     argv = dropped_video(sys.argv[1:] if argv is None else list(argv))   # contract 15: a dropped video plays in 360
     if argv[:1] == ['--bind-winusb']:    # the hidden elevated copy: result goes to its file, no console (as 1.5.0)
         raise SystemExit(bind_winusb_elevated(argv[1:]))
@@ -3611,10 +3614,16 @@ def stop_unconfirmed():
     or '' when it did (or nothing of ours had to be stopped). From the stop's own verdict only, never from a log line:
     FB['stop_open'] (a Ctrl+C cut the checked stop) and FB['stop_doubt'] (deploy_goggles3 SESSION['stop_doubt'] after
     the last stop_receiver of this run: adb did not answer after this run changed the goggles, a RECOVERY text, a
-    receiver left, SELinux unchecked). The window's end text reads it (gui/stream.py LauncherCore.stop_end)."""
+    receiver left, SELinux unchecked). The window's end text reads it (gui/stream.py LauncherCore.stop_end).
+    Review 1: deploy's own stops (its except paths at [4/6]-[6/6] call stop_receiver directly, with warn = say, and
+    then main()'s stop_once has nothing left to stop) never pass through FB, so SESSION['stop_doubt'] is read too; it
+    is this run's last stop either way (stop_receiver clears it at its start, main() and new_run at the run's start)."""
     if FB.get('stop_open'):
         return 'the checked stop of the receiver did not finish'
-    return FB.get('stop_doubt') or ''
+    dg = sys.modules.get('deploy_goggles3')
+    session = getattr(dg, 'SESSION', None)
+    own = session.get('stop_doubt') if isinstance(session, dict) else ''
+    return FB.get('stop_doubt') or own or ''
 
 
 def trouble_reasons(log_path):

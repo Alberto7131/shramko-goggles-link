@@ -170,12 +170,14 @@ def test_control_fresh_closed_goggles_take_the_closed_order_by_the_probe_alone()
 def test_control_a_permissive_start_is_remembered_as_doubt_for_the_window():
     """adversary r3 A2 kept a permissive start's closed order for that run only. 183-stopfix 5c (G8 1.8.2 A/B: Analog
     FPV's Try, a picture session, then DeoVR lost its watchdog in 1 of 3 runs) replaces that: a permissive start cannot
-    tell an open folder from a closed one, so the next session of the same window keeps the closed order (1.2.0, works
-    on every unit). A new process (nothing remembered) on goggles like ours takes the 1.5.0 order again."""
+    tell an open folder from a closed one, so the next session of the same window on the same unit keeps the closed
+    order (1.2.0, works on every unit); review 3 scopes it to that unit and power-on (tests/test_183_stopfix.py), and a
+    unit whose boot id is not read (this fake) keeps it for its serial. It is not a closed folder (closed_seen). A new
+    process (nothing remembered) on goggles like ours takes the 1.5.0 order again."""
     adb = Unit(closed=False)
     adb.mem[dg.KNOWN_BUILDS['01.00.1400'] + 1] = 0
     assert_clean_end(adb, one_session(adb))
-    assert dg.SESSION['closed_tmp'] and dg.SESSION.get('closed_seen') and dg.SESSION['closed_why'] == 'permissive'
+    assert dg.SESSION['closed_tmp'] and not dg.SESSION.get('closed_seen') and list(dg.SESSION['permissive_seen'].values()) == [None]
     text = one_session(adb)
     assert_clean_end(adb, text)
     assert dg.SESSION['closed_tmp'] and 'found these goggles permissive at an earlier start' in text, text

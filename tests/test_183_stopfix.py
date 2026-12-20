@@ -14,6 +14,7 @@ import io
 import os
 import re
 import sys
+import threading
 import time
 import types
 
@@ -29,7 +30,7 @@ import deploy_goggles3 as dg  # noqa: E402,I001 - on sys.path once the launcher 
 import eyepiece_pc  # noqa: E402
 import notices  # noqa: E402
 from test_360stop_182 import PC_SELINUX_WRITE, AfterSession, one_session  # noqa: E402
-from test_fix_tmp_order import fresh  # noqa: E402
+from test_fix_tmp_order import TG_HEAD, Unit, fresh  # noqa: E402
 from test_fix_tmp_order_r3 import START, assert_clean_end, run  # noqa: E402
 from test_stop_reconnect_182 import BOUND_S, JOIN_S, rig  # noqa: E402,F401 - rig is the fixture
 
@@ -357,3 +358,150 @@ def test_item4_the_dead_man_request_line_masks_its_error(mask_env):
     core.active = lambda: True
     assert core.request_stop() == 'failed'
     assert len(lines) == 1 and 'not taken' in lines[0] and _clean(lines[0]), lines
+
+
+# -- adversary review of a28dac46 ----------------------------------------------------------------------------------
+
+def test_review1_stop_during_inject_whose_own_stop_logs_recovery_never_says_stopped(rig, monkeypatch):  # noqa: F811
+    """Stop during [5/6] inject: deploy's own except path runs stop_receiver (warn = say), restore_stock_ui says
+    RECOVERY, and nothing is left for main()'s stop_once; the end must not say "back to their own state"."""
+    rec, marks, rounds = rig
+    session_dict = dg.SESSION
+    inject = threading.Event()
+
+    def deploy(adb, log=None, warn=None, buttons=False, ask=None):
+        rec.append('deploy')
+        session_dict['selinux_wrote'] = session_dict['receiver_started'] = True     # [5/6] began
+        inject.set()
+        try:
+            while True:
+                REAL_SLEEP(0.02)
+        except BaseException:                    # deploy_goggles3.deploy: except BaseException: stop_receiver(...)
+            session_dict['stop_doubt'] = ''
+            dg._recovery(log, warn, "The goggles did not bring their own screen program back.")
+            session_dict['receiver_started'] = session_dict['selinux_wrote'] = False
+            raise
+
+    monkeypatch.setattr(dg, 'deploy', deploy)
+    bus, seen, session = _start()
+    assert inject.wait(10), rec
+    result = session.clean_stop('button')
+    assert result['clean'] is False and result['text'] != stream.shown(stream.STOPPED_TEXT), result   # 1.8.2: Stopped
+    assert result == js.ok(clean=False, text=stream.shown(stream.STOP_UNCONFIRMED_TEXT)), result
+    assert rec.count('stop_receiver') == 0, rec                  # main()'s stop_once had nothing left to stop
+
+
+def test_review2_blind_unknown_sets_the_stop_doubt(unit_env, monkeypatch):
+    monkeypatch.setattr(dg, 'watchdog_stock_verdict', lambda adb: None)
+    adb = types.SimpleNamespace(shell=lambda cmd, timeout=60, check=False: '')
+    lines = []
+    assert dg._blind_verdict(adb, lines.append, lines.append) is False
+    assert dg.BLIND_UNKNOWN in (dg.SESSION.get('stop_doubt') or ''), dg.SESSION.get('stop_doubt')
+
+
+class BootUnit(Unit):
+    """Open-folder goggles like ours with an adb serial and a boot id in coexist_gate's TG_STATE answer."""
+
+    def __init__(self, serial, boot, **kw):
+        super().__init__(closed=False, **kw)
+        self.serial, self.boot = serial, boot
+
+    def shell(self, cmd, check=False, timeout=60):
+        out = super().shell(cmd, check=check, timeout=timeout)
+        if cmd.startswith(TG_HEAD) and self.boot:
+            out += 'boot_id=%s\n' % self.boot
+        return out
+
+
+def _permissive_session(adb):
+    adb.mem[dg.KNOWN_BUILDS['01.00.1400'] + 1] = 0               # Analog FPV's Try left SELinux permissive
+    text = one_session(adb)
+    assert_clean_end(adb, text)
+    assert dg.SESSION['closed_tmp'], text
+
+
+def _order(adb):
+    text = one_session(adb)
+    assert_clean_end(adb, text)
+    return ('closed' if dg.SESSION['closed_tmp'] and adb.wd_env.startswith('WD_CLOSED=deploy ') else
+            'open' if not dg.SESSION['closed_tmp'] and adb.wd_env == '' else 'mixed'), text
+
+
+def test_review3_same_unit_same_power_on_keeps_the_closed_order(unit_env):
+    adb = BootUnit('SER-A', 'boot-1')
+    _permissive_session(adb)
+    order, text = _order(adb)
+    assert order == 'closed' and 'found these goggles permissive at an earlier start' in text, text
+
+
+def test_review3_a_new_power_on_takes_the_1_5_0_order_again(unit_env):
+    adb = BootUnit('SER-A', 'boot-1')
+    _permissive_session(adb)
+    adb.boot = 'boot-2'                                          # switched off and on
+    order, text = _order(adb)
+    assert order == 'open' and 'permissive at an earlier start' not in text, text
+    assert 'SER-A' not in dg.SESSION['permissive_seen']
+
+
+def test_review3_another_serial_is_not_affected(unit_env):
+    _permissive_session(BootUnit('SER-A', 'boot-1'))
+    order, text = _order(BootUnit('SER-B', 'boot-9'))
+    assert order == 'open', text
+
+
+def test_review3_an_unreadable_boot_id_keeps_the_rule_for_that_serial_only(unit_env):
+    adb = BootUnit('SER-A', None)
+    _permissive_session(adb)
+    assert dg.SESSION['permissive_seen'] == {'SER-A': None}
+    assert _order(adb)[0] == 'closed'                            # cannot tell a power cycle: the closed order
+    assert _order(BootUnit('SER-B', None))[0] == 'open'
+
+
+def test_review4_stop_during_the_lost_path_stop_waits_for_it(lost_path, monkeypatch):
+    """The window shows the picture with Stop while the lost path's checked stop runs; Stop then must not cut it."""
+    rec, marks, log = lost_path
+    session_dict = dg.SESSION
+    in_stop = threading.Event()
+
+    def stop_receiver(adb, log=None, warn=None, **kw):
+        rec.append('stop_receiver')
+        if marks['lost'].is_set():
+            in_stop.set()
+            for step in ('bridge', 'stock_ui', 'selinux'):
+                REAL_SLEEP(0.3)
+                rec.append('lost stop: ' + step)
+        log('      bridge stopped')
+        session_dict['receiver_started'] = session_dict['selinux_wrote'] = False
+
+    monkeypatch.setattr(dg, 'stop_receiver', stop_receiver)
+    bus, seen, session = _start()
+    assert in_stop.wait(10), rec
+    t0 = time.monotonic()
+    result = session.clean_stop('button')
+    assert time.monotonic() - t0 < BOUND_S
+    steps = [r for r in rec if r == 'stop_receiver' or str(r).startswith('lost stop')]
+    assert steps == ['stop_receiver', 'lost stop: bridge', 'lost stop: stock_ui', 'lost stop: selinux'], steps
+    assert result == js.ok(clean=True, text=stream.STOPPED_TEXT), (result, rec)
+    assert not session_dict['receiver_started'] and rec.count('run') == 1, rec
+
+
+def test_review5_the_stop_path_never_asks_windows_for_the_account_name(mask_env, monkeypatch):
+    import feedback
+    calls = []
+    monkeypatch.setattr(feedback, '_account_full_name', lambda: calls.append(threading.current_thread().name) or 'X Y')
+    assert _clean(stream.masked(ERR)) and calls == []            # Stop before the session thread built the context
+    core = types.SimpleNamespace(run=lambda options, events: (0, ''))
+    session = stream.Session(core=core, emit=lambda name, payload: None)
+    session._worker('picture', [], stream.Events(session, 'picture'))   # the session thread's start
+    assert calls == [threading.current_thread().name] and stream._MASK.get('ctx') is not None
+    assert _clean(stream.masked(ERR)) and len(calls) == 1
+
+
+@pytest.mark.parametrize('flags,doubt', [({'unrestorable': True}, True), ({}, False)])
+def test_review6_adb_offline_after_an_unrestorable_permissive_start_is_a_doubt(unit_env, flags, doubt):
+    dg.SESSION.update(flags)
+    lines = []
+    adb = types.SimpleNamespace(shell=lambda cmd, timeout=60, check=False: '')
+    dg.stop_receiver(adb, log=lines.append, warn=lines.append)
+    assert any('receiver not stopped' in ln for ln in lines), lines
+    assert bool(dg.SESSION.get('stop_doubt')) is doubt, dg.SESSION.get('stop_doubt')

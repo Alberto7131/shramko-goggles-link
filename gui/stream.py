@@ -155,6 +155,18 @@ _MASK = {}       # the masking context of this process (feedback.make_ctx: user 
 MASK_FAILED = '(text not kept: it could not be masked)'
 
 
+def prepare_mask():
+    """183-stopfix review 5: the full masking context (feedback.make_ctx asks Windows for the account's display name,
+    GetUserNameExW, which can wait on a domain controller) is built at the session's start in the session thread
+    (Session._worker), never in the Stop path. Never raises."""
+    try:
+        import feedback
+        if _MASK.get('ctx') is None:
+            _MASK['ctx'] = feedback.make_ctx()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def masked(text):
     """183-stopfix item 4 (review of 182-stopreconnect): a stop trace line carries a step's error text (adb's words, an
     exception), which may hold a serial, a user path or the PC name. It goes through the report's own masking first
@@ -162,9 +174,9 @@ def masked(text):
     left out, never written as it was."""
     try:
         import feedback
-        ctx = _MASK.get('ctx')
-        if ctx is None:
-            ctx = _MASK['ctx'] = feedback.make_ctx()
+        ctx = _MASK.get('ctx') or _MASK.get('quick')
+        if ctx is None:      # review 5: before prepare_mask() ran: no display-name call here (full_name given)
+            ctx = _MASK['quick'] = feedback.make_ctx(full_name='')
         return feedback.sanitise(str(text), ctx)
     except Exception:  # noqa: BLE001
         return MASK_FAILED
@@ -1109,6 +1121,7 @@ class Session(js.Session):
 
     def _worker(self, kind, options, events):
         code, text = 1, ''
+        prepare_mask()                 # 183-stopfix review 5: in the session thread, before any Stop can need it
         try:
             try:
                 with _pause_scope(getattr(events, 'pause_ok', False)):
@@ -1516,6 +1529,13 @@ class LauncherCore:
         if not self._plock.acquire(timeout=REQUEST_BUDGET_S):
             return 'lock not taken in %.1f s (phase %s): interrupt skipped' % (REQUEST_BUDGET_S, self.phase)
         try:
+            fb = getattr(self.launcher(), 'FB', None)
+            if isinstance(fb, dict) and fb.get('stop_open'):
+                # 183-stopfix review 4: the launcher's checked stop runs (the lost path's stop_once inside eyepiece_pc.run's
+                # finally, phase 'stream'): a Ctrl+C would cut it part-way. It is waited for, as main()'s own stop is
+                # (phase 'stop'); right after it the rounds' park point (begin_stop ran) raises KeyboardInterrupt
+                return ('lock taken, phase %s: interrupt skipped: the checked stop of the receiver runs; the park point '
+                        'after it ends the session' % self.phase)
             if self.phase in ('setup', 'stream') and th.ident is not None:
                 _interrupt_thread(th)
                 return 'lock taken, phase %s: interrupt sent' % self.phase

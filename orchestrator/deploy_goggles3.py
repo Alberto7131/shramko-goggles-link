@@ -66,7 +66,9 @@ SESSION = {'selinux_addr': None, 'selinux_wrote': False, 'blocked': False, 'rece
            'wd_cgroup': None,   # 'outside'/'inside'/'unknown': the watchdog's cpuacct group, last read (D7)
            'wd_cgroup_warned': False}   # an 'inside' was seen and warned in this process: no wait, no warning again
 RUN_FLAGS = {'unrestorable': False, 'tg_installed': None, 'selinux_owner': None, 'tg_paused': False,
-             'radio_not_back': False, 'owner_log': None, 'tg_refused': False, 'charger_boot': None}
+             'radio_not_back': False, 'owner_log': None, 'tg_refused': False, 'charger_boot': None,
+             'boot_id': None,       # 183-stopfix review 3: this power-on's id, from coexist_gate's TG_STATE read
+             'stop_doubt': ''}      # 183-stopfix review 1: the verdict of this run's last stop (_doubt)
 # 171 coexist rule E (C1c): SESSION['selinux_kept'] (per process, like 'selinux_wrote') is True when this process's own
 # permissive write was made while tinkerglass read installed: it is never undone, by this run or a later one (_rule_e).
 
@@ -1304,6 +1306,7 @@ def coexist_gate(adb, log=print, wd_sha=None, kind='deploy', ask=None):
     except Exception:  # noqa: BLE001 - no answer
         out = ''
     st = tg_coexist.parse_tg_state(out if isinstance(out, str) else '')
+    SESSION['boot_id'] = st.get('boot_id')      # 183-stopfix review 3: read-only, part of the same TG_STATE answer
     if 't1=' not in (out or ''):
         raise RuntimeError(TG_NO_ANSWER)
     SESSION['tg_installed'] = st['installed'] is not False      # doubt counts as installed (rule E)
@@ -1627,7 +1630,9 @@ UI_STATE = ('echo svc=$(getprop init.svc.dji_glasses); for p in $(pidof sh); do 
 
 def _doubt(why):
     """183-stopfix (R1, 5c): this stop could not confirm that the goggles are back to their own state. The first reason
-    stays; stop_receiver clears it at its start, the launcher reads it right after (FB['stop_doubt']). No goggles I/O."""
+    stays; stop_receiver clears it at its start; new_run clears it per run (RUN_FLAGS). The launcher reads it from
+    SESSION in stop_unconfirmed(), so deploy's own stops (its except paths call stop_receiver directly, with warn = say,
+    and main()'s stop_once may then have nothing left to do) count as well as stop_once's. No goggles I/O."""
     SESSION['stop_doubt'] = SESSION.get('stop_doubt') or str(why)
 
 
@@ -1723,6 +1728,7 @@ def _blind_verdict(adb, log, warn):
         _recovery(log, warn, BLIND_BAD)
         return False
     log('      ' + BLIND_UNKNOWN)
+    _doubt(BLIND_UNKNOWN)      # 183-stopfix review 2 (lead): "could not check further" is never "back to their own state"
     if warn is not None and warn is not log:
         warn(BLIND_UNKNOWN)
     return False
@@ -2033,24 +2039,26 @@ def take_guard(adb, want_sha, log=print, warn=None):
     # fix-tmp-order: the probe comes after the earlier watchdog is ended (its own stop can set enforcing back
     # and change the answer) and before the first write of this session
     refused, mode = tmp_probe(adb)
-    kept = False
-    if refused:
+    kept = None
+    if refused and SESSION.get('tmp_shut'):
+        SESSION['closed_seen'] = True
+    elif refused:
         # 183-stopfix 5c (G8 1.8.2 A/B, 20.12): a permissive start (Analog FPV's Try leaves SELinux permissive until
         # power-off) takes the closed order, but 182-360stop did not remember it, so the next session of the window
         # (DeoVR right after the picture) probed a few seconds after our watchdog's restore, took the 1.5.0 order and
         # in 1 of 3 runs lost its watchdog (SELinux stayed permissive). A permissive start cannot tell an open folder
-        # from a closed one (the write passes for that reason alone), so it is remembered as doubt: the closed order
-        # (1.2.0, works on every unit) for the rest of this process, as after a refused probe.
-        SESSION['closed_seen'] = True
-        if SESSION.get('tmp_shut') or SESSION.get('closed_why') != 'shut':
-            SESSION['closed_why'] = 'shut' if SESSION.get('tmp_shut') else 'permissive'
-    elif not refused and SESSION.get('closed_seen'):
+        # from a closed one (the write passes for that reason alone), so it is remembered as doubt, for this unit and
+        # this power-on only (review 3, lead): _remember_permissive / _permissive_seen.
+        _remember_permissive(adb)
+    elif SESSION.get('closed_seen'):
         # lane 182-360stop (G8 1.8.1, 13:37): 5 s after the closed watchdog of the previous session set SELinux back,
         # the probe's write passed on these closed-folder goggles; the 1.5.0 order followed and its watchdog, started
         # under enforcing, ended within seconds (cg_noread), so the session streamed unguarded and left SELinux
         # permissive. A folder seen closed once in this process stays closed for it (the closed order works on every
         # unit); a new process has only the 'acting' trace, checked after the start below.
-        refused = kept = True
+        refused, kept = True, 'shut'
+    elif _permissive_seen(adb):
+        refused, kept = True, 'permissive'
     SESSION['closed_tmp'], SESSION['tmp_mode'], SESSION['wd_pending'] = refused, mode, False
     # adversary r3 A1/A2: rule B for both orders (a permissive start takes the closed order now, and
     # permissive_first would adopt a 'blocked' permissive state without a write and log "restarted since")
@@ -2060,7 +2068,7 @@ def take_guard(adb, want_sha, log=print, warn=None):
             raise SelinuxWriteMismatch('an earlier SELinux write on these goggles did not read back and they '
                                        'have not been restarted since; nothing was written')
         log('      an earlier SELinux write did not read back, but the goggles were restarted since')
-    if kept and SESSION.get('closed_why') == 'permissive':
+    if kept == 'permissive':
         log('      this window found these goggles permissive at an earlier start, so it could not tell whether '
             '/data/local/tmp closes under enforcing (a write there can pass for a few seconds after a stop): SELinux '
             'is switched first, then the watchdog is started')
@@ -2091,7 +2099,6 @@ def take_guard(adb, want_sha, log=print, warn=None):
     # start there either, permissive_first stops and the PC sets SELinux back (restore_enforcing).
     stop_watchdog(adb)
     SESSION['closed_tmp'] = SESSION['closed_seen'] = True
-    SESSION['closed_why'] = 'shut'     # 183-stopfix: the watchdog itself could not stay in the folder under enforcing
     if started:
         log('      the watchdog on the goggles ended within its first seconds while SELinux is enforcing: SELinux is '
             'switched first, then the watchdog is started again')
@@ -2099,6 +2106,34 @@ def take_guard(adb, want_sha, log=print, warn=None):
         log('      the watchdog on the goggles could not be started while SELinux is enforcing: SELinux is switched '
             'first, then the watchdog is started again')
     return 'selinux_first'
+
+
+def _unit_key(adb):
+    """183-stopfix review 3: the unit a remembered permissive start belongs to: the adb serial this session targets
+    ('' when none). Units can share one serial (D2, D9); the boot id kept beside it tells their power-ons apart."""
+    return str(getattr(adb, 'serial', None) or '')
+
+
+def _remember_permissive(adb):
+    """183-stopfix 5c, review 3: a permissive start on this unit, kept with this power-on's boot id (coexist_gate's
+    read-only TG_STATE answer; None when it could not be read). Per process, never reset by new_run."""
+    SESSION.setdefault('permissive_seen', {})[_unit_key(adb)] = SESSION.get('boot_id')
+
+
+def _permissive_seen(adb):
+    """True when this unit started permissive earlier in this process and in this power-on: the closed order then.
+    A boot id unreadable then or now is doubt: the closed order for this serial for the rest of the process (the
+    whole-process rule, this serial only). Another boot id = the goggles were switched off and on since: the memory
+    goes and the probe decides again (1.5.0 order on open-folder goggles). Another serial is never affected."""
+    seen = SESSION.get('permissive_seen') or {}
+    key = _unit_key(adb)
+    if key not in seen:
+        return False
+    then, now = seen[key], SESSION.get('boot_id')
+    if then is None or now is None or now == then:
+        return True
+    del seen[key]
+    return False
 
 
 # Lane 182-360stop: the watchdog checks its pid file 1 s after it writes 'watching' and exits without a log line when
@@ -2532,7 +2567,8 @@ def stop_receiver(adb, log=print, restore_selinux=True, warn=None, stays_on=True
     except VendorRefused as e:
         # 183-stopfix R1 (G8 1.8.2 A/B, 20.12): adb offline after a drop gives NO_ANSWER_CHANGED here; the window then
         # said "back to their own state". Doubt when this run had changed the goggles (model_gate's own rule)
-        if SESSION.get('receiver_started') or SESSION.get('selinux_wrote'):
+        # review 6: also a permissive start this run could not check (unrestorable): not back to their own state either
+        if SESSION.get('receiver_started') or SESSION.get('selinux_wrote') or SESSION.get('unrestorable'):
             _doubt(f'receiver not stopped: {e}')
         SESSION['receiver_started'] = False      # not a Goggles 3: nothing of ours to stop there
         log(f'      receiver not stopped: {e}')

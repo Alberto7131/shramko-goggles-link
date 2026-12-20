@@ -58,6 +58,32 @@ Not changed: rule E's `BLIND_UNKNOWN` (tinkerglass installed, SELinux permissive
 new window process still has only the 'acting' trace; a watchdog that outlives the 2-s check and dies later is not
 prevented (no new goggles write allowed here), but its stop now ends in the problem text, not "Stopped".
 
+## Review round 1 (adversary of a28dac46: FIX, six findings)
+
+- [x] 1. Deploy's own stop (its except paths at [4/6]-[6/6] call `stop_receiver` directly, warn = say) never reached FB,
+      and main()'s `stop_once` had nothing left: `stop_unconfirmed()` also reads `deploy_goggles3.SESSION['stop_doubt']`,
+      cleared at the top of `main()` and per run (`RUN_FLAGS`). `_doubt` docstring corrected.
+      Test `test_review1_stop_during_inject_whose_own_stop_logs_recovery_never_says_stopped`.
+- [x] 2. `BLIND_UNKNOWN` sets the doubt (lead's decision). Test `test_review2_blind_unknown_sets_the_stop_doubt`.
+- [x] 3. The permissive-start memory is scoped to the unit and its power-on: `SESSION['permissive_seen']` = {adb serial:
+      boot id}. The boot id comes from coexist_gate's existing read-only TG_STATE answer (`boot_id=` from
+      `/proc/sys/kernel/random/boot_id`), so no new adb command and the 1.5.0 golden is unchanged. Boot id unreadable
+      (then or now) = the closed order for that serial for the process. A refused (shut) folder keeps 182-360stop's
+      per-process `closed_seen`. Tests `test_review3_*` (same unit same boot, new boot, other serial, unreadable boot id);
+      the 360stop control asserts the scoped memory.
+- [x] 4. Stop during the lost path's checked stop (`FB['stop_open']`, phase 'stream') no longer cuts it: `interrupt()`
+      skips, the park point right after it ends the session (as main()'s own stop in phase 'stop').
+      Test `test_review4_stop_during_the_lost_path_stop_waits_for_it`.
+- [x] 5. `prepare_mask()` builds the full masking context in the session thread at `Session._worker` start; before that
+      `masked()` uses `make_ctx(full_name='')` (no GetUserNameExW in the Stop path).
+      Test `test_review5_the_stop_path_never_asks_windows_for_the_account_name`.
+- [x] 6. adb offline with `unrestorable` (permissive at start, not checkable) counts as a doubt.
+      Test `test_review6_adb_offline_after_an_unrestorable_permissive_start_is_a_doubt` (with a guard: nothing changed,
+      no doubt).
+- [ ] Negative control of the review tests on 7adef917
+- [ ] Related suites
+- [ ] Push
+
 ## Live check needed (rig, Goggles 3, closed-folder unit fw 01.00.1400)
 
 1. 3b: picture on; pull the cable for ~3 s (or let the link drop) so the run log shows `bridge stopped`, then plug it
@@ -70,6 +96,12 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
    Expect the line "found these goggles permissive at an earlier start ... SELinux is switched first" in the 360
    session's run log, a clean stop with Enforcing each time, and no "Problem" on the next Stop.
 5. Report check: the run log's `stop trace` lines carry no serial, user path or PC name.
+6. Review 3: Analog FPV Try, End; picture on, Stop; switch the goggles off and on; picture on again. Expect the 1.5.0
+   order (no "permissive at an earlier start" line) after the power cycle, and the closed order with that line when
+   the second picture session runs without the power cycle.
+7. Review 4: picture on; pull the cable and press Stop within ~2 s, while the run log is still writing the lost path's
+   stop (before `bridge stopped`). Expect the stop trace line "interrupt skipped: the checked stop of the receiver
+   runs", the lost stop's lines complete, then Stopped (or the problem text if adb stayed offline).
 
 ## Cost notes
 
