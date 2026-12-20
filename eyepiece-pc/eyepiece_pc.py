@@ -1599,6 +1599,13 @@ GUARD_WINDOWS = 2          # consecutive windows above GUARD_FPS before the pipe
 STALL_S = 5.0              # no access unit from the encoder for this long (not paused) = stalled
 SHOWN_STALL_S = 5.0        # t3-b: after the confirmed picture, frames sent but none shown this long = picture stopped
 FFMPEG_EXIT_S = 3          # stop_pipeline waits this long for the killed ffmpeg
+_CLEANUP = set()           # 182-stopreconnect: idents of the threads in a stream session's cleanup (session's finally)
+
+
+def in_cleanup():
+    """182-stopreconnect: True while the calling thread runs a stream session's cleanup (player and ffmpeg stopped,
+    reader, pan thread and socket ended). The program window's stats park point never raises its stop there."""
+    return threading.get_ident() in _CLEANUP
 # 1.7.0 I14: the run-log line when the killed ffmpeg was still there after FFMPEG_EXIT_S (one per stop)
 FFMPEG_NOT_EXITED = 'the stopped ffmpeg (pid %s) had not exited %d s after it was stopped; the next one starts anyway'
 
@@ -3653,32 +3660,36 @@ def session(args, ffmpeg, capture, encoder, fps):
         stats['lost'] = True
         result['err'] = result['lost_cause'] = str(e)      # #153: lost_cause without the ffmpeg tail added below
     finally:
-        result['seconds'] = time.monotonic() - (locals().get('t0') or time.monotonic())
-        stop_player()
-        lines = None
-        if proc is not None:
-            control = holder.pop('control', None)
-            lines = holder.pop('helper_lines', None)
-            native_sender.quit_helper(proc, control, lines)      # the native helper writes its RESULT line
-            proc.kill()
-            if control is not None:
-                control.close()
-            try:
-                proc.wait(timeout=FFMPEG_EXIT_S)
-            except subprocess.TimeoutExpired:      # 1.7.0 I14: the end of a session (a stall restart) says it too
-                args.on_stats(FFMPEG_NOT_EXITED % (getattr(proc, 'pid', '?'), FFMPEG_EXIT_S))
-            tail = locals().get('err_tail')
-            if tail is not None:
-                tail.join(1.0)
-                result['err'] = (result['err'] + ' ' + tail.text()[-800:]).strip()
-        stop.set()
-        if pan is not None:
-            pan.stop.set()
+        _CLEANUP.add(threading.get_ident())      # 182-stopreconnect: no window stop is raised from a line written here
         try:
-            sock.close()
-        except OSError:
-            pass
-        log_helper(lines, stopped=True)      # last: everything above is done whatever the log does
+            result['seconds'] = time.monotonic() - (locals().get('t0') or time.monotonic())
+            stop_player()
+            lines = None
+            if proc is not None:
+                control = holder.pop('control', None)
+                lines = holder.pop('helper_lines', None)
+                native_sender.quit_helper(proc, control, lines)      # the native helper writes its RESULT line
+                proc.kill()
+                if control is not None:
+                    control.close()
+                try:
+                    proc.wait(timeout=FFMPEG_EXIT_S)
+                except subprocess.TimeoutExpired:      # 1.7.0 I14: the end of a session (a stall restart) says it too
+                    args.on_stats(FFMPEG_NOT_EXITED % (getattr(proc, 'pid', '?'), FFMPEG_EXIT_S))
+                tail = locals().get('err_tail')
+                if tail is not None:
+                    tail.join(1.0)
+                    result['err'] = (result['err'] + ' ' + tail.text()[-800:]).strip()
+            stop.set()
+            if pan is not None:
+                pan.stop.set()
+            try:
+                sock.close()
+            except OSError:
+                pass
+            log_helper(lines, stopped=True)      # last: everything above is done whatever the log does
+        finally:
+            _CLEANUP.discard(threading.get_ident())
     result['shown'], result['sent'] = stats['shown'], stats['sent']
     result['idr_over_cap'] = stats['idr_over_cap']
     result['fps'], result['step_downs'] = fps, stats.get('step_downs', 0)
