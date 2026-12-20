@@ -13,7 +13,15 @@ tests. Push of this branch only; no PR, nothing to main.
   Server side (not changed): repo `AndriiShramko/shramko-drony-bydgoszcz`, `api/server.py`, `parse_app_report()` and
   `store_app_report()` (POST `/api/app-report`); it stores `diagnostics` as received (json.dumps of the parsed body
   into `reports/app/<id>.json`), no serial masking there. A server-side mask for old clients belongs there.
-- [ ] B-075: no driver on the goggles (`parent driver=(none) problem=1`, no MI_xx): step 2 time limit, own text, live line
+- [x] B-075: no driver on the goggles (`parent driver=(none) problem=1`, no MI_xx). `reach_service_mode()` branch
+  `e.instance_id is None`: Fatal `NO_DRIVER_FATAL_TEXT` after `NO_DRIVER_LIMIT_S` = 90 s (counted from the first round
+  without MI_04), own text `NO_DRIVER_TEXT` when `parent_without_driver(nodes)` (another USB port on the PC itself,
+  goggles off and on, restart the PC), the old text kept as `NO_INTERFACE_TEXT` for a half-built list, a
+  `NO_DRIVER_STILL_TEXT` line every 30 s. Window: step `no_driver` (step 2 of 5) with hint `NO_DRIVER_HINT`
+  (`gui/stream.py` `LINE_STEPS`), keys `py.stream.step.g3.no_driver`, `py.stream.no_driver_hint` in all 14 locales,
+  shell.html synced. Test `tests/test_b075_no_driver_wait.py` 4 passed, NEG OK on 732d3c0f; related 316 passed.
+  NEEDS NATIVE CHECK: the two new keys in cs, de, fr, hu, id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans are machine
+  translations.
 - [ ] B-081: foreign adb server killed by our client: remember it for the verdict (ADB_NOT_SEEN_TEXT)
 - [ ] B-070: "ask for analog" report goes as a request, not as an error
 - [ ] B-020: N3 refusal names the N3 beta and how to turn it on

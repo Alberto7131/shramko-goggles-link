@@ -1291,6 +1291,34 @@ def _ago(seconds):
     return '%d min' % (seconds // 60) if seconds >= 60 else '%d s' % seconds
 
 
+# B-075 (1.8.4): the goggles on USB, but Windows never builds the interface this program talks to (MI_04). Seen live:
+# "parent driver=(none) problem=1" and no MI_xx at all, so the old wait (pull the cable, plug it in) went on every
+# 3 s for ever. Now one line per NO_DRIVER_REMIND_S (the window's step keeps its own words, gui/stream.py 'no_driver')
+# and after NO_DRIVER_LIMIT_S without MI_04 a Fatal with what to do, like the 150 s adb wait.
+NO_DRIVER_LIMIT_S = 90
+NO_DRIVER_REMIND_S = 30
+NO_DRIVER_TEXT = ('Windows shows the goggles on USB, but has not set up a driver for them.\n'
+                  '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
+                  '  then switch the goggles off and on again. If that does not help, restart the PC.\n'
+                  '  This window continues by itself.')
+NO_INTERFACE_TEXT = ('Windows shows the goggles on USB, but without the interface this program talks to.\n'
+                     '  Pull the USB-C cable out, wait 5 seconds and plug it in again.\n'
+                     '  This window continues by itself.')
+NO_DRIVER_STILL_TEXT = "Still waiting for Windows to set up the goggles' USB connection (%s)."
+NO_DRIVER_FATAL_TEXT = ("Windows did not set up the goggles' USB connection within %d seconds.\n"
+                        '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
+                        '  switch the goggles off and on again, and run this program again.\n'
+                        '  If that does not help, restart the PC and run this program again.')
+
+
+def parent_without_driver(nodes):
+    """B-075: Windows lists only the goggles' own USB node (no MI_xx interface below it), and that one has no driver
+    or a problem code ("parent driver=(none) problem=1" in winpnp.describe)."""
+    nodes = list(nodes or ())
+    return bool(nodes) and all(n.get('mi') is None for n in nodes) \
+        and any(not n.get('service') or n.get('problem') for n in nodes)
+
+
 class AbsentWait:
     """The goggles are not on USB. Keep the person informed instead of showing one line forever.
 
@@ -1779,6 +1807,8 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
     driver_tries = 0
     unsettled = 0
     odd_said = False
+    odd_line = 0.0
+    nodrv_since = None         # B-075: the first round on USB without the interface this program talks to (MI_04)
     adb_since = None
     adb_restarted = 0.0
     adb_bound = False
@@ -1819,7 +1849,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 wait.tick()
             reach_clock(False)         # review-39 F1: gone from USB: no limit, no count (1.7.3's wait)
             reach_silent(False)        # review aba57bae #1: gone from USB is not "switched off, only charging"
-            adb_since = silent_since = None
+            adb_since = silent_since = nodrv_since = None
             unsettled = 0
             time.sleep(1.0)
             continue
@@ -1871,6 +1901,8 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             # Right after plugging in, Windows is still attaching the interfaces and installing its
             # own drivers (on a PC that sees the goggles for the first time this takes a while).
             # Acting on a half-built device list would ask for a driver setup nobody needs.
+            if e.instance_id is None and nodrv_since is None:
+                nodrv_since = time.monotonic()     # B-075: NO_DRIVER_LIMIT_S counts from here, the settling time too
             unsettled += 1
             if unsettled <= (20 if e.instance_id is None else 4):
                 if unsettled == 6:
@@ -1880,13 +1912,20 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             log_only('no usable driver: %s\n%s' % (e, winpnp.describe(nodes)))
             if e.instance_id is None:
                 # on USB for half a minute, but the control interface never showed up
+                now = time.monotonic()
+                waited = now - (nodrv_since if nodrv_since is not None else now)
+                if waited > NO_DRIVER_LIMIT_S:          # B-075: never a wait for ever
+                    log_only('no MI_04 for %d s: stopped' % waited)
+                    raise Fatal(NO_DRIVER_FATAL_TEXT % NO_DRIVER_LIMIT_S)
                 if not odd_said:
-                    odd_said = True
-                    say('Windows shows the goggles on USB, but without the interface this program talks to.\n'
-                        '  Pull the USB-C cable out, wait 5 seconds and plug it in again.\n'
-                        '  This window continues by itself.')
+                    odd_said, odd_line = True, now
+                    say(NO_DRIVER_TEXT if parent_without_driver(nodes) else NO_INTERFACE_TEXT)
+                elif now - odd_line >= NO_DRIVER_REMIND_S:
+                    odd_line = now
+                    say(NO_DRIVER_STILL_TEXT % _ago(waited))
                 time.sleep(3.0)
                 continue
+            nodrv_since = None
             if hand_over.active():         # F3: Windows had the time to settle; still never a driver for it
                 raise Fatal(logged_refusal(hand_over_driver_text(nodes)))
             driver_tries += 1
@@ -1898,6 +1937,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                         '  or install DJI Assistant 2 (Consumer Drones Series) and run this program again:\n'
                         '  %s' % DJI_ASSISTANT)
         unsettled = 0
+        nodrv_since = None
         if g.adb_mode:
             time.sleep(1.0)
             continue

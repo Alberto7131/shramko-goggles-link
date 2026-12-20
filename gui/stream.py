@@ -195,6 +195,7 @@ STEPS = {                     # step_id: (state, step_n, steps_total, plain word
     'picture': ('waiting', 4, 5, 'Starting the picture'),
     'confirmed': ('picture', 5, 5, 'Picture confirmed'),
     'switch_on': ('waiting', 1, 5, 'Waiting for the goggles to answer'),    # texts.AT_THE_MOMENT (u161-ux item 4)
+    'no_driver': ('waiting', 2, 5, "Waiting for Windows to set up the goggles' USB connection"),   # B-075
     'request': ('stopping', 1, 3, 'Asking the goggles to stop'),
     'receiver': ('stopping', 2, 3, 'Stopping the receiver'),
     'selinux': ('stopping', 3, 3, 'Returning the goggles to their own state'),
@@ -204,17 +205,24 @@ STOP_STEPS = ('request', 'receiver', 'selinux')
 # per-step `usual_s` is sent: none was measured). Owner's U4 words for the start; the stop's from STOP_LATE_TEXT.
 FIRST_START_HINT = 'The first start can take up to ~40 s.'
 STOP_HINT = 'If this takes long, the goggles return to their own state by themselves within about 20 s.'
+# B-075 (1.8.4): the launcher's NO_DRIVER_TEXT / NO_INTERFACE_TEXT state (on USB, no MI_04): its own step and hint, so
+# the step's timer never runs under "The first start can take up to ~40 s." while Windows has no driver for the goggles
+NO_DRIVER_HINT = ('Plug the cable into another USB port on the PC itself, then switch the goggles off and on again. '
+                  'If that does not help, restart the PC.')
 STEP_HINT = {'looking': 'Switch the goggles on and connect them to this PC with a USB cable.',
              'service': FIRST_START_HINT, 'install': FIRST_START_HINT, 'picture': FIRST_START_HINT,
-             'request': STOP_HINT, 'receiver': STOP_HINT, 'selinux': STOP_HINT, 'switch_on': texts.SWITCH_ON_HINT}
+             'request': STOP_HINT, 'receiver': STOP_HINT, 'selinux': STOP_HINT, 'switch_on': texts.SWITCH_ON_HINT,
+             'no_driver': NO_DRIVER_HINT}
 # what to do now (the "at the moment" hint), not a "taking long" line: shown after 1 s, not the block's default 20 s
-STEP_USUAL_S = {'switch_on': 1}
+STEP_USUAL_S = {'switch_on': 1, 'no_driver': 1}
 # The launcher's own milestone lines (say() / log_only(), leading spaces stripped) that begin a step. The other
 # steps come from the hooks: looking = instance guard, service = stream_rounds begins (reach_service_mode),
 # confirmed = on_picture, request / receiver = the window's stop (S1 steps 1 and 2).
 LINE_STEPS = (
     ('Waiting for the goggles', 'looking'),              # AbsentWait; also after a lost cable
     ('Goggles found on USB', 'service'),
+    ('Windows shows the goggles on USB, but', 'no_driver'),      # B-075: NO_DRIVER_TEXT, NO_INTERFACE_TEXT
+    ('Still waiting for Windows to set up the goggles', 'no_driver'),   # NO_DRIVER_STILL_TEXT
     ('The goggles are back on USB', 'service'),
     ('Service mode is on. Installing the receiver', 'install'),
     ('Receiver is running. Starting the picture', 'picture'),
@@ -270,7 +278,7 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           STOPPED_TEXT: 'stopped', BRIDGE_STOPPING_TEXT: 'stopping_bridge', BRIDGE_STOPPED_TEXT: 'stopped_bridge',
           NOTHING_RUNS: 'nothing_runs', STOP_LATE_TEXT: 'stop_late', ENDED_TEXT: 'ended',
           CLOSING_TEXT: 'closing', EXIT_WAIT_TEXT: 'exit_wait', WAITING_TEXT: 'waiting', PICTURE_TEXT: 'picture',
-          FIRST_START_HINT: 'first_start', STOP_HINT: 'stop_hint', STEP_HINT['looking']: 'looking_hint',
+          FIRST_START_HINT: 'first_start', STOP_HINT: 'stop_hint', NO_DRIVER_HINT: 'no_driver_hint', STEP_HINT['looking']: 'looking_hint',
           BRIDGE_WAIT_HINT: 'bridge_wait', BRIDGE_SENDING_TEXT: 'sending', BRIDGE_CHECK_HINT: 'check',
           PROBLEM_TEXT: 'problem', STOP_UNCONFIRMED_TEXT: 'stop_unconfirmed',
           NOT_STARTED_TEXT: 'nothing_started',

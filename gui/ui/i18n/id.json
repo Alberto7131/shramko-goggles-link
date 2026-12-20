@@ -404,6 +404,8 @@
  "py.stream.picture": "Kacamata sedang menampilkan layar Anda.",
  "py.stream.first_start": "Mulai pertama bisa memakan waktu hingga ~40 detik.",
  "py.stream.stop_hint": "Jika ini memakan waktu lama, kacamata kembali ke keadaan semula dengan sendirinya dalam waktu sekitar 20 detik.",
+ "py.stream.no_driver_hint": "Colokkan kabel ke port USB lain langsung di PC, lalu matikan dan nyalakan lagi kacamata. Jika tidak membantu, mulai ulang PC.",
+ "py.stream.step.g3.no_driver": "Menunggu Windows menyiapkan koneksi USB kacamata",
  "py.stream.looking_hint": "Nyalakan kacamata dan hubungkan ke PC ini dengan kabel USB.",
  "py.stream.bridge_wait": "Di kacamata, buka More > DJI Virtual Flight dan biarkan layar itu tampil.",
  "py.stream.sending": "Mengirim gambar ke kacamata…",

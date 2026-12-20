@@ -404,6 +404,8 @@
  "py.stream.picture": "Les lunettes affichent votre écran.",
  "py.stream.first_start": "Le premier démarrage peut prendre jusqu'à ~40 s.",
  "py.stream.stop_hint": "Si cela prend du temps, les lunettes reviennent d'elles-mêmes à leur état normal en 20 s environ.",
+ "py.stream.no_driver_hint": "Branchez le câble sur un autre port USB du PC lui-même, puis éteignez et rallumez les lunettes. Si cela ne suffit pas, redémarrez le PC.",
+ "py.stream.step.g3.no_driver": "En attente que Windows configure la connexion USB des lunettes",
  "py.stream.looking_hint": "Allumez les lunettes et branchez-les sur ce PC avec un câble USB.",
  "py.stream.bridge_wait": "Sur les lunettes, ouvrez More > DJI Virtual Flight et gardez cet écran.",
  "py.stream.sending": "Envoi de l'image aux lunettes…",
