@@ -18,6 +18,23 @@ Code and unit tests only; no goggles, adb, USB, app start or gates: **not live-v
   keeps one `time.sleep(pause)` (1.8.1 shape) and the window slices the pause by count. Pushed to
   `lane/182-stopreconnect`.
 
+## Review of b99dae91 (FIX), done in bb134d7f
+
+- [x] 1. `_watchdog_survives`: a read without a full answer ends it at once (silent adb: 1 read, about 10 s, not 5).
+- [x] 2. `_park_in_stream`: never raises from a line of the stream's cleanup (`eyepiece_pc.in_cleanup()`, set in
+  the session's `finally` around ffmpeg's end, `stop.set()`, `pan.stop.set()`, `sock.close()`), and once per stop.
+- [x] 3. Service-mode wait: `stream_rounds` passes `cancel=hooks.reach_cancel` (= `core.stopping`) to
+  `reach_within`; `ServiceModeCancelled` -> `park()` -> KeyboardInterrupt (clean Stopped). The console passes None.
+  `Session.wait_ended` bounded by `EXIT_WAIT_MAX_S` 90 s, then STOP_LATE_TEXT in the window and a run-log line.
+- [x] Page path checked: a stop that gives up still pushes `session_end` + status 'error' through
+  Bus -> WindowSink -> evaluate_js (test). So T1's "Stopping" for minutes plus the close's
+  `window stop: dead-man stop request sent` fit "the first Stop never ran the S1 stop up to its request step"
+  (`clean_stop` was owner only at the close: `_stop_evt` is reset only by a new start), not "its end message was
+  lost". Where the 22:38:16 press waited is not found in the code (no lock held that long was found).
+- Tests: 16 in `tests/test_stop_reconnect_182.py`. On b99dae91: 4 failed + the cleanup test escapes with
+  KeyboardInterrupt (5 of 16 fail), 11 pass. On 3e176f01: 12 failed, 4 passed. With the fix: 16 passed.
+- [x] Nearby tests: 77 files, 1274 passed, 12 skipped. Lane pushed; merge into train-182 (605cb5dd), LINKS, push train.
+
 ## Only a live run can prove
 
 - That T1's lost Stop is this mechanism (the run log of 22:37:35 is gone; the rig keeps only grep lines).
@@ -61,3 +78,5 @@ controls). With the fix: 11 passed.
   stream.py, host.py, jsapi.py, deadman.py and deploy by hand; a copy of the run log kept next to try.txt (or the
   rig writing the stop's log lines with stamps) would have cut it to a few reads. Second: a 10-minute nearby run
   that hung on a frozen test clock; running the reconnect tests (13 files, 20 s) first would have shown it at once.
+- Review round: most turns went to waiting on the 77-file nearby run (10 min) and to the T1 close-line reasoning;
+  a stamped copy of the window's stop lines in the rig output would answer "which fits" directly.
