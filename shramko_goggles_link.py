@@ -1293,19 +1293,25 @@ def _ago(seconds):
 
 # B-075 (1.8.4): the goggles on USB, but Windows never builds the interface this program talks to (MI_04). Seen live:
 # "parent driver=(none) problem=1" and no MI_xx at all, so the old wait (pull the cable, plug it in) went on every
-# 3 s for ever. Now one line per NO_DRIVER_REMIND_S (the window's step keeps its own words, gui/stream.py 'no_driver')
-# and after NO_DRIVER_LIMIT_S without MI_04 a Fatal with what to do, like the 150 s adb wait.
-NO_DRIVER_LIMIT_S = 90
-NO_DRIVER_REMIND_S = 30
-NO_DRIVER_TEXT = ('Windows shows the goggles on USB, but has not set up a driver for them.\n'
+# 3 s for ever. Lead's decision (review of 595c72f0): a first driver setup can take longer than 90 s, so at
+# NO_DRIVER_ADVICE_S the advice (NO_DRIVER_TEXT) comes and the wait goes on; the interface may still appear and the
+# step then goes on by itself. Only NO_DRIVER_LIMIT_S without MI_04 ends it, with NO_DRIVER_FATAL_TEXT. Between them
+# one line per NO_DRIVER_REMIND_S; the window's step keeps its own words (gui/stream.py 'no_driver').
+NO_DRIVER_ADVICE_S = 90
+NO_DRIVER_LIMIT_S = 300
+NO_DRIVER_REMIND_S = 60
+NO_DRIVER_WAIT_TEXT = ('Windows shows the goggles on USB, but has not set up a driver for them yet.\n'
+                       '  The first driver setup on a PC can take a few minutes. This window waits and continues by '
+                       'itself.')
+NO_DRIVER_TEXT = ("Windows shows the goggles on USB, but has still not set up their USB connection.\n"
                   '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
                   '  then switch the goggles off and on again. If that does not help, restart the PC.\n'
-                  '  This window continues by itself.')
+                  '  This window keeps watching and continues by itself once Windows has set them up.')
 NO_INTERFACE_TEXT = ('Windows shows the goggles on USB, but without the interface this program talks to.\n'
                      '  Pull the USB-C cable out, wait 5 seconds and plug it in again.\n'
                      '  This window continues by itself.')
 NO_DRIVER_STILL_TEXT = "Still waiting for Windows to set up the goggles' USB connection (%s)."
-NO_DRIVER_FATAL_TEXT = ("Windows did not set up the goggles' USB connection within %d seconds.\n"
+NO_DRIVER_FATAL_TEXT = ("Windows did not set up the goggles' USB connection within %s.\n"
                         '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
                         '  switch the goggles off and on again, and run this program again.\n'
                         '  If that does not help, restart the PC and run this program again.')
@@ -1845,6 +1851,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
     odd_said = False
     odd_line = 0.0
     nodrv_since = None         # B-075: the first round on USB without the interface this program talks to (MI_04)
+    advice_said = False        # B-075: NO_DRIVER_TEXT said in this stretch without MI_04
     adb_since = None
     adb_restarted = 0.0
     adb_bound = False
@@ -1941,6 +1948,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             # Acting on a half-built device list would ask for a driver setup nobody needs.
             if e.instance_id is None and nodrv_since is None:
                 nodrv_since = time.monotonic()     # B-075: NO_DRIVER_LIMIT_S counts from here, the settling time too
+                advice_said = False
             unsettled += 1
             if unsettled <= (20 if e.instance_id is None else 4):
                 if unsettled == 6:
@@ -1954,10 +1962,14 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 waited = now - (nodrv_since if nodrv_since is not None else now)
                 if waited > NO_DRIVER_LIMIT_S:          # B-075: never a wait for ever
                     log_only('no MI_04 for %d s: stopped' % waited)
-                    raise Fatal(NO_DRIVER_FATAL_TEXT % NO_DRIVER_LIMIT_S)
+                    raise Fatal(NO_DRIVER_FATAL_TEXT % _ago(NO_DRIVER_LIMIT_S))
                 if not odd_said:
                     odd_said, odd_line = True, now
-                    say(NO_DRIVER_TEXT if parent_without_driver(nodes) else NO_INTERFACE_TEXT)
+                    say(NO_DRIVER_WAIT_TEXT if parent_without_driver(nodes) else NO_INTERFACE_TEXT)
+                elif waited >= NO_DRIVER_ADVICE_S and not advice_said:     # the advice; the wait goes on
+                    advice_said, odd_line = True, now
+                    log_only('no MI_04 for %d s: advice given, still watching\n%s' % (waited, winpnp.describe(nodes)))
+                    say(NO_DRIVER_TEXT)
                 elif now - odd_line >= NO_DRIVER_REMIND_S:
                     odd_line = now
                     say(NO_DRIVER_STILL_TEXT % _ago(waited))

@@ -214,7 +214,9 @@ STEP_HINT = {'looking': 'Switch the goggles on and connect them to this PC with 
              'request': STOP_HINT, 'receiver': STOP_HINT, 'selinux': STOP_HINT, 'switch_on': texts.SWITCH_ON_HINT,
              'no_driver': NO_DRIVER_HINT}
 # what to do now (the "at the moment" hint), not a "taking long" line: shown after 1 s, not the block's default 20 s
-STEP_USUAL_S = {'switch_on': 1, 'no_driver': 1}
+# B-075 (lead, review of 595c72f0): 'no_driver' begins with the launcher's first line after ~30 s of settling; its
+# advice (NO_DRIVER_HINT) shows 60 s later, at the launcher's NO_DRIVER_ADVICE_S (90 s without MI_04), not at once
+STEP_USUAL_S = {'switch_on': 1, 'no_driver': 60}
 # The launcher's own milestone lines (say() / log_only(), leading spaces stripped) that begin a step. The other
 # steps come from the hooks: looking = instance guard, service = stream_rounds begins (reach_service_mode),
 # confirmed = on_picture, request / receiver = the window's stop (S1 steps 1 and 2).

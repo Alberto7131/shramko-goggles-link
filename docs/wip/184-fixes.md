@@ -58,7 +58,11 @@ tests. Push of this branch only; no PR, nothing to main.
   (`tests/b070_report_kind.js`, fake page and api; skipped without node): 4 passed, 3 fail on 595c72f0 (NEG OK).
   The source-line check of the report screen is removed; `tests/test_b070_ask_analog_request.py` keeps the panel's
   emit check. GUI tests 120 passed.
-- [ ] 4 (lead) B-075: advice at 90 s, keep watching, hard limit 300 s
+- [x] 4 (lead) B-075: `NO_DRIVER_WAIT_TEXT` first (bare parent; a first driver setup can take minutes), the advice
+  `NO_DRIVER_TEXT` at `NO_DRIVER_ADVICE_S` = 90 s while the wait goes on, a line every 60 s, the interface appearing
+  later continues by itself, `NO_DRIVER_FATAL_TEXT` only at `NO_DRIVER_LIMIT_S` = 300 s ("within 5 min"). Window:
+  `STEP_USUAL_S['no_driver']` = 60, so the hint shows at ~90 s. The two i18n keys are unchanged. Test
+  `tests/test_b075_no_driver_wait.py` 5 passed, 4 fail on 595c72f0 (NEG OK); related 357 passed.
 - [ ] 5 (optional) an older Goggles Link adb is not foreign
 
 Not verified: nothing ran against goggles or USB (task rule); the window screens were not run in a browser (lead's
