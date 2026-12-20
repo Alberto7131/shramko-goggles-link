@@ -18,7 +18,11 @@ Template: `docs/wip/183-release.md` on origin/train-183. No launcher run against
   carried from 1.8.3), this file. No latency ms numbers added. Checks: test_start_notice 12 passed; `-k "version or
   status or readme or llms or agents or release or docs or links"` 313 passed, 6 skipped, 8978 deselected;
   `gates.py --only LINKS` PASS, 0 missing relative links.
-- [ ] 4. Push `train-184` (plain), draft PR "Release 1.8.4".
+- [x] 4. Push `train-184` (plain), draft PR #424 "Release 1.8.4" (body: lanes, PRs, attribution line; no comment).
+  CI poll: `C:/dev/ggl-wt/logs-184/ci_poll.sh` (every 5 min, log `ci.log`, result `ci-result.txt`). Local chain:
+  `C:/dev/ggl-wt/logs-184/chain.sh` (waits for the lock, full gates, base gates, G7 after CI green, inventory diff,
+  reruns of G4 failures alone, releases the lock; summary `summary-<head>.txt`). No commit in this worktree while
+  the chain runs, so gates and build see the same head.
 - [ ] 5. CI on the head: `gates (windows-2022)` and `gates (ubuntu-24.04)` completed success.
 - [ ] 6. Full gates under `C:/dev/.goggles-lock`: `gates.py` (G1-G6, LINKS), then `--only G1,G5,G6,LINKS --base
   origin/main`. G4 against 1.8.3: 9068 passed, 114 skipped, 2 load-only failures.
