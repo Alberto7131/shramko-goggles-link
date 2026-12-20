@@ -80,7 +80,9 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 - [x] 6. adb offline with `unrestorable` (permissive at start, not checkable) counts as a doubt.
       Test `test_review6_adb_offline_after_an_unrestorable_permissive_start_is_a_doubt` (with a guard: nothing changed,
       no doubt).
-- [ ] Negative control of the review tests on 7adef917
+- [x] Negative control of the review tests on 7adef917: NEG OK for review 1, 2, 3 (same unit same boot; unreadable boot
+      id), 4, 5, 6 (unrestorable). Scope guards that pass on old code by design: another serial, review 6 without changes;
+      the new-power-on guard fails on old code only on the new SESSION key
 - [ ] Related suites
 - [ ] Push
 
@@ -106,3 +108,5 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 ## Cost notes
 
 - 183-stopfix worker: most turns went to reading the stop path across three files (gui/stream.py, the launcher, deploy_goggles3) before any edit; a lane brief naming `stop_once` / `stop_receiver` / `take_guard` line ranges and the 360stop fakes (AfterSession, Cached) would have saved about 8 turns. The related run (206 files) took several minutes: a pinned list of related test files in agent-map would cut it.
+- 183-stopfix review round: cheap (about 12 turns) because the fixes were exact string replacements in one script per
+  file; the related run (~16 min) is the cost. A pinned related-test list would shorten it.
