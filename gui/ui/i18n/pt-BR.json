@@ -409,6 +409,7 @@
  "py.stream.sending": "Enviando a imagem aos Goggles…",
  "py.stream.check": "Se os Goggles ainda mostrarem a tela do Virtual Flight, pressione Parar e Iniciar de novo.",
  "py.stream.problem": "A sessão parou com um problema.",
+ "py.stream.stop_unconfirmed": "A sessão parou com um problema: este programa não conseguiu confirmar que os Goggles voltaram ao seu próprio estado. Desligue e ligue os Goggles antes de voar (segure o botão de energia, desligue, ligue). Se algo ainda parecer errado depois disso, envie um relatório.",
  "py.stream.nothing_started": "Nada foi iniciado.",
  "py.stream.step.g3.starting": "Iniciando",
  "py.stream.step.g3.looking": "Procurando os Goggles",

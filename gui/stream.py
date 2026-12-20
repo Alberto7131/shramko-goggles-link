@@ -55,6 +55,12 @@ STOPPING_BUSY_TEXT = 'The previous session is still stopping. Wait a moment and 
 STARTING_TEXT = 'Starting...'
 STOPPING_TEXT = 'Stopping: the goggles go back to their own state...'
 STOPPED_TEXT = 'Stopped. The goggles are back to their own state.'
+# 183-stopfix R1 / 5c: the window's stop ended, but the launcher's own checked stop could not confirm that the goggles are
+# back (adb offline at the stop, the watchdog did not finish and SELinux still reads permissive, a receiver left, a cut
+# stop step): never the success words then (shramko_goggles_link.stop_unconfirmed, LauncherCore.stop_end)
+STOP_UNCONFIRMED_TEXT = ('The session stopped with a problem: this program could not confirm that the goggles are back '
+                         'to their own state. Switch the goggles off and on before you fly (hold the power button, '
+                         'switch off, switch on). If something still looks wrong after that, send a report.')
 # u164 I2: the Goggles 2 / Integra path reads no goggles state, so its stop never claims the goggles went back.
 BRIDGE_STOPPING_TEXT = 'Stopping...'
 BRIDGE_STOPPED_TEXT = 'Stopped.'
@@ -143,6 +149,25 @@ def clock_text(t=None):
     """Wall-clock time with milliseconds for the stop trace lines (HH:MM:SS.mmm)."""
     t = time.time() if t is None else t
     return time.strftime('%H:%M:%S', time.localtime(t)) + '.%03d' % int((t % 1) * 1000)
+
+
+_MASK = {}       # the masking context of this process (feedback.make_ctx: user and PC names, home folders, a salt)
+MASK_FAILED = '(text not kept: it could not be masked)'
+
+
+def masked(text):
+    """183-stopfix item 4 (review of 182-stopreconnect): a stop trace line carries a step's error text (adb's words, an
+    exception), which may hold a serial, a user path or the PC name. It goes through the report's own masking first
+    (orchestrator/feedback.sanitise, the rules every report line passes). Never raises; if masking fails the text is
+    left out, never written as it was."""
+    try:
+        import feedback
+        ctx = _MASK.get('ctx')
+        if ctx is None:
+            ctx = _MASK['ctx'] = feedback.make_ctx()
+        return feedback.sanitise(str(text), ctx)
+    except Exception:  # noqa: BLE001
+        return MASK_FAILED
 WAITING_TEXT = 'Waiting for the goggles...'
 PICTURE_TEXT = 'The goggles are showing your screen.'
 
@@ -235,7 +260,7 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           CLOSING_TEXT: 'closing', EXIT_WAIT_TEXT: 'exit_wait', WAITING_TEXT: 'waiting', PICTURE_TEXT: 'picture',
           FIRST_START_HINT: 'first_start', STOP_HINT: 'stop_hint', STEP_HINT['looking']: 'looking_hint',
           BRIDGE_WAIT_HINT: 'bridge_wait', BRIDGE_SENDING_TEXT: 'sending', BRIDGE_CHECK_HINT: 'check',
-          PROBLEM_TEXT: 'problem',
+          PROBLEM_TEXT: 'problem', STOP_UNCONFIRMED_TEXT: 'stop_unconfirmed',
           NOT_STARTED_TEXT: 'nothing_started',
           ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
           ANALOG_KEEP_TEXT: 'analog_keep', ANALOG_KEEP_MODEL_TEXT: 'analog_keep_model',
@@ -510,10 +535,25 @@ class Events:
                     return
             for prefix, step_id in self._lines:
                 if s.startswith(prefix):
+                    if step_id == 'selinux' and self._lost_path_stop():
+                        return                          # 183-stopfix 3b: a reconnect follows, not the end
                     self.status(step_id)
                     return
         except Exception:  # noqa: BLE001
             pass
+
+    def _lost_path_stop(self):
+        """183-stopfix 3b (G8 1.8.2 A/B, 20.12): True when a 'bridge stopped' line is the receiver stop of a lost
+        connection, not the session's end: the launcher still runs its rounds (core phase 'stream': eyepiece_pc.run's
+        own finally calls stop_once on GogglesLost, and a setup round's unwind stops too) and the window's stop has not
+        begun (no stop step yet). Then stream_rounds reconnects, and a stop step here hid the reconnect's install,
+        picture and confirmed steps and took Stop away until the window closed. The window's stop (request, receiver)
+        and main()'s own stop after the rounds (phase 'stop') still show 'selinux', and no start step follows them
+        (_status). A core without a phase (tests' fakes) keeps the old mapping."""
+        core = getattr(self._s, '_core', None)
+        with self._slock:
+            began = self.step_id in STOP_STEPS
+        return not began and getattr(core, 'phase', None) == 'stream'
 
     def slow_draw_line(self, s):
         """u164-q Q2: True for the session's slow-draw line; the first one while the session runs becomes the
@@ -921,10 +961,11 @@ class Session(js.Session):
 
     def note(self, text):
         """182-stopreconnect (re-review item 2): one stamped 'stop trace' line in the session's run log, for the next
-        live run (G8 T1's lost Stop). No serial, no path in any of them. Never raises, never waits on the session."""
+        live run (G8 T1's lost Stop). 183-stopfix item 4: a step's error text in it is masked (masked()). Never raises,
+        never waits on the session."""
         log = getattr(self._core, '_log', None)
         if log is not None:
-            self._call(log, 'stop trace %s: %s' % (clock_text(), text))
+            self._call(log, 'stop trace %s: %s' % (clock_text(), masked(text)))
 
     def clean_stop(self, reason):
         self.note('clean_stop(%s) arrived' % (reason,))
@@ -1073,7 +1114,7 @@ class Session(js.Session):
                 with _pause_scope(getattr(events, 'pause_ok', False)):
                     code, text = self._core.run(options, events)
             except KeyboardInterrupt:
-                code, text = 0, stop_texts(kind)[1]
+                code, text = self._stop_end(kind)
             except Exception as e:  # noqa: BLE001 - a session never takes the window down
                 code, text = 1, 'Unexpected problem: %s' % (e,)
                 try:
@@ -1081,9 +1122,20 @@ class Session(js.Session):
                 except Exception:  # noqa: BLE001
                     pass
         except KeyboardInterrupt:      # the stop's Ctrl+C landed in a handler above
-            code, text = 0, stop_texts(kind)[1]
+            code, text = self._stop_end(kind)
         finally:
             self._ended(kind, code, text, events)
+
+    def _stop_end(self, kind):
+        """(code, text) of a session the stop's Ctrl+C ended outside the core's own run(): the core's verdict
+        (LauncherCore.stop_end, 183-stopfix R1 / 5c) when it has one, else the kind's stopped words. Never raises."""
+        end = getattr(self._core, 'stop_end', None)
+        if end is not None and kind != BRIDGE_KIND:
+            try:
+                return end()
+            except BaseException:  # noqa: BLE001 - a late Ctrl+C or an error: the verdict below is not claimed
+                return 1, STOP_UNCONFIRMED_TEXT
+        return 0, stop_texts(kind)[1]
 
     def _ended(self, kind, code, text, events=None):
         # 172 item 1: P1 said no (WindowHooks.ask_pause: nobody was asked) and the launcher refused P1_win: the person's
@@ -1391,7 +1443,7 @@ class LauncherCore:
         try:
             sl.main(list(options), hooks)
         except KeyboardInterrupt:
-            code, text = 0, STOPPED_TEXT
+            code, text = self.stop_end()     # 183-stopfix R1 / 5c: the success words only from a confirmed stop
         except SystemExit as e:
             if isinstance(e.code, int) or e.code is None:
                 code = e.code or 0
@@ -1417,6 +1469,24 @@ class LauncherCore:
         self._after(code)
         self._close_log(streams)
         return code, text
+
+    def stop_end(self):
+        """183-stopfix R1 / 5c: (code, text) of a session that the window's stop (= console Ctrl+C) ended. STOPPED_TEXT
+        only when the launcher's own checked stop confirmed the goggles are back; else (1, STOP_UNCONFIRMED_TEXT) and
+        the reason in the run log. Since 1bad9107 every Ctrl+C end said "back to their own state", also when the stop
+        logged "receiver not stopped ... switch the goggles off and on" (adb offline) or RECOVERY (the watchdog did
+        not finish, SELinux still permissive). The reason is the stop's own verdict (shramko_goggles_link
+        stop_unconfirmed), never a log line; a launcher without it keeps the old words."""
+        verdict = getattr(self.launcher(), 'stop_unconfirmed', None)
+        try:
+            why = verdict() if verdict is not None else ''
+        except Exception as e:  # noqa: BLE001 - doubt is not a confirmed stop
+            why = 'the stop verdict could not be read (%s)' % (masked(str(e)[:120]),)
+        if not why:
+            return 0, STOPPED_TEXT
+        self._log('window stop: the goggles could not be confirmed back to their own state (%s); the end says so'
+                  % (masked(why),))
+        return 1, STOP_UNCONFIRMED_TEXT
 
     def _problem_line(self, text):
         """The console's `Problem: ...` line (run() in the launcher) for a session the window runs: the run log and the
@@ -1504,7 +1574,7 @@ class LauncherCore:
         th.start()
         th.join(REQUEST_BUDGET_S)
         self._log('window stop: dead-man stop request %s' % ('sent' if result.get('ok') else
-                                                             'not taken (%s)' % result.get('err', 'no answer')))
+                                                             'not taken (%s)' % masked(result.get('err', 'no answer'))))
         return 'sent' if result.get('ok') else 'failed'
 
     def stop_once(self):

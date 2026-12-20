@@ -409,6 +409,7 @@
  "py.stream.sending": "Invio dell'immagine alle Goggles…",
  "py.stream.check": "Se le Goggles mostrano ancora la schermata Virtual Flight, premi Stop e poi di nuovo Avvia.",
  "py.stream.problem": "La sessione si è arrestata con un problema.",
+ "py.stream.stop_unconfirmed": "La sessione si è fermata con un problema: questo programma non ha potuto confermare che le Goggles siano tornate al loro stato. Spegni e riaccendi le Goggles prima di volare (tieni premuto il tasto di accensione, spegni, riaccendi). Se dopo qualcosa sembra ancora sbagliato, invia una segnalazione.",
  "py.stream.nothing_started": "Non è stato avviato nulla.",
  "py.stream.step.g3.starting": "Avvio",
  "py.stream.step.g3.looking": "Alla ricerca delle Goggles",

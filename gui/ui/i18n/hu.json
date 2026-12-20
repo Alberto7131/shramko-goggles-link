@@ -424,6 +424,7 @@
  "py.stream.sending": "Kép küldése a szemüvegbe…",
  "py.stream.check": "Ha a szemüveg még mindig a Virtual Flight képernyőt mutatja, nyomd meg a Leállítás, majd újra az Indítás gombot.",
  "py.stream.problem": "A munkamenet hibával állt le.",
+ "py.stream.stop_unconfirmed": "A munkamenet hibával állt le: ez a program nem tudta megerősíteni, hogy a szemüveg visszatért a saját állapotába. Repülés előtt kapcsold ki és be a szemüveget (tartsd nyomva a bekapcsológombot, kapcsold ki, kapcsold be). Ha ezután is valami rossznak tűnik, küldj jelentést.",
  "py.stream.nothing_started": "Semmi nem indult el.",
  "py.stream.step.g3.starting": "Indítás",
  "py.stream.step.g3.looking": "Szemüveg keresése",

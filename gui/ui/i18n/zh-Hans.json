@@ -424,6 +424,7 @@
  "py.stream.sending": "正在向眼镜传输画面…",
  "py.stream.check": "如果眼镜仍停留在 Virtual Flight 界面，请点击“停止”后再次点击“开始”。",
  "py.stream.problem": "会话因异常而停止。",
+ "py.stream.stop_unconfirmed": "会话因问题而停止：本程序无法确认眼镜已恢复原始状态。飞行前请重新开关眼镜电源（按住电源键，关机，再开机）。如果之后仍有异常，请发送报告。",
  "py.stream.nothing_started": "未启动任何会话。",
  "py.stream.step.g3.starting": "正在启动",
  "py.stream.step.g3.looking": "正在查找眼镜",

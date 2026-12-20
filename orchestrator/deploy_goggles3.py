@@ -1625,7 +1625,14 @@ UI_STATE = ('echo svc=$(getprop init.svc.dji_glasses); for p in $(pidof sh); do 
             'else echo stock=$p; fi; done')
 
 
+def _doubt(why):
+    """183-stopfix (R1, 5c): this stop could not confirm that the goggles are back to their own state. The first reason
+    stays; stop_receiver clears it at its start, the launcher reads it right after (FB['stop_doubt']). No goggles I/O."""
+    SESSION['stop_doubt'] = SESSION.get('stop_doubt') or str(why)
+
+
 def _recovery(log, warn, text):
+    _doubt(text)        # 183-stopfix: a RECOVERY line is never followed by the window's "back to their own state"
     line = text + ' ' + (notices.RECOVERY or 'Power the goggles off and on.')
     both = warn is not None and warn is not log
     log(text if both else line)      # F8: what `warn` says goes to the run log, too: the steps stand there once
@@ -1834,6 +1841,7 @@ def restore_enforcing(adb, log=print, warn=None):
             # I5: blocked because the read-back got no answer (SelinuxNoAnswer): nothing failed to restore, the
             # goggles went silent; the power cycle sets SELinux back (no reflash list). Nothing written.
             log(SILENT_BLOCK_TEXT)
+            _doubt(SILENT_BLOCK_TEXT)
             if warn is not None and warn is not log:
                 warn(SILENT_BLOCK_TEXT)
             return False
@@ -2026,8 +2034,16 @@ def take_guard(adb, want_sha, log=print, warn=None):
     # and change the answer) and before the first write of this session
     refused, mode = tmp_probe(adb)
     kept = False
-    if refused and SESSION.get('tmp_shut'):
+    if refused:
+        # 183-stopfix 5c (G8 1.8.2 A/B, 20.12): a permissive start (Analog FPV's Try leaves SELinux permissive until
+        # power-off) takes the closed order, but 182-360stop did not remember it, so the next session of the window
+        # (DeoVR right after the picture) probed a few seconds after our watchdog's restore, took the 1.5.0 order and
+        # in 1 of 3 runs lost its watchdog (SELinux stayed permissive). A permissive start cannot tell an open folder
+        # from a closed one (the write passes for that reason alone), so it is remembered as doubt: the closed order
+        # (1.2.0, works on every unit) for the rest of this process, as after a refused probe.
         SESSION['closed_seen'] = True
+        if SESSION.get('tmp_shut') or SESSION.get('closed_why') != 'shut':
+            SESSION['closed_why'] = 'shut' if SESSION.get('tmp_shut') else 'permissive'
     elif not refused and SESSION.get('closed_seen'):
         # lane 182-360stop (G8 1.8.1, 13:37): 5 s after the closed watchdog of the previous session set SELinux back,
         # the probe's write passed on these closed-folder goggles; the 1.5.0 order followed and its watchdog, started
@@ -2044,6 +2060,11 @@ def take_guard(adb, want_sha, log=print, warn=None):
             raise SelinuxWriteMismatch('an earlier SELinux write on these goggles did not read back and they '
                                        'have not been restarted since; nothing was written')
         log('      an earlier SELinux write did not read back, but the goggles were restarted since')
+    if kept and SESSION.get('closed_why') == 'permissive':
+        log('      this window found these goggles permissive at an earlier start, so it could not tell whether '
+            '/data/local/tmp closes under enforcing (a write there can pass for a few seconds after a stop): SELinux '
+            'is switched first, then the watchdog is started')
+        return 'selinux_first'
     if kept:
         log('      this window found /data/local/tmp closed on these goggles earlier (a write there can pass for a few '
             'seconds after a stop): SELinux is switched first, then the watchdog is started')
@@ -2070,6 +2091,7 @@ def take_guard(adb, want_sha, log=print, warn=None):
     # start there either, permissive_first stops and the PC sets SELinux back (restore_enforcing).
     stop_watchdog(adb)
     SESSION['closed_tmp'] = SESSION['closed_seen'] = True
+    SESSION['closed_why'] = 'shut'     # 183-stopfix: the watchdog itself could not stay in the folder under enforcing
     if started:
         log('      the watchdog on the goggles ended within its first seconds while SELinux is enforcing: SELinux is '
             'switched first, then the watchdog is started again')
@@ -2412,6 +2434,7 @@ def report_bridge_left(adb, log=print, warn=None, reads=2, wait_s=1.0):
     except Exception:  # noqa: BLE001 - a report only
         return False
     text = BUTTONS_HELD if SESSION.get('buttons') else BRIDGE_LEFT     # buttons are held only with -b
+    _doubt(text)
     log('      ' + text)
     if warn is not None and warn is not log:
         warn(text)
@@ -2474,6 +2497,7 @@ def stop_receiver(adb, log=print, restore_selinux=True, warn=None, stays_on=True
     'ended' when this stop already ended the watchdog (nobody restores: power cycle), else 'left' (it
     stopped before ending the watchdog, which keeps its files and acts on its own timers)."""
     finished = 'left'
+    SESSION['stop_doubt'] = ''      # 183-stopfix: this stop's own verdict (_doubt), read by the launcher right after
     if SESSION.get('tg_refused') and not SESSION.get('receiver_started'):
         # round 2 major (a): this run's coexist gate refused before any write; an earlier run's flags ('selinux_wrote'
         # survives new_run) must not send a stop request, a kill or `start dji_glasses` beside tinkerglass' UI.
@@ -2506,6 +2530,10 @@ def stop_receiver(adb, log=print, restore_selinux=True, warn=None, stays_on=True
             # C1e: rule E keeps the permissive write on purpose (text E2): nothing is owed, so the stop is finished
             finished = 'finished'
     except VendorRefused as e:
+        # 183-stopfix R1 (G8 1.8.2 A/B, 20.12): adb offline after a drop gives NO_ANSWER_CHANGED here; the window then
+        # said "back to their own state". Doubt when this run had changed the goggles (model_gate's own rule)
+        if SESSION.get('receiver_started') or SESSION.get('selinux_wrote'):
+            _doubt(f'receiver not stopped: {e}')
         SESSION['receiver_started'] = False      # not a Goggles 3: nothing of ours to stop there
         log(f'      receiver not stopped: {e}')
     except Exception as e:  # noqa: BLE001
