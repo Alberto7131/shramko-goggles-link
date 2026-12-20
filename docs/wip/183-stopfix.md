@@ -16,8 +16,11 @@ Code and unit tests only. No app, launcher, adb or USB run in this lane: **not l
 - [x] Negative control on 7adef917 (neg_control.py, the three source files swapped): NEG OK for each group:
       3b 3 of 3 failed, R1 1 of 1, 5c 3 of 3, item 4 3 of 3. Not in it by design: the two guard cases of a real
       stop (pass on old code too) and `test_r1_core_verdict_words` (unit of the new `stop_end`)
-- [ ] Related tests
-- [ ] Push
+- [x] Related tests: 206 files that name the stop, deploy_goggles3, the window session or i18n (incl.
+      test_stop_reconnect_182, test_360stop_182, test_gui_u4_steps, test_gui_i18n, test_i18n_all_keys, test_fix_tmp_order*):
+      3991 passed, 35 skipped, 0 failed (16 min). `ruff check` on the five changed Python files: clean. Gates and the
+      whole suite: not run (the lead's)
+- [x] Push `lane/183-stopfix` (plain)
 
 ## Causes and fixes
 
@@ -70,3 +73,4 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 
 ## Cost notes
 
+- 183-stopfix worker: most turns went to reading the stop path across three files (gui/stream.py, the launcher, deploy_goggles3) before any edit; a lane brief naming `stop_once` / `stop_receiver` / `take_guard` line ranges and the 360stop fakes (AfterSession, Cached) would have saved about 8 turns. The related run (206 files) took several minutes: a pinned list of related test files in agent-map would cut it.

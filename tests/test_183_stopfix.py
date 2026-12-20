@@ -14,7 +14,6 @@ import io
 import os
 import re
 import sys
-import threading
 import time
 import types
 
@@ -77,7 +76,7 @@ def _wait(cond, s=10.0):
 
 
 @pytest.fixture
-def lost_path(rig, monkeypatch):
+def lost_path(rig, monkeypatch):  # noqa: F811
     """The rig plus the real lost path of 1.8.2: the launcher's milestone lines reach the window through the run log's
     tap, eyepiece_pc.run calls the stop hook in its finally (as the real one does on GogglesLost), and that stop logs
     'bridge stopped' (deploy_goggles3.stop_receiver's line) while stream_rounds goes on to reconnect."""
@@ -203,7 +202,7 @@ def test_3b_guard_a_real_stop_is_not_overwritten_by_late_launcher_lines(how):
 
 # -- R1: adb offline at the stop -----------------------------------------------------------------------------------
 
-def test_r1_stop_with_adb_offline_says_switch_off_and_on_not_back_to_their_own_state(rig, monkeypatch):
+def test_r1_stop_with_adb_offline_says_switch_off_and_on_not_back_to_their_own_state(rig, monkeypatch):  # noqa: F811
     rec, marks, rounds = rig
     monkeypatch.setattr(dg, 'stop_receiver', REAL_STOP_RECEIVER)     # the real stop; FakeAdb answers nothing
     bus, seen, session = _start()
@@ -229,7 +228,7 @@ def test_r1_core_verdict_words():
 
 # -- 5c: a session that began permissive ---------------------------------------------------------------------------
 
-def test_5c_window_never_says_stopped_when_the_stop_read_selinux_permissive(rig, monkeypatch):
+def test_5c_window_never_says_stopped_when_the_stop_read_selinux_permissive(rig, monkeypatch):  # noqa: F811
     rec, marks, rounds = rig
     session_dict = dg.SESSION
 
