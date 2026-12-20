@@ -68,6 +68,17 @@ tests. Push of this branch only; no PR, nothing to main.
   `tests/test_b081_own_older_adb.py` 5 passed, 2 fail on 595c72f0 (NEG OK). Limit: the "server version doesn't
   match" line names no path, so an older build's adb of another version still counts as foreign through it.
 
+### Review round 2 (verdict FIX on 031b1878, "Round 2" in the review file)
+
+- [x] R2-1..R2-3, `orchestrator/feedback.py`: `_DJI_SERIAL` prefix `(?:DJI[ _]?)?Goggles[ _]?(?:\d|N3|Integra)?-` (digit
+  rule kept; Goggles-6F5E4D, Goggles-1a2b3c4d5e, Goggles4-6F5E4D masked again); the name guard skips a match only
+  when a name covers the serial itself (a user named integra keeps nothing); the generic `_MODEL_SERIAL` hashes the
+  whole token, as the site does. The site's regexes are copied in the tests and compared word for word (the site
+  gets the same R2-1 change from another worker: NOT VERIFIED here that it landed). Test
+  `tests/test_feedback_b083_round2.py` 21 passed, 10 fail on 031b1878 (NEG OK); report and adb tests 480 passed,
+  1 skipped.
+- [ ] R2-4 own adb: only sys._MEIPASS and our work folder
+
 Not verified: nothing ran against goggles or USB (task rule); the window screens were not run in a browser (lead's
 browser regression); the full gates were not run (lead, once per milestone).
 

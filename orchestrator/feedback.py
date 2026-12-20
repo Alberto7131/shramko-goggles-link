@@ -142,7 +142,8 @@ _SSID = re.compile(r'(?i)\b(ssid)(\s*[=:]\s*)("[^"]*"|\S+)')
 # B-083 (1.8.4): any DJI USB name is <model prefix>-<serial>: e3t-<14> (the Integra, and a Goggles 3 in its charger
 # boot), "DJI Goggles 2-<serial>", Integra-..., WM170-... . 1.8.3's Goggles<n>- rule and _SERIAL never
 # takes a serial after '-', so e3t-<serial> went out as it was in run.argv (--goggles), the "window session" line and
-# the "bridge path: device" line. The prefix stays (it names the model), the serial becomes its salted hash. Serial =
+# the "bridge path: device" line. This generic rule (any prefix) hashes the whole token (R2-3, as the site does: the
+# prefix may be a name); a known DJI prefix keeps its model name (_DJI_SERIAL, run first). Serial =
 # 8 to 32 upper-case letters and digits, at least one of each: never a date or a time (run-20261220-153000), a version
 # or a lower-case word. Never inside a dashed token (the last group of an allowed GUID stays as it is).
 _MODEL_SERIAL = re.compile(r'(?<![\w.-])([A-Za-z0-9]{1,16}-)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)([A-Z0-9]{8,32})(?![\w-])')
@@ -151,7 +152,9 @@ _MODEL_SERIAL = re.compile(r'(?<![\w.-])([A-Za-z0-9]{1,16}-)(?=[A-Z0-9]*[A-Z])(?
 # program's own words stay (Goggles3-Toolkit, N3-Firmware, Integra-shaped, goggles2-bridge, n3-onebutton). The same
 # pattern as the site's mask for old clients (shramko-drony-bydgoszcz api/server.py APP_DJI_SERIAL_RE): both sides
 # mask the same strings. It replaces 1.8.3's _GOGGLES_SERIAL (Goggles<n>-<6+ letters or digits>, no digit needed).
-_DJI_SERIAL = re.compile(r'(?i)(?<![A-Za-z0-9.-])((?:DJI[ _]?)?Goggles[ _]?(?:2|3|N3|Integra)-|Integra-|N3-|WM170-|e3t-)'
+# Review round 2 (R2-1): 1.8.3's <n> was optional and any digit, so Goggles-6F5E4D, Goggles-1a2b3c4d5e, Goggles4-6F5E4D
+# are masked again (Goggles[ _]?(?:\d|N3|Integra)?-); words without a digit (Goggles-scherm, goggles-bridge) stay.
+_DJI_SERIAL = re.compile(r'(?i)(?<![A-Za-z0-9.-])((?:DJI[ _]?)?Goggles[ _]?(?:\d|N3|Integra)?-|Integra-|N3-|WM170-|e3t-)'
                          r'(?=[A-Za-z0-9]*\d)([A-Za-z0-9]{6,32})(?![A-Za-z0-9-])')
 # the instance part ends at ( ) , ; too, as on the site (APP_USB_INSTANCE_RE): "(USB\VID_..\<serial>) port" keeps ")"
 _USB_INSTANCE = re.compile(r'(?i)(VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?\\)([^\s\\"\'(),;]+)')
@@ -278,17 +281,20 @@ def _names_rule(text: str, ctx: Ctx) -> str:
     return text
 
 
-def _prefixed_serial(rx, text: str, ctx: Ctx) -> str:
-    """`rx` (group 1 the model prefix that stays, group 2 the serial that becomes its hash) on `text`, except inside a
-    PC or user name. Review of 595c72f0, finding 1: names come first. A PC named KOWALSKI-PC2024AB stays whole here,
-    so _names_rule makes it <host> as on 732d3c0f, instead of KOWALSKI-h:... with the person's name in clear."""
+def _prefixed_serial(rx, text: str, ctx: Ctx, whole: bool = False) -> str:
+    """`rx` (group 1 the prefix, group 2 the serial) on `text`: the serial becomes its hash and the prefix stays, or
+    with `whole` the whole token becomes one hash (the generic <prefix>-<serial> rule, as the site's
+    app_mask_serials does it: an unknown prefix may be a person's name, KOWALSKI-PC2024AB -> h:..., never KOWALSKI-h:).
+    Review of 595c72f0, finding 1: names come first. A token whose serial lies inside a PC or user name (this PC named
+    KOWALSKI-PC2024AB) stays whole here, so _names_rule makes it <host> as on 732d3c0f. Review round 2 (R2-2): only
+    when the name covers the serial itself; a name equal to the prefix alone (a user named integra) keeps nothing."""
     spans = [m.span() for n in ctx.users + ctx.hosts
              for m in re.finditer(r'(?<!\w)' + re.escape(n) + r'(?!\w)', text, flags=re.I)]
 
     def one(m):
-        if any(a < m.end() and m.start() < b for a, b in spans):
+        if any(a <= m.start(2) and m.end(2) <= b for a, b in spans):
             return m.group(0)
-        return m.group(1) + ctx.h(m.group(2))
+        return ctx.h(m.group(0)) if whole else m.group(1) + ctx.h(m.group(2))
     return rx.sub(one, text)
 
 
@@ -299,7 +305,7 @@ def _ids(text: str, ctx: Ctx) -> str:
     text = _MAC.sub(lambda m: ctx.h(m.group(0).lower().replace('-', ':')), text)
     text = _IPV4.sub(lambda m: m.group(0) if m.group(0).startswith(KEEP_IPS) else ctx.h(m.group(0)), text)
     text = _IPV6.sub(lambda m: m.group(0) if m.group(0) == '::1' else ctx.h(m.group(0).lower()), text)
-    text = _prefixed_serial(_MODEL_SERIAL, text, ctx)
+    text = _prefixed_serial(_MODEL_SERIAL, text, ctx, whole=True)    # R2-3: the whole token, as on the site
     text = _ADB_LINE.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _ADB_LINE_SPACES.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _SERIAL_KEY.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)

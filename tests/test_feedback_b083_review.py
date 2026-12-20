@@ -78,7 +78,7 @@ def test_the_usb_instance_serial_ends_at_a_bracket_comma_or_semicolon():
 def test_the_program_masks_what_the_site_masks():
     """Both sides mask the same strings: the site's own DJI pattern, copied here from its api/server.py."""
     import re
-    site = re.compile(r'(?i)(?<![A-Za-z0-9.-])((?:DJI[ _]?)?Goggles[ _]?(?:2|3|N3|Integra)-|Integra-|N3-|WM170-|e3t-)'
+    site = re.compile(r'(?i)(?<![A-Za-z0-9.-])((?:DJI[ _]?)?Goggles[ _]?(?:\d|N3|Integra)?-|Integra-|N3-|WM170-|e3t-)'
                       r'(?=[A-Za-z0-9]*\d)([A-Za-z0-9]{6,32})(?![A-Za-z0-9-])')
     assert fb._DJI_SERIAL.pattern == site.pattern
     c = ctx_for({})
