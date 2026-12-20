@@ -52,7 +52,12 @@ tests. Push of this branch only; no PR, nothing to main.
   1.8.3's `_GOGGLES_SERIAL` (no digit needed) is gone, so Goggles3-Toolkit, N3-Firmware, Integra-shaped stay on
   both sides. Tests in `tests/test_feedback_b083_review.py` (39 passed; 4 fail on f8dbebd3, NEG OK); report tests
   390 passed, 1 skipped.
-- [ ] 3 (medium) B-070 Idea chip sticks: reset in `report_open`, behaviour test
+- [x] 3 (medium) B-070 Idea chip stuck: `report_open` in `gui/ui/screens/report.html` sets the kind on every open
+  (error -> Problem, request -> Idea, a plain open takes back an Idea the window chose; one the person clicked stays)
+  and syncs the chips. Behaviour test `tests/test_b070_report_kind.py` runs the screen's real script in Node
+  (`tests/b070_report_kind.js`, fake page and api; skipped without node): 4 passed, 3 fail on 595c72f0 (NEG OK).
+  The source-line check of the report screen is removed; `tests/test_b070_ask_analog_request.py` keeps the panel's
+  emit check. GUI tests 120 passed.
 - [ ] 4 (lead) B-075: advice at 90 s, keep watching, hard limit 300 s
 - [ ] 5 (optional) an older Goggles Link adb is not foreign
 

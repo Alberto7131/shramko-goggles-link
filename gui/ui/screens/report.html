@@ -99,7 +99,7 @@
   const STAGES = ['start', 'built', 'done'];
   // every icon this script sets (tests check the names against icons.svg)
   const IC = {ok: 'check', saved: 'info', no: 'error', info: 'info'};
-  let api = null, kind = 'Problem', ticked = [], issue = '', copyText = '', timer = null, offer = null, lastAuto = '', sentOnce = false;
+  let api = null, kind = 'Problem', ticked = [], issue = '', copyText = '', timer = null, offer = null, lastAuto = '', sentOnce = false, autoIdea = false;
 
   function setIcon(svg, name){ svg.firstElementChild.setAttribute('href', 'icons.svg#' + name); }
   // U3: one step of the screen at a time
@@ -180,7 +180,7 @@
     }
   }
   document.querySelectorAll('#rp-kind input[name="rp-kind"]').forEach(b => b.addEventListener('change', () => {
-    if (b.checked) { kind = b.value; later(); }
+    if (b.checked) { kind = b.value; autoIdea = false; later(); }
   }));
   $('rp-text').addEventListener('input', later);
   $('rp-contact').addEventListener('input', later);
@@ -207,10 +207,11 @@
     // B-070 (1.8.4): Ask for analog opens with ctx.request: its words as a request, kind Idea, trigger user (never error)
     const auto = 'On the ' + (ctx.screen || 'Home') + ' screen.' + (ctx.error ? ' Last error: ' + ctx.error : '')
       + (ctx.request && !ctx.error ? ' Request: ' + ctx.request : '');
-    if (ctx.request && !ctx.error) {
-      kind = 'Idea';
-      document.querySelectorAll('#rp-kind input[name="rp-kind"]').forEach(b => (b.checked = b.value === kind));
-    }
+    // review of 595c72f0 #3: the chip follows each open. An error is always a Problem, a request an Idea; any other open
+    // takes back an Idea the window chose for a request (never one the person clicked)
+    kind = ctx.error ? 'Problem' : ctx.request ? 'Idea' : (autoIdea ? 'Problem' : kind);
+    autoIdea = !ctx.error && !!ctx.request;
+    document.querySelectorAll('#rp-kind input[name="rp-kind"]').forEach(b => (b.checked = b.value === kind));
     const cur = t.value.trim();
     if (!cur || sentOnce) t.value = auto;
     else if (lastAuto && cur.indexOf(lastAuto) === 0) t.value = auto + cur.slice(lastAuto.length);
