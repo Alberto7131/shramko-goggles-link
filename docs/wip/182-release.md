@@ -24,6 +24,25 @@ Worktree `C:/dev/ggl-wt/train-182`, branch `train-182`, start head 79687830. Fac
   (no Python logic changed), anything with ffmpeg, Edge, the app or goggles.
 - [x] 5. Commit `1.8.2: version and docs`, push to `train-182` (fast-forward only).
 
+## Status
+
+Release run (lead 39 decided 1.8.2 ships; candidate build-7adef91, SHA-256 e16d8746...2808fc2768, G1-G6 + LINKS,
+CI both runners, G7 selfcheck PASS, inventory diff explained, all on 7adef917).
+
+- [x] R1. Docs-only commit: `docs/wip/182-g8.md` (masked G8 summary: SHA, verdict table, 3b, 5c and R1 marked
+  pre-existing); the three known problems with what to do in docs/STATUS.md, docs/releases/1.8.2.md, README.md and
+  llms.txt; "live check pending" replaced with the G8 result. Pushed.
+- [ ] R2. Code = installer (`git diff --quiet 7adef917 HEAD` minus docs paths); gates G1,G5,G6,LINKS vs origin/main;
+  `tests/test_start_notice.py`; CI on the new head, both runners.
+- [ ] R3. PR #420 body, ready, `gh pr merge 420 --merge --admin`; code = installer against origin/main.
+- [ ] R4. Tag v1.8.2 on the merge commit, GitHub release (notes + sweep, no installer).
+- [ ] R5. Site: set_release, 1.8.1 lacks, check, build, backup, deploy; live check; site commit.
+- [ ] R6. Update feed (serial+1, latest 1.8.2, safety false) and community feed; read back from both addresses.
+
+GitHub sweep since v1.8.1 (tag 9cbd3ddc, 2026-12-19): merged PR #417 (heat rule, our laptop tester lane L39-1);
+no issue closed after the tag (#293 was closed by #401, which is in v1.8.1). Related, not closed: #77 (not smooth in
+the goggles at ~100 fps). Open PRs #418, #419, #421, #422 (Mative21, n3) and the docs PRs are not in this release.
+
 ## Cost notes
 
 - Most turns went to collecting the facts from four lane files (65 KB) and checking which `1.8.1` hits name the

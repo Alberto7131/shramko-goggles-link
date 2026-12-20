@@ -146,7 +146,7 @@ A double-click opens a window with our icon. Home shows only what you can use no
 
 ## What 1.8.2 changes
 
-Full list: [release notes](docs/releases/1.8.2.md). The new keyframe and heat code ran on a Goggles 3 with our laptop tester on 2026-12-19; the live check of the 1.8.2 candidate is pending.
+Full list: [release notes](docs/releases/1.8.2.md). The new keyframe and heat code ran on a Goggles 3 with our laptop tester on 2026-12-19; on 20 December the 1.8.2 installer ran on our Goggles 3 and Integra, side by side with the previous version, with no regression: on Goggles 3 the first picture came about 3 times sooner and no start freeze was seen ([summary](docs/wip/182-g8.md)).
 
 - **Fewer picture drops at the start (Goggles 3):** a keyframe every 15 pictures for the first 5 s, on every encoder, so the goggles' queue no longer overflows while they open their decoder (laptop, Intel QSV: an overflow in 9 of 9 starts on 1.8.1, in none of 9 on the new code).
 - **Default bitrate on Goggles 3 as in 1.8.1:** Auto and Smooth 30 Mbit/s, Sharpest 50.
@@ -154,8 +154,9 @@ Full list: [release notes](docs/releases/1.8.2.md). The new keyframe and heat co
 - **NVENC keyframes stay under the goggles' 1 MiB limit:** NVENC gets at most 0.8 Mbit/s per picture a second (40 Mbit/s at 50 fps; 100 fps unchanged).
 - **Under GPU heat only the fps goes down, never the bitrate** (from our laptop tester): no more 1.4-1.6 s freezes from a bitrate step.
 - **The window shows the real encoder bitrate** ("40 Mbit/s (set 50)") **and the largest picture in KB** ("878 KB (cut to the goggles' 1 MiB limit)") instead of a buffer in ms.
-- **Stop after 360 DeoVR** no longer keeps saying "Problem" (Goggles 3; code and tests, not run on goggles).
+- **Stop after 360 DeoVR** no longer keeps saying "Problem" (Goggles 3; "Stopped" in 3 of 3 tries on our goggles).
 - **Not fixed:** the first 5 s of a stream are slightly softer (the start keyframes take bits); latency from a head turn to the picture is not measured with a camera.
+- **Known problems, also in 1.8.1, fix in 1.8.3 (Goggles 3):** after a dropped connection that comes back by itself, the window can stay at "Stopping" with no Stop button: close the program window, which stops the session and returns the goggles; after using Analog Try, switch the goggles off and on before the next start, or a 360 session can leave them changed while the window says "Stopped"; if Home says "Stopped" but the run log says the receiver was not stopped, switch the goggles off and on before flying.
 
 ## What 1.8.1 changes
 
