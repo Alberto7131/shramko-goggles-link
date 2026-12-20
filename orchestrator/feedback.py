@@ -140,6 +140,13 @@ _URL = re.compile(r'\b(?P<scheme>https?|ftp|wss?)://(?P<host>[^/\s?#"\'<>]+)[^\s
 _EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 _SSID = re.compile(r'(?i)\b(ssid)(\s*[=:]\s*)("[^"]*"|\S+)')
 _GOGGLES_SERIAL = re.compile(r'\b(Goggles\d?-)([A-Za-z0-9]{6,})\b')
+# B-083 (1.8.4): any DJI USB name is <model prefix>-<serial>: e3t-<14> (the Integra, and a Goggles 3 in its charger
+# boot), "DJI Goggles 2-<serial>", Integra-..., WM170-... . _GOGGLES_SERIAL knows only Goggles<n>- and _SERIAL never
+# takes a serial after '-', so e3t-<serial> went out as it was in run.argv (--goggles), the "window session" line and
+# the "bridge path: device" line. The prefix stays (it names the model), the serial becomes its salted hash. Serial =
+# 8 to 32 upper-case letters and digits, at least one of each: never a date or a time (run-20261220-153000), a version
+# or a lower-case word. Never inside a dashed token (the last group of an allowed GUID stays as it is).
+_MODEL_SERIAL = re.compile(r'(?<![\w.-])([A-Za-z0-9]{1,16}-)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)([A-Z0-9]{8,32})(?![\w-])')
 _USB_INSTANCE = re.compile(r'(?i)(VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?\\)([^\s\\"\']+)')
 _GUID = re.compile(r'\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}')
 _MAC = re.compile(r'(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])')
@@ -271,6 +278,7 @@ def _ids(text: str, ctx: Ctx) -> str:
     text = _MAC.sub(lambda m: ctx.h(m.group(0).lower().replace('-', ':')), text)
     text = _IPV4.sub(lambda m: m.group(0) if m.group(0).startswith(KEEP_IPS) else ctx.h(m.group(0)), text)
     text = _IPV6.sub(lambda m: m.group(0) if m.group(0) == '::1' else ctx.h(m.group(0).lower()), text)
+    text = _MODEL_SERIAL.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)
     text = _ADB_LINE.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _ADB_LINE_SPACES.sub(lambda m: m.group(1) + ctx.h(m.group(2)) + m.group(3), text)
     text = _SERIAL_KEY.sub(lambda m: m.group(1) + ctx.h(m.group(2)), text)
@@ -511,7 +519,7 @@ def _san_rows(rows, ctx):
     out = []
     for r in rows or ():
         if isinstance(r, dict):
-            out.append({str(k): (sanitise(v, ctx) if isinstance(v, str) else v) for k, v in r.items()
+            out.append({sanitise(str(k), ctx): (sanitise(v, ctx) if isinstance(v, str) else v) for k, v in r.items()
                         if isinstance(v, (str, int, float, bool)) or v is None})
         elif isinstance(r, (list, tuple)):
             out.append([sanitise(v, ctx) if isinstance(v, str) else v for v in r
@@ -526,6 +534,7 @@ def _san_rows(rows, ctx):
 def _san_dict(d, ctx):
     out = {}
     for k, v in (d or {}).items():
+        k = sanitise(str(k), ctx)       # B-083: a key can be a device's USB name (a dict of devices by bus name)
         if isinstance(v, str):
             out[str(k)] = sanitise(v, ctx)[:LINE_MAX]
         elif isinstance(v, (int, float, bool)) or v is None:
