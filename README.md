@@ -139,6 +139,8 @@ DJI goggles have no HDMI input, so you normally cannot show a computer monitor i
 
 A double-click opens a window with our icon. Home shows only what you can use now. Screens: Home, Goggles (devices by their USB name; "Next start uses"), 360 (a Watch DeoVR 360 button), Report a problem (a preview before anything is sent), Simulator, Community, About.
 
+New to this? Read the beginner guide: [Watch 360 video in DJI Goggles 3](docs/guides/360-video.md).
+
 - **Integra (supported) and Goggles 2 (experimental).** The window names them and tells you to open More > DJI Virtual Flight on the goggles. 1.6.0 starts both only from the Goggles screen after the risk box; since 1.6.1 an Integra starts with any Start button, and only Goggles 2 needs the risk box on the Goggles screen first. No service mode and no adb for them.
 - **New-version notice.** One line on Home only when a newer version exists. The check is the same once-a-day request to GitHub as before; nothing about you or the goggles is sent.
 - **Links to our own sites** carry campaign tags (`utm_source=shramko_goggles_link`, the screen, the button, the version) so the site's statistics show which button people used. Nothing else is sent, and nothing without your click.
