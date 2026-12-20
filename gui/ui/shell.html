@@ -1190,7 +1190,7 @@
       Object.keys(c || {}).forEach(k => { if (k !== 'ok' && c[k] != null && c[k] !== '') lines.push(k + ': ' + (Array.isArray(c[k]) ? c[k].join(' | ') : c[k])); });
       closeAnalog();
       ggl.go('report');
-      ggl.emit('report_open', {screen: anaEn('analog.title'), error: lines.join('\n')});
+      ggl.emit('report_open', {screen: anaEn('analog.title'), request: lines.join('\n')});   // B-070: a request, never an error
     });
   }
   const ANA_DO = {

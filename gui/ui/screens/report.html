@@ -204,7 +204,13 @@
     const t = $('rp-text');
     // each open refreshes the automatic sentence the window wrote and keeps the person's own words after it;
     // a text that does not start with the last automatic one (rewritten) stays as it is; after a Send we start clean
-    const auto = 'On the ' + (ctx.screen || 'Home') + ' screen.' + (ctx.error ? ' Last error: ' + ctx.error : '');
+    // B-070 (1.8.4): Ask for analog opens with ctx.request: its words as a request, kind Idea, trigger user (never error)
+    const auto = 'On the ' + (ctx.screen || 'Home') + ' screen.' + (ctx.error ? ' Last error: ' + ctx.error : '')
+      + (ctx.request && !ctx.error ? ' Request: ' + ctx.request : '');
+    if (ctx.request && !ctx.error) {
+      kind = 'Idea';
+      document.querySelectorAll('#rp-kind input[name="rp-kind"]').forEach(b => (b.checked = b.value === kind));
+    }
     const cur = t.value.trim();
     if (!cur || sentOnce) t.value = auto;
     else if (lastAuto && cur.indexOf(lastAuto) === 0) t.value = auto + cur.slice(lastAuto.length);

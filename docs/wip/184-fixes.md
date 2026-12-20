@@ -27,7 +27,12 @@ tests. Push of this branch only; no PR, nothing to main.
   `note_other_adb()` before each adb restart in `reach_service_mode()` sets `adb.other_adb_seen`; `adb_wait_text()`
   reads `foreign_adb_met(adb)` beside `other_adb_running()`, so the verdict says ADB_NOT_SEEN_TEXT; `adb_evidence()`
   logs the line. Test `tests/test_b081_foreign_adb.py` 5 passed, NEG OK on c245a365; related 355 passed.
-- [ ] B-070: "ask for analog" report goes as a request, not as an error
+- [x] B-070: "Ask for analog" went as an error: `anaReport()` in `gui/ui/shell.html` emitted `report_open` with its
+  words in `error`, so `gui/ui/screens/report.html` wrote "Last error:" and built with trigger `error`. Now it sends
+  `request`; the report screen writes "Request: ...", picks the Idea chip, builds with trigger `user`. The red status
+  line keeps `error`. `tests/test_gui_i18n.py` JS_KEEP gets ' Request: ' (English note for the developer). Test
+  `tests/test_b070_ask_analog_request.py` 2 passed, NEG OK on 722b4c6a; related GUI tests 140 passed (static source
+  checks; the screen was not run in a browser: that is the lead's browser regression).
 - [ ] B-020: N3 refusal names the N3 beta and how to turn it on
 
 ## Cost notes
