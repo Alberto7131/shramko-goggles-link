@@ -105,6 +105,12 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 - [x] Review of 380a9f6e (SHIP, one low item): `stall_s` had dropped the total cap. `Goggles.run` keeps the stall rule and
       also caps the run at timeout * 3 s; at the cap it kills the run and fails with "watchdog run passed its total cap".
       Test `test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end`. test_watchdog_sh: 34 passed in 357 s.
+- [x] CI on train-183 (ubuntu): the cap's kill used Windows `taskkill`. `kill_tree`: Windows keeps `taskkill /T /F`; POSIX
+      starts the run in its own process group (`popen_kw`, start_new_session) and sends SIGKILL to the group, else
+      `proc.kill()`. No other Windows-only call in the harness (find_sh tries `which sh` first). The POSIX branch is
+      checked by unit tests with `POSIX` patched (no WSL distribution on this PC, so it did not run for real here):
+      `test_harness_kill_tree_takes_the_branch_of_the_system[True|False]`,
+      `test_harness_kill_tree_falls_back_to_the_run_when_the_group_is_gone`. test_watchdog_sh: 37 passed in 376 s.
 
 ## Live check needed (rig, Goggles 3, closed-folder unit fw 01.00.1400)
 
@@ -134,3 +140,5 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
   and the fake stream's on_stats park point ended the session anyway); checking which assertion neg_control hit
   cost two extra turns. Write the fake without park points from the start when a test is about an interrupt.
 - 183-stopfix round 3: cheap (5 turns); the 6-minute watchdog file run is the whole cost.
+- 183-stopfix round 4: the cap kill was written Windows-only; a POSIX check of every subprocess call in a new harness
+  path would have saved the CI round.
