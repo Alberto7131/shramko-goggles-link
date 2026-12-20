@@ -83,7 +83,7 @@ prevented (no new goggles write allowed here), but its stop now ends in the prob
 - [x] Negative control of the review tests on 7adef917: NEG OK for review 1, 2, 3 (same unit same boot; unreadable boot
       id), 4, 5, 6 (unrestorable). Scope guards that pass on old code by design: another serial, review 6 without changes;
       the new-power-on guard fails on old code only on the new SESSION key
-- [x] Related suites (215 files: stream, stop, 360stop, reconnect, deploy, i18n, start_notice, feedback_stop and the
+- [x] Related suites (214 files: stream, stop, 360stop, reconnect, deploy, i18n, start_notice, feedback_stop and the
       grep list): 4075 passed, 42 skipped, 1 failed in 1045 s. The failure is a timing test of the watchdog script
       (test_watchdog_sh::test_keepalives_arriving_never_act_whatever_the_counter_does, 100 ticks < 150 under load); this
       lane does not touch the script or that test, and it passed twice alone (70 s each)
