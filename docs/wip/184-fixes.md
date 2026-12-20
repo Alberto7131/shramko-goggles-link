@@ -95,3 +95,7 @@ browser regression); the full gates were not run (lead, once per milestone).
   pattern after a second coordinator note) and to writing a Node harness for the report screen. Cheaper: give the
   site's live patterns in the first message, and keep a shared Node page-script harness in tests/ (only the
   headless-Edge one existed). Final run: lane tests 71 passed; related files 916 passed, 1 skipped.
+- Review round 2 (~12 replies): cheap because the review named exact lines and patterns; the most turns went to
+  re-running the 2-minute related set. Cheaper: one shared pattern module (or a test that reads the site's regexes)
+  instead of copying the site's patterns into tests by hand. Final run: lane tests 93 passed; related files 971
+  passed, 1 skipped.
