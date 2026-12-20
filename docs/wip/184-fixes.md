@@ -63,7 +63,10 @@ tests. Push of this branch only; no PR, nothing to main.
   later continues by itself, `NO_DRIVER_FATAL_TEXT` only at `NO_DRIVER_LIMIT_S` = 300 s ("within 5 min"). Window:
   `STEP_USUAL_S['no_driver']` = 60, so the hint shows at ~90 s. The two i18n keys are unchanged. Test
   `tests/test_b075_no_driver_wait.py` 5 passed, 4 fail on 595c72f0 (NEG OK); related 357 passed.
-- [ ] 5 (optional) an older Goggles Link adb is not foreign
+- [x] 5 (optional) `own_adb_path()`: an adb.exe at the root of a `_MEI<digits>` folder beside ours (an older one-file
+  build still running) or inside `%LOCALAPPDATA%\ShramkoGogglesLink` counts as ours in `other_adb_running()`. Test
+  `tests/test_b081_own_older_adb.py` 5 passed, 2 fail on 595c72f0 (NEG OK). Limit: the "server version doesn't
+  match" line names no path, so an older build's adb of another version still counts as foreign through it.
 
 Not verified: nothing ran against goggles or USB (task rule); the window screens were not run in a browser (lead's
 browser regression); the full gates were not run (lead, once per milestone).

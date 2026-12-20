@@ -1610,12 +1610,31 @@ def other_adb_running(adb, winpnp):
         for pid, name in winpnp._processes():
             if name.lower().endswith('adb.exe'):
                 path = winpnp._process_path(pid)
-                if not path or os.path.normcase(path).lower() != ours:
+                if not path or not own_adb_path(os.path.normcase(path).lower(), ours):
                     return True
         return False
     except Exception as e:  # noqa: BLE001 - not knowing keeps the old sentence
         log_only('the adb programs on this PC could not be listed: %r' % e)
         return None
+
+
+def own_adb_path(path, ours):
+    """B-081 (review of 595c72f0 #5): True for our adb (`ours`) or the adb of another Goggles Link build still running:
+    adb.exe at the root of a PyInstaller folder _MEI<digits> beside our own one (the one-file build unpacks there), or
+    inside our work folder %LOCALAPPDATA%\\ShramkoGogglesLink. Both paths lower-case. Such an adb is not a mirroring
+    program's, so it never brings ADB_NOT_SEEN_TEXT."""
+    import ntpath
+    import re
+    if path == ours:
+        return True
+    folder, base = ntpath.split(path)
+    mine = ntpath.dirname(ours)
+    mei = re.compile(r'_mei\d+')
+    if (base == 'adb.exe' and mei.fullmatch(ntpath.basename(folder)) and mei.fullmatch(ntpath.basename(mine))
+            and ntpath.dirname(folder) == ntpath.dirname(mine)):
+        return True
+    local = os.environ.get('LOCALAPPDATA')
+    return bool(local) and path.startswith(ntpath.join(local, 'ShramkoGogglesLink').lower() + '\\')
 
 
 def note_other_adb(adb, winpnp):
