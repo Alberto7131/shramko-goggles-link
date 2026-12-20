@@ -294,15 +294,30 @@ def test_no_stop_is_raised_from_a_line_of_the_streams_cleanup(monkeypatch):
     core._park_in_stream()                       # once per stop: the cleanup after that raise is never cut
 
 
-def test_the_window_close_wait_is_bounded_and_says_the_stop_was_late():
-    """Review of b99dae91 item 3: wait_ended had no upper bound; a session thread that never ends no longer keeps the
-    window open: past the bound the exit goes on, with STOP_LATE_TEXT in the window."""
+def _closing_session(core):
+    """A Session whose session thread never ends by itself (hold.set() ends it), as at a window close."""
     told = []
-    session = stream.Session(types.SimpleNamespace(), emit=lambda name, payload: told.append((name, payload)))
+    session = stream.Session(core, emit=lambda name, payload: told.append((name, payload)))
     hold = threading.Event()
     th = threading.Thread(target=hold.wait, daemon=True)
     th.start()
     session._thread, session._kind = th, 'web360'
+    return session, told, hold, th
+
+
+def _launcher_core(phase, session_flags, fb_phase, stop_open=False):
+    core = stream.LauncherCore(guard='held', launcher=types.SimpleNamespace(
+        FB={'phase': fb_phase, 'stop_open': stop_open}, log_only=lambda *a, **k: None))
+    core.phase = phase
+    core.deploy = types.SimpleNamespace(SESSION=dict(session_flags))
+    return core
+
+
+def test_the_window_close_wait_goes_on_after_the_bound_only_when_nothing_is_mid_step():
+    """Re-review of a0a40bb8 item 1: past EXIT_WAIT_MAX_S the exit goes on only when the core says nothing on the
+    goggles can be left half-done (here: the picture runs, the watchdog watches); then STOP_LATE_TEXT is true."""
+    core = _launcher_core('stream', {'receiver_started': True, 'selinux_wrote': True}, 'stream')
+    session, told, hold, th = _closing_session(core)
     try:
         t0 = time.monotonic()
         assert session.wait_ended(slice_s=0.01, max_s=0.3) is True
@@ -311,6 +326,128 @@ def test_the_window_close_wait_is_bounded_and_says_the_stop_was_late():
         assert told[-1][1]['text'] == stream.shown(stream.STOP_LATE_TEXT)
     finally:
         hold.set()
+
+
+def test_window_close_during_permissive_first_never_exits_mid_step():
+    """Re-review of a0a40bb8 item 1 (public-surface security item 9: never leave people's devices changed): the window
+    closes while permissive_first runs on a slow link: SELinux already permissive (selinux_wrote), no watchdog yet
+    (wd_pending), each adb call up to 60 s. The bound only says it again; the process waits for the step. a0a40bb8
+    exited after 90 s and promised a restore nobody owed. It exits once the watchdog watches and the picture runs."""
+    core = _launcher_core('stream', {'selinux_wrote': True, 'wd_pending': True}, 'setup')
+    session, told, hold, th = _closing_session(core)
+    done = threading.Event()
+    waiter = threading.Thread(target=lambda: (session.wait_ended(slice_s=0.01, max_s=0.2), done.set()), daemon=True)
+    try:
+        waiter.start()
+        assert not done.wait(1.0), told          # 5 bounds long: still waiting for the step
+        states = [p['state'] for n, p in told]
+        assert 'error' not in states and states.count('stopping') == 2, told   # said again after the bound
+        assert all(p['text'] == stream.shown(stream.EXIT_WAIT_TEXT) for n, p in told)
+        core.deploy.SESSION.update(wd_pending=False, receiver_started=True)     # the watchdog started ...
+        assert not done.wait(0.3), told          # ... deploy still runs (launcher phase 'setup')
+        core._sl.FB['phase'] = 'stream'          # the picture runs, the watchdog watches
+        assert done.wait(2.0), told
+        assert told[-1][1]['state'] == 'error' and told[-1][1]['text'] == stream.shown(stream.STOP_LATE_TEXT)
+    finally:
+        hold.set()
+
+
+def test_window_close_waits_for_the_steps_own_end_when_it_is_never_safe():
+    core = _launcher_core('stop', {'receiver_started': True}, 'stream', stop_open=True)   # main()'s checked stop
+    session, told, hold, th = _closing_session(core)
+    done = threading.Event()
+    threading.Thread(target=lambda: (session.wait_ended(slice_s=0.01, max_s=0.1), done.set()), daemon=True).start()
+    try:
+        assert not done.wait(0.6)
+        hold.set()                               # the stop ends by its own time-outs
+        assert done.wait(2.0)
+        assert 'error' not in [p['state'] for n, p in told]
+    finally:
+        hold.set()
+
+
+@pytest.mark.parametrize('phase,flags,fb_phase,stop_open,safe', [
+    ('idle', {}, 'ended', False, True),
+    ('setup', {}, None, False, False),
+    ('stop', {'receiver_started': True}, 'stream', False, False),
+    ('stream', {'selinux_wrote': True, 'wd_pending': True}, 'setup', False, False),
+    ('stream', {'selinux_wrote': True, 'wd_pending': True}, 'stream', False, False),
+    ('stream', {'receiver_started': True}, 'setup', False, False),
+    ('stream', {'receiver_started': True}, 'stream', True, False),
+    ('stream', {'receiver_started': True}, 'stream', False, True),
+])
+def test_exit_safe_only_when_nothing_on_the_goggles_is_half_done(phase, flags, fb_phase, stop_open, safe):
+    ok, why = _launcher_core(phase, flags, fb_phase, stop_open).exit_safe()
+    assert ok is safe and why, why
+
+
+def test_a_core_that_cannot_say_keeps_the_wait():
+    session, told, hold, th = _closing_session(types.SimpleNamespace())
+    done = threading.Event()
+    threading.Thread(target=lambda: (session.wait_ended(slice_s=0.01, max_s=0.05), done.set()), daemon=True).start()
+    try:
+        assert not done.wait(0.4)
+    finally:
+        hold.set()
+    assert done.wait(2.0)
+
+
+STAMP = r'stop trace \d\d:\d\d:\d\d\.\d{3}: '
+
+
+def test_the_stop_writes_a_stamped_trace_of_each_step(rig, monkeypatch):
+    """Re-review of a0a40bb8 item 2: the lines the next live run needs to tell where a Stop waited (T1)."""
+    import re
+
+    from gui import home
+    rec, marks, rounds = rig
+    lines = []
+    monkeypatch.setattr(sl, 'log_only', lambda text, mark=True: lines.append(str(text)))
+    bus, core, session = _start(rec)
+    assert marks['deploy2'].wait(10), rec
+    home.HomeApi.stop(types.SimpleNamespace(_session=session))
+    trace = [ln for ln in lines if ln.startswith('stop trace ')]
+    assert all(re.match(STAMP, ln) for ln in trace), trace
+    said = [re.sub(STAMP, '', ln) for ln in trace]
+    want = ['home API: Stop arrived', 'clean_stop(button) arrived', 'clean_stop(button): runs the stop',
+            'step 0 begin_stop: start', 'step 0 begin_stop: end', 'step 1 request_stop: start',
+            'step 1 request_stop: end: request skipped: session inactive', 'step 2 interrupt: start',
+            'step 2 interrupt: end: lock taken, phase stream: interrupt sent']
+    assert said[:len(want)] == want, said
+    rest = said[len(want):]
+    assert rest[0].startswith('step 3 join: the session thread ended after '), rest
+    assert rest[1:] == ['step 4 stop_once, web360_stop: start', 'step 4 stop_once, web360_stop: end',
+                        'end message queued: clean=True, state ended'], rest
+    lines.clear()
+    session.clean_stop('window')                 # nothing runs any more
+    assert [re.sub(STAMP, '', ln) for ln in lines] == ['clean_stop(window) arrived', 'clean_stop(window): nothing runs']
+
+
+def test_the_event_queue_says_its_depth_and_a_slow_page_update(monkeypatch):
+    import re
+    lines = []
+    monkeypatch.setattr(sl, 'log_only', lambda text, mark=True: lines.append(str(text)))
+    monkeypatch.setattr(host.WindowSink, 'SLOW_S', 0.2)
+    gate = threading.Event()
+
+    class SlowWindow:
+        def evaluate_js(self, script):
+            if '"status"' in script:
+                gate.wait(2.0)
+                time.sleep(0.3)                  # the page took longer than SLOW_S
+
+    sink = host.WindowSink(SlowWindow())
+    sink('status', {'state': 'stopping'})
+    sink('session_end', {'clean': True})
+    gate.set()
+    sink.close(3.0)
+    said = [re.sub(STAMP, '', ln) for ln in lines if re.match(STAMP, ln)]
+    assert 'window events: session_end queued, queue depth 1' in said or \
+        'window events: session_end queued, queue depth 2' in said, said
+    assert any(s.startswith('window events: the page update status took ') for s in said), said
+    lines.clear()
+    sink('session_end', {'clean': True})
+    assert [re.sub(STAMP, '', ln) for ln in lines] == ['window events: session_end dropped, the window sink is closed']
 
 
 def test_the_page_gets_the_end_of_a_stop_that_gave_up(monkeypatch):
