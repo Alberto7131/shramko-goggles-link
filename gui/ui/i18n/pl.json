@@ -426,6 +426,7 @@
  "py.stream.sending": "Wysyłam obraz do gogli…",
  "py.stream.check": "Jeśli gogle nadal pokazują ekran Virtual Flight, naciśnij Stop i znów Start.",
  "py.stream.problem": "Sesja zatrzymała się z problemem.",
+ "py.stream.stop_unconfirmed": "Sesja zatrzymała się z problemem: ten program nie mógł potwierdzić, że gogle wróciły do swojego stanu. Przed lotem wyłącz i włącz gogle (przytrzymaj przycisk zasilania, wyłącz, włącz). Jeśli potem coś nadal wygląda źle, wyślij raport.",
  "py.stream.nothing_started": "Nic nie uruchomiono.",
  "py.stream.step.g3.starting": "Uruchamiam",
  "py.stream.step.g3.looking": "Szukam gogli",

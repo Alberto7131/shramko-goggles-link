@@ -35,7 +35,7 @@ if __name__ == '__main__' and sys.argv[1:2] == ['--analog-run']:
     from gui.analog_runner import hidden_main
     sys.exit(hidden_main(sys.argv[2:]))
 
-__version__ = '1.8.2'
+__version__ = '1.8.3'
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'orchestrator'))
@@ -2221,6 +2221,12 @@ def _frees_analog_lock(main_fn):
 @_frees_analog_lock
 def main(argv=None, hooks=None):
     """The launcher's one path. `argv` None = the command line; `hooks` (see Hooks) only from the program window."""
+    # 183-stopfix item 4: this run's own stop verdict starts clean; the window runs main() many times in one process,
+    # and a stop_open left True by an earlier session (a Ctrl+C inside its checked stop) read as this run's stop
+    FB.update(stop_open=False, stop_doubt='', stop_unfinished=False, receiver_left=False)
+    _dg = sys.modules.get('deploy_goggles3')      # review 1: and deploy's own verdict (new_run clears it again later)
+    if isinstance(getattr(_dg, 'SESSION', None), dict):
+        _dg.SESSION['stop_doubt'] = ''
     argv = dropped_video(sys.argv[1:] if argv is None else list(argv))   # contract 15: a dropped video plays in 360
     if argv[:1] == ['--bind-winusb']:    # the hidden elevated copy: result goes to its file, no console (as 1.5.0)
         raise SystemExit(bind_winusb_elevated(argv[1:]))
@@ -2467,9 +2473,23 @@ def main(argv=None, hooks=None):
         if (deploy.SESSION.get('receiver_started') or deploy.SESSION.get('selinux_wrote')
                 or deploy.SESSION.get('unrestorable')):
             FB['stop_open'] = True       # R2-m2 (b): a Ctrl+C inside the checked stop leaves it True
-            deploy.stop_receiver(adb, log=log_only,                    # RECOVERY reaches the console
-                                 warn=lambda text: stop_warn(deploy, text))
-            FB['stop_open'] = False
+            FB['stop_doubt'] = ''        # 183-stopfix: the last stop decides (a lost-path stop before a reconnect too)
+            ended = False                # False only while a Ctrl+C (BaseException) cuts the stop
+            try:
+                deploy.stop_receiver(adb, log=log_only,                # RECOVERY reaches the console
+                                     warn=lambda text: stop_warn(deploy, text))
+                ended = True
+            except Exception as e:
+                # 183-stopfix final review: an ordinary error ends the checked stop too. stop_open left True would make
+                # the window skip every later interrupt of the run (LauncherCore.interrupt), e.g. after a lost-path stop
+                # that failed (eyepiece_pc.run logs the hook's error and the rounds reconnect). Not "Stopped" either.
+                ended = True
+                FB['stop_doubt'] = 'the checked stop of the receiver failed: %s' % e
+                raise
+            finally:
+                if ended:
+                    FB['stop_doubt'] = FB['stop_doubt'] or deploy.SESSION.get('stop_doubt') or ''  # deploy's verdict
+                    FB['stop_open'] = False
 
     args.on_stop = stop_once                                             # contract 3
     args.health_probe = lambda: deploy.read_health(adb)                  # contract 2
@@ -3304,7 +3324,7 @@ CONTACT_TOO_LONG = ('Not taken: the e-mail is longer than 200 characters, and a 
 REPORT_URL = ''          # '' = feedback.ENDPOINT; tests set a local address
 FB = {'phase': 'setup', 'state': None, 'prev': None, 'keys': None, 'sampler': None, 'samples': [], 'report': None,
       'play360': False, 'receiver_left': False, 'stop_unfinished': False, 'stop_open': False, 'adb': None,
-      'end_state': None}
+      'end_state': None, 'stop_doubt': ''}
 
 
 def set_phase(phase):
@@ -3599,6 +3619,23 @@ def stop_trouble():
     if FB.get('stop_unfinished') or FB.get('stop_open'):
         out.append('stop')
     return out
+
+
+def stop_unconfirmed():
+    """183-stopfix (R1, 5c): why this run's checked stop could not confirm that the goggles are back to their own state,
+    or '' when it did (or nothing of ours had to be stopped). From the stop's own verdict only, never from a log line:
+    FB['stop_open'] (a Ctrl+C cut the checked stop) and FB['stop_doubt'] (deploy_goggles3 SESSION['stop_doubt'] after
+    the last stop_receiver of this run: adb did not answer after this run changed the goggles, a RECOVERY text, a
+    receiver left, SELinux unchecked). The window's end text reads it (gui/stream.py LauncherCore.stop_end).
+    Review 1: deploy's own stops (its except paths at [4/6]-[6/6] call stop_receiver directly, with warn = say, and
+    then main()'s stop_once has nothing left to stop) never pass through FB, so SESSION['stop_doubt'] is read too; it
+    is this run's last stop either way (stop_receiver clears it at its start, main() and new_run at the run's start)."""
+    if FB.get('stop_open'):
+        return 'the checked stop of the receiver did not finish'
+    dg = sys.modules.get('deploy_goggles3')
+    session = getattr(dg, 'SESSION', None)
+    own = session.get('stop_doubt') if isinstance(session, dict) else ''
+    return FB.get('stop_doubt') or own or ''
 
 
 def trouble_reasons(log_path):

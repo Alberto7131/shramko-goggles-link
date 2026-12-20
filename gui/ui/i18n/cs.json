@@ -409,6 +409,7 @@
  "py.stream.sending": "Posílám obraz do brýlí…",
  "py.stream.check": "Pokud brýle stále zobrazují obrazovku Virtual Flight, stiskněte Stop a znovu Start.",
  "py.stream.problem": "Relace se zastavila s problémem.",
+ "py.stream.stop_unconfirmed": "Relace skončila s problémem: tento program nemohl ověřit, že se brýle vrátily do svého stavu. Před letem brýle vypněte a zapněte (podržte tlačítko napájení, vypněte, zapněte). Pokud i potom něco nevypadá správně, pošlete hlášení.",
  "py.stream.nothing_started": "Nic nebylo spuštěno.",
  "py.stream.step.g3.starting": "Spouštím",
  "py.stream.step.g3.looking": "Hledám brýle",

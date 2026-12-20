@@ -424,6 +424,7 @@
  "py.stream.sending": "Görüntü gözlüğe gönderiliyor…",
  "py.stream.check": "Gözlük hâlâ Virtual Flight ekranını gösteriyorsa Durdur’a, ardından yeniden Başlat’a basın.",
  "py.stream.problem": "Oturum bir sorun nedeniyle durdu.",
+ "py.stream.stop_unconfirmed": "Oturum bir sorunla durdu: bu program gözlüğün normal durumuna döndüğünü doğrulayamadı. Uçmadan önce gözlüğü kapatıp açın (güç düğmesini basılı tutun, kapatın, açın). Bundan sonra hâlâ bir şey yanlış görünüyorsa rapor gönderin.",
  "py.stream.nothing_started": "İşlem başlatılmadı.",
  "py.stream.step.g3.starting": "Başlatılıyor",
  "py.stream.step.g3.looking": "Gözlük aranıyor",

@@ -409,6 +409,7 @@
  "py.stream.sending": "Envoi de l'image aux lunettes…",
  "py.stream.check": "Si les lunettes affichent encore l'écran Virtual Flight, appuyez sur Arrêter puis de nouveau sur Démarrer.",
  "py.stream.problem": "La session s'est arrêtée avec un problème.",
+ "py.stream.stop_unconfirmed": "La session s'est arrêtée avec un problème : ce programme n'a pas pu confirmer que les lunettes sont revenues à leur état normal. Éteignez puis rallumez les lunettes avant de voler (maintenez le bouton d'alimentation, éteignez, rallumez). Si quelque chose semble encore anormal ensuite, envoyez un rapport.",
  "py.stream.nothing_started": "Rien n'a été démarré.",
  "py.stream.step.g3.starting": "Démarrage",
  "py.stream.step.g3.looking": "Recherche des lunettes",
