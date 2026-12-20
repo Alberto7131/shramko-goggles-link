@@ -43,3 +43,9 @@ Not verified: nothing ran against goggles or USB (task rule); the window screens
 browser regression); the full gates were not run (lead, once per milestone).
 
 ## Cost notes
+
+- 184-fixes (one worker, ~50 replies): most turns went to finding the window side of B-075 (step ids, LINE_STEPS,
+  14 locale files) and B-070 (the JS is inline in `gui/ui/shell.html`, whose one-line English i18n table blew a plain
+  grep up to 82 KB). Cheaper: agent-map rows for `report_open` / `anaReport` (shell.html, screens/report.html) and
+  the window step table (`gui/stream.py` STEPS, LINE_STEPS, STEP_HINT), and a note to grep shell.html with
+  `-o '.{0,160}word.{0,200}' | grep -v i18n-en`.
