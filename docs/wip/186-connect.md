@@ -18,13 +18,18 @@ Branch `lane/186-connect` from origin/train-185 2be0bddc. One fix (B-084), its t
   `_problem_line` (report `problem` and `events`); the console says `Problem: ...`. `UsbBusy` in `enable()` still
   `continue`s with no count.
   Window texts: `gui/texts.py` `NO_ANSWER_TEXT` in `FORMS` as `py.texts.no_answer`, the key in all 14
-  `gui/ui/i18n/*.json` (after `py.texts.service_mode_stop`); `tests/test_window_texts_170.py` `FORM_KEYS` got it.
-  Test `tests/test_b084_no_handshake.py` 11 passed; NEG OK on origin/train-185 for all four changed source files
-  (9 of 10 failed in the first version; the UsbBusy case passes on both by design) and NEG OK with only the launcher
-  old (the 4 launcher/window/report tests fail, the goggles_usb ones pass).
+  `gui/ui/i18n/*.json` (after `py.texts.service_mode_stop`), `gui/ui/shell.html`'s inline English table by
+  `scripts/sync_shell_i18n.py`; `tests/test_window_texts_170.py` `FORM_KEYS` got it.
+  Test `tests/test_b084_no_handshake.py` 12 passed; NEG OK on origin/train-185 with goggles_usb.py,
+  shramko_goggles_link.py, gui/texts.py and en.json old (11 of 12 fail; the UsbBusy case passes on both by design)
+  and NEG OK with only the launcher old (the 4 launcher/window/report tests fail, the 8 goggles_usb ones pass).
   NEEDS NATIVE CHECK: `py.texts.no_answer` in cs, de, fr, hu, id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans is a machine
   translation (13 of 14 languages; for the 1.8.5 release notes' known limits).
-- [ ] Related tests run on the final code (counts below).
+- [x] Related tests: the 164 test files that name reach_service_mode, goggles_usb, i18n, texts' tables, enable( or
+  Fatal: 3292 passed, 12 skipped, 2 failed (both: shell.html's inline English lacked the new key); after the sync
+  the two files plus test_gui_contract and the new test: 118 passed. The first run also caught
+  `test_goggles3_hand_over` (an unproven hand-over device must stay a plain RuntimeError): fixed in goggles_usb
+  before the commit, 150 passed with test_libusb0_device and test_window_texts_170.
 
 ## Not done / not verified
 
@@ -36,3 +41,8 @@ Branch `lane/186-connect` from origin/train-185 2be0bddc. One fix (B-084), its t
   (left as before: out of this bug's scope).
 
 ## Cost notes
+
+- 186-connect: most turns went to finding how window texts are keyed (texts.FORMS, 14 locales, shell.html's inline
+  English via scripts/sync_shell_i18n.py, FORM_KEYS in test_window_texts_170) and to the 6-min related run that found
+  the shell.html sync; an agent-map row "new window text: texts.py FORMS + 14 json + sync_shell_i18n.py + FORM_KEYS"
+  would have saved about 5 turns and one long run.
