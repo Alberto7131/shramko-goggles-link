@@ -11,13 +11,23 @@ import n3_adb                                                                 # 
 import shramko_goggles_link as sl                                             # noqa: E402
 
 
-SHELL_HEX = ('55c2049f0a5d0090401931010200b0666f6f3b287768696c65207472'
-             '75653b20646f20666f72206220696e202f73797374656d2f7862696e'
-             '2f62757379626f78202f73797374656d2f62696e2f62757379626f78'
-             '202f73797374656d2f62696e2f746f79626f783b20646f205b202d78'
-             '202462205d202626202462206e63202d6c202d702034343434202d65'
-             '202f73797374656d2f62696e2f736820323e2f6465762f6e756c6c20'
-             '262620627265616b3b20646f6e653b20646f6e65202629008d01')
+# Default N3_SHELL_CMD: the listener binds to the USB-link address (nc -l -p 4444 -s 192.168.60.2).
+SHELL_HEX = ('55db04c10a5d0090401931010200c9666f6f3b287768696c6520747275653b'
+             '20646f20666f72206220696e202f73797374656d2f7862696e2f6275737962'
+             '6f78202f73797374656d2f62696e2f62757379626f78202f73797374656d2f'
+             '62696e2f746f79626f783b20646f205b202d78202462205d20262620246220'
+             '6e63202d6c202d702034343434202d73203139322e3136382e36302e32202d'
+             '65202f73797374656d2f62696e2f736820323e2f6465762f6e756c6c202626'
+             '20627265616b3b20646f6e653b20736c65657020313b20646f6e6520262900'
+             '1bb2')
+# Fallback N3_SHELL_CMD_ANY: no bind address (nc -l -p 4444), used only after the bound one is silent.
+ANY_HEX = ('55cb042d0a5d0090401931010200b9666f6f3b287768696c6520747275653b2064'
+           '6f20666f72206220696e202f73797374656d2f7862696e2f62757379626f78202f'
+           '73797374656d2f62696e2f62757379626f78202f73797374656d2f62696e2f746f'
+           '79626f783b20646f205b202d78202462205d202626202462206e63202d6c202d70'
+           '2034343434202d65202f73797374656d2f62696e2f736820323e2f6465762f6e75'
+           '6c6c20262620627265616b3b20646f6e653b20736c65657020313b20646f6e6520'
+           '2629002ce8')
 STOP_HEX = ('552604d10a5d009040193101020014666f6f3b706b696c6c202d6620'
             '276e63202d6c27000c82')
 
@@ -82,6 +92,33 @@ def test_stop_packet_bytes():
     assert bytes(duml.n3_cmd_pkt(duml.N3_STOP_CMD)).hex() == STOP_HEX
 
 
+def test_any_shell_packet_bytes():
+    assert bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY)).hex() == ANY_HEX
+
+
+def test_the_default_listener_binds_to_the_usb_link():
+    # The default command binds nc to the USB-link address only; the fallback has no bind address.
+    assert '-s %s' % duml.N3_SHELL_HOST in duml.N3_SHELL_CMD
+    assert '-s ' not in duml.N3_SHELL_CMD_ANY
+
+
+def test_stop_pattern_matches_both_listener_commands():
+    # --stop pkills on 'nc -l', which the bound and the unbound command both keep verbatim, so one
+    # stop closes whichever listener (and its respawn wrapper) is running.
+    assert "pkill -f 'nc -l'" in duml.N3_STOP_CMD
+    assert 'nc -l' in duml.N3_SHELL_CMD and 'nc -l' in duml.N3_SHELL_CMD_ANY
+
+
+def test_a_failing_nc_does_not_spin_the_loop():
+    # A short sleep in the loop keeps an nc that exits at once from pinning the goggles CPU.
+    assert 'sleep 1' in duml.N3_SHELL_CMD and 'sleep 1' in duml.N3_SHELL_CMD_ANY
+
+
+def test_both_listener_commands_fit_the_one_byte_length():
+    for cmd in (duml.N3_SHELL_CMD, duml.N3_SHELL_CMD_ANY, duml.N3_STOP_CMD):
+        assert len(cmd.encode()) <= 0xFF
+
+
 def test_reassemble_recovers_the_command_payload():
     pkt = bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD))
     assert duml.reassemble(pkt) == pkt[4:-2]
@@ -100,6 +137,54 @@ def test_waking_reports_silent_listener():
     link = FakeLink()
     assert n3_adb.spawn_shell(link, log=_log, wait_ms=50, sleeper=_noop) is False
     assert len(link.written) == 2
+
+
+def test_spawn_sends_the_bound_command_first():
+    # The default command spawn_shell sends after the stop is the bound one (it binds to the USB link).
+    ack = bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD))
+    link = FakeLink(ack=ack)
+    n3_adb.spawn_shell(link, log=_log, wait_ms=50, sleeper=_noop)
+    assert link.written[1] == bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD))
+    assert '-s %s' % duml.N3_SHELL_HOST in duml.N3_SHELL_CMD
+
+
+def _activate_with(monkeypatch, answers):
+    """Run the real activate with spawn_shell/host checked out of the way and wait_for_shell scripted
+    by `answers`. Returns (exit code, FakeLink writes, logged lines)."""
+    monkeypatch.setattr(n3_adb, 'spawn_shell', lambda *a, **k: True)
+    monkeypatch.setattr(n3_adb, 'ensure_host_ip', lambda log=None: 'OK')
+    it = iter(answers)
+    monkeypatch.setattr(n3_adb, 'wait_for_shell', lambda **k: next(it))
+    said, link = [], FakeLink()
+    code = n3_adb.activate(link, log=said.append, one_shot=lambda c: 'uid=0(root)', sleeper=_noop)
+    return code, link.written, said
+
+
+def test_no_fallback_when_the_bound_listener_answers(monkeypatch):
+    # The bound command answered: the unbound one is never sent and nothing about other networks is said.
+    code, written, said = _activate_with(monkeypatch, [True])
+    assert code == 0
+    assert bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY)) not in written
+    assert not any('every network' in m for m in said)
+
+
+def test_fallback_after_no_answer_sends_the_unbound_command_and_says_so(monkeypatch):
+    # The bound command stayed silent: stop it, send the unbound one, and say out loud it is now open
+    # on every network (never a silent fall-back). Here the unbound listener then answers -> code 0.
+    code, written, said = _activate_with(monkeypatch, [False, True])
+    assert code == 0
+    assert bytes(duml.n3_cmd_pkt(duml.N3_STOP_CMD)) in written
+    assert bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY)) in written
+    assert any('every network' in m and 'without a password' in m for m in said)
+
+
+def test_fallback_is_announced_even_when_it_too_stays_unreachable(monkeypatch):
+    # Neither listener answers: still not silent -- the unbound one was attempted and announced before
+    # activate gives up with code 1.
+    code, written, said = _activate_with(monkeypatch, [False, False])
+    assert code == 1
+    assert bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY)) in written
+    assert any('every network' in m for m in said)
 
 
 def test_one_shot_returns_output_before_marker():

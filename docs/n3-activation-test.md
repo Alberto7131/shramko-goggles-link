@@ -15,8 +15,10 @@ What it changes, and how to undo it:
 
 - the goggles keep the new USB mode until they are switched off and on;
 - you can also undo it without that: `python shramko_goggles_link.py --experimental-n3-adb --stop`;
-- until you undo it, a program on this PC can open a command shell with full rights on the goggles over the cable,
-  without a password. So finish the test with `--stop` or switch the goggles off;
+- until you undo it, a program on this PC can use a command shell with full rights on the goggles over the USB
+  cable, without a password. The shell listens on the cable link (192.168.60.2) only; if the goggles' `nc` cannot
+  bind to that one address, the program says so on the console and the shell is then reachable by any device on a
+  network the goggles are connected to. Either way, finish the test with `--stop` or switch the goggles off;
 - on firmware 01.00.06.00 the PC keeps the address 192.168.60.1 on the network adapter of the goggles;
 - the program does not write to any system partition on the goggles — it only places small text
   scripts in `/data/local/tmp`, and the goggles' own service runs them.
@@ -84,8 +86,8 @@ it does not need to change any code:
 ```
 I own DJI Goggles N3, connected to this Windows PC by USB. Please run a short hardware
 interoperability test for the open-source project Shramko Goggles Link (it is not my project, I am a
-tester). On my goggles the program opens a command shell with full rights, puts small scripts in
-/data/local/tmp and switches the USB mode; step 5 undoes that:
+tester). On my goggles the program opens a command shell with full rights on the goggles' USB-cable
+link, puts small scripts in /data/local/tmp and switches the USB mode; step 5 undoes that:
 
 1. git clone https://github.com/AndriiShramko/shramko-goggles-link.git
 2. cd shramko-goggles-link
