@@ -107,6 +107,8 @@ Related run before items 2-3 (115 test files that use deploy_goggles3 or stop_re
 - Related: the 115 test files that use `deploy_goggles3` or `stop_receiver`, plus `tests/test_watchdog_sh.py`,
   `tests/test_185_safety.py`, `tests/test_feedback_stop_unfinished.py` (116 files): **2119 passed, 22 skipped,
   0 failed** in 597 s. `ruff check` on every changed file: OK.
+- After the lead decision (lane head `4269b0b2`): the same 116 files plus the 3 that read SECURITY.md or
+  docs/warnings.md: **2121 passed, 22 skipped, 0 failed** in 706 s.
 - Full suite: **not run to the end**. Started in the background; 27 % after about 9 min with no failure so far, so the
   whole run would take over 30 min; stopped. Left to the lead's gates.
 - Not run: gates, browser regressions, any goggles or launcher run (lane rules).
@@ -131,3 +133,6 @@ Test `test_harness_wait_decides_the_cap_and_a_stall_by_the_clock` (fake clock mo
   model sim1; 183-stopfix already had the sim1 fake (`LateDeath`), found only when its test broke. Cheaper: an
   agent-map row "fakes for watchdog/SELinux scenarios" naming `AfterSession`, `LateDeath`, `Cached`, `FakeAdb` and
   which lane's test pins which device behaviour; and a lighter related-test list than 115 files (4 min).
+- 185-safety, lead decision round (~20 replies): most turns were waits on the 12-min related run (sleep turns of 3 min,
+  because a foreground wait moves to the background after 180 s). Cheaper: a related list cut to the files that drive
+  deploy's watchdog and stop paths (about 15 files, under 1 min), with the 116-file run left to the lead's gates.
