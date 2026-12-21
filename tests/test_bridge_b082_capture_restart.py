@@ -14,6 +14,7 @@ Every run goes through the real guard, identity probe and transport factory with
 ffmpeg, twice: with MiniEngine (goggles-bridge's order of events, always here) and with goggles-bridge's own
 BridgeEngine where it is fetched. No device, no ffmpeg.
 """
+import json
 import queue
 import sys
 import threading
@@ -32,6 +33,8 @@ import bridge_goggles2 as bridge  # noqa: E402
 import duml  # noqa: E402
 import feedback  # noqa: E402
 import simulate_goggles2 as sim  # noqa: E402
+from gui import stream  # noqa: E402
+from test_gui_bridge_steps import Rec  # noqa: E402
 
 FLAG = '--experimental-bridge'
 UPSTREAM = (bridge.upstream_root() / 'goggles_bridge' / 'engine.py').is_file()
@@ -42,7 +45,10 @@ SERIAL = '0123456789ABCDEF'
 AVI_HEADER = (sim.avi_header().replace(b'RIFF' + bytes(4), b'RIFF' + b'\xff' * 4)
               .replace(b'LIST' + bytes(4) + b'movi', b'LIST' + b'\xff' * 4 + b'movi'))
 RAW_D6 = 'Goggles rejected 0b/1a: d6'
-HELD = 'The goggles still hold the previous picture session.'
+HELD = 'The goggles do not accept a new picture connection yet.'
+AGAIN = 'The screen capture stopped before the picture came back; starting it once more...'
+NOT_BACK = 'The screen capture (ddagrab) did not bring the picture back'
+WAS_ON = 'while the picture was on'
 NO_HELP = 'one automatic restart of the capture did not help'
 ENCODER_LOG = ("Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=100'\n"
                "  ffmpeg found at C:\\Users\\Alice Smith\\AppData\\Roaming\\ffmpeg\\bin\\ffmpeg.exe\n"
@@ -91,8 +97,8 @@ class Link(sim.FakeLink):
 
 class Encoder:
     """One ffmpeg by plan word: 'end' (a picture, then it ends by itself), 'slow' (the same 0.3 s later), 'early' (ends
-    before any picture), 'novideo' (runs, no picture), 'still' (a picture, then nothing), 'play' (pictures until it is
-    stopped), 'ok' (a few pictures, then the run ends as after a Stop), 'lost' (pictures, then the USB link fails), 'stop' (Stop, then it ends), 'close' (the
+    before any picture), 'novideo' (runs, no picture), 'still' (a picture, then nothing), 'exits' (the same, and it ends
+    by itself just as the engine stops it), 'play' (pictures until it is stopped), 'ok' (a few pictures, then the run ends as after a Stop), 'lost' (pictures, then the USB link fails), 'stop' (Stop, then it ends), 'close' (the
     window close handler ran, `closed` set and stop cleared again to test that guard alone, then it ends)."""
     pid = 4242
 
@@ -100,7 +106,7 @@ class Encoder:
         self.what, self.box, self.n, self.gone, self.stdout = what, box, 0, threading.Event(), self
         box.encoders.append(self)
         self.nth = len(box.encoders)
-        stderr.write(box.enc_text)
+        stderr.write(box.enc_text if isinstance(box.enc_text, str) else box.enc_text[self.nth - 1])
         stderr.flush()
 
     def picture(self):
@@ -108,7 +114,7 @@ class Encoder:
 
     def read(self, _size=-1):
         self.n += 1
-        if self.what == 'novideo' or (self.what == 'still' and self.n > 1):
+        if self.what == 'novideo' or (self.what in ('still', 'exits') and self.n > 1):
             self.gone.wait(10)
         if self.what == 'early':
             self.gone.set()
@@ -142,6 +148,9 @@ class Encoder:
         pass
 
     def poll(self):
+        if self.what == 'exits' and not self.gone.is_set():
+            self.gone.set()
+            time.sleep(0.05)               # its output has ended, the engine has not closed it yet
         return 0 if self.gone.is_set() else None
 
     def terminate(self):
@@ -150,6 +159,7 @@ class Encoder:
     kill = terminate
 
     def wait(self, timeout=None):
+        time.sleep(self.box.exit_s)        # a real ffmpeg closes its output before its process is gone
         return 0
 
 
@@ -227,6 +237,7 @@ class MiniEngine:
                 run.over.set()
                 if run.proc.poll() is None:
                     run.proc.terminate()
+                    run.proc.wait(timeout=3)
                 run.proc.stdout.close()
                 run.thread.join(1)
                 assert not run.thread.is_alive(), 'Encoder reader did not stop'
@@ -303,13 +314,14 @@ def upstream(kind, monkeypatch, box):
 
 
 def run(tmp_path, monkeypatch, kind, plan, argv=(), enc_text=ENCODER_LOG, replies=(), lose=False, waits=None,
-        when_held=None):
-    """run_bridge with one Encoder per word of `plan`. `replies`: the goggles' answers to simulator mode; `lose`: the
+        when_held=None, exit_s=0):
+    """run_bridge with one Encoder per word of `plan`. `enc_text`: what each ffmpeg writes to the encoder log (a list:
+    one text per ffmpeg); `exit_s`: how long a stopped ffmpeg takes to be gone. `replies`: the goggles' answers to simulator mode; `lose`: the
     USB link fails right after the capture ended; `waits`: SESSION_HELD_WAITS_S; `when_held(box)` runs in the engine's
     thread when the wait for the goggles is announced. Returns the box: out (summary dict or the BridgeError text),
-    error, engines, encoders, goggles, said, logged, seconds."""
-    box = types.SimpleNamespace(engines=[], encoders=[], said=[], logged=[], enc_text=enc_text, stop=None, on_close=None,
-                                streaming=threading.Event(), error=None)
+    error, engines, encoders, goggles, said, logged, lines (both in order), seconds."""
+    box = types.SimpleNamespace(engines=[], encoders=[], said=[], logged=[], lines=[], enc_text=enc_text, stop=None,
+                                on_close=None, streaming=threading.Event(), error=None, exit_s=exit_s)
     up = upstream(kind, monkeypatch, box)
     goggles = box.goggles = Goggles(up, replies)
     if waits is not None:
@@ -317,6 +329,7 @@ def run(tmp_path, monkeypatch, kind, plan, argv=(), enc_text=ENCODER_LOG, replie
 
     def say(text=''):
         box.said.append(text)
+        box.lines.append(text)
         if text == bridge.CAPTURE_RESTART_TEXT:
             goggles.lose = lose
         if text.startswith(HELD) and when_held is not None:
@@ -324,6 +337,7 @@ def run(tmp_path, monkeypatch, kind, plan, argv=(), enc_text=ENCODER_LOG, replie
 
     def log_only(text):
         box.logged.append(text)
+        box.lines.append(text)
         if text.startswith("[bridge] {'event': 'streaming'"):
             box.streaming.set()
 
@@ -398,13 +412,68 @@ def test_normal_run_has_no_restart_and_no_tail(tmp_path, monkeypatch, kind):
     assert not any('encoder log' in ln or 'B-082' in ln for ln in r.logged)
 
 
-def test_an_ffmpeg_that_the_engine_stops_is_not_a_capture_end(tmp_path, monkeypatch, kind):
+@pytest.mark.parametrize('first, exit_s', [
+    ('still', 0), ('still', 0.05),       # gone at once; a normal exit
+    ('still', 0.4),                      # gone later than CAPTURE_END_GRACE_S: terminate() must have let go
+    ('exits', 0)])                       # gone by itself, so no terminate(): the grace covers it
+def test_an_ffmpeg_that_the_engine_stops_is_not_a_capture_end(tmp_path, monkeypatch, kind, first, exit_s):
     # a still screen (the engine's own restart) and the end of --bridge-seconds: both stop ffmpeg, its output ends
     monkeypatch.setattr(bridge, 'RESTART_MIN_LEFT_S', 0)
-    r = run(tmp_path, monkeypatch, kind, ['still', 'play'], argv=['--bridge-seconds=2'])
+    r = run(tmp_path, monkeypatch, kind, [first, 'play'], argv=['--bridge-seconds=3'], exit_s=exit_s)
     assert isinstance(r.out, dict) and len(r.encoders) == 2 and r.out['capture_restarts'] == 1
     assert restarts(r) == 0 and bridge.CAPTURE_RESTART_TEXT not in r.said and 'The picture is back.' not in r.said
-    assert any('screen is still' in t for t in r.said) and r.said[-1].strip().startswith('Stopped after 2 s')
+    assert any('screen is still' in t for t in r.said) and r.said[-1].strip().startswith('Stopped after 3 s')
+
+
+def test_a_still_screen_does_not_use_up_the_restart(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['still', 'end', 'ok'], exit_s=0.05)
+    assert isinstance(r.out, dict), r.out              # the capture that really ended is still started once more
+    assert len(r.encoders) == 3 and restarts(r) == 1 and r.goggles.opens == 1
+    assert r.out['capture_restarts'] == 1 and r.said.count(bridge.CAPTURE_RESTART_TEXT) == 1
+
+
+# --- a new ffmpeg that ends before its first picture, after the picture was on (review of 4b8d5fc1, finding 2)
+
+@pytest.mark.parametrize('first', ['lost', 'still'])
+def test_a_new_ffmpeg_that_ends_before_its_picture_is_started_once_more(tmp_path, monkeypatch, kind, first):
+    r = run(tmp_path, monkeypatch, kind, [first, 'early', 'ok'])
+    assert isinstance(r.out, dict), r.out              # as on 443cdcf6: the run went on
+    lost = first == 'lost'
+    assert len(r.encoders) == 3 and len(r.engines) == 1 and r.goggles.opens == len(r.goggles.asked) == 2 + lost
+    assert r.said.count(AGAIN) == 1 and r.said[-1] == 'The picture is back.'
+    assert not any(WAS_ON in t for t in r.said) and r.out['lost'] == lost     # the restart is not a lost link
+    assert sum('B-082 capture ended before the picture came back' in ln for ln in r.logged) == 1 and restarts(r) == 0
+
+
+def test_that_restart_also_waits_out_a_refusal(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['lost', 'early', 'ok'], replies=[0, 0, 0xD6], waits=(0.3, 5, 5))
+    assert isinstance(r.out, dict), r.out
+    assert len(r.goggles.asked) == 4 and sum(t.startswith(HELD) for t in r.said) == 1
+    r = run(tmp_path, monkeypatch, kind, ['lost', 'early'], replies=[0, 0] + [0xD6] * 9, waits=(0.1, 0.1, 0.1))
+    assert r.out.startswith(NOT_BACK) and NO_HELP in r.out and WAS_ON not in r.out and 'd6' not in r.out
+
+
+@pytest.mark.parametrize('plan', [['lost', 'early', 'early'], ['lost', 'early', 'novideo'], ['end', 'lost', 'early'],
+                                  ['lost', 'early']], ids='-'.join)
+def test_the_advice_never_says_on_when_it_was_not(tmp_path, monkeypatch, kind, plan):
+    short = len(plan) == 2                             # too little of --bridge-seconds left: no restart, true words
+    r = run(tmp_path, monkeypatch, kind, plan, argv=['--bridge-seconds=5'] if short else [])
+    assert len(r.encoders) == len(plan), r.out
+    hint = r.out.split('\n', 1)[1]
+    assert NOT_BACK in hint and WAS_ON not in r.out and (NO_HELP in hint) == (not short)
+    assert 'borderless window' in hint
+
+
+# --- the ffmpegs of one session share the encoder log (finding 3)
+
+def test_the_exact_advice_is_read_from_the_last_ffmpegs_part_of_the_log(tmp_path, monkeypatch, kind):
+    long_run = 'frame= 3284 fps= 76 q=23.0 size=90000KiB\n' * 2500      # over the 64 KB that are read
+    missing = "[AVFilterGraph @ 0000] No such filter: 'ddagrab'\n"
+    want = bridge.NO_CAPTURE_TEXT % ('ddagrab', 'gfxcapture')
+    r = run(tmp_path, monkeypatch, kind, ['end', 'early'], enc_text=[long_run, missing])
+    assert len(long_run) > 65536 and r.out.split('\n  ', 1)[1] == want
+    r = run(tmp_path, monkeypatch, kind, ['end', 'early'], enc_text=[missing, long_run])
+    assert want not in r.out and NO_HELP in r.out      # not the words of an ffmpeg that is gone
 
 
 def test_the_report_carries_the_encoder_log_tail_masked(tmp_path, monkeypatch, kind):
@@ -490,6 +559,18 @@ def test_refused_until_the_limit_gets_the_advice(tmp_path, monkeypatch, kind):
     assert any(RAW_D6 in ln for ln in r.logged)        # the raw reply stays in the log
 
 
+def test_only_d6_is_tried_again(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['end'], replies=[0] + [0xE0] * 9, lose=True, waits=(0.1, 0.1, 0.1))
+    assert r.out.startswith('The screen capture (ddagrab) stopped while the picture was on') and NO_HELP in r.out
+    assert len(r.goggles.asked) == 2 and not any(t.startswith(HELD) for t in r.said)
+
+
+def test_after_the_picture_came_back_a_refusal_is_not_the_restarts_failure(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['end', 'lost'], replies=[0, 0xE0])
+    assert 'The picture is back.' in r.said
+    assert r.out == 'Goggles rejected 0b/1a: e0\n  Nothing else was sent to them.'   # never "did not help": it did
+
+
 def stop_later(box):
     threading.Timer(0.1, box.stop.set).start()
 
@@ -558,3 +639,43 @@ def test_the_waits_cover_the_measured_37_s():
 
 def test_nothing_new_may_go_to_the_goggles():
     assert set(bridge.TEMPLATES) == {'heartbeat', 'identity', 'simulator mode', 'video'}
+
+
+# --- the window during the wait (finding 5)
+
+@pytest.mark.parametrize('lang', ['en', 'de', 'zh-Hans'])
+def test_the_window_shows_the_wait_not_virtual_flight(tmp_path, monkeypatch, kind, lang):
+    monkeypatch.setattr(stream, '_language', lambda: lang)
+    words = json.loads((ROOT / 'gui' / 'ui' / 'i18n' / (lang + '.json')).read_text(encoding='utf-8'))
+    r = run(tmp_path, monkeypatch, kind, ['end', 'ok'], replies=[0, 0xD6, 0xD6], lose=True, waits=(0.3, 0.3, 5))
+    rec = Rec()
+    ev = stream.Events(rec, 'bridge')
+    ev.timer = lambda s, fn: types.SimpleNamespace(start=lambda: None)
+    ev.status('starting')
+    ev.checks_passed()
+    seen = []                                          # the window's step after each line of the run
+    for line in r.lines:
+        ev.line(line)
+        seen.append(rec.of('status')[-1])
+    wait = next(i for i, ln in enumerate(r.lines) if ln.startswith("[bridge] {'event': 'waiting', 'message': '" + HELD))
+    ready = next(i for i, ln in enumerate(r.lines) if i > wait and ln.startswith("[bridge] {'event': 'ready'"))
+    assert {x['step_id'] for x in seen[wait:ready]} == {'held'}
+    held = seen[wait]
+    assert (held['state'], held['usual_s']) == ('waiting', 1)
+    assert held['step'] == words['py.stream.step.br.held'] and held['hint'] == words['py.stream.bridge_held']
+    assert (held['hint'] == bridge.SESSION_HELD_TEXT) == (lang == 'en')
+    assert seen[ready]['step_id'] == 'answered' and seen[-1]['step_id'] == 'sending'
+
+
+def test_the_window_comes_back_to_the_wait_after_another_lost_link():
+    # the sentence is said once per run, so the step follows the engine's row
+    rec = Rec()
+    ev = stream.Events(rec, 'bridge')
+    ev.status('starting')
+    ev.checks_passed()
+    steps = []
+    r = bridge.Reporter(ev.line, ev.line, clock=lambda: 0.0)
+    for text in (bridge.SESSION_HELD_TEXT, 'simulated: the link is gone', bridge.SESSION_HELD_TEXT):
+        r(dict(event='waiting', message=text))
+        steps.append(rec.of('status')[-1]['step_id'])
+    assert steps == ['held', 'looking', 'held']

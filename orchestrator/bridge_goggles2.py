@@ -1557,6 +1557,11 @@ class Reporter:
                 self.held_said = True
                 self.say(message)
             return
+        if message == CAPTURE_AGAIN_TEXT:
+            self.waiting = ('capture', self.clock())   # B-082: a new ffmpeg ended, not the link: nothing counted
+            self.capture_restarting = False            # the picture left the goggles: its return is said
+            self.say(message)
+            return
         if 'waiting for powered goggles' in low or 'not attached' in low or 'no such device' in low:
             kind = 'usb'                  # upstream DeviceNotFoundError: the goggles are not on USB
         elif 'simulator' in low or 'virtual flight' in low:
@@ -1716,13 +1721,15 @@ def nvenc_old_driver_text(log_text, problem=''):
     return NVENC_OLD_DRIVER_TEXT % needs
 
 
-def capture_ended_hint(message, capture, read_bytes=65536, *, mid_stream=False, restarted=False):
-    """The extra window line for upstream's 'Capture ended. See <encoder log>', read from the start of that log:
+def capture_ended_hint(message, capture, read_bytes=65536, *, mid_stream=False, restarted=False, was_on=True,
+                       start=0):
+    """The extra window line for upstream's 'Capture ended. See <encoder log>', read from byte `start` of that log,
+    where the ffmpeg that ended began (the ffmpegs of one session share the log, log_end):
     a missing capture filter (review r22 m: ddagrab is the default now, an old FFmpeg has none) or encoder gives
     NO_CAPTURE_TEXT / NO_ENCODER_TEXT; an NVENC session refusal with a capture other than ddagrab gives
     HYBRID_GPU_TEXT; '' otherwise (also when unreadable).
     B-082: a capture that ended after the picture was on (`mid_stream`, also after the one automatic restart:
-    `restarted`) never gets '': MID_STREAM_END_TEXT when none of the above applies, ddagrab included."""
+    `restarted`) never gets '': mid_stream_end_text() when none of the above applies, ddagrab included."""
     if message.startswith(CAPTURE_ENDED):
         path = message[len(CAPTURE_ENDED):]
     elif restarted and message.startswith(NO_VIDEO):   # review L2: the restart answered, then no first picture
@@ -1731,23 +1738,40 @@ def capture_ended_hint(message, capture, read_bytes=65536, *, mid_stream=False, 
         return ''
     try:
         with open(path.strip(), 'rb') as f:
+            f.seek(start)
             head = f.read(read_bytes).decode('utf-8', 'replace')
     except (OSError, ValueError):
         head = None
     hint = '' if head is None else encoder_log_hint(head, capture)
     if hint or not (mid_stream or restarted):
         return hint
-    return MID_STREAM_END_TEXT % (capture or 'screen', MID_STREAM_RESTARTED if restarted else '')
+    return mid_stream_end_text(capture, restarted, was_on)
+
+
+def mid_stream_end_text(capture, restarted, was_on=True):
+    """MID_STREAM_END_TEXT; `was_on` False: the ffmpeg that ended never brought the picture back."""
+    return MID_STREAM_END_TEXT % (capture or 'screen', MID_STREAM_ON if was_on else MID_STREAM_NOT_BACK,
+                                  MID_STREAM_RESTARTED if restarted else '')
+
+
+def log_end(f):
+    """The size of the open encoder log `f`: where the ffmpeg that starts now begins to write. 0 when unknown."""
+    try:
+        return os.fstat(f.fileno()).st_size
+    except (AttributeError, OSError, ValueError):
+        return 0
 
 
 # B-082 (A-20261220-0007: Integra, ddagrab, --fps=100; READY, ~40 s of picture, then 'Capture ended'): a capture that
 # ends after the picture was on is started once more per run (run_bridge, HeldEncoder); a second end, or a restart that
 # does not bring the picture back, ends the run with this text. The causes are the likely ones, not read from the PC.
-MID_STREAM_END_TEXT = ('The screen capture (%s) stopped while the picture was on%s. Windows can end a capture when the '
+MID_STREAM_END_TEXT = ('The screen capture (%s) %s%s. Windows can end a capture when the '
                        'screen mode changes (a game going to exclusive full screen, a resolution or refresh-rate '
                        'change), on a UAC prompt or when the PC locks.\n  Start again; if it happens again, run the '
                        'game in a borderless window and send "Report a problem": the report carries the end of the '
                        'encoder log.')
+MID_STREAM_ON = 'stopped while the picture was on'
+MID_STREAM_NOT_BACK = 'did not bring the picture back'     # after a lost link: this ffmpeg never had a picture
 MID_STREAM_RESTARTED = '; one automatic restart of the capture did not help'
 NO_VIDEO = 'No video from display. See '        # upstream engine: no first picture within its silent limit
 RESTART_MIN_LEFT_S = 6.0      # --bridge-seconds with less than this left: no restart (the engine starts it after 5 s)
@@ -1755,14 +1779,19 @@ CAPTURE_END_GRACE_S = 0.2     # an ffmpeg that the engine itself is stopping let
 CAPTURE_RESTART_TEXT = 'The screen capture stopped while the picture was on; starting it once more...'
 CAPTURE_RESTART_LOG = ('bridge path: B-082 capture ended after the picture was on (%s); one capture restart in the same '
                        'session')
+# The same restart for a new ffmpeg (after a lost link, or the engine's still-screen restart) that ended before its
+# first picture. The engine starts no capture again without a first picture, so this one gets a new session.
+CAPTURE_AGAIN_TEXT = 'The screen capture stopped before the picture came back; starting it once more...'
+CAPTURE_AGAIN_LOG = 'bridge path: B-082 capture ended before the picture came back (%s); one capture restart in a new session'
 # Live on Integra (21.12, build-0bec30a, 2 of 2): a new session 0.2 s after the old one gets d6 to simulator mode. The
 # goggles are never told that a session is over, so they seem to hold it for a while; saved Integra runs were accepted
 # about 3 s after the old session (3 of 3, 11.12) and 37 s after a refusal. The waits are silent (nothing is opened: a
 # try sends heartbeats and may keep the old session alive), and the last one alone is longer than the measured 37 s.
 SESSION_HELD_WAITS_S = (5.0, 10.0, 45.0)
 SESSION_HELD_REPLY = b'\xd6'
-SESSION_HELD_TEXT = ('The goggles still hold the previous picture session. The program waits and tries again by itself, '
-                     'for about a minute; leave the goggles connected.')
+# The window shows the same words as the hint of its step 'held' (gui/stream.py BRIDGE_HELD_HINT).
+SESSION_HELD_TEXT = ('The goggles do not accept a new picture connection yet. The program waits and tries again by '
+                     'itself, for about a minute; leave the goggles connected.')
 SESSION_HELD_LOG = 'bridge path: B-082 the goggles refused the new session (0b/1a: d6); %s'
 ENCODER_TAIL_LOG = 'bridge path: encoder log tail (%d of its last lines, %s):'
 ENCODER_TAIL_LINE = 'bridge path: encoder log | %s'
@@ -1813,7 +1842,8 @@ class HeldEncoder:
     B-082: when ffmpeg's output ends by itself and `hold(let_go)` says so, the engine's reader waits instead of getting
     the end. The engine then sees a capture that sends nothing and starts it again after its SILENT_SECONDS inside the
     same USB session, heartbeats going on: no new session, so no d6. The engine always lets go: it stops the process
-    or closes its output before a restart and at the end of a session."""
+    or closes its output before a restart and at the end of a session. An error that `hold` raises reaches the engine as
+    the reader's."""
 
     def __init__(self, proc, hold):
         self.proc, self.hold = proc, hold
@@ -2391,7 +2421,8 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
     encoder_spawn at every encoder start, first_frames per session.
     B-082: a capture that ends by itself while the picture is on is started once more per run inside the same USB
     session (HeldEncoder); if that session is lost before the picture is back and the goggles refuse the new one
-    (d6), it is tried again after silent waits (SessionHeld). No picture then: MID_STREAM_END_TEXT."""
+    (d6), it is tried again after silent waits (SessionHeld). A new ffmpeg that ends before its first picture, after
+    the picture was on in this run, uses the same one restart, in a new session. No picture then: mid_stream_end_text()."""
     opts = parse_options(argv)
     consent = GOGGLES2_CONSENT_FLAG in argv if goggles2_consent is None else bool(goggles2_consent)
     mode, f1_set, prewarm = enc_mode(), f1_modes(), prewarm_on()
@@ -2499,27 +2530,34 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
             first_frames_row(True)
             ab['ready'] = None
     popen = process_factory or subprocess.Popen
-    restart = dict(done=False, recovering=False)   # B-082: one automatic capture restart per run; picture not back yet
+    # B-082: one automatic capture restart per run; picture not back yet; the capture that ended had its picture on
+    restart = dict(done=False, recovering=False, was_on=False)
 
     def hold_capture(let_go, log_file):
-        """ffmpeg's output ended (engine's reader thread): True = by itself after the picture was on, never after a
-        Stop or a window close, once per run: HeldEncoder waits and the engine starts the capture again."""
+        """ffmpeg's output ended (engine's reader thread), by itself after the picture was on in this run, never after
+        a Stop or a window close, once per run. True: HeldEncoder waits and the engine starts the capture again. An
+        ffmpeg without a first picture of its own raises the engine's retried USB error: a new session, once."""
         left = opts['seconds'] - (time.monotonic() - engine_t0) if opts['seconds'] else None
-        if (restart['done'] or not holder.get('encoder_on') or (left is not None and left < RESTART_MIN_LEFT_S)
+        if (restart['done'] or not holder.get('streamed') or (left is not None and left < RESTART_MIN_LEFT_S)
                 or let_go.wait(CAPTURE_END_GRACE_S) or stop.is_set() or closed):
             return False
-        restart.update(done=True, recovering=True)
-        reporter.capture_ended = True
+        was_on = bool(holder.get('encoder_on'))
+        if not was_on and opts['once']:
+            return False                  # --once: the engine ends the run at a retried error
+        restart.update(done=True, recovering=True, was_on=was_on)
         message = CAPTURE_ENDED + str(log_file)
-        log_only(CAPTURE_RESTART_LOG % message)
+        log_only((CAPTURE_RESTART_LOG if was_on else CAPTURE_AGAIN_LOG) % message)
         log_encoder_tail(message, log_only)
+        if not was_on:
+            raise f1.retry_error(CAPTURE_AGAIN_TEXT)      # the Reporter says it
+        reporter.capture_ended = True
         say(CAPTURE_RESTART_TEXT)
         return True
     native = None                         # lead 38: integra_native.start() below; None without its FLAG
 
     def start_encoder(cmd, *a, **kw):     # the engine starts every ffmpeg through this: the edited command runs
         cmd = bridge_command(cmd, settings, mode, bool(native and native.ok))
-        holder['encoder_on'] = False
+        holder['encoder_on'], holder['log_start'] = False, log_end(kw.get('stderr'))
         spawn, t0 = next_spawn(), time.perf_counter()
         try:
             proc = popen(cmd, *a, **kw)
@@ -2634,8 +2672,8 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
         raise BridgeError(str(e)) from None
     except up.session.SessionError as e:
         if restart['recovering'] and not (stop.is_set() or closed):   # B-082: the engine's words stay in the log
-            raise BridgeError(MID_STREAM_END_TEXT % (getattr(settings, 'capture', None) or 'screen',
-                                                     MID_STREAM_RESTARTED)) from None
+            raise BridgeError(mid_stream_end_text(getattr(settings, 'capture', None), True,
+                                                  restart['was_on'])) from None
         raise BridgeError('%s\n  Nothing else was sent to them.' % e) from None
     except RuntimeError as e:
         if 'exceed the size limit' in str(e):
@@ -2648,7 +2686,9 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
         log_encoder_tail(str(e), log_only)    # B-082: the report carries it (sanitised there)
         ran = not (stop.is_set() or closed)   # review L3: a Stop or a window close ends as a stop, no capture advice
         hint = capture_ended_hint(str(e), getattr(settings, 'capture', None),
-                                  mid_stream=ran and bool(holder.get('streamed')), restarted=ran and restart['done'])
+                                  mid_stream=ran and bool(holder.get('streamed')), restarted=ran and restart['done'],
+                                  was_on=restart['was_on'] if restart['recovering'] else holder.get('encoder_on'),
+                                  start=holder.get('log_start', 0))
         raise BridgeError('%s\n  %s' % (e, hint) if hint else str(e)) from None
     finally:
         stop.set()
