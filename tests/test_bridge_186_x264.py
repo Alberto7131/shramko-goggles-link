@@ -231,6 +231,15 @@ def test_nothing_works_names_the_card_and_the_processor(monkeypatch, tmp_path):
     assert text.count(bridge.ONLY_IDENTITY_SENT) == 1 and pc.order == ['test'] * 3 and pc.started == []
 
 
+@needs_upstream
+@pytest.mark.parametrize('stderr', ['', '[libx264 @ 000001f0a1b2c3d4] malloc of size 9 failed\n'])
+def test_a_processor_that_fails_never_gets_the_advice_of_a_card(monkeypatch, tmp_path, stderr):
+    """goggles-bridge builds the command as AMF and says "Check the AMD AMF driver" when it fails."""
+    text = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, lambda *a: stderr or ' ', UP).fails(model='ZV901')
+    assert 'The encoder was the processor (libx264).' in text
+    assert 'AMF' not in text and 'Update the NVIDIA driver' not in text and 'nvidia.com' not in text
+
+
 # ---- the captures of the last step -----------------------------------------------------------------------------
 
 def test_the_capture_that_gave_no_picture_comes_last(monkeypatch, tmp_path):

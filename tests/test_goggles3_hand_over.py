@@ -268,6 +268,10 @@ def test_a_stop_while_the_answer_arrives_is_a_stop(rig, how):
                                     'E3T ZV901 ZV902', 'E3T  ZV902'])
 def test_any_other_answer_never_leaves_the_bridge_path(rig, name, answer):
     rig.device, rig.nodes = Device(answer), pnp_nodes(bus=name)
+
+    def nothing_encodes(*a, **k):                  # lane 186: neither the card nor the processor
+        raise bridge.BridgeError('no encoder')
+    rig.mp.setattr(bridge, 'choose_settings', nothing_encodes)
     out = rig.both()
     assert not hand_over.active() and only_asked(rig, 1) and rig.adb_rounds == []
     refused = answer not in (INTEGRA, G2, None, 'E3T ZV901 ZV902')   # the last starts as an Integra's: as before
