@@ -29,6 +29,18 @@ Template: `docs/wip/184-release.md` on origin/main. No launcher run against gogg
   lock, full gates, base gates, G7 after CI green, inventory diff against build-f8b4511, each G4 failure rerun alone,
   releases only its own lock; summary `summary-<head>.txt`). Both run on the head of this commit; no commit in this
   worktree while the chain runs, so gates and build see the same head.
+- [x] 4b. Superseded run on 2be0bddc (does not count, lead decision to take 186-connect): CI run 50727771235 green
+  (windows-2022 G4 9179 passed, 155 skipped; ubuntu-24.04 G4 9114 passed, 241 skipped); local chain under the lock
+  05:23:57-06:36:27: full gates 7 run, 0 failed (G4 9188 passed, 162 skipped, 1456 subtests), base gates 4 run,
+  0 failed, G7 check-only PASS; the build was stopped at 06:36 by killing only this chain's processes (chain bash,
+  build_release.sh, build_onefile.ps1, its PyInstaller), the lock released by hand after checking our holder mark,
+  the partial `builds/.export-2be0bdd-*` and `builds/build-2be0bdd` removed.
+- [x] 4c. `git merge --no-ff 6c18c42f` (`lane/186-connect`, B-084, based on 2be0bddc; merge 30931a15): clean. B-084
+  added to docs/releases/1.8.5.md (plain words, Not verified, known problem: the two new window texts
+  `py.texts.still_starting` and `py.texts.no_answer` are machine translations in 13 of 14 languages), README, STATUS,
+  llms.txt. Checks: test_start_notice, test_b084_no_handshake, test_window_texts_170 59 passed; docs tests 314
+  passed, 6 skipped, 9048 deselected; LINKS PASS, 0 missing; 0 added lines with "ms". Steps 5-8 run again on the new
+  head.
 - [ ] 5. CI on both gates jobs.
 - [ ] 6. Full local gates under the lock, base gates, reruns of failures alone.
 - [ ] 7. G7 check-only, build, selfcheck, inventory diff against build-f8b4511.
