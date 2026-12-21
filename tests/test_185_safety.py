@@ -94,7 +94,7 @@ def test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_
     text = run(adb, 'deploy')
     assert_clean_end(adb, text)                                    # 1.8.4: did not finish the stop, SELinux permissive
     assert adb.dead_starts == 1 and 'ended within its first seconds' not in text, text     # the survive check passed
-    assert dg.WD_LOST_LINE in text, text
+    assert dg.WD_LOST_LINE in text and dg.WD_LOST_DOUBT_LINE not in text, text     # WD_PROC confirmed: none runs
     c, write = adb.calls, permissive_writes(adb, n)[0]
     gone = c.index(dg.WD_CGROUP_CMD, write)
     again = starts(adb, write)
@@ -105,15 +105,16 @@ def test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_
     assert 'written by this PC' not in text and adb.wd_writes == 2 and not dg.SESSION['wd_pending']
 
 
-def lost_run(adb):
-    """deploy of a new process on sim1 goggles that must end with WD_LOST_TEXT; returns (text, first call index)."""
+def lost_run(adb, code=None):
+    """deploy of a new process on sim1 goggles that must end with `code` (WD_LOST_TEXT); returns (text, first call
+    index)."""
     dg.SESSION.clear()
     dg.SESSION.update(fresh())
     lines, n = [], len(adb.calls)
     with pytest.raises(SystemExit) as e:                           # 1.8.4: streamed on with no watchdog
         dg.deploy(adb, log=lines.append, warn=lines.append)
     text = '\n'.join(lines)
-    assert e.value.code == dg.WD_LOST_TEXT, text
+    assert e.value.code == (code or dg.WD_LOST_TEXT), text
     assert '[2/6]' not in text and not [x for x in adb.calls[n:] if 'remount' in x], text
     return text, n
 
@@ -150,7 +151,7 @@ def test_the_pc_writes_nothing_back_unless_no_watchdog_is_confirmed(then, kw):
     """As narrow as the closed order's exception: a new watchdog that watched owes the restore (gone again: RECOVERY);
     a WD_PROC without a full answer does not confirm that none runs, so the PC only reads (RECOVERY)."""
     adb = sim1(then, **kw)
-    text, n = lost_run(adb)
+    text, n = lost_run(adb, dg.WD_LOST_AGAIN_TEXT if then == 'gone_again' else dg.WD_LOST_TEXT)
     assert not pc_enforcing_writes(adb, n) and not adb._enforcing(), adb.calls[n:]
     assert 'RECOVERY-TEXT' in text and dg.SESSION['stop_doubt'] and sl.stop_unconfirmed(), text
 
@@ -223,17 +224,24 @@ def test_window_end_on_the_same_path_says_the_same(monkeypatch):
 
 # -- item 3: an unreadable watchdog log at a blind stop -----------------------------------------------------------
 
-def blind_stop(log_lines=None):
-    """restore_stock_ui under enforcing with nothing visible (rule E). log_lines None: the watchdog's folder is closed
-    to the PC, so tail fails (its Permission denied goes to /dev/null) and only a `|| echo` marker would show it."""
+TAIL_ERR = {'denied': 'tail: /data/local/tmp/natartos_watchdog.log: Permission denied',
+            'missing': 'tail: /data/local/tmp/natartos_watchdog.log: No such file or directory',
+            'other': ''}
+
+
+def blind_stop(log_lines=None, why='denied'):
+    """restore_stock_ui under enforcing with nothing visible (rule E). log_lines None: tail fails for `why` (the folder
+    closed under enforcing, no log, or no message); its error reaches the answer only with 2>&1, and only a `|| echo`
+    marker shows the failure at all."""
     from fake_adb import FakeAdb
     from test_blind_stop import BLIND, LOG_RX
 
     def log_read(m):
         if log_lines is not None:
             return ''.join(ln + '\n' for ln in log_lines)
+        err = TAIL_ERR[why] + '\n' if TAIL_ERR[why] and '2>&1' in m.string else ''
         tail = re.search(r'\|\|\s*echo (\S+)\s*$', m.string)       # the shell runs the `||` branch of a failed tail
-        return tail.group(1) + '\n' if tail else ''
+        return err + (tail.group(1) + '\n' if tail else '')
     adb = FakeAdb(ui=dict(BLIND))
     adb.handlers.append((LOG_RX, log_read))
     lines, said = [], []
@@ -241,13 +249,19 @@ def blind_stop(log_lines=None):
     return ok, '\n'.join(lines), '\n'.join(said)
 
 
-def test_unreadable_watchdog_log_says_could_not_read_and_keeps_the_doubt():
-    ok, out, said = blind_stop()
+@pytest.mark.parametrize('why, words, cause', [
+    ('denied', "may not read their watchdog's log", 'closes its folder'),
+    ('missing', 'there is no watchdog log on them', None),
+    ('other', "could not read their watchdog's log", None),
+])
+def test_unreadable_watchdog_log_says_why_it_could_not_read_and_keeps_the_doubt(why, words, cause):
+    ok, out, said = blind_stop(why=why)
     assert ok is False
-    assert "could not read their watchdog's log" in out and "could not read their watchdog's log" in said, out
+    assert words in out and words in said, out
+    assert ('closes its folder' in out) is (cause is not None), out     # a cause only from tail's own error
     assert dg.BLIND_UNKNOWN not in out + said, out                 # 1.8.4: "no result in the log" for a log never read
     assert 'RECOVERY' not in out + said and dg.BLIND_BAD not in out + said     # no problem that nobody saw
-    assert 'could not read' in dg.SESSION['stop_doubt']            # and no confirmed stop either: a real one stays seen
+    assert words in dg.SESSION['stop_doubt']                       # and no confirmed stop either: a real one stays seen
 
 
 @pytest.mark.parametrize('log_lines, want', [
@@ -257,4 +271,22 @@ def test_unreadable_watchdog_log_says_could_not_read_and_keeps_the_doubt():
 def test_control_a_readable_log_keeps_its_verdict(log_lines, want):
     ok, out, said = blind_stop(log_lines)
     assert ok is (want == 'ok')
-    assert (dg.BLIND_UNKNOWN in out) is (want == 'unknown') and 'could not read their' not in out
+    assert (dg.BLIND_UNKNOWN in out) is (want == 'unknown') and "watchdog's log" not in out
+
+
+# -- review of b62b09fc: the F1 texts say what happened ------------------------------------------------------------
+
+@pytest.mark.parametrize('then, kw, line, end', [
+    ('not_started', {}, 'WD_LOST_LINE', 'WD_LOST_TEXT'),                                   # confirmed, not started
+    ('not_started', {'proc_silent': True}, 'WD_LOST_DOUBT_LINE', 'WD_LOST_TEXT'),          # not confirmed
+    ('gone_again', {}, 'WD_LOST_LINE', 'WD_LOST_AGAIN_TEXT'),                              # started, gone again
+], ids=['confirmed-not-started', 'doubt-not-started', 'confirmed-gone-again'])
+def test_lost_watchdog_texts_say_what_happened(then, kw, line, end):
+    adb = sim1(then, **kw)
+    text, n = lost_run(adb, getattr(dg, end))
+    other = 'WD_LOST_DOUBT_LINE' if line == 'WD_LOST_LINE' else 'WD_LOST_LINE'
+    assert getattr(dg, line) in text and getattr(dg, other) not in text, text
+    assert ('confirmed' in getattr(dg, line)) is (line == 'WD_LOST_LINE')
+    assert ('could not be started again' in getattr(dg, end)) is (then == 'not_started')
+    assert ('started again but was not found running' in getattr(dg, end)) is (then == 'gone_again')
+

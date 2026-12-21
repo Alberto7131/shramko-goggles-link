@@ -126,6 +126,27 @@ Test `test_harness_wait_decides_the_cap_and_a_stall_by_the_clock` (fake clock mo
 `clock-ticks-cap` fails on the old harness (NEG OK), `stalled` is the control (passes on both).
 `tests/test_watchdog_sh.py -k harness`: 6 passed.
 
+## Review of b62b09fc (adversary: SHIP), text findings fixed
+
+- `WD_LOST_LINE` says "confirmed: no watchdog process runs" only when `WD_PROC` confirmed it (`SESSION['wd_lost_confirmed']`);
+  on doubt `WD_LOST_DOUBT_LINE` ("was not found ... the process check gave no full answer").
+- `WD_LOST_TEXT` ("could not be started again") only when the restart failed; `WD_LOST_AGAIN_TEXT` when it started and
+  was not found running at the next read. Both say "was not found running", not "ended".
+- The blind stop's log read keeps tail's own error (`2>&1`, read-only): Permission denied = `BLIND_DENIED` (closed
+  folder), No such file = `BLIND_NOLOG` (no log), anything else = `BLIND_UNREAD` (no cause named). Doubt kept in all.
+- These texts are console and run-log lines (the window shows deploy's SystemExit text as it is); none has an i18n key
+  (`gui/ui/i18n/*.json` has none of them), so no locale file changed.
+- Tests `test_lost_watchdog_texts_say_what_happened` (3) and `test_unreadable_watchdog_log_says_why_it_could_not_read_*`
+  (3): NEG OK against `b62b09fc`.
+
+## Not done, queued
+
+- Once-only check during streaming: the watchdog is checked only right after the SELinux write of each round; a
+  watchdog that dies later in a running session is seen only at the stop (RECOVERY and the unconfirmed ending tell the
+  person). A periodic read-only check during the stream is a separate lane.
+- `--uninstall` calls `watchdog_cgroup` without `watchdog_lost`/`reguard_lost_watchdog`: in the F1 scenario it runs
+  /vendor rw and rm without a watchdog and ends with RECOVERY (honest text). Same fix with `kind='uninstall'` queued.
+
 ## Cost notes
 
 - 185-safety (1 worker, ~45 replies): most turns went to reading the deploy/stop/restore flow of
