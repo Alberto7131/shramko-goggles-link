@@ -8,7 +8,7 @@ Code and unit tests only. No goggles run, no launcher run, no gates: **not live-
 - [x] 1. F1: a watchdog known gone after the SELinux write is started again the closed way, else the run ends
 - [x] 2. CLI ending: the unconfirmed sentence instead of "Stopped."; the window's ending on the same path
 - [x] 3. BLIND_UNKNOWN: an unreadable watchdog log says "could not read"
-- [ ] 4. Flaky `test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end`
+- [x] 4. Flaky `test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end`
 - [ ] 5. Related test files, push
 
 ## F1: the choice
@@ -101,5 +101,18 @@ Existing tests changed to the new behaviour: `test_183_stopfix.py::test_5c_a_wat
 
 Related run before items 2-3 (115 test files that use deploy_goggles3 or stop_receiver, without test_watchdog_sh):
 2072 passed, 22 skipped, 2 failed = the two tests above, changed since.
+
+## Item 4: the flaky total-cap test
+
+Cause (from the code, not reproduced on CI): `Goggles._wait` decided the cap and the stall partly by how long one
+`p.wait` lasted. On Windows `Popen.wait` waits in whole milliseconds (`WaitForSingleObject`, the timeout truncated),
+so the wait meant to end at the cap can come back just before it; the clock is not past the cap, the tick is read
+and kept, the next wait is near 0 s, the tick has not moved in it, and that read as a stall: the run was killed
+without the cap flag and the test saw DID NOT RAISE. Fix in `tests/watchdog_harness.py`: the cap is the clock past
+it; a stall is `stall_s` s by the clock since the tick last moved (the first read only starts the count, as before);
+the shortest wait is `STEP_MIN_S` = 0.05 s. The checked behaviour is unchanged (cap 6 s, same message).
+Test `test_harness_wait_decides_the_cap_and_a_stall_by_the_clock` (fake clock modelling the early wait, no sh):
+`clock-ticks-cap` fails on the old harness (NEG OK), `stalled` is the control (passes on both).
+`tests/test_watchdog_sh.py -k harness`: 6 passed.
 
 ## Cost notes
