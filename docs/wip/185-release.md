@@ -41,11 +41,42 @@ Template: `docs/wip/184-release.md` on origin/main. No launcher run against gogg
   llms.txt. Checks: test_start_notice, test_b084_no_handshake, test_window_texts_170 59 passed; docs tests 314
   passed, 6 skipped, 9048 deselected; LINKS PASS, 0 missing; 0 added lines with "ms". Steps 5-8 run again on the new
   head.
-- [ ] 5. CI on both gates jobs.
-- [ ] 6. Full local gates under the lock, base gates, reruns of failures alone.
-- [ ] 7. G7 check-only, build, selfcheck, inventory diff against build-f8b4511.
-- [ ] 8. Lock released, status updated.
+- [x] 5. CI on 0bec30a1 (workflow `ci`, run 50736774762): `gates (windows-2022)` success (G4 9197 passed, 155
+  skipped), `gates (ubuntu-24.04)` success (G4 9132 passed, 241 skipped). PR body updated with the third lane (body
+  edit, no comment).
+- [x] 6. Under the lock (06:38:39-07:49:16, holder.txt + owner `holder=train-185-gates`, free when asked, waited 0 s;
+  gsfpv runs, the rig's watchers and other processes left alone), head 0bec30a1. Full `gates.py`: G1, G2, G3 (235 s),
+  G4, G5, G6, LINKS PASS, 7 run, 0 failed; G4 9206 passed, 162 skipped (1456 subtests passed) in 3758 s, no failure,
+  so nothing to rerun. Against 1.8.4 (9134 passed, 162 skipped, 1 load-only failure = 9297 collected): 9368 collected
+  (+71, the new tests of 185-safety, 185-fixes, 186-connect), 162 skipped (same), 0 failed (1.8.4's load-only
+  `test_web360_fixd9_player_error::test_page_that_stops_answering_said_once` passed in this run).
+  `--only G1,G5,G6,LINKS --base origin/main`: 4 run, 0 failed.
+- [x] 7. G7: `build_release.sh --check-only` PASS (0bec30a, 1.8.5, origin train-185). Build PASS:
+  `C:/dev/ggl-wt/builds/build-0bec30a/ShramkoGogglesLink-Setup-1.8.5.exe`, 63,627,748 bytes, SHA-256
+  5963054e9106b2ee633357b1febefe4759100aab7a01b448b394143fe32e812f; selfcheck PASS (3 PASS lines, bundled ffmpeg with
+  h264_nvenc, h264_amf, h264_qsv, libx264). Inventory diff build-f8b4511 -> build-0bec30a: 26 lines, all changed,
+  nothing added or removed, all explained. Modules: `deploy_goggles3` (F1 fd3d03c3, 4269b0b2, c8804a86),
+  `bridge_goggles2` (B-082 4e8f4f13, 09951fd9), `eyepiece_pc` (F2 6cfdbcbd, 09951fd9), `goggles_usb` (B-084
+  4e28e470), `gui.stream` (B-084 5bd86c24), `gui.texts` (B-084 4e28e470, 5bd86c24), `shramko_goggles_link` (module and
+  entry: F1 / stop endings fd3d03c3, B-084 4e28e470 5bd86c24, version 83813c74). Entries: the 14 `gui/ui/i18n/*.json`
+  (B-084 4e28e470, 5bd86c24: keys `py.texts.no_answer`, `py.texts.still_starting`), `gui/ui/shell.html` (B-084
+  a636297b, 5bd86c24), `gui/ui/screens/report.html` (B-070 note a35d4d29), PYZ.pyz (holds those modules),
+  `base_library.zip` order/metadata only (members identical). `git diff f8b4511a 0bec30a1` outside docs and tests:
+  these files plus `scripts/gates.py` (f117f08b), which is not in the installer.
+- [x] 8. Lock released by the chain's trap at 07:49:16 (our holder files and folder only; `C:/dev/.goggles-lock`
+  absent afterwards). Status updated, pushed. Logs: `C:/dev/ggl-wt/logs-185/`.
 
 ## Notes
 
+- The template's note on `scripts/gates.py` line 202 (LINKS failure raised UnboundLocalError) is fixed by
+  `lane/185-fixes` f117f08b.
+- G7 check-only on 2be0bddc named its origin ref `lane/186-connect` (the same commit was also that branch's head);
+  on 0bec30a1 it names `train-185`.
+
 ## Cost notes
+
+- train-185 worker (~40 replies): copying the 1.8.4 chain and CI poll from `logs-184/` made steps 4-8 two background
+  jobs; the most turns went to the mid-run lead change (finding and killing only this chain's process tree, whose
+  build children hang under other Windows parents, then a second full run) and to edits of files never opened with
+  Read (a one-shot replace script in the scratchpad instead). Cheaper: a `chain.sh --stop` that kills its own tree
+  and releases its lock, and taking late lanes before the gates start.
