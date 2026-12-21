@@ -148,13 +148,13 @@ New to this? Read the beginner guide: [Watch 360 video in DJI Goggles 3](docs/gu
 
 ## What 1.8.5 changes
 
-Full list: [release notes](docs/releases/1.8.5.md). It fixes the rare case from the 1.8.4 live check in which the goggles could stay in their relaxed security mode after Stop, and four smaller problems. Code and tests only so far: the live check of the 1.8.5 installer on goggles is pending.
+Full list: [release notes](docs/releases/1.8.5.md). It fixes the rare case from the 1.8.4 live check in which the goggles could stay in their relaxed security mode after Stop, and several smaller problems. This build has not run on goggles yet: the live check is pending. An earlier 1.8.5 test build ran on our Integra only.
 
 - **Relaxed security mode after Stop, fixed (Goggles 3):** right after it relaxes the goggles' security for a session, the program checks that the goggles' safety guard (the watchdog) still runs. If it is gone, the program starts it again. If that fails, it ends the run before the picture, puts the goggles' security back itself and checks the result; if the check does not match, or it cannot be sure that no guard of this session still runs, it asks you to switch the goggles off and on.
 - **Honest Stop in the console:** after Ctrl+C the last line is "Stopped." only when the stop confirmed it; otherwise it is the same sentence as in the window, which asks you to switch the goggles off and on.
 - **A frozen USB link reconnects (Goggles 3):** when the link stops carrying data while the program retries a stalled picture, the session goes to the reconnect loop instead of ending with a problem.
 - **Goggles that are still starting (Goggles 3):** when the goggles are on USB but do not answer the USB handshake yet, the window says they are still starting, waits and tries again by itself (3 tries), then stops with advice (goggles off and on, a USB port on the PC itself) that also goes into Report a problem, instead of "Unexpected problem". The two new texts are machine translations in 13 of the 14 languages.
-- **Integra and Goggles 2:** when Windows ends the screen capture while the picture is on, the program starts it once more; if it ends again, it says what can cause this, and the report carries the end of the encoder log.
+- **Integra and Goggles 2:** when Windows ends the screen capture while the picture is on, the program starts it once more, about 5 seconds later, and keeps the connection to the goggles (not confirmed on goggles yet); if it ends again, it says what can cause this, and the report carries the end of the encoder log.
 - **Ask for analog:** a later error no longer keeps the request text in the note of Report a problem.
 - **Known problem:** the guard is checked when a session starts; if it is lost later while the picture runs, the program notices it only at Stop and then asks you to switch the goggles off and on.
 

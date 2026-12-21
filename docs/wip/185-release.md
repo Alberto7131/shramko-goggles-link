@@ -66,6 +66,24 @@ Template: `docs/wip/184-release.md` on origin/main. No launcher run against gogg
 - [x] 8. Lock released by the chain's trap at 07:49:16 (our holder files and folder only; `C:/dev/.goggles-lock`
   absent afterwards). Status updated, pushed. Logs: `C:/dev/ggl-wt/logs-185/`.
 
+## Round 2 (after the live finding on 0bec30a)
+
+The live check of build-0bec30a on Integra (3+3 against 1.8.4, no regression) found that the B-082 restart was refused
+with d6, 2 of 2 times. The build was not released. It never ran on Goggles 3.
+
+- [x] R1. `git merge --no-ff 5e1678ad` (`lane/185-b082-d6`, merge ecb3475c): clean.
+- [x] R2. CONTRIBUTORS.md: 9 lines for 1.8.4 (Mative21 4, Canaill51 2, suhanoves, shahemtiaj, ayoobekerja8-sys), all
+  with the merge day 2026-12-21; `tools/community/build_feed.py` wrote the ladder (Mative21 Builder, suhanoves First
+  PR, the other two Supporter) and `gui/ui/community/snapshot.json` (75 people); `--check` up to date. Not listed, for
+  the lead: jonkers71's #412, #413, #414 of 1.8.4.
+- [x] R3. docs/releases/1.8.5.md read as a whole: "Not verified" says that this build ran on no goggles and the earlier
+  one on Integra only; four new window texts are machine translations; the raw d6 line after another kind of lost link
+  is a known problem; "several smaller problems". README and docs/STATUS.md say the same. Checks: community,
+  start-notice and B-082 tests 221 passed, 38 skipped (no `_upstream` in this worktree); docs tests 318 passed, 6
+  skipped; LINKS PASS, 0 missing.
+- [ ] R4. Push, CI on PR #426 (`gates (windows-2022)`, `gates (ubuntu-24.04)`).
+- [ ] R5. Full gates, base gates, G7 and inventory under the lock.
+
 ## Notes
 
 - The template's note on `scripts/gates.py` line 202 (LINKS failure raised UnboundLocalError) is fixed by
