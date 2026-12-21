@@ -137,7 +137,7 @@ Test `test_harness_wait_decides_the_cap_and_a_stall_by_the_clock` (fake clock mo
 - These texts are console and run-log lines (the window shows deploy's SystemExit text as it is); none has an i18n key
   (`gui/ui/i18n/*.json` has none of them), so no locale file changed.
 - Tests `test_lost_watchdog_texts_say_what_happened` (3) and `test_unreadable_watchdog_log_says_why_it_could_not_read_*`
-  (3): NEG OK against `b62b09fc`.
+  (3): NEG OK against `b62b09fc`. Related run (same 119 files): **2126 passed, 22 skipped, 0 failed** in 651 s.
 
 ## Not done, queued
 
@@ -157,3 +157,5 @@ Test `test_harness_wait_decides_the_cap_and_a_stall_by_the_clock` (fake clock mo
 - 185-safety, lead decision round (~20 replies): most turns were waits on the 12-min related run (sleep turns of 3 min,
   because a foreground wait moves to the background after 180 s). Cheaper: a related list cut to the files that drive
   deploy's watchdog and stop paths (about 15 files, under 1 min), with the 116-file run left to the lead's gates.
+- 185-safety, review-text round (~15 replies): again the 11-min related run in 3-min sleep turns cost most. Cheaper: a
+  15-file related list for text-only changes.
