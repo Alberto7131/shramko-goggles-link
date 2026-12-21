@@ -47,7 +47,9 @@ no PR, nothing to main. No goggles, no launcher runs, no goggles lock.
   `link_timed_out` reads only `lost_cause` / `lost_timeout`, never `err` (ffmpeg's tail). Tests: B-082 file 15 passed
   (8 new), NEG OK on f117f08b (6 fail: L1 x2, L2, L3, L3/L5 close, L4; the L5 refusal test and the "no video without
   restart" test pass on both by design); F2 file 9 passed (3 new), NEG OK on f117f08b (the L6 closed case fails) and
-  on 690f4a3f for the `session()` lost_timeout test (both cases fail). Related: see the commit after this one.
+  on 690f4a3f for the `session()` lost_timeout test (both cases fail). Related at 09951fd9: bridge set (bridge_*, r22,
+  gui_bridge_honest, feedback*, u161) 585 passed, 27 skipped; eyepiece set (45 files) 701 passed, 30 subtests passed.
+  Not mutation-tested: the L5 refusal test passes on f117f08b, where the guard already existed.
 
 Pushed: `lane/185-fixes` (plain push). Not done here by rule: whole suite, all gates, live goggles runs (the lead).
 
@@ -58,3 +60,5 @@ Pushed: `lane/185-fixes` (plain push). Not done here by rule: whole suite, all g
   report keys); an agent-map row for "bridge engine events and run loop (`run_bridge` try block, Reporter.on_*)" and
   one for "report diagnostics keys are allowlisted by the site (GROUP_KEYS)" would have saved about 5 turns. The
   related-test run for F2 (45 files, 3.5 min) went to the background; running only the shown_guard files would do.
+- 185-fixes review round: the L-fixes were cheap (one test file each); the 4 min eyepiece set again cost the most wall
+  time. A smaller related set (shown_guard*, f2, eyepiece retry tests) would do for a change inside link_timed_out.
