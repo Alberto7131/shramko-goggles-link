@@ -34,6 +34,17 @@ no PR, nothing to main. No goggles, no launcher runs, no goggles lock.
   the person's own words after it stay. Node harness `tests/b070_report_kind.js` got an `append` step; two cases in
   `tests/test_b070_report_kind.py` (6 passed); NEG OK on 690f4a3f (the 2 new fail, the 4 old pass). Related
   (b070_ask_analog_request, gui_180_report_email, gui_u161_s2, gui_ui_rules_c, gui_contract) 126 passed.
-- [ ] gates.py: `--only LINKS` with a missing link is a failed check, not a crash.
+- [x] gates.py: `--only LINKS` with a missing link is a failed check, not a crash. `main()` sets `limit = 0.0` beside
+  `timed_out` for every gate, so `failure_report()` of a failed LINKS (in-process, no time limit) no longer raises
+  UnboundLocalError. Test `tests/test_gates_report.py::test_missing_link_is_a_failed_links_check_not_a_crash`;
+  file 6 passed; NEG OK on 690f4a3f. `python scripts/gates.py --only LINKS` on this branch: PASS, 0 missing.
+
+Pushed: `lane/185-fixes` (plain push). Not done here by rule: whole suite, all gates, live goggles runs (the lead).
 
 ## Cost notes
+
+- 185-fixes: most turns went to item 1 (reading the bridge run loop, the Reporter events and the upstream engine to
+  learn that EventLog opens its jsonl with 'x' and READY is the 'streaming' event, and that the site allowlists
+  report keys); an agent-map row for "bridge engine events and run loop (`run_bridge` try block, Reporter.on_*)" and
+  one for "report diagnostics keys are allowlisted by the site (GROUP_KEYS)" would have saved about 5 turns. The
+  related-test run for F2 (45 files, 3.5 min) went to the background; running only the shown_guard files would do.
