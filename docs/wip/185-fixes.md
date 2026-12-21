@@ -29,7 +29,11 @@ no PR, nothing to main. No goggles, no launcher runs, no goggles lock.
   both by design). Related (45 files that use _stream_one / PictureStopped / GogglesLost / picture_state /
   lost_cause) 698 passed, 30 subtests passed. Not verified: a real send timeout setting `lost_timeout` (no test
   drives a full send buffer; P1's text 'timed out' is covered by the text rule) and the launcher side live.
-- [ ] B-070 note: report.html compares the note with the trimmed last automatic text.
+- [x] B-070 note (G8 1.8.4 N1): `gui/ui/screens/report.html` `report_open` compares the trimmed note with
+  `lastAuto.trim()` and cuts by that length, so a request ending in "run_log: " is replaced by the error sentence and
+  the person's own words after it stay. Node harness `tests/b070_report_kind.js` got an `append` step; two cases in
+  `tests/test_b070_report_kind.py` (6 passed); NEG OK on 690f4a3f (the 2 new fail, the 4 old pass). Related
+  (b070_ask_analog_request, gui_180_report_email, gui_u161_s2, gui_ui_rules_c, gui_contract) 126 passed.
 - [ ] gates.py: `--only LINKS` with a missing link is a failed check, not a crash.
 
 ## Cost notes
