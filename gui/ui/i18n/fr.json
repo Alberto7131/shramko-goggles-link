@@ -451,6 +451,7 @@
  "py.texts.link_drop_stop": "La connexion aux lunettes s'est arrêtée chaque fois peu après le démarrage, donc ce programme s'est arrêté (fois de suite : {n}).\n  Branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade), essayez un autre câble USB-C,\n  éteignez et rallumez les lunettes, puis relancez ce programme.",
  "py.texts.link_drop_last": "Laissez cette fenêtre ouverte : quand les lunettes reviennent, ce programme arrête le récepteur sur elles et se termine. Il ne relance pas l'image.",
  "py.texts.service_mode_stop": "Les lunettes sont branchées en USB mais ne sont pas passées en mode service en {n} s, donc ce programme s'est arrêté.\n  Éteignez et rallumez les lunettes, puis relancez ce programme.",
+ "py.texts.no_answer": "Les lunettes sont branchées en USB mais n'ont pas répondu à la demande de mode service, donc ce programme s'est arrêté.\n  Éteignez puis rallumez les lunettes, branchez le câble sur un port USB du PC lui-même (pas un hub ni la façade),\n  puis relancez ce programme.",
  "py.texts.silent_block": "SELinux : les lunettes ont cessé de répondre juste après l'unique écriture, donc ce PC n'a pas pu la vérifier ; rien d'autre n'a été écrit. Le mode permissive peut rester jusqu'au redémarrage des lunettes : éteignez et rallumez les lunettes.",
  "py.texts.adb_lost_setup": "adb a perdu les lunettes pendant l'installation ({where}) : {words}",
  "py.texts.loader_failed": "dji_glasses n'a pas démarré avec le chargeur",

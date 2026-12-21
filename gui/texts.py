@@ -103,6 +103,11 @@ LINK_DROP_LAST = ('Leave this window open: when the goggles are back, this progr
 # review-39 F1: shramko_goggles_link.SERVICE_MODE_STOP_TEXT ({n} = deploy_goggles3.REACH_AGAIN_S)
 SERVICE_MODE_STOP_TEXT = ('The goggles are on USB but did not go into service mode within {n} s, so this program '
                           'stopped.\n  Switch the goggles off and on, then run this program again.')
+# B-084 (1.8.5): shramko_goggles_link.NO_ANSWER_TEXT (no answer to the service-mode handshake after its tries);
+# its 13 non-English values in gui/ui/i18n are machine translations until a native speaker checks them
+NO_ANSWER_TEXT = ('The goggles are on USB but did not answer the request for service mode, so this program stopped.\n'
+                  '  Switch the goggles off and on, plug the cable into a USB port on the PC itself (not a hub or the '
+                  'front panel),\n  then run this program again.')
 SILENT_BLOCK_TEXT = ('SELinux: the goggles stopped answering right after the one write, so this PC could not check '
                      'it; nothing more was written. It may stay permissive until the goggles restart: switch the '
                      'goggles off and on.')
@@ -133,7 +138,7 @@ FORMS = {ADB_NOT_LISTED_TEXT: 'py.texts.adb_not_listed', SETUP_FAILED: 'py.texts
          SETUP_LOST_LINE: 'py.texts.setup_lost_line', REPORT_FW_LINE: 'py.texts.report_fw_line',
          REPORT_LINE: 'py.texts.report_line', LINK_DROP_HINT: 'py.texts.link_drop_hint',
          LINK_DROP_TEXT: 'py.texts.link_drop_stop', LINK_DROP_LAST: 'py.texts.link_drop_last',
-         SERVICE_MODE_STOP_TEXT: 'py.texts.service_mode_stop',
+         SERVICE_MODE_STOP_TEXT: 'py.texts.service_mode_stop', NO_ANSWER_TEXT: 'py.texts.no_answer',
          SILENT_BLOCK_TEXT: 'py.texts.silent_block', ADB_LOST_SETUP: 'py.texts.adb_lost_setup',
          LOADER_FAILED: 'py.texts.loader_failed', NVENC_OLD_CARD_TEXT: 'py.texts.nvenc_old_card',
          NO_NVIDIA_AMD_MODEL_TEXT: 'py.texts.no_nvidia_amd_model', ONLY_IDENTITY_SENT: 'py.texts.only_identity'}
