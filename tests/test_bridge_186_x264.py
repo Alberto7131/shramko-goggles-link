@@ -1,0 +1,449 @@
+"""Lane 186-bridge-x264 (B-003, B-008): the Goggles 2 / Integra path encodes with the processor (libx264) when no graphics
+card encoder of this PC works, tries ddagrab when NVENC refuses the frames of gfxcapture, and the run log keeps the
+first and the last lines of FFmpeg's output.
+
+Fakes only (tests/test_bridge_161_f1c.py: fake goggles-bridge, fake encoder tests), plus the command of goggles-bridge
+itself where it is fetched. No goggles, no USB, no launcher, no ffmpeg run.
+"""
+import json
+import re
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import pytest
+import test_b006_low_fps_182 as b006
+import test_bridge_161_f1c as f1c
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'orchestrator'))
+sys.path.insert(0, str(ROOT))
+
+import feedback  # noqa: E402
+
+from gui import stream  # noqa: E402
+
+bridge = f1c.bridge
+try:
+    UP = bridge.load_upstream()
+except bridge.BridgeError:
+    UP = None
+needs_upstream = pytest.mark.skipif(UP is None, reason='goggles-bridge not fetched (scripts/fetch_upstreams.ps1)')
+
+# What the shipped FFmpeg 9.1 says with an NVIDIA driver under 610 (measured with a stand-in nvEncodeAPI64.dll that
+# answers NVENC 13.0: the analysis of B-003, section 5); the cause is in the first two lines
+OLD_DRIVER = """[h264_nvenc @ 000001f0a1b2c3d4] Driver does not support the required nvenc API version. Required: 13.1 Found: 13.0
+[h264_nvenc @ 000001f0a1b2c3d4] The minimum required Nvidia driver for nvenc is 610.00 or newer
+[vost#0:0/h264_nvenc @ 000001f0a1b2c3d5] [enc:h264_nvenc @ 000001f0a1b2c3d6] Error while opening encoder
+[vf#0:0 @ 000001f0a1b2c3d7] Error sending frames to consumers: Function not implemented
+[vf#0:0 @ 000001f0a1b2c3d7] Task finished with error code: -40 (Function not implemented)
+[vf#0:0 @ 000001f0a1b2c3d7] Terminating thread with return code -40 (Function not implemented)
+[vost#0:0/h264_nvenc @ 000001f0a1b2c3d5] Task finished with error code: -40 (Function not implemented)
+[vost#0:0/h264_nvenc @ 000001f0a1b2c3d5] Terminating thread with return code -40 (Function not implemented)
+[out#0/null @ 000001f0a1b2c3d8] Nothing was written into output file, because at least one of its streams received no packets.
+"""
+NO_DEVICE = '[h264_nvenc @ 000001f0a1b2c3d4] OpenEncodeSessionEx failed: no encode device (1): (no details)\n'
+NVENC_BUSY = '[h264_nvenc @ 000001f0a1b2c3d4] OpenEncodeSessionEx failed: out of memory (10): (no details)\n'
+NO_GRAB = '[Parsed_ddagrab_0 @ 000001f0a1b2c3d9] Selected output not supported\n'
+
+GTX1060, RTX3060 = [('NVIDIA GeForce GTX 1060', 'nvidia')], [('NVIDIA GeForce RTX 3060', 'nvidia')]
+INTEL, RADEON = [('Intel(R) UHD Graphics 630', 'intel')], [('AMD Radeon RX 7600', 'amd')]
+NO_DLL = {'nvenc': False, 'amf': False}
+NVENC_DLL, AMF_DLL = {'nvenc': True, 'amf': False}, {'nvenc': False, 'amf': True}
+
+
+def settings(dll, ffmpeg, **kw):
+    s = f1c.fake_settings(dll, ffmpeg, **kw)
+    s.capture = kw.get('capture') or 'ddagrab'
+    return s
+
+
+REAL_CMD_OF = f1c.cmd_of
+
+
+def cmd_of(s, frames=0):
+    """f1c.cmd_of with the capture and the encoder of the settings, as goggles-bridge builds it."""
+    cmd = REAL_CMD_OF(s, frames)
+    if s.capture == 'gfxcapture':
+        cmd[cmd.index('-i') + 1] = cmd[cmd.index('-i') + 1].replace('ddagrab=', 'gfxcapture=')
+    return [c.replace('h264_nvenc', 'h264_amf') if s.encoder == 'amf' else c for c in cmd]
+
+
+def what(cmd):
+    """(capture, encoder, fps, Mbps) of one ffmpeg command."""
+    text = ' '.join(cmd)
+    return ('gfxcapture' if 'gfxcapture=' in text else 'ddagrab',
+            next(e for e in ('libx264', 'h264_amf', 'h264_nvenc') if e in cmd),
+            int(cmd[cmd.index('-r') + 1]) if '-r' in cmd else f1c.fps_of(cmd), f1c.mbps_of(cmd))
+
+
+class Pc:
+    """run_bridge on a PC made of `cards`, `dlls` and `says(capture, encoder, fps, mbps)`: None = the test encode passes,
+    a text = it fails with that stderr. The engine is a fake one that starts the encoder once."""
+
+    def __init__(self, monkeypatch, tmp_path, cards, dlls, says, up=None):
+        self.mp, self.dir, self.says = monkeypatch, tmp_path, says
+        self.tests, self.cmds, self.started, self.said, self.logged, self.rows = [], [], [], [], [], []
+        self.order, self.script = [], None
+        for name, value in (('video_cards', lambda *a, **k: list(cards)), ('encoder_dlls', lambda *a, **k: dict(dlls)),
+                            ('video_cards_line', lambda *a, **k: 'cards'),
+                            ('old_nvidia_card', lambda *a, **k: ('GTX 1060', '582.28') if cards == GTX1060 else None)):
+            monkeypatch.setattr(bridge, name, value)
+        for k in ('SHRAMKO_BRIDGE_ENC', 'SHRAMKO_BRIDGE_F1', 'SHRAMKO_BRIDGE_PREWARM'):
+            monkeypatch.delenv(k, raising=False)
+        pc = self
+
+        class Engine:
+            def __init__(self, s, log_path, **kw):
+                pc.order.append('engine')
+                self.settings, self.kw, pc.engine = s, kw, self
+
+            def run(self):
+                on = self.kw['on_event']
+                on(dict(event='starting', encoder=self.settings.encoder))
+                self.kw['process_factory'](pc.up.engine.encoder_command(self.settings), stdout=subprocess.PIPE)
+                on(dict(event='streaming'))
+                if pc.script:
+                    pc.script(self)
+
+        def check(s, run):
+            monkeypatch.setattr(f1c, 'cmd_of', cmd_of)
+            try:
+                return f1c.fake_check_encoder(s, run=run)
+            finally:
+                monkeypatch.setattr(f1c, 'cmd_of', REAL_CMD_OF)
+        engine = types.SimpleNamespace(BridgeEngine=Engine, BridgeSettings=settings, check_encoder=check,
+                                       encoder_command=cmd_of)
+        if up is not None:                # goggles-bridge's own settings, command and test
+            engine = types.SimpleNamespace(BridgeEngine=Engine, BridgeSettings=up.engine.BridgeSettings,
+                                           check_encoder=up.engine.check_encoder,
+                                           encoder_command=up.engine.encoder_command)
+        self.up = types.SimpleNamespace(root=Path('.'), engine=engine,
+                                        usb=types.SimpleNamespace(UsbTransportError=type('UE', (Exception,), {})),
+                                        session=types.SimpleNamespace(SessionError=type('SE', (Exception,), {})))
+
+    def prewarm(self, cmd, **kw):
+        self.cmds.append(list(cmd))
+        self.tests.append(what(cmd))
+        self.order.append('test')
+        out = self.says(*self.tests[-1])
+        return subprocess.CompletedProcess(cmd, 0 if out is None else 1, '', out or '')
+
+    def run(self, *argv, model=None):
+        identity = types.SimpleNamespace(code=model) if model else None
+        self.mp.setattr(bridge, 'ask_model_first', lambda *a, **k: identity)
+
+        def popen(cmd, **kw):
+            self.started.append(list(cmd))
+            return types.SimpleNamespace(pid=1)
+        self.result = bridge.run_bridge(f1c.dev(), [f1c.FLAG] + list(argv), self.said.append, self.logged.append,
+                                        log_dir=self.dir, up=self.up, transport=lambda dll: None,
+                                        process_factory=popen, console_close=lambda on_close: (lambda: None),
+                                        prewarm_run=self.prewarm, hardware_check=True, identity_first=True)
+        return self
+
+    def fails(self, *argv, **kw):
+        with pytest.raises(bridge.BridgeError) as e:
+            self.run(*argv, **kw)
+        return str(e.value)
+
+    def processor_lines(self):
+        return [t for t in self.said if 'processor' in t and not t.startswith('Goggles 2')]
+
+
+KIND = [None] + ([UP] if UP else [])
+kinds = pytest.mark.parametrize('up', KIND, ids=['fake', 'goggles-bridge'][:len(KIND)])
+
+
+def only(*encoders, stderr=NVENC_BUSY):
+    return lambda capture, encoder, fps, mbps: None if encoder in encoders else stderr
+
+
+# ---- a PC that works today is not changed ----------------------------------------------------------------------
+
+@kinds
+@pytest.mark.parametrize('cards, dlls, encoder', [(RTX3060, NVENC_DLL, 'h264_nvenc'), (RADEON, AMF_DLL, 'h264_amf')])
+def test_a_card_that_encodes_gets_one_test_and_its_own_command(monkeypatch, tmp_path, up, cards, dlls, encoder):
+    monkeypatch.setattr(bridge, 'make_settings', _for_dll(dlls))
+    pc = Pc(monkeypatch, tmp_path, cards, dlls, lambda *a: None, up).run()
+    assert len(pc.tests) == 1 and pc.tests[0][:3] == ('ddagrab', encoder, 100)     # no extra test, the same first one
+    assert pc.order == ['test', 'engine']
+    s = pc.engine.settings
+    want = bridge.bridge_command([str(c) for c in pc.up.engine.encoder_command(s)], s, 'new')
+    assert pc.started == [want] and 'libx264' not in ' '.join(want) and not hasattr(s, 'x264')
+    assert pc.processor_lines() == [] and not [t for t in pc.logged if 'libx264' in t]
+
+
+REAL_MAKE = bridge.make_settings
+
+
+def _for_dll(dlls):
+    """goggles-bridge picks AMF by the installed DLL; the PC that runs the tests has its own ones."""
+    def make(up, opts, dll, ffmpeg):
+        if not opts.get('encoder') and dlls['amf'] and not dlls['nvenc']:
+            opts = dict(opts, encoder='amf')
+        return REAL_MAKE(up, opts, dll, ffmpeg)
+    return make
+
+
+def test_the_other_cards_encoder_comes_before_the_processor(monkeypatch, tmp_path):
+    both, dlls = RTX3060 + RADEON, {'nvenc': True, 'amf': True}
+    pc = Pc(monkeypatch, tmp_path, both, dlls, only('h264_amf')).run()
+    assert [t[1] for t in pc.tests] == ['h264_nvenc'] * 4 + ['h264_amf'] and pc.processor_lines() == []
+    pc = Pc(monkeypatch, tmp_path, both, dlls, only('libx264')).run()
+    assert pc.tests == [('ddagrab', 'h264_nvenc', 100, 32)] * 2 + [
+        ('ddagrab', 'h264_nvenc', 60, 24), ('ddagrab', 'h264_nvenc', 60, 16), ('ddagrab', 'h264_amf', 100, 32),
+        ('ddagrab', 'libx264', 60, 16)]
+
+
+# ---- an NVIDIA driver that is too old --------------------------------------------------------------------------
+
+@kinds
+@pytest.mark.parametrize('model', ['ZV901', 'ZV900'])
+def test_a_gtx_10_card_gets_the_picture_from_the_processor(monkeypatch, tmp_path, up, model):
+    pc = Pc(monkeypatch, tmp_path, GTX1060, NVENC_DLL, only('libx264', stderr=OLD_DRIVER), up).run(model=model)
+    first = 'gfxcapture' if model == 'ZV900' and up else 'ddagrab'
+    assert [t[:2] for t in pc.tests] == [(first, 'h264_nvenc'), ('ddagrab', 'libx264')]    # one refusal is enough
+    assert pc.tests[1][2:] == (60, 16)
+    assert what(pc.started[0]) == ('ddagrab', 'libx264', 60, 16)             # the session runs what was tested
+    session, test = pc.started[0], pc.cmds[1]
+    i, j = session.index('-c:v'), session.index('-flush_packets') + 2
+    assert session[i:j] == test[i:j] == bridge.x264_encoder_args() and 'h264_amf' not in session
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16)]             # one line, and no driver to install
+    assert 'driver' not in ' '.join(pc.said)
+    assert any('ddagrab + libx264.' in t for t in pc.said)
+    assert any("'encoder': 'libx264'" in t and "'starting'" in t for t in pc.logged)
+
+
+def test_a_card_that_gets_the_driver_hears_which_one(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=OLD_DRIVER)).run()
+    assert len(pc.processor_lines()) == 1 and 'NVIDIA driver 610' in pc.processor_lines()[0]
+
+
+def test_nothing_works_names_the_card_and_the_processor(monkeypatch, tmp_path):
+    def says(capture, encoder, fps, mbps):
+        return OLD_DRIVER if encoder == 'h264_nvenc' else NO_GRAB
+    pc = Pc(monkeypatch, tmp_path, GTX1060, NVENC_DLL, says)
+    text = pc.fails()
+    assert [t[:2] for t in pc.tests] == [('ddagrab', 'h264_nvenc'), ('ddagrab', 'libx264'), ('gfxcapture', 'libx264')]
+    assert 'GTX 1060' in text and 'The processor could not encode it either: [Parsed_ddagrab_0' in text
+    assert text.count(bridge.ONLY_IDENTITY_SENT) == 1 and pc.order == ['test'] * 3 and pc.started == []
+
+
+# ---- the captures of the last step -----------------------------------------------------------------------------
+
+def test_the_capture_that_gave_no_picture_comes_last(monkeypatch, tmp_path):
+    def says(capture, encoder, fps, mbps):
+        return NO_GRAB if capture == 'ddagrab' else None if encoder == 'libx264' else NVENC_BUSY
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, says).run()
+    assert [t for t in pc.tests if t[1] == 'libx264'] == [('gfxcapture', 'libx264', 60, 16)]
+    assert pc.tests.index(('gfxcapture', 'libx264', 60, 16)) == len(pc.tests) - 1
+
+
+def test_the_persons_choices_are_kept(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, GTX1060, NVENC_DLL, only('libx264', stderr=OLD_DRIVER))
+    pc.run('--capture=gfxcapture', '--bridge-bitrate-mbps=8')
+    assert pc.tests[-1] == ('gfxcapture', 'libx264', 60, 8)
+    pc = Pc(monkeypatch, tmp_path, GTX1060, NVENC_DLL, only('libx264', stderr=OLD_DRIVER))
+    text = pc.fails('--encoder=nvenc')
+    assert {t[1] for t in pc.tests} == {'h264_nvenc'} and bridge.X264_CHOSEN_TEXT % 'nvenc' in text
+
+
+# ---- Intel only, and an AMD card without its driver ------------------------------------------------------------
+
+@kinds
+@pytest.mark.parametrize('model', ['ZV901', 'ZV900', None])
+def test_an_intel_only_pc_goes_to_the_processor_at_once(monkeypatch, tmp_path, up, model):
+    pc = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, only('libx264'), up).run(model=model)
+    assert pc.tests == [('ddagrab', 'libx264', 60, 16)] and what(pc.started[0]) == pc.tests[0]
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16)] and pc.order == ['test', 'engine']
+
+
+def test_an_intel_only_pc_with_a_left_over_nvidia_driver_too(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, INTEL, NVENC_DLL, only('libx264')).run()
+    assert [t[1] for t in pc.tests] == ['h264_nvenc'] * 4 + ['libx264']
+
+
+def test_an_amd_card_without_its_driver_hears_about_the_driver(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, RADEON, NO_DLL, only('libx264')).run()
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + bridge.X264_AMD_ADVICE]
+
+
+@pytest.mark.parametrize('dlls', [NO_DLL, NVENC_DLL])
+def test_an_intel_only_pc_that_fails_hears_the_card_and_the_reason(monkeypatch, tmp_path, dlls):
+    pc = Pc(monkeypatch, tmp_path, INTEL, dlls, lambda *a: NO_GRAB)
+    text = pc.fails(model='ZV901')
+    assert text.startswith('These goggles answered as DJI Goggles Integra (ZV901). This PC has no NVIDIA or AMD')
+    assert 'Intel(R) UHD Graphics 630' in text and '(processor, libx264)' in text and 'Selected output not' in text
+    assert 'only through' not in text and 'NVENC' not in text and text.count(bridge.ONLY_IDENTITY_SENT) == 1
+    text = Pc(monkeypatch, tmp_path, INTEL, dlls, lambda *a: NO_GRAB).fails('--encoder=nvenc', model='ZV901')
+    assert 'no NVIDIA or AMD' in text and bridge.X264_CHOSEN_TEXT % 'nvenc' in text
+
+
+def test_a_capture_that_ends_later_does_not_blame_the_card(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, only('libx264'))
+    log = tmp_path / 'encoder.log'
+    log.write_text('x\n', encoding='utf-8')
+
+    def ends(engine):
+        raise RuntimeError('Capture ended. See %s' % log)
+    pc.script = ends
+    assert 'video card' not in pc.fails()
+
+
+def test_without_the_encoder_test_the_processor_is_used_directly(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, lambda *a: pytest.fail('no test'))
+    monkeypatch.setenv('SHRAMKO_BRIDGE_PREWARM', 'off')
+    assert what(pc.run().started[0]) == ('ddagrab', 'libx264', 60, 16) and len(pc.processor_lines()) == 1
+
+
+# ---- NVENC refuses the frames of gfxcapture --------------------------------------------------------------------
+
+def _hybrid(capture, encoder, fps, mbps):
+    return NO_DEVICE if (capture, encoder) == ('gfxcapture', 'h264_nvenc') else None
+
+
+@needs_upstream
+def test_goggles_2_on_a_hybrid_laptop_gets_ddagrab_on_the_same_card(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, _hybrid, UP).run(model='ZV900')
+    assert pc.tests == [('gfxcapture', 'h264_nvenc', 100, 32), ('ddagrab', 'h264_nvenc', 100, 32)]
+    assert what(pc.started[0])[:2] == ('ddagrab', 'h264_nvenc') and pc.processor_lines() == []
+
+
+def test_a_refused_gfxcapture_is_tried_with_ddagrab_before_the_card_is_given_up(monkeypatch, tmp_path):
+    def make(up, opts, dll, ffmpeg):
+        return REAL_MAKE(up, dict(opts, capture=opts.get('capture') or 'gfxcapture'), dll, ffmpeg)
+    monkeypatch.setattr(bridge, 'make_settings', make)
+    pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, _hybrid).run()
+    assert pc.tests == [('gfxcapture', 'h264_nvenc', 100, 32), ('ddagrab', 'h264_nvenc', 100, 32)]
+    # ddagrab refused too: the same lower rates as ever, then the processor
+    pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, only('libx264', stderr=NO_DEVICE)).run()
+    assert [t[:2] for t in pc.tests] == [('gfxcapture', 'h264_nvenc')] + [('ddagrab', 'h264_nvenc')] * 3 + [
+        ('ddagrab', 'libx264')]
+    # the person's own --capture stays
+    pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, _hybrid).run('--capture=gfxcapture')
+    assert pc.tests == [('gfxcapture', 'h264_nvenc', 100, 32), ('gfxcapture', 'libx264', 60, 16)]
+
+
+# ---- the command -----------------------------------------------------------------------------------------------
+
+@needs_upstream
+@pytest.mark.parametrize('mode', ['new', '160'])
+@pytest.mark.parametrize('capture', bridge.CAPTURES)
+def test_the_libx264_command(capture, mode):
+    s = bridge.x264_settings(UP, {}, 'x.dll', 'ffmpeg.exe', capture)
+    cmd = bridge.check_settings(UP, s, mode)
+
+    def option(name):
+        assert cmd.count(name) == 1, name
+        return cmd[cmd.index(name) + 1]
+    assert (option('-c:v'), option('-preset'), option('-tune')) == ('libx264', 'superfast', 'zerolatency')
+    assert option('-bf') == '0' and option('-refs') == '1' and option('-g') == '60'
+    assert int(option('-bufsize')) == 384_000 <= bridge.MAX_VBV_BITS and option('-maxrate') == option('-b:v') == '16000000'
+    params = dict(p.split('=') for p in option('-x264-params').split(':'))
+    assert params == {'aud': '1', 'repeat-headers': '1', 'scenecut': '0', 'threads': '4'}
+    assert not [c for c in cmd if 'nvenc' in c or 'amf' in c or c in ('-intra-refresh', '-usage', '-max_au_size')]
+    assert cmd[-6:] == ['-bsf:v', 'filter_units=remove_types=12', '-thread_queue_size', '1', '-f', 'avi', 'pipe:1'][-6:]
+    text = ' '.join(cmd)
+    assert 'hwdownload' in text and (capture + '=') in text          # the picture leaves the card before the encoder
+
+
+def test_idrs_at_the_start_then_one_a_second():
+    expr = bridge.x264_keyframe_expr(60)
+    assert expr == 'expr:lt(n,18)*not(mod(n,6))+not(mod(n,60))'
+    got = [n for n in range(200) if (n < 18 and n % 6 == 0) or n % 60 == 0]
+    assert got == [0, 6, 12, 60, 120, 180]
+
+
+@needs_upstream
+def test_the_contract_still_refuses_an_uncapped_or_foreign_command(monkeypatch):
+    s = bridge.x264_settings(UP, {}, 'x.dll', 'ffmpeg.exe', 'ddagrab')
+    real = bridge.x264_encoder_args
+    for change in (['-bufsize', str(bridge.MAX_VBV_BITS + 1)], ['-bf', '2'], ['-force_key_frames', 'expr:0'],
+                   ['-c:v', 'h264_mf']):
+        def broken(*a, change=change, **k):
+            args = real(*a, **k)
+            args[args.index(change[0]) + 1] = change[1]
+            return args
+        monkeypatch.setattr(bridge, 'x264_encoder_args', broken)
+        with pytest.raises(bridge.BridgeError, match='refused'):
+            bridge.check_settings(UP, s, 'new')
+
+
+# ---- the run log -----------------------------------------------------------------------------------------------
+
+def _encoder_lines(logged):
+    return [t[len('bridge path: encoder log | '):] for t in logged if t.startswith('bridge path: encoder log | ')]
+
+
+def test_the_run_log_has_the_cause_of_a_refusal(monkeypatch, tmp_path):
+    pc = Pc(monkeypatch, tmp_path, GTX1060, NVENC_DLL, only('libx264', stderr=OLD_DRIVER)).run()
+    assert _encoder_lines(pc.logged) == OLD_DRIVER.splitlines()              # the first line and the last one
+    # the same failure at other numbers is said once
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=NVENC_BUSY)).run()
+    assert _encoder_lines(pc.logged) == NVENC_BUSY.splitlines() + ['the same as in test 1'] * 3
+
+
+def test_a_long_output_keeps_both_ends_whole_and_masked(monkeypatch, tmp_path):
+    home = 'C:\\Users\\Jan Kowalski\\AppData\\Local\\ShramkoGogglesLink\\ffmpeg.exe'
+    rows = ['[in#0 @ 0000021f] cause first: %s could not be read' % home]
+    rows += ['[vf#0:0 @ 0000021f] line %d' % n for n in range(60)]
+    rows += ['x' * 960 + ' ' + home + ' on JAN-PC']                          # the report cuts lines at 1000 characters
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr='\n'.join(rows) + '\n')).run()
+    got = _encoder_lines(pc.logged)[:20]
+    assert got[0] == rows[0] and rows[-1] in got and '... 44 more lines ...' in got
+    run_log = tmp_path / 'run-20261221-190000.log'
+    run_log.write_text('\n'.join(pc.logged) + '\n', encoding='utf-8')
+    ctx = feedback.make_ctx(env={'USERNAME': 'jan', 'USERPROFILE': 'C:\\Users\\Jan Kowalski'},
+                            full_name='Jan Kowalski', hostname='JAN-PC')
+    lines = feedback.collect(run_log, 'error', release='1.8.6', ctx=ctx).groups[1]['runLog']
+    report = '\n'.join(lines)
+    assert 'cause first: ' in report and 'x' * 900 in report
+    for private in ('Kowal', 'Jan', 'JAN-PC', 'Users'):
+        assert private not in report, private
+
+
+def test_the_session_log_keeps_the_start_of_the_last_ffmpeg(tmp_path):
+    log = tmp_path / 'bridge-1.encoder-1.log'
+    old = 'words of an ffmpeg that is gone\n' * 40
+    cause = ['[h264_nvenc @ 0001] the cause', "Input #0, lavfi, from 'ddagrab=0'"]
+    progress = 'frame= 3284 fps= 76 q=23.0 size=90000KiB\n' * 3000
+    end = ['last %d' % n for n in range(3)]
+    log.write_text(old + '\n'.join(cause) + '\n' + progress + '\n'.join(end) + '\n', encoding='utf-8', newline='')
+    said = []
+    bridge.log_encoder_tail('Capture ended. See %s' % log, said.append, len(old))
+    got = _encoder_lines(said)
+    assert got[:2] == cause and got[-3:] == end and 'gone' not in ' '.join(got)
+    # a short log is said once, in its own order, and never from the middle of a line
+    log.write_text('\n'.join(cause + end) + '\n', encoding='utf-8')
+    said.clear()
+    bridge.log_encoder_tail('Capture ended. See %s' % log, said.append)
+    assert _encoder_lines(said) == cause + end
+    log.write_text('a\n' + 'y' * 40_000 + '\nz\n', encoding='utf-8', newline='')
+    assert bridge.encoder_log_head(str(log), []) == ['a']
+
+
+# ---- the window ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('want', [(None, None), ('driver', 610), ('amd', None)], ids=['plain', 'driver', 'amd'])
+def test_the_window_says_it_in_its_own_language(want):
+    advice = {None: '', 'driver': bridge.X264_DRIVER_ADVICE % '610', 'amd': bridge.X264_AMD_ADVICE}[want[0]]
+    session = b006.S()
+    ev = stream.Events(session, 'bridge')
+    for _ in range(2):                                                       # once per session
+        ev.line(bridge.X264_TEXT % (60, 16) + advice)
+    notes = [p for name, p in session.got if name == 'notice']
+    assert len(notes) == 1 and notes[0]['n'] == 60 and (notes[0]['advice'], notes[0]['need']) == want
+    home = (ROOT / 'gui' / 'ui' / 'screens' / 'home.html').read_text(encoding='utf-8')
+    assert 'id="home-pic-bridgecpu"' in home and "bridge_processor: ['home-pic-bridgecpu', 'home.bridge_processor']" in home
+    for path in sorted((ROOT / 'gui' / 'ui' / 'i18n').glob('*.json')):
+        table = json.loads(path.read_text(encoding='utf-8'))
+        assert '{n}' in table['home.bridge_processor'] and '{need}' in table['home.bridge_processor_driver'], path.name
+        assert not re.search(r'\{(?!n\}|need\})', table['home.bridge_processor_amd']), path.name
+
+
+def test_the_words_of_the_line():
+    assert 'graphics card could not encode' in bridge.X264_TEXT and 'processor does it now' in bridge.X264_TEXT
+    assert 'may be slower' in bridge.X264_TEXT and 'may lose frames' in bridge.X264_TEXT and 'driver' not in bridge.X264_TEXT
+    assert bridge.x264_advice([{'driver': '610'}], [], NO_DLL) == ''         # the cards could not be read: no advice

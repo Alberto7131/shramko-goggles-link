@@ -87,6 +87,7 @@
   <div class="muted" id="home-pic-gameload" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg><span id="home-pic-gameload-text"></span></div>
   <div class="muted" id="home-pic-lowfps" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg><span id="home-pic-lowfps-text"></span></div>
   <div class="muted" id="home-pic-cpu" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg><span id="home-pic-cpu-text"></span></div>
+  <div class="muted" id="home-pic-bridgecpu" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg><span id="home-pic-bridgecpu-text"></span></div>
   <div class="muted" id="home-pic-stall" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg><span id="home-pic-stall-text"></span></div>
   <div class="muted" id="home-pic-hint" hidden><svg class="i" aria-hidden="true"><use href="icons.svg#info"/></svg><span data-i18n="home.if_the_goggles_still_show_the">If the goggles still show the Virtual Flight screen, press Stop and Start again.</span></div>
   <div class="stats">
@@ -260,7 +261,10 @@
   // the processor encodes (said only when no driver notice already says why), the encoder stalled twice
   const NOTES = {nvenc_old_card: ['home-pic-oldcard', 'home.nvenc_old_card'], game_load: ['home-pic-gameload', 'home.game_load'],
                  processor: ['home-pic-cpu', 'home.processor'], encoder_stall: ['home-pic-stall', 'home.encoder_stall'],
-                 low_fps: ['home-pic-lowfps', 'home.low_fps_link']};
+                 low_fps: ['home-pic-lowfps', 'home.low_fps_link'],
+                 bridge_processor: ['home-pic-bridgecpu', 'home.bridge_processor']};
+  // lane 186: Goggles 2 / Integra, no graphics card encoder worked; one more sentence when a driver would help
+  const ADVICE = {driver: 'home.bridge_processor_driver', amd: 'home.bridge_processor_amd'};
   // lane 182-b006: low_fps is said only for the measured cause, the link (gui/stream.py LOW_RATE_LINE)
   const notes = {};
   function showNotes(){
@@ -268,7 +272,8 @@
       const p = notes[id];
       const on = !!p && !(id === 'processor' && (driver || notes.nvenc_old_card));
       $(el).hidden = !on;
-      $(el + '-text').textContent = on ? ggl.t(key, {n: p.n, fps: p.fps, need: p.n, card: p.card}) : '';
+      const more = on && ADVICE[p.advice] ? ' ' + ggl.t(ADVICE[p.advice], {need: p.need}) : '';
+      $(el + '-text').textContent = on ? ggl.t(key, {n: p.n, fps: p.fps, need: p.n, card: p.card}) + more : '';
     }
   }
   ggl.on('notice', p => { if (p && NOTES[p.id]) { notes[p.id] = p; showNotes(); } else if (p && p.id === 'nvenc_driver') showNotes(); });
