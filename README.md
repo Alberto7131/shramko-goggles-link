@@ -148,7 +148,7 @@ New to this? Read the beginner guide: [Watch 360 video in DJI Goggles 3](docs/gu
 
 ## What 1.8.4 changes
 
-Full list: [release notes](docs/releases/1.8.4.md). Five fixes for problems that people reported, and twelve pull requests from six people. Code and tests only so far: the live check of the 1.8.4 installer on goggles is pending.
+Full list: [release notes](docs/releases/1.8.4.md). Five fixes for problems that people reported, and twelve pull requests from six people. On 21 December the 1.8.4 installer ran on our Goggles 3 side by side with 1.8.3: no regression ([summary](docs/wip/184-g8.md)). Our Integra was not connected during that check, so there is no Integra comparison for 1.8.4.
 
 - **No goggles serial number in a report:** names like `e3t-<serial>`, `Goggles 2-<serial>` or `Integra-<serial>` in a report are now masked, like the PC name and the user folder already were.
 - **Goggles that Windows has not set up yet (Goggles 3):** when Windows shows the goggles on USB but has no driver for them, step 2 of the window now says so and waits, because the first driver setup can take a few minutes. After a while it suggests another USB port on the PC itself, switching the goggles off and on, or a restart of the PC, and it stops only after 5 minutes.
@@ -156,13 +156,14 @@ Full list: [release notes](docs/releases/1.8.4.md). Five fixes for problems that
 - **Ask for analog is a request:** the "Ask for analog" button of the Analog FPV panel now opens Report a problem as an idea, not as an error.
 - **N3:** when the normal start refuses an N3, the text now names the experimental N3 beta (`--experimental-n3-stream --n3-firmware=NUMBER`, or the N3 picture card on the Goggles screen).
 - **From pull requests:** on the experimental N3 path a stream that sent no picture is a failure with FFmpeg's error in the log, the emergency stop keeps the window's close time, a failing cleanup no longer hides the real error, and `--n3-encoder` lets PCs without NVIDIA choose the Intel or AMD encoder; on the Mac only one copy of the launcher runs at a time, `--stop-receiver` waits for a copy that is still ending, and the capture helper no longer shows a second Dock icon; on Linux a run with `sudo` after a normal run is no longer refused; a Bengali README, a beginner guide [Watch 360 video in DJI Goggles 3](docs/guides/360-video.md) and three research notes.
+- **Known problem (also in 1.8.3):** in rare cases (about 1 in 30 starts in our tests) the goggles can stay in their relaxed security mode after Stop. The program says so; switching the goggles off and on brings them back to normal. A fix is coming in the next version.
 
 ## What 1.8.3 changes
 
 Full list: [release notes](docs/releases/1.8.3.md). It fixes the three Stop problems that the live check of 1.8.2 found on Goggles 3 (all three were in 1.8.1 too). On 20 December the 1.8.3 installer ran on our Goggles 3 and Integra side by side with the previous version: no regression, and all three problems are gone ([summary](docs/wip/183-g8.md)).
 
 - **Stop after a reconnect:** when a dropped connection comes back by itself, the window now follows the reconnect to "Picture confirmed" and the Stop button works again. Before, it could hang at "Stopping" with no Stop button while the picture was back.
-- **An honest stop result:** Home says "Stopped. The goggles are back to their own state." only when the program could confirm it. If it could not (for example the goggles were no longer reachable after a drop), Home says so and asks you to switch the goggles off and on before you fly, and to send a report.
+- **An honest stop result:** Home says "Stopped. The goggles are back to their own state." only when the program could confirm it (one rare case found later is a known problem, see [What 1.8.4 changes](#what-184-changes)). If it could not (for example the goggles were no longer reachable after a drop), Home says so and asks you to switch the goggles off and on before you fly, and to send a report.
 - **Safe order after Analog Try:** after Analog Try, the next picture or 360 session on the same goggles (until you switch them off and on) uses the safe closed order, so the goggles no longer stay in the changed state while the window says "Stopped".
 - **Smaller Stop fixes:** pressing Stop while the program is still stopping after a drop waits for that stop instead of cutting it; an error inside a stop no longer blocks a later Stop; the stop lines in the run log are masked like the rest of the report.
 - **Not yet confirmed on goggles:** that the program forgets the changed state after you switch the goggles off and on (it worked on the same power-on; unit tests cover the power cycle); the full Integra comparison (one run of each version matched 1.8.2, the rest is pending because our Integra dropped off USB).
@@ -179,7 +180,7 @@ Full list: [release notes](docs/releases/1.8.2.md). The new keyframe and heat co
 - **The window shows the real encoder bitrate** ("40 Mbit/s (set 50)") **and the largest picture in KB** ("878 KB (cut to the goggles' 1 MiB limit)") instead of a buffer in ms.
 - **Stop after 360 DeoVR** no longer keeps saying "Problem" (Goggles 3; "Stopped" in 3 of 3 tries on our goggles).
 - **Not fixed:** the first 5 s of a stream are slightly softer (the start keyframes take bits); latency from a head turn to the picture is not measured with a camera.
-- **Known problems, also in 1.8.1, fixed in 1.8.3 (Goggles 3):** after a dropped connection that comes back by itself, the window can stay at "Stopping" with no Stop button: close the program window, which stops the session and returns the goggles; after using Analog Try, switch the goggles off and on before the next start, or a 360 session can leave them changed while the window says "Stopped"; if Home says "Stopped" but the run log says the receiver was not stopped, switch the goggles off and on before flying.
+- **Known problems, also in 1.8.1, fixed in 1.8.3 (Goggles 3):** after a dropped connection that comes back by itself, the window can stay at "Stopping" with no Stop button: close the program window, which stops the session; after using Analog Try, switch the goggles off and on before the next start, or a 360 session can leave them changed while the window says "Stopped"; if Home says "Stopped" but the run log says the receiver was not stopped, switch the goggles off and on before flying.
 
 ## What 1.8.1 changes
 
@@ -407,7 +408,7 @@ After an error, after a run with trouble, when you press R, and at the next star
 
 The easiest way is the **one-click installer** from the [download page](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/) — no build tools needed. It is not published as a GitHub release; it lives on the site.
 
-**How to start:** download the installer, install, double-click the program. A window opens (no console) and guides you: plug the goggles in, press Start. While it connects it shows the step and the seconds; Stop ends with "Stopped. The goggles are back to their own state." If you want the console, run it with `--cli` or with any option.
+**How to start:** download the installer, install, double-click the program. A window opens (no console) and guides you: plug the goggles in, press Start. While it connects it shows the step and the seconds; Stop ends with "Stopped. The goggles are back to their own state." when the program could confirm it; if it could not, it says so and asks you to switch the goggles off and on. If you want the console, run it with `--cli` or with any option.
 
 To build and run from source instead:
 

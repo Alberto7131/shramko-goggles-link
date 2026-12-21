@@ -53,6 +53,27 @@ Template: `docs/wip/183-release.md` on origin/train-183. No launcher run against
 - [x] 8. Lock released by the chain's trap at 00:27:23 (our holder files and folder only; `C:/dev/.goggles-lock`
   absent afterwards). Status updated, pushed. Logs: `C:/dev/ggl-wt/logs-184/`.
 
+## Release run (lead decision after G8 on f8b4511a, release.md §0-§4a; §5 handed out by the lead)
+
+- G8 (`docs/wip/184-g8.md`, copy of the masked local report; rescanned: 0 serial-like tokens, 0 user paths, 0 PC name,
+  0 e-mail): no regression against 1.8.3 on Goggles 3. **No Integra A/B for 1.8.4: the Integra was not on USB during
+  G8.** F1 (watchdog lost after the survive check, SELinux left permissive, 1 of 30 sessions) is old code, unchanged
+  in 1.8.4, not blocking; fix lane 1.8.5. F2 and N1 named as known problems.
+- [x] R1. Docs-only commit: `docs/wip/184-g8.md`; Known problems in docs/releases/1.8.4.md (F1 in plain words, F2, N1)
+  and a Live check section; docs/releases/1.8.3.md (the "only when it could confirm" claim softened, F1 as a known
+  problem); README.md (1.8.4 live check, F1 known problem, three Stop claims softened: the honest-stop line, "returns
+  the goggles", "Stop ends with ..."); docs/STATUS.md and llms.txt (G8 facts, known problems). No ms numbers in
+  README. Checks: test_start_notice 12 passed; docs tests 313 passed, 6 skipped; `--only G1,G5,G6,LINKS --base
+  origin/main` 4 run, 0 failed; `git diff --name-only f8b4511a` outside tests, docs, windows-native, README,
+  llms.txt, AGENTS.md: empty.
+- [ ] R2. CI on the docs head, both runners green (flaky watchdog test: one rerun of the failed job allowed); PR #424
+  ready; `gh pr merge 424 --merge --admin`; code = installer: `git diff --quiet f8b4511a origin/main -- . ':!tests'
+  ':!docs' ':!windows-native' ':!README.md' ':!llms.txt' ':!AGENTS.md'`.
+- [ ] R3. `build_feed.py --check`; annotated tag v1.8.4 on the merge; GitHub release (notes, no installer, latest).
+- [ ] R4. Site: set_release 1.8.4 (exe of build-f8b4511), lacks 1.8.3, check, build, backup, sync-files, sync-api,
+  dist; verify-live --only=gate, outside_check, form_health 60; site commit pushed.
+- [ ] R5. Update feed serial +1, latest 1.8.4, safety false; community.json rebuilt; both read back.
+
 ## Notes
 
 - `scripts/gates.py` line 202: when LINKS fails, `failure_report(..., limit)` raises UnboundLocalError (`limit` is
