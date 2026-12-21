@@ -1,0 +1,105 @@
+# Lane 185-safety: no session streams without a watchdog; no "Stopped." over a permissive stop
+
+Worktree `C:/dev/ggl-wt/185-safety`, branch `lane/185-safety`, based on `5452595b` (origin/train-184, release 1.8.4).
+Code and unit tests only. No goggles run, no launcher run, no gates: **not live-verified**. The lead runs a G8 later.
+
+## Status
+
+- [x] 1. F1: a watchdog known gone after the SELinux write is started again the closed way, else the run ends
+- [x] 2. CLI ending: the unconfirmed sentence instead of "Stopped."; the window's ending on the same path
+- [x] 3. BLIND_UNKNOWN: an unreadable watchdog log says "could not read"
+- [ ] 4. Flaky `test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end`
+- [ ] 5. Related test files, push
+
+## F1: the choice
+
+Source: G8 1.8.4 report section 5 (`U:/Temp/goggles-video/184/g8-f8b4511.md`), sim1 02:32; lane 182-360stop
+(`docs/wip/182-360stop.md`: `closed_seen` per process, `wd_left_acting` + `_watchdog_survives` for a new process).
+
+**Chosen: (a) only.**
+
+- The rule of this lane is "once the PC knows the watchdog is gone, it never streams on unguarded". Only (a) gives
+  that rule: it acts on what the PC reads after the SELinux write, whatever made the watchdog end (the leftover after
+  a restore, or any other cause), with or without an 'acting' trace, in a new process and in a later session alike.
+- (b) only shrinks the chance of one cause (the 'acting' trace in a new process). A watchdog that ends for another
+  reason after a passing check would still stream unguarded, so (b) alone does not meet the rule, and with (a) in
+  place it adds nothing to safety.
+- (b) would also undo a decision of 182-360stop: open-folder goggles with an 'acting' trace keep the 1.5.0 order
+  after one extra read (`test_control_open_folder_with_acting_left_keeps_the_1_5_0_order_after_one_check`, golden
+  `tests/data/fix_tmp_order_1_5_0.json`). The closed order costs a few seconds with SELinux permissive before the
+  watchdog watches; (a) costs that only on the units where the watchdog was really lost.
+- `_watchdog_survives` stays as the first line (it catches the watchdog that ends before the SELinux write).
+
+What (a) does (`orchestrator/deploy_goggles3.py`):
+
+1. `watchdog_cgroup` keeps the reason of an 'unknown' read in `SESSION['wd_cgroup_why']`.
+2. `watchdog_lost(adb)` right after every `watchdog_cgroup` of `deploy` (every round): only an 'unknown' read counts;
+   then one read-only `WD_PROC`: no watchdog in a full answer = gone; no full answer = gone only when the group read
+   was a goggles answer (`cg_noread`, no pid file); a silent read (adb timeout, error) stays as before.
+3. `reguard_lost_watchdog`: `WD_STOP` (as take_guard's fallback), `closed_tmp` and `closed_seen`, then the closed
+   order's guard while permissive (`_push_start_permissive`, factored out of `permissive_first` unchanged: push
+   hash-checked, start with `WD_CLOSED=deploy` and the restore file). Then `watchdog_cgroup` and `watchdog_lost` again.
+4. If the watchdog does not start, or is gone again at that second read: `SystemExit(WD_LOST_TEXT)` before `[2/6]`;
+   deploy's unwind runs `stop_receiver`; the stop's RECOVERY lines set the stop doubt. No second retry.
+
+Device commands: no new kind. `WD_PROC`, `WD_STOP`, the hash-checked push and the watchdog start all exist on the
+take_guard / permissive_first paths. No /system, setprop, sysrq, reboot or kill by PID.
+
+Who restores SELinux: unchanged (rule A). In `reguard_lost_watchdog` `wd_pending` stays False: the lost watchdog
+watched and owed the restore, so if the new one does not start, the PC writes nothing and the stop ends with RECOVERY
+(power cycle), SELinux permissive. Tests check that the PC sends no enforcing write on this path.
+
+**Case for the lead (not changed here):** on that failure path no watchdog runs any more (WD_PROC read none, then
+`WD_STOP`), so it is the same situation as the closed order's pre-guard window, where `_pc_restore` lets the PC write
+the one byte back (rule 4, read-back, `blocked` on mismatch). Setting `wd_pending = True` in `reguard_lost_watchdog`
+before the start would make the stop set SELinux back instead of leaving it permissive until a power cycle. That
+widens the PC-restore exception from "no watchdog of this session ever watched" to "no watchdog of this session runs
+after WD_STOP", so it is a design change: left to the lead.
+
+Not covered: `--uninstall` also calls `watchdog_cgroup` after its SELinux write; it is not a stream, so it is left as
+it was.
+
+## Item 2: the end of a stop that could not confirm
+
+- Console: `_run_main` (Ctrl+C) prints `stopped_line()`: "Stopped." only when `stop_unconfirmed()` is empty, else
+  `STOP_UNCONFIRMED_TEXT`, the window's sentence word for word ("could not confirm ... Switch the goggles off and on").
+  The verdict is the one the window reads, so it also covers the other doubts (adb offline at the stop, a receiver
+  left, a cut checked stop). `tests/test_feedback_stop_unfinished.py` pinned "Stopped." for a cut stop; updated.
+- Window: the stop result is `gui/stream.py` `LauncherCore.stop_end` (via `run()` and `StreamSession._stop_end`),
+  shown by `clean_stop` / `_ended`. It already read `stop_unconfirmed()`, and the sim1 stop's RECOVERY sets the doubt,
+  so the window already ended with `STOP_UNCONFIRMED_TEXT` on this path: pinned by a test (passes on the old code
+  too, no negative control possible), plus a test that the two sentences are equal.
+
+## Item 3: an unreadable watchdog log
+
+`watchdog_stock_verdict` read `tail ... 2>/dev/null`: a log the PC may not read (folder closed under enforcing) gave
+no lines, the same as "no result", so the stop said BLIND_UNKNOWN. The read is now `WD_LOG_READ` (`... || echo
+wd_log=unread`, read-only marker); verdict 'unread' gives `BLIND_UNREAD` ("could not read their watchdog's log ...
+switch them off and on"). It is no RECOVERY and no "did not come back" (no false problem), and it keeps the stop
+doubt, so the window does not claim "back to their own state" (no hidden problem; 183-stopfix review 2's rule).
+
+## Tests
+
+`tests/test_185_safety.py` (fake adb, `LateDeath` = `AfterSession` of 182-360stop whose leftover watchdog lives
+through the survive check and is ended by the PC's permissive write). Negative controls by `neg_control.py`
+against `5452595b`:
+
+| Test | Old code | Neg control |
+|---|---|---|
+| `test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_way` | fails: did not finish the stop, SELinux permissive | NEG OK (with the next two: 3 failed) |
+| `test_a_watchdog_that_cannot_be_kept_ends_the_run_before_anything_is_installed[not_started, gone_again]` | fails: DID NOT RAISE (streamed on) | NEG OK |
+| `test_watchdog_lost_decides_by_the_group_read_and_the_process_read` (8 cases) | no `watchdog_lost` | not run (unit) |
+| `test_cli_after_a_stop_that_left_selinux_permissive_ends_with_the_unconfirmed_sentence` | fails: "Stopped." | NEG OK |
+| `test_window_end_on_the_same_path_says_the_same` | passes (already right) | none possible |
+| `test_unreadable_watchdog_log_says_could_not_read_and_keeps_the_doubt` | fails: BLIND_UNKNOWN | NEG OK |
+| controls: confirmed stop still "Stopped.", readable log keeps its verdict | pass | - |
+
+Existing tests changed to the new behaviour: `test_183_stopfix.py::test_5c_a_watchdog_that_dies_after_the_check_*`
+(was: the stop leaves SELinux permissive with a doubt; now: started again, clean stop; renamed `..._is_started_again`),
+`test_watchdog_cgroup_pc.py::test_no_pid_file_is_unknown` (a pid file gone = watchdog gone: the run now stops with
+`WD_LOST_TEXT`), `test_feedback_stop_unfinished.py` (item 2).
+
+Related run before items 2-3 (115 test files that use deploy_goggles3 or stop_receiver, without test_watchdog_sh):
+2072 passed, 22 skipped, 2 failed = the two tests above, changed since.
+
+## Cost notes
