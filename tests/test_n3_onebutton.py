@@ -493,6 +493,7 @@ def test_the_emergency_stop_runs_every_step_once_even_when_the_end_times_out():
 
 # ---- review F2: an activation that fails after the listener start closes that listener again -----------------
 STOP_PKT = bytes(duml.n3_cmd_pkt(duml.N3_STOP_CMD))
+ANY_PKT = bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY))
 
 
 class _Link:
@@ -518,11 +519,13 @@ def _activate(monkeypatch, host='SET', answers=True, who='uid=0(root) gid=0(root
     return code, link
 
 
-@pytest.mark.parametrize('host,answers,who', [('INACTIVE', True, 'uid=0'), ('NOTFOUND', True, 'uid=0'),
-                                              ('ERROR', True, 'uid=0'), ('SET', False, 'uid=0'), ('SET', True, '')])
-def test_an_activation_that_fails_after_the_listener_start_closes_the_listener(monkeypatch, host, answers, who):
+# A port that never answers gets the wider listener once (stop, start), and that one is closed as well.
+@pytest.mark.parametrize('host,answers,who,written', [
+    ('INACTIVE', True, 'uid=0', [STOP_PKT]), ('NOTFOUND', True, 'uid=0', [STOP_PKT]), ('ERROR', True, 'uid=0', [STOP_PKT]),
+    ('SET', False, 'uid=0', [STOP_PKT, ANY_PKT, STOP_PKT]), ('SET', True, '', [STOP_PKT])])
+def test_an_activation_that_fails_after_the_listener_start_closes_the_listener(monkeypatch, host, answers, who, written):
     code, link = _activate(monkeypatch, host, answers, who)
-    assert code == 1 and link.written == [STOP_PKT] and link.closed
+    assert code == 1 and link.written == written and link.closed
 
 
 def test_an_error_after_the_listener_start_sends_the_stop_before_it_propagates(monkeypatch):
