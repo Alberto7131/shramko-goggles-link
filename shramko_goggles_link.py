@@ -3755,6 +3755,27 @@ def stop_unconfirmed():
     return FB.get('stop_doubt') or own or ''
 
 
+# 185-safety item 2 (G8 1.8.4 sim1): the console's last line after Ctrl+C said "Stopped." under the advice block while
+# SELinux still read permissive. The same words as the window's end on that path (gui/stream.py STOP_UNCONFIRMED_TEXT,
+# LauncherCore.stop_end; tests/test_185_safety.py pins that both are equal).
+STOP_UNCONFIRMED_TEXT = ('The session stopped with a problem: this program could not confirm that the goggles are back '
+                         'to their own state. Switch the goggles off and on before you fly (hold the power button, '
+                         'switch off, switch on). If something still looks wrong after that, send a report.')
+
+
+def stopped_line():
+    """The console's last line of a run that Ctrl+C ended: "Stopped." only when this run's checked stop did not doubt
+    (stop_unconfirmed, the verdict the window's end reads too), else STOP_UNCONFIRMED_TEXT. Never raises."""
+    try:
+        why = stop_unconfirmed()
+    except Exception as e:  # noqa: BLE001 - doubt is not a confirmed stop
+        why = 'the stop verdict could not be read (%s)' % type(e).__name__
+    if not why:
+        return 'Stopped.'
+    log_only('console stop: the goggles could not be confirmed back to their own state (%s); the end says so' % why)
+    return STOP_UNCONFIRMED_TEXT
+
+
 def trouble_reasons(log_path):
     """(b): restarts over 3 in 10 min, a lost connection with a reconnect, a failed step-down, `picture stopped`,
     a receiver that did not end. R20-D1: a reason about the goggles' state comes only from this run's own stop
@@ -4189,7 +4210,7 @@ def _run_main():
     try:
         main()
     except KeyboardInterrupt:
-        say('\nStopped.')
+        say('\n' + stopped_line())
     except SystemExit as e:
         if isinstance(e.code, int) or e.code is None:
             code = e.code or 0
