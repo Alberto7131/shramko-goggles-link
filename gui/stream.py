@@ -235,6 +235,10 @@ LINE_STEPS = (
 # confirmed, the window's stop steps request / receiver), so the stop logic above is shared.
 BRIDGE_KIND = 'bridge'
 BRIDGE_WAIT_HINT = 'On the goggles open More > DJI Virtual Flight and keep that screen.'
+# 185-b082-d6: bridge_goggles2.SESSION_HELD_TEXT (the goggles refuse a new session after a capture end). Its 13 non-English
+# values, and those of step 'held', are machine translations until a native speaker checks them
+BRIDGE_HELD_HINT = ('The goggles do not accept a new picture connection yet. The program waits and tries again by itself, '
+                    'for about a minute; leave the goggles connected.')
 # Train 1.6.1 (lane u161-f1, owner 05.12: "the window acted as if it works, the goggles kept the DJI Virtual Flight
 # screen"): the bridge only knows that it SENDS; no packet of the goggles says "displayed". So no 'confirmed' step and
 # never PICTURE_TEXT on this path: 'sending' (state 'picture', so Stop works) with BRIDGE_SENDING_TEXT, and after
@@ -246,6 +250,7 @@ BRIDGE_STEPS = {
     'starting': ('starting', 0, 3, 'Starting'),
     'encoder_test': ('starting', 0, 3, 'Testing the video encoder on this PC'),   # stage C prewarm, before USB
     'looking': ('waiting', 1, 3, 'Waiting for DJI Virtual Flight on the goggles'),
+    'held': ('waiting', 1, 3, 'Waiting for the goggles to accept the picture'),
     'usb': ('waiting', 1, 3, 'Waiting for the goggles on USB'),
     'answered': ('waiting', 2, 3, 'Starting the picture'),
     'sending': ('picture', 3, 3, 'Sending the picture to the goggles'),
@@ -257,8 +262,8 @@ BRIDGE_STEPS = {
 BRIDGE_STEP_TEXT = {'sending': BRIDGE_SENDING_TEXT, 'sending_check': BRIDGE_SENDING_TEXT,
                     'request': BRIDGE_STOPPING_TEXT, 'receiver': BRIDGE_STOPPING_TEXT}   # the hint is shown once (u164 I1)
 BRIDGE_STEP_HINT = {'looking': BRIDGE_WAIT_HINT, 'usb': STEP_HINT['looking'], 'sending': BRIDGE_CHECK_HINT,
-                    'sending_check': BRIDGE_CHECK_HINT, 'switch_on': texts.SWITCH_ON_HINT}
-BRIDGE_USUAL_S = {'looking': 1,   # what to do now, not a "taking long" line: shown after 1 s, not 20 s
+                    'sending_check': BRIDGE_CHECK_HINT, 'switch_on': texts.SWITCH_ON_HINT, 'held': BRIDGE_HELD_HINT}
+BRIDGE_USUAL_S = {'looking': 1, 'held': 1,   # what to do now, not a "taking long" line: shown after 1 s, not 20 s
                   'sending': int(BRIDGE_CHECK_S), 'sending_check': int(BRIDGE_CHECK_S), 'switch_on': 1}
 BRIDGE_LINE_STEPS = (            # bridge_goggles2 say() / log_only() lines (leading spaces stripped)
     ('Testing the video encoder on this PC', 'encoder_test'),   # bridge_goggles2.PREWARM_TEXT (stage C)
@@ -269,6 +274,8 @@ BRIDGE_LINE_STEPS = (            # bridge_goggles2 say() / log_only() lines (lea
     ('The goggles are back on USB', 'looking'),          # BACK_TEXT
     ('On the goggles, open More > DJI Virtual Flight', 'looking'),   # VIRTUAL_FLIGHT_HINT
     ('Still waiting for More > DJI Virtual Flight', 'looking'),
+    # SESSION_HELD_TEXT, by the engine's row: the window line itself is said once per run
+    ("[bridge] {'event': 'waiting', 'message': 'The goggles do not accept a new picture connection yet", 'held'),
     ("[bridge] {'event': 'ready'", 'answered'),          # the identity answered E3T ZV900 / ZV901
     ('The picture is back', 'sending'),                  # sent again after a reconnect; not seen on the goggles
     ('Stopped. Nothing more is sent to the goggles', 'receiver'),   # STOP_TEXT (the run ended)
@@ -281,7 +288,7 @@ _KNOWN = {BUSY_TEXT: 'busy', STOPPING_BUSY_TEXT: 'stopping_busy', STARTING_TEXT:
           NOTHING_RUNS: 'nothing_runs', STOP_LATE_TEXT: 'stop_late', ENDED_TEXT: 'ended',
           CLOSING_TEXT: 'closing', EXIT_WAIT_TEXT: 'exit_wait', WAITING_TEXT: 'waiting', PICTURE_TEXT: 'picture',
           FIRST_START_HINT: 'first_start', STOP_HINT: 'stop_hint', NO_DRIVER_HINT: 'no_driver_hint', STEP_HINT['looking']: 'looking_hint',
-          BRIDGE_WAIT_HINT: 'bridge_wait', BRIDGE_SENDING_TEXT: 'sending', BRIDGE_CHECK_HINT: 'check',
+          BRIDGE_WAIT_HINT: 'bridge_wait', BRIDGE_HELD_HINT: 'bridge_held', BRIDGE_SENDING_TEXT: 'sending', BRIDGE_CHECK_HINT: 'check',
           PROBLEM_TEXT: 'problem', STOP_UNCONFIRMED_TEXT: 'stop_unconfirmed',
           NOT_STARTED_TEXT: 'nothing_started',
           ANALOG_BUSY_TEXT: 'analog_busy', ANALOG_AFTER_TRY_TEXT: 'analog_after_try',
