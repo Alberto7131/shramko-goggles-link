@@ -23,7 +23,12 @@ Template: `docs/wip/184-release.md` on origin/main. No launcher run against gogg
   or readme or llms or agents or release or docs or links"` 314 passed, 6 skipped, 9030 deselected; test_bridge_back,
   test_g8r4_review, test_185_safety (read SECURITY.md / warnings.md) 65 passed; `gates.py --only LINKS` PASS, 0
   missing.
-- [ ] 4. Plain push, draft PR "Release 1.8.5".
+- [x] 4. Push `train-185` (plain), draft PR #426 "Release 1.8.5" (body: base, the two lanes with heads, merges and
+  verdicts, the release commit, attribution line; no comment). CI poll: `C:/dev/ggl-wt/logs-185/ci_poll.sh` (`gh -R`,
+  every 5 min, log `ci.log`, result `ci-result.txt`). Local chain: `C:/dev/ggl-wt/logs-185/chain.sh` (waits for the
+  lock, full gates, base gates, G7 after CI green, inventory diff against build-f8b4511, each G4 failure rerun alone,
+  releases only its own lock; summary `summary-<head>.txt`). Both run on the head of this commit; no commit in this
+  worktree while the chain runs, so gates and build see the same head.
 - [ ] 5. CI on both gates jobs.
 - [ ] 6. Full local gates under the lock, base gates, reruns of failures alone.
 - [ ] 7. G7 check-only, build, selfcheck, inventory diff against build-f8b4511.
