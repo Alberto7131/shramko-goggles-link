@@ -4383,7 +4383,9 @@ LINK_FROZEN_LINE = ('The connection to the goggles stopped carrying data during 
 def link_timed_out(end):
     """F2: True when a session's end, its result dict or the exception it raised, is a timeout of the link itself."""
     if isinstance(end, dict):
-        cause = str(end.get('lost_cause') or end.get('err') or '').lower()
+        # review L6: only the connection's own cause; `err` of a connection the receiver closed holds ffmpeg's
+        # stderr tail, whose words ('[tcp @ ...] Connection timed out') say nothing about the goggles' link
+        cause = str(end.get('lost_cause') or '').lower()
         return end.get('reason') == 'lost' and bool(end.get('lost_timeout') or 'timed out' in cause)
     if not isinstance(end, (GogglesLost, OSError)):
         return False

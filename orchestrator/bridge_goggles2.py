@@ -1712,10 +1712,14 @@ def capture_ended_hint(message, capture, read_bytes=65536, *, mid_stream=False, 
     HYBRID_GPU_TEXT; '' otherwise (also when unreadable).
     B-082: a capture that ended after the picture was on (`mid_stream`, also after the one automatic restart:
     `restarted`) never gets '': MID_STREAM_END_TEXT when none of the above applies, ddagrab included."""
-    if not message.startswith(CAPTURE_ENDED):
+    if message.startswith(CAPTURE_ENDED):
+        path = message[len(CAPTURE_ENDED):]
+    elif restarted and message.startswith(NO_VIDEO):   # review L2: the restart answered, then no first picture
+        path = message[len(NO_VIDEO):]
+    else:
         return ''
     try:
-        with open(message[len(CAPTURE_ENDED):].strip(), 'rb') as f:
+        with open(path.strip(), 'rb') as f:
             head = f.read(read_bytes).decode('utf-8', 'replace')
     except (OSError, ValueError):
         head = None
@@ -1734,6 +1738,8 @@ MID_STREAM_END_TEXT = ('The screen capture (%s) stopped while the picture was on
                        'game in a borderless window and send "Report a problem": the report carries the end of the '
                        'encoder log.')
 MID_STREAM_RESTARTED = '; one automatic restart of the capture did not help'
+NO_VIDEO = 'No video from display. See '        # upstream engine: no first picture within its silent limit
+RESTART_MIN_LEFT_S = 1.0                         # review L4: --bridge-seconds with less than this left: no restart
 CAPTURE_RESTART_TEXT = 'The screen capture stopped while the picture was on; starting it once more...'
 CAPTURE_RESTART_LOG = 'bridge path: B-082 capture ended after the picture was on (%s); one capture restart, new log %s'
 ENCODER_TAIL_LOG = 'bridge path: encoder log tail (%d of its last lines, %s):'
@@ -1745,7 +1751,9 @@ _SEE_LOG = re.compile(r'\bSee (.+?\.log)\s*$')
 
 def encoder_log_tail(path, lines=ENCODER_TAIL_LINES, read_bytes=ENCODER_TAIL_BYTES):
     """The last lines of an encoder log (ffmpeg's stderr), its runs of 'frame=' progress lines kept as the last one of
-    each run, every line cut at 300 characters; [] when it cannot be read."""
+    each run; [] when it cannot be read. Never cut here (review L1: a cut inside a user folder with a space left part
+    of the name to the sanitiser); the report cuts each line at feedback.LINE_MAX after masking, and read_bytes
+    bounds the whole tail."""
     try:
         with open(path, 'rb') as f:
             size = f.seek(0, 2)
@@ -1762,7 +1770,7 @@ def encoder_log_tail(path, lines=ENCODER_TAIL_LINES, read_bytes=ENCODER_TAIL_BYT
             out[-1] = ln
         else:
             out.append(ln)
-    return [ln[:300] for ln in out[-lines:]]
+    return out[-lines:]
 
 
 def log_encoder_tail(message, log_only):
@@ -2468,6 +2476,7 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
     threading.Thread(target=reminders, daemon=True).start()
     stopped = False                       # the person pressed Ctrl+C / Stop
     restart = dict(done=False)            # B-082: one automatic capture restart per run
+    engine_t0 = time.monotonic()          # review L4: --bridge-seconds counts from the first engine's start
     try:
         while True:
             try:
@@ -2476,15 +2485,19 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
             except RuntimeError as e:
                 # B-082: only a capture that ended by itself after the picture was on, never after a Stop or a
                 # window close, and once per run; the normal path never comes here
+                left = opts['seconds'] - (time.monotonic() - engine_t0) if opts['seconds'] else None
                 if (restart['done'] or not holder.get('streamed') or not str(e).startswith(CAPTURE_ENDED)
-                        or stop.is_set() or closed or factory.state['refused']):
+                        or stop.is_set() or closed or factory.state['refused']
+                        or (left is not None and left < RESTART_MIN_LEFT_S)):
                     raise
                 restart['done'], holder['streamed'] = True, False
                 restart_log = capture_restart_log_path(log_path)
                 log_only(CAPTURE_RESTART_LOG % (e, restart_log.name))
                 log_encoder_tail(str(e), log_only)
                 say(CAPTURE_RESTART_TEXT)
-                engine = holder['engine'] = up.engine.BridgeEngine(settings, restart_log, **kw)
+                # the restarted engine gets what is left of --bridge-seconds (its own timer starts at its run)
+                engine = holder['engine'] = up.engine.BridgeEngine(
+                    settings, restart_log, **(kw if left is None else dict(kw, duration=left)))
         if opts['seconds'] and not closed and not factory.state['refused']:
             say(SECONDS_STOP_TEXT % opts['seconds'])   # the run ended by --bridge-seconds: say so, as Ctrl+C does
     except KeyboardInterrupt:
@@ -2510,8 +2523,9 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
             log_only('bridge path: %s; video cards %s' % (e, cards))
             raise BridgeError(problem) from None
         log_encoder_tail(str(e), log_only)    # B-082: the report carries it (sanitised there)
+        ran = not (stop.is_set() or closed)   # review L3: a Stop or a window close ends as a stop, no capture advice
         hint = capture_ended_hint(str(e), getattr(settings, 'capture', None),
-                                  mid_stream=bool(holder.get('streamed')), restarted=restart['done'])
+                                  mid_stream=ran and bool(holder.get('streamed')), restarted=ran and restart['done'])
         raise BridgeError('%s\n  %s' % (e, hint) if hint else str(e)) from None
     finally:
         stop.set()

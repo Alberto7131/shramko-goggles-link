@@ -8,7 +8,10 @@ on a working connection still end with PictureStopped (rows of tests/test_shown_
 """
 import socket
 
+import pytest
+
 import eyepiece_pc as ep_pc
+import test_shown_guard as g
 from test_shown_guard_states import MORE, NOT_BACK, STOP, R, run_rows
 
 
@@ -64,6 +67,36 @@ def test_working_connection_keeps_picture_stopped(monkeypatch):
         out, calls, back, total, log = run_rows(monkeypatch, STOP, [end, MORE])
         assert isinstance(out, ep_pc.PictureStopped) and str(out) == ep_pc.PICTURE_STOPPED_TEXT, (end, out, log)
         assert len(calls) == 2 and not any('stopped carrying data' in ln for ln in log), (end, log)
+
+
+def test_L6_receiver_closed_with_timed_out_in_ffmpeg_stderr_is_still_picture_stopped(monkeypatch):
+    # review L6: the reader thread ended the connection (no OSError, so no lost_cause); `err` is ffmpeg's stderr tail
+    end = R('lost', ' [tcp @ 0000] Connection timed out')
+    out, calls, back, total, log = run_rows(monkeypatch, STOP, [end, MORE])
+    assert isinstance(out, ep_pc.PictureStopped), (out, log)
+    assert not ep_pc.link_timed_out(end)
+
+
+@pytest.mark.parametrize('exc,frozen', [(socket.timeout('timed out'), True),
+                                        (ConnectionResetError(10054, 'connection reset'), False)])
+def test_L6_session_marks_the_link_timeout_by_type(monkeypatch, exc, frozen):
+    # the real session(): its send raises after the stream runs (fake receiver and encoder of test_shown_guard)
+    rx = g.AckReceiver([g.ack_first(10 ** 6)], life_s=20)
+    args, lines = g.make_args(monkeypatch, rx)
+    real, n = ep_pc.goggles_send, {'k': 0}
+
+    def send(sock, data):
+        n['k'] += 1
+        if n['k'] >= 40:
+            raise exc
+        return real(sock, data)
+    monkeypatch.setattr(ep_pc, 'goggles_send', send)
+    try:
+        r = ep_pc.session(args, 'ffmpeg', 'ddagrab', 'h264_nvenc', 100)
+    finally:
+        rx.close()
+    assert r['reason'] == 'lost' and r['lost_cause'] == str(exc), (r['reason'], r.get('err'))
+    assert r['lost_timeout'] is frozen and ep_pc.link_timed_out(r) is frozen
 
 
 def test_timeout_outside_retry_is_the_old_lost(monkeypatch):

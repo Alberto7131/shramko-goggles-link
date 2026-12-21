@@ -39,6 +39,16 @@ no PR, nothing to main. No goggles, no launcher runs, no goggles lock.
   UnboundLocalError. Test `tests/test_gates_report.py::test_missing_link_is_a_failed_links_check_not_a_crash`;
   file 6 passed; NEG OK on 690f4a3f. `python scripts/gates.py --only LINKS` on this branch: PASS, 0 missing.
 
+- [x] Adversary review of f117f08b (SHIP, `C:/dev/ggl-wt/185-fixes-review.md`), L1-L6 fixed:
+  L1 `encoder_log_tail` no longer cuts lines before the sanitiser (LINE_MAX cuts after masking); L2 a restarted
+  engine's 'No video from display' gets `MID_STREAM_END_TEXT` (restarted); L3 a Stop or window close that races a
+  capture end gives no mid-stream hint; L4 the restarted engine gets what is left of `--bridge-seconds`
+  (`RESTART_MIN_LEFT_S` 1 s: less left, no restart); L5 tests for the `closed` and refusal guards; L6
+  `link_timed_out` reads only `lost_cause` / `lost_timeout`, never `err` (ffmpeg's tail). Tests: B-082 file 15 passed
+  (8 new), NEG OK on f117f08b (6 fail: L1 x2, L2, L3, L3/L5 close, L4; the L5 refusal test and the "no video without
+  restart" test pass on both by design); F2 file 9 passed (3 new), NEG OK on f117f08b (the L6 closed case fails) and
+  on 690f4a3f for the `session()` lost_timeout test (both cases fail). Related: see the commit after this one.
+
 Pushed: `lane/185-fixes` (plain push). Not done here by rule: whole suite, all gates, live goggles runs (the lead).
 
 ## Cost notes
