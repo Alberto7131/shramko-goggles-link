@@ -16,7 +16,7 @@ What it changes, and how to undo it:
 - the goggles keep the new USB mode until they are switched off and on;
 - you can also undo it without that: `python shramko_goggles_link.py --experimental-n3-adb --stop`;
 - until you undo it, a program on this PC can use a command shell with full rights on the goggles over the USB
-  cable, without a password. The shell listens on the cable link (192.168.60.2) only; if the goggles' `nc` cannot
+  cable, without a password. The program asks for a shell on the cable link (192.168.60.2) only (not yet checked on an N3); if the goggles' `nc` cannot
   bind to that one address, the program says so on the console and the shell is then reachable by any device on a
   network the goggles are connected to. Either way, finish the test with `--stop` or switch the goggles off;
 - on firmware 01.00.06.00 the PC keeps the address 192.168.60.1 on the network adapter of the goggles;
