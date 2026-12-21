@@ -50,6 +50,8 @@ Branch `lane/186-connect` from origin/train-185 2be0bddc. One fix (B-084), its t
   Mutation NEG OK: a local-only commit without `bool(code)` makes exactly the new case fail (1 failed, 17 passed).
   NEEDS NATIVE CHECK: `py.texts.no_answer` and `py.texts.still_starting` in the 13 non-English languages are machine
   translations.
+  Related on 5bd86c24: the 272 test files matching goggles_usb, shramko_goggles_link, reach_service_mode, i18n,
+  gui imports, .enable( or Fatal: 5275 passed, 30 skipped, 0 failed (14 min).
 
 ## Not done / not verified
 
@@ -65,3 +67,6 @@ Branch `lane/186-connect` from origin/train-185 2be0bddc. One fix (B-084), its t
   English via scripts/sync_shell_i18n.py, FORM_KEYS in test_window_texts_170) and to the 6-min related run that found
   the shell.html sync; an agent-map row "new window text: texts.py FORMS + 14 json + sync_shell_i18n.py + FORM_KEYS"
   would have saved about 5 turns and one long run.
+- 186-connect review round: the 14-min related run polled from the foreground (three sleeps moved to background) cost
+  the most turns; starting it in the background right after the commit and doing the status edit meanwhile is cheaper.
+  A mutation NEG needs a throwaway commit; a `--patch` option in neg_control.py would save the temp worktree.
