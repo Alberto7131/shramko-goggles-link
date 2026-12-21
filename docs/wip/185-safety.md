@@ -45,16 +45,14 @@ What (a) does (`orchestrator/deploy_goggles3.py`):
 Device commands: no new kind. `WD_PROC`, `WD_STOP`, the hash-checked push and the watchdog start all exist on the
 take_guard / permissive_first paths. No /system, setprop, sysrq, reboot or kill by PID.
 
-Who restores SELinux: unchanged (rule A). In `reguard_lost_watchdog` `wd_pending` stays False: the lost watchdog
-watched and owed the restore, so if the new one does not start, the PC writes nothing and the stop ends with RECOVERY
-(power cycle), SELinux permissive. Tests check that the PC sends no enforcing write on this path.
-
-**Case for the lead (not changed here):** on that failure path no watchdog runs any more (WD_PROC read none, then
-`WD_STOP`), so it is the same situation as the closed order's pre-guard window, where `_pc_restore` lets the PC write
-the one byte back (rule 4, read-back, `blocked` on mismatch). Setting `wd_pending = True` in `reguard_lost_watchdog`
-before the start would make the stop set SELinux back instead of leaving it permissive until a power cycle. That
-widens the PC-restore exception from "no watchdog of this session ever watched" to "no watchdog of this session runs
-after WD_STOP", so it is a design change: left to the lead.
+Who restores SELinux: **changed by lead decision 21.12.2026** (the case this lane wrote; first commit `fd3d03c3`
+kept rule A as it was). In `reguard_lost_watchdog`, after `WD_STOP`, one read-only `WD_PROC`: only when it confirms
+that no watchdog of this session runs, `wd_pending = True` before the closed-way start. If the start fails, the stop
+(`_closed_stop`, `WD_STOP` again) reaches `_pc_restore`: the one byte this program wrote, rule 4, read back, `blocked`
+and RECOVERY on a mismatch. Once the new watchdog watches, `wd_pending` is False again and only the watchdog restores
+(as in the closed order). `WD_PROC` without a full answer does not confirm: `wd_pending` stays False and the stop
+only reads SELinux (RECOVERY), as before the decision. Lead's reason: it is the rollback of our own change, the same
+situation as the closed order's pre-guard window; leaving the goggles permissive until a power cycle is worse.
 
 Not covered: `--uninstall` also calls `watchdog_cgroup` after its SELinux write; it is not a stream, so it is left as
 it was.
@@ -86,8 +84,10 @@ against `5452595b`:
 
 | Test | Old code | Neg control |
 |---|---|---|
-| `test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_way` | fails: did not finish the stop, SELinux permissive | NEG OK (with the next two: 3 failed) |
-| `test_a_watchdog_that_cannot_be_kept_ends_the_run_before_anything_is_installed[not_started, gone_again]` | fails: DID NOT RAISE (streamed on) | NEG OK |
+| `test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_way` (lead test 2) | fails: did not finish the stop, SELinux permissive | NEG OK (with the next two: 3 failed) |
+| `test_a_watchdog_that_cannot_be_started_again_is_set_back_by_the_pc_once` (lead test 1) | fails: DID NOT RAISE (streamed on) | NEG OK; also NEG OK against `9e979679` (pre-decision: RECOVERY) |
+| `test_a_mismatching_read_back_is_blocked_with_the_power_cycle_advice` (lead test 3) | fails: DID NOT RAISE | NEG OK; also NEG OK against `9e979679` |
+| `test_the_pc_writes_nothing_back_unless_no_watchdog_is_confirmed[new-watchdog-watched, no-watchdog-not-confirmed]` | fails: DID NOT RAISE | NEG OK; passes on `9e979679` (guards the narrowness) |
 | `test_watchdog_lost_decides_by_the_group_read_and_the_process_read` (8 cases) | no `watchdog_lost` | not run (unit) |
 | `test_cli_after_a_stop_that_left_selinux_permissive_ends_with_the_unconfirmed_sentence` | fails: "Stopped." | NEG OK |
 | `test_window_end_on_the_same_path_says_the_same` | passes (already right) | none possible |

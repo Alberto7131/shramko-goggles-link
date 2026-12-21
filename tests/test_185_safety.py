@@ -42,11 +42,13 @@ class LateDeath(AfterSession):
     watchdog started in the leftover lives through _watchdog_survives and is gone by the cgroup read after [1/6]: the
     PC's permissive write ends it (pid file kept, no process, cg_noread, deaf to the stop request).
     then='ok': a watchdog started after that lives; 'not_started': no later start reports 'watching'; 'gone_again':
-    the next start reports 'watching' and is gone at once as well."""
+    the next start reports 'watching' and is gone at once as well. After the death: proc_silent = WD_PROC gives no
+    full answer; mismatch = the PC's enforcing write does not take (its read-back reads permissive)."""
 
-    def __init__(self, then='ok', **kw):
+    def __init__(self, then='ok', proc_silent=False, mismatch=False, **kw):
         super().__init__(**kw)
         self.then, self.late, self.died = then, False, False
+        self.proc_silent, self.mismatch = proc_silent, mismatch
 
     def shell(self, cmd, check=False, timeout=60):
         if self.leftover and self.shut() and START in cmd:
@@ -55,6 +57,10 @@ class LateDeath(AfterSession):
             self.wd_starts += 1
             self.dead_starts += 1
             self.watchdog, self.wd_proc, self.late = 'watching', True, True
+            return ''
+        if self.died and ((self.proc_silent and cmd == WD_PROC)
+                          or (self.mismatch and PC_SELINUX_WRITE.match(cmd) and cmd.endswith(' 0x01'))):
+            self.calls.append(cmd)
             return ''
         if self.late and PC_SELINUX_WRITE.match(cmd):
             out = super().shell(cmd, check=check, timeout=timeout)
@@ -68,15 +74,21 @@ class LateDeath(AfterSession):
         return out
 
 
-def sim1(then='ok'):
+def sim1(then='ok', **kw):
     """The last session (closed order, clean), then a new process right after its restore."""
-    adb = LateDeath(then=then)
+    adb = LateDeath(then=then, **kw)
     assert_clean_end(adb, run(adb, 'deploy'))
     assert adb.leftover and adb.watchdog == 'acting'
     return adb
 
 
+def pc_enforcing_writes(adb, since):
+    return [x for x in adb.calls[since:] if PC_SELINUX_WRITE.match(x) and x.endswith(' 0x01')]
+
+
 def test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_way():
+    """Lead test (2): the new watchdog starts and runs: the PC owes nothing, sends no enforcing write, the watchdog
+    restores."""
     adb = sim1()
     n = len(adb.calls)
     text = run(adb, 'deploy')
@@ -89,26 +101,58 @@ def test_sim1_watchdog_gone_after_the_selinux_write_is_started_again_the_closed_
     assert again and gone < c.index(WD_PROC, gone) < c.index(dg.WD_STOP, gone) < again[0], c[write:]
     assert again[0] < next(i for i, x in enumerate(c) if i > n and 'remount' in x)    # guarded before /vendor rw
     assert adb.wd_env.startswith('WD_CLOSED=deploy ') and dg.SESSION['closed_tmp'] and dg.SESSION['closed_seen']
-    assert len(permissive_writes(adb, n)) == 1                     # no second SELinux write; the watchdog set it back
-    assert not [x for x in c[n:] if PC_SELINUX_WRITE.match(x) and x.endswith(' 0x01')]  # the PC never wrote enforcing
+    assert len(permissive_writes(adb, n)) == 1 and not pc_enforcing_writes(adb, n), c[n:]   # the watchdog set it back
+    assert 'written by this PC' not in text and adb.wd_writes == 2 and not dg.SESSION['wd_pending']
 
 
-@pytest.mark.parametrize('then', ['not_started', 'gone_again'])
-def test_a_watchdog_that_cannot_be_kept_ends_the_run_before_anything_is_installed(then):
-    adb = sim1(then)
+def lost_run(adb):
+    """deploy of a new process on sim1 goggles that must end with WD_LOST_TEXT; returns (text, first call index)."""
     dg.SESSION.clear()
     dg.SESSION.update(fresh())
-    lines = []
-    n = len(adb.calls)
+    lines, n = [], len(adb.calls)
     with pytest.raises(SystemExit) as e:                           # 1.8.4: streamed on with no watchdog
         dg.deploy(adb, log=lines.append, warn=lines.append)
     text = '\n'.join(lines)
     assert e.value.code == dg.WD_LOST_TEXT, text
     assert '[2/6]' not in text and not [x for x in adb.calls[n:] if 'remount' in x], text
-    assert 'RECOVERY-TEXT' in text and dg.SESSION['stop_doubt'], text   # the stop says so: power cycle
-    # rule A unchanged: this session's watchdog watched and owed the restore, so the PC writes nothing back
-    assert not [x for x in adb.calls[n:] if PC_SELINUX_WRITE.match(x) and x.endswith(' 0x01')], text
-    assert sl.stop_unconfirmed(), text                             # the window's and the CLI's end read this verdict
+    return text, n
+
+
+def test_a_watchdog_that_cannot_be_started_again_is_set_back_by_the_pc_once():
+    """Lead test (1), decision 21.12: no watchdog of this session runs (WD_PROC none after WD_STOP), so the stop sets
+    SELinux back itself as in the closed order's pre-guard window: one byte, read back, the clean words, no
+    power-cycle advice."""
+    adb = sim1('not_started')
+    text, n = lost_run(adb)
+    assert adb._enforcing(), text
+    assert len(pc_enforcing_writes(adb, n)) == 1 and len(permissive_writes(adb, n)) == 1, adb.calls[n:]
+    assert 'reads enforcing again (written by this PC, read back)' in text, text
+    assert 'RECOVERY-TEXT' not in text and not dg.SESSION['stop_doubt'] and not dg.SESSION['blocked'], text
+    assert c_index(adb, dg.WD_STOP, n) < adb.calls.index(pc_enforcing_writes(adb, n)[0], n)   # nothing runs beside it
+
+
+def c_index(adb, cmd, since):
+    return max(i for i, x in enumerate(adb.calls) if i >= since and x == cmd)
+
+
+def test_a_mismatching_read_back_is_blocked_with_the_power_cycle_advice():
+    """Lead test (3): the PC's one write does not read back: never a second write, 'blocked', RECOVERY."""
+    adb = sim1('not_started', mismatch=True)
+    text, n = lost_run(adb)
+    assert not adb._enforcing() and len(pc_enforcing_writes(adb, n)) == 1, adb.calls[n:]
+    assert 'read-back mismatch' in text and 'RECOVERY-TEXT' in text, text
+    assert dg.SESSION['blocked'] and dg.SESSION['stop_doubt'] and sl.stop_unconfirmed(), text
+
+
+@pytest.mark.parametrize('then, kw', [('gone_again', {}), ('not_started', {'proc_silent': True})],
+                         ids=['new-watchdog-watched', 'no-watchdog-not-confirmed'])
+def test_the_pc_writes_nothing_back_unless_no_watchdog_is_confirmed(then, kw):
+    """As narrow as the closed order's exception: a new watchdog that watched owes the restore (gone again: RECOVERY);
+    a WD_PROC without a full answer does not confirm that none runs, so the PC only reads (RECOVERY)."""
+    adb = sim1(then, **kw)
+    text, n = lost_run(adb)
+    assert not pc_enforcing_writes(adb, n) and not adb._enforcing(), adb.calls[n:]
+    assert 'RECOVERY-TEXT' in text and dg.SESSION['stop_doubt'] and sl.stop_unconfirmed(), text
 
 
 @pytest.mark.parametrize('cg, why, proc, lost', [
@@ -135,16 +179,12 @@ def test_watchdog_lost_decides_by_the_group_read_and_the_process_read(cg, why, p
 # -- item 2: the end of a run whose stop left SELinux permissive ---------------------------------------------------
 
 def permissive_stop():
-    """The 1.8.4 sim1 stop on these fakes: the session's watchdog is gone, the stop finds SELinux permissive, the PC
-    writes nothing (RECOVERY). Returns the stop's text."""
-    adb = sim1('not_started')
-    dg.SESSION.clear()
-    dg.SESSION.update(fresh())
-    lines = []
-    with pytest.raises(SystemExit):
-        dg.deploy(adb, log=lines.append, warn=lines.append)
-    assert not adb._enforcing() and 'RECOVERY-TEXT' in '\n'.join(lines)
-    return '\n'.join(lines)
+    """A stop that leaves SELinux permissive on these fakes (the watchdog is gone, the PC's one write back does not
+    read back: RECOVERY). Returns the stop's text."""
+    adb = sim1('not_started', mismatch=True)
+    text, n = lost_run(adb)
+    assert not adb._enforcing() and 'RECOVERY-TEXT' in text
+    return text
 
 
 @pytest.fixture

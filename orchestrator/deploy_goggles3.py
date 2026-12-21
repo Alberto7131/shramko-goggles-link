@@ -2353,17 +2353,24 @@ def reguard_lost_watchdog(adb, want_sha, log=print, warn=None):
     """185-safety F1 fix (a): the watchdog of this round is gone after the SELinux write (watchdog_lost). As
     take_guard's fallback for a watchdog that ended under enforcing: WD_STOP (its files; any late one ends), then the
     closed order's guard while permissive (_push_start_permissive, WD_CLOSED=deploy), remembered for the process
-    (closed_seen). Rule A is unchanged: this session's watchdog owed the restore and watched, so wd_pending stays
-    False and the PC never writes SELinux back here. If no watchdog starts, any late one is ended, the stop runs the
-    open way (SELinux stays permissive, so the PC sees every step; restore_enforcing reads, RECOVERY) and the run
-    ends with WD_LOST_TEXT through deploy's unwind: never a stream without a watchdog."""
+    (closed_seen). If no watchdog starts, the run ends with WD_LOST_TEXT through deploy's unwind: never a stream
+    without a watchdog.
+    Who sets SELinux back (lead decision 21.12.2026, as narrow as the closed order's pre-guard window): after WD_STOP
+    one read-only WD_PROC; only when it confirms that no watchdog of this session runs is wd_pending set, so a failed
+    start ends in the stop's _pc_restore (rule 4: the one byte this program wrote, read back, 'blocked' on a
+    mismatch). Once the new watchdog watches, wd_pending is False again and only the watchdog restores. Not confirmed
+    (no full answer): wd_pending stays False, any late watchdog is ended, the stop runs the open way while SELinux is
+    permissive (the PC sees every step) and only reads SELinux (RECOVERY), as before the decision."""
     log('      ' + WD_LOST_LINE)
     stop_watchdog(adb)
     SESSION['closed_tmp'] = SESSION['closed_seen'] = True
+    SESSION['wd_pending'] = _watchdog_runs(adb) is False
     if _push_start_permissive(adb, want_sha, log=log, warn=warn):
+        SESSION['wd_pending'] = False
         return
-    stop_watchdog(adb)
-    SESSION['closed_tmp'] = False
+    if not SESSION['wd_pending']:
+        stop_watchdog(adb)
+        SESSION['closed_tmp'] = False
     raise SystemExit(WD_LOST_TEXT)
 
 
