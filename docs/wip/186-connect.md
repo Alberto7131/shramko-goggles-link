@@ -31,10 +31,29 @@ Branch `lane/186-connect` from origin/train-185 2be0bddc. One fix (B-084), its t
   `test_goggles3_hand_over` (an unproven hand-over device must stay a plain RuntimeError): fixed in goggles_usb
   before the commit, 150 passed with test_libusb0_device and test_window_texts_170.
 
+- [x] Review of a636297b (SHIP; lead decisions, C:/dev/ggl-wt/186-connect-review.md):
+  - `NO_ANSWER_TRIES` 5 -> 3. Worst case COMPUTED, NOT MEASURED: a silent handshake is 28 packets (init_count 4) with
+    HS_MS 300 plus 20 reads = 4x0.35 + 24x0.36 + 20x0.3 = 16.0 s, plus 0.2 s drain = about 16.2 s per Goggles 3 link;
+    a round adds Goggles.open + an answered detect() (not computed, about 1-2 s) and 2 s sleep (none after the last
+    try). 3 tries: one link about 3x16.2 + 2x2 + 3x(1-2) = 55-60 s; two links about 3x32.4 + 4 + 3x(1-2) = 105-110 s.
+    (5 tries were about 90-100 s and 170-180 s.)
+  - The first unanswered try says `NO_ANSWER_WAIT_TEXT` ("The goggles answered but are still starting (no answer to
+    the USB handshake yet). Waiting..."), no longer the switch-on line; `gui/texts.py` `STEP_HINT_LINES` +
+    `gui/stream.py` `Events.line` map it to step 'service' with `STILL_STARTING_HINT` (`py.texts.still_starting`, 14
+    languages, FORMS), never "Switch the goggles on". AT_THE_MOMENT unchanged.
+  - `NO_ANSWER_TEXT` says "did not answer the USB handshake" (advice unchanged), 14 languages updated.
+  - `no_answer` resets in the absent branch: goggles that leave the bus and come back get all 3 tries again (each such
+    stretch needs a real absence, so the call still ends while they stay on USB).
+  - Test for `bool(code)` (goggles_usb.py:788): 'another model beside a silent Goggles 3 link'.
+  Tests: `tests/test_b084_no_handshake.py` 18 passed. NEG OK against a636297b (launcher, texts, stream, en/de/zh-Hans
+  json old): 7 failed (tries, text, reset, the hint in 3 languages; the UsbBusy case only by the new constant).
+  Mutation NEG OK: a local-only commit without `bool(code)` makes exactly the new case fail (1 failed, 17 passed).
+  NEEDS NATIVE CHECK: `py.texts.no_answer` and `py.texts.still_starting` in the 13 non-English languages are machine
+  translations.
+
 ## Not done / not verified
 
-- Not live-checked: no goggles in this lane; the real timing of a round with a silent handshake (HS_MS 300 ms, 20 reads
-  per link) is not measured, so 5 tries is roughly 30-60 s, an estimate.
+- Not live-checked: no goggles in this lane; the round times above are computed from the code, not measured.
 - The Mac (`orchestrator/service_mode.py`, `mac-app/backend/gl_session.py`) and Linux reach loops still treat the
   error as before (a RuntimeError); the report was Windows/libusb0.
 - `gui/stream.py`'s generic "Unexpected problem" branch still writes no `Problem:` line for other unexpected errors

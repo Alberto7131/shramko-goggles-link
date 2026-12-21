@@ -80,9 +80,11 @@ def test_a_goggles3_link_gone_or_beside_a_silent_one_is_no_handshake(kind):
         g.enable(log=lambda s: None)
 
 
-@pytest.mark.parametrize('kind', ['another model', 'no Goggles 3 link, no identity', 'hand-over identity unproven'])
+@pytest.mark.parametrize('kind', ['another model', 'another model beside a silent Goggles 3 link',
+                                  'no Goggles 3 link, no identity', 'hand-over identity unproven'])
 def test_other_answers_stay_a_plain_runtime_error(kind):
     g = {'another model': lambda: bare(codes=('wm170',)),
+         'another model beside a silent Goggles 3 link': lambda: bare(codes=('wm170', 'zv902')),   # review: bool(code)
          'no Goggles 3 link, no identity': lambda: bare(codes=(None,)),
          'hand-over identity unproven': lambda: bare(codes=(None, 'zv902'), every=True)}[kind]()
     with pytest.raises(RuntimeError) as e:
@@ -116,7 +118,8 @@ def reach(monkeypatch):
     """go(answers_at=None, busy=0) runs the real reach_service_mode on goggles whose detect() answers and whose
     enable() handshake answers from its `answers_at`-th try (None: never); enable() raises UsbBusy on its first `busy`
     calls. Returns a dict: fatal (its text or None), tries (handshakes), said, logged, adb, run (the call itself)."""
-    st = {'fatal': None, 'tries': 0, 'said': [], 'logged': [], 'adb': Adb(), 'busy': 0, 'answers_at': None}
+    st = {'fatal': None, 'tries': 0, 'said': [], 'logged': [], 'adb': Adb(), 'busy': 0, 'answers_at': None,
+          'leave_at': None, 'absent': 0}
     clock = [0.0]
     expect = bytes(duml.enable_plan()['expect'])
 
@@ -127,6 +130,8 @@ def reach(monkeypatch):
 
     def answer():
         st['tries'] += 1
+        if st['tries'] == st['leave_at']:
+            st['absent'] = 3            # the next 3 rounds: gone from the bus (switched off and on), then back
         return expect if st['answers_at'] and st['tries'] >= st['answers_at'] else b''
 
     def opened(*a, **k):
@@ -155,7 +160,12 @@ def reach(monkeypatch):
     monkeypatch.setattr(sl, 'log_only', lambda text, mark=True: st['logged'].append(str(text)))
     monkeypatch.setattr(tinkerglass_guard, 'present', lambda *a, **k: False)
     monkeypatch.setattr(winpnp, 'list_goggles', lambda *a, **k: [])
-    monkeypatch.setattr(winpnp, 'mode', lambda n: 'stock')
+    def mode(nodes):
+        if st['absent']:
+            st['absent'] -= 1
+            return 'absent'
+        return 'stock'
+    monkeypatch.setattr(winpnp, 'mode', mode)
     monkeypatch.setattr(winpnp, 'describe', lambda n: 'MI_04 libusb0_device')
     monkeypatch.setattr(goggles_usb.Goggles, 'open', staticmethod(opened))
     monkeypatch.setattr(duml, 'parse_version', lambda blob: ('zv902', '01.00.1300'))
@@ -165,8 +175,8 @@ def reach(monkeypatch):
     def run():
         sl.reach_service_mode(st['adb'])
 
-    def go(answers_at=None, busy=0):
-        st.update(answers_at=answers_at, busy=busy)
+    def go(answers_at=None, busy=0, leave_at=None):
+        st.update(answers_at=answers_at, busy=busy, leave_at=leave_at)
         try:
             run()
         except sl.Fatal as e:
@@ -179,10 +189,10 @@ def reach(monkeypatch):
 
 def test_handshake_never_answered_ends_with_the_advice_after_the_tries(reach):
     st = reach()
-    assert st['fatal'] == sl.NO_ANSWER_TEXT and st['tries'] == sl.NO_ANSWER_TRIES == 5
+    assert st['fatal'] == sl.NO_ANSWER_TEXT and st['tries'] == sl.NO_ANSWER_TRIES == 3      # review: ~55-60 s, 1 link
     for words in ADVICE:
         assert words in st['fatal']
-    assert st['said'].count(WAITING) == 1                       # the window's "still starting" step, once
+    assert st['said'].count(sl.NO_ANSWER_WAIT_TEXT) == 1 and WAITING not in st['said']    # "still starting", once
     assert not st['adb'].up
     assert sum('no answer to the service-mode handshake' in x for x in st['logged']) == sl.NO_ANSWER_TRIES
 
@@ -196,6 +206,43 @@ def test_a_real_usb_busy_in_enable_is_as_before(reach):
     st = reach(answers_at=1, busy=3)
     assert st['fatal'] is None and st['adb'].up and st['tries'] == 1
     assert not [x for x in st['logged'] if 'service-mode handshake' in x] and WAITING not in st['said']
+    assert sl.NO_ANSWER_WAIT_TEXT not in st['said']
+
+
+def test_the_text_names_the_usb_handshake_not_a_service_mode_request(reach):
+    """Review of a636297b: the service-mode command (0x64) was never sent; the handshake before it got no answer."""
+    fatal = reach()['fatal']
+    head = fatal.split('\n')[0]
+    assert 'did not answer the USB handshake' in head and 'service mode' not in head
+    assert texts.NO_ANSWER_TEXT == fatal and 'handshake' in sl.NO_ANSWER_WAIT_TEXT
+
+
+def test_goggles_that_leave_the_bus_and_come_back_get_the_tries_again(reach):
+    """Switched off and on after the 2nd unanswered handshake: gone from the bus, back, then all NO_ANSWER_TRIES."""
+    st = reach(leave_at=2)
+    assert st['fatal'] == sl.NO_ANSWER_TEXT and st['tries'] == 2 + sl.NO_ANSWER_TRIES
+    assert st['said'].count(sl.NO_ANSWER_WAIT_TEXT) == 2         # the wait line again for the new stretch
+
+
+@pytest.mark.parametrize('lang', ['en', 'de', 'zh-Hans'])
+def test_the_wait_line_shows_the_still_starting_hint_not_switch_on(monkeypatch, lang):
+    """Review of a636297b: after the goggles told their firmware the window never says "Switch the goggles on"."""
+    from test_gui_bridge_steps import Rec
+    monkeypatch.setattr(i18n, 'current', lambda: lang)
+    monkeypatch.setattr(stream, '_language', lambda: lang)
+    rec = Rec()
+    ev = stream.Events(rec, 'picture')                           # Goggles 3
+    ev.timer = lambda s, fn: type('T', (), {'daemon': False, 'start': lambda self: None})()
+    ev.status('starting')
+    ev.checks_passed()
+    ev.line('DJI Goggles 3, firmware 01.00.1300 - turning on service mode (temporary, until the goggles are '
+            'switched off)...')
+    ev.line('  ' + sl.NO_ANSWER_WAIT_TEXT)
+    last = rec.of('status')[-1]
+    want = json.loads((LANGS / (lang + '.json')).read_text(encoding='utf-8'))['py.texts.still_starting']
+    switch_on = json.loads((LANGS / (lang + '.json')).read_text(encoding='utf-8'))['py.texts.switch_on']
+    assert (last['step_id'], last['hint']) == ('service', want) and want != switch_on
+    assert lang == 'en' or want != texts.STILL_STARTING_HINT
 
 
 # ---- the window and the report -------------------------------------------------------------------------------------

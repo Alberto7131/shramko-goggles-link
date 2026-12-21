@@ -1332,12 +1332,16 @@ NO_DRIVER_FATAL_TEXT = ("Windows did not set up the goggles' USB connection with
 # B-084 (1.8.5): detect() got the goggles' answer, but enable() found no link that answered the service-mode
 # handshake (goggles_usb.NoHandshake; seen with libusb0_device, Goggles 3 01.00.1300): goggles that are still
 # starting. The round is tried again (reach_clock, reach_total and Stop still apply to every round); the
-# NO_ANSWER_TRIES-th unanswered handshake of one call ends it with NO_ANSWER_TEXT (a Fatal), so the window and the
-# report's Problem line say it instead of "Unexpected problem" and a traceback. gui/texts.py keeps the same words.
-NO_ANSWER_TRIES = 5
-NO_ANSWER_TEXT = ('The goggles are on USB but did not answer the request for service mode, so this program stopped.\n'
+# NO_ANSWER_TRIES-th unanswered handshake of one stretch on USB (the goggles leaving the bus start a new one) ends it
+# with NO_ANSWER_TEXT (a Fatal), so the window and the report's Problem line say it instead of "Unexpected problem"
+# and a traceback. gui/texts.py keeps the same words. Computed, not measured (review of a636297b): a silent handshake
+# takes about 16 s per Goggles 3 link (28 packets, HS_MS 300, 20 reads), so 3 tries take about 55-60 s with one link
+# and 105-110 s with two. NO_ANSWER_WAIT_TEXT: the window shows texts.STILL_STARTING_HINT for it, never "Switch on".
+NO_ANSWER_TRIES = 3
+NO_ANSWER_TEXT = ('The goggles are on USB but did not answer the USB handshake, so this program stopped.\n'
                   '  Switch the goggles off and on, plug the cable into a USB port on the PC itself (not a hub or the '
                   'front panel),\n  then run this program again.')
+NO_ANSWER_WAIT_TEXT = 'The goggles answered but are still starting (no answer to the USB handshake yet). Waiting...'
 
 
 def parent_without_driver(nodes):
@@ -1930,7 +1934,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             reach_clock(False)         # review-39 F1: gone from USB: no limit, no count (1.7.3's wait)
             reach_silent(False)        # review aba57bae #1: gone from USB is not "switched off, only charging"
             adb_since = silent_since = nodrv_since = None
-            unsettled = 0
+            unsettled = no_answer = 0  # B-084: goggles back on the bus get NO_ANSWER_TRIES again
             time.sleep(1.0)
             continue
         absent_since = None
@@ -2114,7 +2118,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
                 log_only(winpnp.describe(nodes))
                 raise Fatal(NO_ANSWER_TEXT) from None
             if no_answer == 1:
-                say('The goggles are connected but not answering yet (they may still be starting up). Waiting...')
+                say(NO_ANSWER_WAIT_TEXT)
             time.sleep(2.0)
             continue
         if not ok:
