@@ -3,11 +3,14 @@ libx264 step (orchestrator/bridge_goggles2.py x264_encoder_args). Windows, offli
 
     python scripts/bridge_x264_bench.py --ffmpeg C:/path/ffmpeg.exe sizes            # hard content, 3600 pictures each
     python scripts/bridge_x264_bench.py --ffmpeg C:/path/ffmpeg.exe time --load 4    # paced at the frame rate, pinned
+    python scripts/bridge_x264_bench.py --ffmpeg C:/path/ffmpeg.exe screen           # the session's own command
 
-The pictures are generated (scrolling text, noise, cuts between both, testsrc2); the screen is not captured. The stream
+The pictures are generated (scrolling text, noise, a cut
+between both at every picture, testsrc2). The stream
 is read as goggles-bridge reads it: AVI on a pipe, one frame per chunk, filler removed. `time` writes one picture at a
 time at the frame rate and takes the time until its frame is out; ffmpeg runs on the first --cores processor cores
-(two logical processors each) and --load busy loops run on the same ones, as a stand-in for a simulator.
+(two logical processors each) and --load busy loops run on the same ones, as a stand-in for a simulator. `screen` runs
+the command of a session (ddagrab of this screen, download, colour conversion, libx264); its frames are only counted.
 """
 import argparse
 import ctypes
@@ -38,7 +41,7 @@ def content_graph(name, text_file, rate):
             "fontcolor=white:expansion=none:x=8:y=-2-n*11" % (size, rate, str(text_file).replace('\\', '/').replace(':', '\\:')))
     noise = 'color=c=gray:s=%s:r=%d,noise=alls=100:allf=t+u' % (size, rate)
     return {'text': text, 'noise': noise, 'easy': 'testsrc2=s=%s:r=%d' % (size, rate),
-            'cuts': "%s[a];%s[b];[a][b]blend=all_expr='if(mod(floor(N/7),2),A,B)'" % (text, noise)}[name] + ',format=nv12'
+            'cuts': "%s[a];%s[b];[a][b]overlay=enable='mod(n,2)'" % (text, noise)}[name] + ',format=nv12'
 
 
 def avi_frames(read):
@@ -72,19 +75,18 @@ def sizes(opts, text_file):
         cmd = [opts.ffmpeg, '-hide_banner', '-nostdin', '-loglevel', 'error', '-f', 'lavfi',
                '-i', content_graph(name, text_file, opts.fps), '-frames:v', str(opts.pictures)] + encoder(opts) + TAIL
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=0)
-        got, keys, slices, aud = [], [], set(), 0
+        got, keys, slices = [], [], set()
         for frame in avi_frames(proc.stdout.read):
             types = nal_types(frame)
             got.append(len(frame))
             slices.add(sum(t in (1, 5) for t in types))
-            aud += types[:1] == [9]
             if 5 in types:
                 keys.append(len(got) - 1)
         proc.wait()
         rows.append(dict(content=name, pictures=len(got), largest=max(got), largest_key=max(got[k] for k in keys),
                          mean=round(sum(got) / len(got)), over_limit=sum(n > bridge.MAX_FRAME_BYTES for n in got),
                          mbit=round(sum(got) * 8 * opts.fps / len(got) / 1e6, 1), keys=len(keys), first_keys=keys[:5],
-                         slices=sorted(slices), aud=aud, exit=proc.returncode))
+                         slices=sorted(slices), exit=proc.returncode))
         print(json.dumps(rows[-1]), flush=True)
     return rows
 
@@ -152,9 +154,33 @@ def timed(opts, text_file, folder):
                               cores_used=round(cpu / wall, 2), largest=max(d[1] for d in done))), flush=True)
 
 
+def screen(opts):
+    up = bridge.load_upstream()
+    settings = bridge.x264_settings(up, {}, Path('x.dll'), Path(opts.ffmpeg), 'ddagrab')
+    cmd = [str(c) for c in bridge.bridge_command(up.engine.encoder_command(settings), settings, 'new')]
+    burners = [subprocess.Popen([sys.executable, '-c', BURN]) for _ in range(opts.load)]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+    try:
+        for p in burners + [proc]:
+            pin(p, opts.cores)
+        got, t0, cpu0 = [], None, 0
+        for frame in avi_frames(proc.stdout.read):
+            got.append(len(frame))
+            if len(got) == settings.fps:              # after the first second
+                t0, cpu0 = time.perf_counter(), cpu_seconds(proc)
+            if len(got) == opts.pictures:
+                break
+        wall, cpu, n = time.perf_counter() - t0, cpu_seconds(proc) - cpu0, len(got) - settings.fps
+    finally:
+        for p in burners + [proc]:
+            p.kill()
+    print(json.dumps(dict(content='screen', load=opts.load, cores=opts.cores, pictures=n, fps=round(n / wall, 1),
+                          cpu_ms_per_picture=round(cpu * 1000 / n, 1), cores_used=round(cpu / wall, 2), largest=max(got))))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    p.add_argument('what', choices=('sizes', 'time'))
+    p.add_argument('what', choices=('sizes', 'time', 'screen'))
     p.add_argument('--ffmpeg', required=True)
     p.add_argument('--content', nargs='+', default=['text', 'noise', 'cuts', 'easy'])
     p.add_argument('--fps', type=int, default=bridge.X264_FPS)
@@ -169,6 +195,8 @@ def main():
     text_file = ROOT / 'orchestrator' / 'bridge_goggles2.py'
     if opts.what == 'sizes':
         sizes(opts, text_file)
+    elif opts.what == 'screen':
+        screen(opts)
     elif opts.folder:
         timed(opts, text_file, Path(opts.folder))
     else:
