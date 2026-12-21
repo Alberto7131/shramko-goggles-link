@@ -175,6 +175,8 @@ def test_fallback_after_no_answer_sends_the_unbound_command_and_says_so(monkeypa
     assert code == 0
     assert bytes(duml.n3_cmd_pkt(duml.N3_STOP_CMD)) in written
     assert bytes(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY)) in written
+    # stop first, then the wide listener: the other way round the stop would end the one just started
+    assert written[:2] == [bytes(duml.n3_cmd_pkt(c)) for c in (duml.N3_STOP_CMD, duml.N3_SHELL_CMD_ANY)]
     assert any('every network' in m and 'without a password' in m for m in said)
 
 

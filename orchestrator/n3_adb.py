@@ -332,10 +332,10 @@ def fall_back_to_unbound(link, log=say, connector=None, sleeper=time.sleep):
     (close_spawned_listener / --stop) still ends it: both commands keep the literal "nc -l"."""
     link.write(duml.n3_cmd_pkt(duml.N3_STOP_CMD), timeout_ms=1500)
     sleeper(0.6)
-    link.write(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY), timeout_ms=1500)
-    log('[n3] NOTE: this goggles nc does not take a bind address, so the root shell on port 4444 now '
-        'listens on every network the goggles are connected to, not only the USB link. Until --stop or '
+    log('[n3] NOTE: the root shell did not answer on the USB link address alone, so port 4444 is now opened '
+        'on every network the goggles are connected to, not only the USB link. Until --stop or '
         'a power-cycle, any device on such a network can use it without a password.')
+    link.write(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY), timeout_ms=1500)
     return wait_for_shell(connector=connector, log=log)
 
 
