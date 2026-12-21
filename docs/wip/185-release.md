@@ -81,8 +81,15 @@ with d6, 2 of 2 times. The build was not released. It never ran on Goggles 3.
   is a known problem; "several smaller problems". README and docs/STATUS.md say the same. Checks: community,
   start-notice and B-082 tests 221 passed, 38 skipped (no `_upstream` in this worktree); docs tests 318 passed, 6
   skipped; LINKS PASS, 0 missing.
-- [ ] R4. Push, CI on PR #426 (`gates (windows-2022)`, `gates (ubuntu-24.04)`).
-- [ ] R5. Full gates, base gates, G7 and inventory under the lock.
+- [ ] R4. Pushed 8fd2f0ca, PR body updated; CI poll `logs-185/ci_poll.sh` (`ci.log`, `ci-result.txt`).
+- [x] R4b. LOCAL ONLY: branch `train-185-final` from 8fd2f0ca, `git merge --no-ff 66598af5` (`lane/185-n3-listen`, merge
+  779848c8), clean, both release-note entries kept. Neither branch may be pushed before release day (lead). From here
+  this file is updated only on `train-185-final`.
+- [ ] R5. Full gates and base gates under the lock: `logs-185/chain-r2.sh`, summary `summary-<head>.txt`; it waits for
+  `DELTA: SHIP` in `C:/dev/ggl-wt/185-b082-d6-review.md` first.
+- [ ] R6. G7 of `train-185-final`: `build_release.sh --check-only` refused 779848c8 (rc 2, `logs-185/g7-check-final-early.log`):
+  "is on no branch or tag of origin ... a local-only commit is not built (push it first)". The tool's rule and "do not
+  push" exclude each other: a lead decision, not worked around here.
 
 ## Notes
 
