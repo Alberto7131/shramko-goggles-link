@@ -13,7 +13,16 @@ Template: `docs/wip/184-release.md` on origin/main. No launcher run against gogg
 - [x] 1. Worktree `train-185` from origin/main 690f4a3f7d181d7583da2a74bbb236ec0a3d0752.
 - [x] 2. `git merge --no-ff 82189326` (merge d98eb73a) and `git merge --no-ff c7c8c3bd` (merge dcaa9099): both clean,
   no conflicts; the two lanes share no file.
-- [ ] 3. Version 1.8.5, docs/releases/1.8.5.md, version and docs tests, test_start_notice.
+- [x] 3. Version commit: `__version__ = '1.8.5'`; README.md (status line, `## What 1.8.5 changes`, the 1.8.4 known
+  problem points to 1.8.5), docs/i18n/README.ko.md status line, AGENTS.md (current version), llms.txt (Version 1.8.5
+  line; the 1.8.4 line says fixed in 1.8.5), docs/STATUS.md (line 3, `## What 1.8.5 changes`), SECURITY.md and
+  docs/warnings.md ("after 1.8.4" -> "since 1.8.5" on the lane's watchdog paragraph), docs/releases/1.8.4.md (the three
+  known problems fixed here point to 1.8.5), docs/releases/1.8.5.md (fixes in plain words, the relaxed-mode fix as the
+  program does it now, Not verified, known problems: watchdog checked once per session, `--uninstall`, carried ones).
+  No latency ms numbers added (0 added lines with "ms"). Checks: test_start_notice 12 passed; `-k "version or status
+  or readme or llms or agents or release or docs or links"` 314 passed, 6 skipped, 9030 deselected; test_bridge_back,
+  test_g8r4_review, test_185_safety (read SECURITY.md / warnings.md) 65 passed; `gates.py --only LINKS` PASS, 0
+  missing.
 - [ ] 4. Plain push, draft PR "Release 1.8.5".
 - [ ] 5. CI on both gates jobs.
 - [ ] 6. Full local gates under the lock, base gates, reruns of failures alone.
