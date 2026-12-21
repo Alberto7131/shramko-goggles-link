@@ -547,6 +547,10 @@ class Events:
                 return
             if self._steps is BRIDGE_STEPS and self._bridge_line(s):
                 return
+            for part, step_id, hint in getattr(texts, 'STEP_HINT_LINES', ()):    # B-084: a step with its own hint
+                if s.startswith(part):
+                    self._status(step_id, hint=hint)
+                    return
             for part, hint in texts.AT_THE_MOMENT:      # anywhere in the line: the engine's row carries it inside
                 if part in s:
                     self._status('switch_on', hint=hint)
