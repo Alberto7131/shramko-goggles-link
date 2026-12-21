@@ -404,6 +404,8 @@
  "py.stream.picture": "Die Goggles zeigen deinen Bildschirm.",
  "py.stream.first_start": "Der erste Start kann bis zu ~40 s dauern.",
  "py.stream.stop_hint": "Wenn das lange dauert, kehren die Goggles innerhalb von etwa 20 s von selbst in ihren eigenen Zustand zurück.",
+ "py.stream.no_driver_hint": "Stecke das Kabel in einen anderen USB-Anschluss direkt am PC und schalte die Goggles dann aus und wieder ein. Wenn das nicht hilft, starte den PC neu.",
+ "py.stream.step.g3.no_driver": "Warten, bis Windows die USB-Verbindung der Goggles eingerichtet hat",
  "py.stream.looking_hint": "Schalte die Goggles ein und verbinde sie mit einem USB-Kabel mit diesem PC.",
  "py.stream.bridge_wait": "Öffne auf den Goggles Mehr > DJI Virtual Flight und behalte diesen Bildschirm.",
  "py.stream.sending": "Bild wird an die Goggles gesendet…",
