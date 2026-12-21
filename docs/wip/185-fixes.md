@@ -18,7 +18,17 @@ no PR, nothing to main. No goggles, no launcher runs, no goggles lock.
   `tests/test_bridge_b082_capture_restart.py` 7 passed; NEG OK on 690f4a3f (5 of 7 fail; the "before any picture"
   and "normal run" cases pass on both by design). Related (bridge_*, r22, gui_bridge_honest, feedback*, u161)
   577 passed, 27 skipped. Not live-checked (no goggles in this lane).
-- [ ] F2 (eyepiece): a picture-stall retry during an adb freeze goes to the reconnect loop.
+- [x] F2 (eyepiece): a picture-stall retry during an adb freeze goes to the reconnect loop.
+  `eyepiece-pc/eyepiece_pc.py` `_stream_one()`: in RETRY, a retry that ends 'lost' by a link timeout (`session`
+  now sets `result['lost_timeout']` from the OSError type; text 'timed out' also counts) or raises a timeout
+  (GogglesLost of a timed-out connect, a raw socket.timeout) ends the run with GogglesLost after one line
+  `LINK_FROZEN_LINE` (`link_timed_out()`, `_link_frozen_in_retry()`), so the launcher's reconnect loop takes it, as
+  when the send times out first (Q1-Q4). A receiver that closes the connection (t3-b r1 F1, 'closed'), a refused
+  connect and every other end of the retry still end with PictureStopped; NORMAL state unchanged. Test
+  `tests/test_f2_retry_link_frozen.py` 6 passed; NEG OK on 690f4a3f (4 of 6 fail; the two "as before" cases pass on
+  both by design). Related (45 files that use _stream_one / PictureStopped / GogglesLost / picture_state /
+  lost_cause) 698 passed, 30 subtests passed. Not verified: a real send timeout setting `lost_timeout` (no test
+  drives a full send buffer; P1's text 'timed out' is covered by the text rule) and the launcher side live.
 - [ ] B-070 note: report.html compares the note with the trimmed last automatic text.
 - [ ] gates.py: `--only LINKS` with a missing link is a failed check, not a crash.
 

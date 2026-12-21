@@ -3659,6 +3659,7 @@ def session(args, ffmpeg, capture, encoder, fps):
     except OSError as e:
         stats['lost'] = True
         result['err'] = result['lost_cause'] = str(e)      # #153: lost_cause without the ffmpeg tail added below
+        result['lost_timeout'] = isinstance(e, (socket.timeout, TimeoutError))   # F2: the link stopped taking bytes
     finally:
         _CLEANUP.add(threading.get_ident())      # 182-stopreconnect: no window stop is raised from a line written here
         try:
@@ -4370,6 +4371,38 @@ def _picture_not_back(log, cause):
     return PictureStopped(PICTURE_STOPPED_TEXT)
 
 
+# F2 (G8 1.8.4, P1: adb frozen 38 s): during an adb freeze the picture-stop guard can fire before the send times
+# out; the one retry then ended 'lost: timed out' and the run with Problem. A link that stopped taking bytes (the send
+# or the connect timed out) is the connection's end, not the picture's: the run ends with GogglesLost, so the
+# launcher's reconnect loop takes it, as when the send times out first. A receiver that closes the connection (t3-b
+# r1 F1) and every other end of the retry still end with PictureStopped.
+LINK_FROZEN_LINE = ('The connection to the goggles stopped carrying data during the retry (%s); '
+                    'reconnecting as after a lost connection.')
+
+
+def link_timed_out(end):
+    """F2: True when a session's end, its result dict or the exception it raised, is a timeout of the link itself."""
+    if isinstance(end, dict):
+        cause = str(end.get('lost_cause') or end.get('err') or '').lower()
+        return end.get('reason') == 'lost' and bool(end.get('lost_timeout') or 'timed out' in cause)
+    if not isinstance(end, (GogglesLost, OSError)):
+        return False
+    seen = set()
+    while isinstance(end, BaseException) and id(end) not in seen:
+        if isinstance(end, (socket.timeout, TimeoutError)):
+            return True
+        seen.add(id(end))
+        end = end.__cause__ or end.__context__
+    return False
+
+
+def _link_frozen_in_retry(total, log, cause):
+    """F2: leave RETRY for the reconnect loop (one line, the measured cause)."""
+    total['picture_state'] = PICTURE_NORMAL
+    total.pop('picture_stop_at', None)
+    log(LINK_FROZEN_LINE % cause)
+
+
 # Train 1.6.9 C1 (A-20261211-0007, A-20261210-0014, ...; #77, #76): a game in exclusive fullscreen changes the
 # display mode and ddagrab ends with ffmpeg's AVERROR_EXTERNAL text. After a capture that had shown pictures the
 # restart waits 0.2 s instead of 1.0 s and the run says once what the user can change. Every other end keeps 1.0 s.
@@ -4429,6 +4462,12 @@ def _stream_one(args, ffmpeg, capture, encoder, total, tried, log):
                 park_if_stopping()       # fix D6: no GogglesLost to the launcher's reconnect after dead-man
                 if state == PICTURE_RETRY and args.picture_back:
                     total['picture_state'] = PICTURE_RECOVERED      # t3-b r3: the picture was back; its own cause
+                elif state == PICTURE_RETRY and link_timed_out(e):
+                    cause = (str(e).splitlines() or ['timed out'])[0][:200]
+                    _link_frozen_in_retry(total, log, '%s: %s' % (type(e).__name__, cause))
+                    if isinstance(e, GogglesLost):
+                        raise
+                    raise GogglesLost('the goggles stopped answering (%s)' % cause, cause=cause) from e
                 elif state == PICTURE_RETRY:
                     raise _picture_not_back(log, '%s: %s' % (type(e).__name__, (str(e).splitlines() or [''])[0][:200])) from e
                 raise
@@ -4445,10 +4484,15 @@ def _stream_one(args, ffmpeg, capture, encoder, total, tried, log):
             err = r.get('err') or ''
             # t3-b r2 (#76): RETRY succeeds only when the retry session reached the confirmed picture before the
             # deadline; any other end of it (lost, blind, any restart, ended) ends the run: never a GogglesLost
-            # (the launcher would redeploy) and never a second new connection
+            # (the launcher would redeploy) and never a second new connection. F2: except a link that timed out
+            # (link_timed_out): that is a lost connection, and the launcher's reconnect loop takes it
             if state == PICTURE_RETRY:
                 if args.picture_back:          # t3-b r3: only with the `picture back:` line, never by a count
                     state = total['picture_state'] = PICTURE_RECOVERED
+                elif link_timed_out(r):        # F2: the adb link froze, the picture did not stop by itself
+                    _link_frozen_in_retry(total, log, 'lost: %s' % ((err.splitlines() or ['timed out'])[0][:200]))
+                    raise GogglesLost('the goggles stopped answering (%s)' % (err[:200] or 'timed out'),
+                                      cause=r.get('lost_cause') or 'timed out')
                 else:
                     raise _picture_not_back(log, '%s: %s' % (r['reason'], (err.splitlines() or ['no message'])[0][:200]))
             if r['reason'] == 'restart' and err.startswith(PICTURE_STOPPED):
