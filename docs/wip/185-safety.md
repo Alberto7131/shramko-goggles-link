@@ -9,7 +9,7 @@ Code and unit tests only. No goggles run, no launcher run, no gates: **not live-
 - [x] 2. CLI ending: the unconfirmed sentence instead of "Stopped."; the window's ending on the same path
 - [x] 3. BLIND_UNKNOWN: an unreadable watchdog log says "could not read"
 - [x] 4. Flaky `test_harness_total_cap_fails_a_run_the_tick_limit_does_not_end`
-- [ ] 5. Related test files, push
+- [x] 5. Related test files, push
 
 ## F1: the choice
 
@@ -102,6 +102,15 @@ Existing tests changed to the new behaviour: `test_183_stopfix.py::test_5c_a_wat
 Related run before items 2-3 (115 test files that use deploy_goggles3 or stop_receiver, without test_watchdog_sh):
 2072 passed, 22 skipped, 2 failed = the two tests above, changed since.
 
+## Checks run (lane head before the push)
+
+- Related: the 115 test files that use `deploy_goggles3` or `stop_receiver`, plus `tests/test_watchdog_sh.py`,
+  `tests/test_185_safety.py`, `tests/test_feedback_stop_unfinished.py` (116 files): **2119 passed, 22 skipped,
+  0 failed** in 597 s. `ruff check` on every changed file: OK.
+- Full suite: **not run to the end**. Started in the background; 27 % after about 9 min with no failure so far, so the
+  whole run would take over 30 min; stopped. Left to the lead's gates.
+- Not run: gates, browser regressions, any goggles or launcher run (lane rules).
+
 ## Item 4: the flaky total-cap test
 
 Cause (from the code, not reproduced on CI): `Goggles._wait` decided the cap and the stall partly by how long one
@@ -116,3 +125,9 @@ Test `test_harness_wait_decides_the_cap_and_a_stall_by_the_clock` (fake clock mo
 `tests/test_watchdog_sh.py -k harness`: 6 passed.
 
 ## Cost notes
+
+- 185-safety (1 worker, ~45 replies): most turns went to reading the deploy/stop/restore flow of
+  `deploy_goggles3.py` and the fakes of three earlier lanes (182-360stop, 183-stopfix, fix-tmp-order) to place F1 and
+  model sim1; 183-stopfix already had the sim1 fake (`LateDeath`), found only when its test broke. Cheaper: an
+  agent-map row "fakes for watchdog/SELinux scenarios" naming `AfterSession`, `LateDeath`, `Cached`, `FakeAdb` and
+  which lane's test pins which device behaviour; and a lighter related-test list than 115 files (4 min).
