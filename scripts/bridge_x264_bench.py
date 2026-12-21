@@ -31,7 +31,7 @@ import bridge_goggles2 as bridge  # noqa: E402
 WIDTH, HEIGHT = 1920, 1080
 PICTURE = WIDTH * HEIGHT * 3 // 2                 # nv12
 TAIL = ['-bsf:v', 'filter_units=remove_types=12', '-thread_queue_size', '1', '-f', 'avi', 'pipe:1']   # goggles-bridge's
-BURN = 'while True: pass'
+BURN = 'import sys, time; end = time.time() + float(sys.argv[1])\nwhile time.time() < end: pass'   # ends by itself
 
 
 def content_graph(name, text_file, rate):
@@ -114,7 +114,7 @@ def timed(opts, text_file, folder):
                            check=True)
         data = raw.read_bytes()
         pictures = [data[k:k + PICTURE] for k in range(0, len(data), PICTURE)]
-        burners = [subprocess.Popen([sys.executable, '-c', BURN]) for _ in range(opts.load)]
+        burners = [subprocess.Popen([sys.executable, '-c', BURN, str(opts.pictures / opts.fps + 20)]) for _ in range(opts.load)]
         cmd = [opts.ffmpeg, '-hide_banner', '-loglevel', 'error', '-f', 'rawvideo', '-pixel_format', 'nv12',
                '-video_size', '%dx%d' % (WIDTH, HEIGHT), '-framerate', str(opts.fps), '-probesize', '32',
                '-analyzeduration', '0', '-i', 'pipe:0'] + encoder(opts) + TAIL
@@ -158,7 +158,7 @@ def screen(opts):
     up = bridge.load_upstream()
     settings = bridge.x264_settings(up, {}, Path('x.dll'), Path(opts.ffmpeg), 'ddagrab')
     cmd = [str(c) for c in bridge.bridge_command(up.engine.encoder_command(settings), settings, 'new')]
-    burners = [subprocess.Popen([sys.executable, '-c', BURN]) for _ in range(opts.load)]
+    burners = [subprocess.Popen([sys.executable, '-c', BURN, str(opts.pictures / opts.fps + 20)]) for _ in range(opts.load)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
     try:
         for p in burners + [proc]:
