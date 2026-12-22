@@ -303,7 +303,7 @@ def activate(link, log=say, connector=None, one_shot=None, sleeper=time.sleep):
     spawn_shell(link, log=log, sleeper=sleeper)
     code = 1
     try:
-        code = _after_spawn(log, connector, one_shot, sleeper)
+        code = _after_spawn(link, log, connector, one_shot, sleeper)
         return code
     finally:
         if code:
@@ -324,7 +324,22 @@ def close_spawned_listener(link, log=say):
         log('[n3] could not close the command listener (%s); switch the goggles off and on.' % type(exc).__name__)
 
 
-def _after_spawn(log, connector, one_shot, sleeper):
+def fall_back_to_unbound(link, log=say, connector=None, sleeper=time.sleep):
+    """The bound listener never answered (an nc build without a bind option): stop it and start today's
+    unbound listener instead, after saying plainly it is then open on every network. Never silent.
+
+    Returns wait_for_shell's result for the unbound listener. Whatever runs, activate's close step
+    (close_spawned_listener / --stop) still ends it: both commands keep the literal "nc -l"."""
+    link.write(duml.n3_cmd_pkt(duml.N3_STOP_CMD), timeout_ms=1500)
+    sleeper(0.6)
+    log('[n3] NOTE: the root shell did not answer on the USB link address alone, so port 4444 is now opened '
+        'on every network the goggles are connected to, not only the USB link. Until --stop or '
+        'a power-cycle, any device on such a network can use it without a password.')
+    link.write(duml.n3_cmd_pkt(duml.N3_SHELL_CMD_ANY), timeout_ms=1500)
+    return wait_for_shell(connector=connector, log=log)
+
+
+def _after_spawn(link, log, connector, one_shot, sleeper):
     """activate's steps after the listener start: host address, the port, the uid. 0 = the root channel answers."""
     # NOTFOUND = no DJI network adapter; ERROR = the host IP could not be set; INACTIVE = the DJI
     # RNDIS adapter is absent, disabled or Device Manager Code 28, i.e. Windows could not start its
@@ -335,8 +350,11 @@ def _after_spawn(log, connector, one_shot, sleeper):
     if ensure_host_ip(log=log) in ('NOTFOUND', 'ERROR', 'INACTIVE'):
         return 1
     if not wait_for_shell(connector=connector, log=log):
-        log('[n3] the command port never answered. Is the PC on 192.168.60.1?')
-        return 1
+        # The bound listener never came up. Lead's decision: do not fall back silently -- stop it,
+        # start today's unbound listener, say out loud it is then open on every network, wait once more.
+        if not fall_back_to_unbound(link, log=log, connector=connector, sleeper=sleeper):
+            log('[n3] the command port never answered. Is the PC on 192.168.60.1?')
+            return 1
     shot = one_shot or (lambda c: globals()['one_shot'](c, connector=connector))
     # The listener shell can need a moment after nc comes up and wait_for_shell's probe connection
     # closed; retry so the channel line shows the uid, not a misleading "no reply" (koderkolyok).

@@ -1,6 +1,6 @@
 # AGENTS.md — notes for AI coding agents
 
-Shramko Goggles Link: a Windows tool that mirrors a PC screen / FPV simulator into **DJI Goggles 3** or **DJI Goggles Integra** over the USB cable (1080p, up to 100 fps), with head tracking on Goggles 3. A double-click opens a program window (`--cli` or any option gives the console as before). Verified live on **Goggles 3**; **DJI Goggles Integra is supported** since 1.6.1 (run on our own Integra, no head tracking); **Goggles 2 is an experiment** (the window starts it only after a risk box; not checked by us on the released code); **the N3 is not supported** (experimental research tools, off by default). AGPL-3.0-or-later. Current version (1.8.4) and what changed: [docs/STATUS.md](docs/STATUS.md).
+Shramko Goggles Link: a Windows tool that mirrors a PC screen / FPV simulator into **DJI Goggles 3** or **DJI Goggles Integra** over the USB cable (1080p, up to 100 fps), with head tracking on Goggles 3. A double-click opens a program window (`--cli` or any option gives the console as before). Verified live on **Goggles 3**; **DJI Goggles Integra is supported** since 1.6.1 (run on our own Integra, no head tracking); **Goggles 2 is an experiment** (the window starts it only after a risk box; not checked by us on the released code); **the N3 is not supported** (experimental research tools, off by default). AGPL-3.0-or-later. Current version (1.8.5) and what changed: [docs/STATUS.md](docs/STATUS.md).
 
 For a step-by-step build/deploy walkthrough and a copy-paste prompt, see [AGENT_SETUP.md](AGENT_SETUP.md).
 
