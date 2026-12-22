@@ -19,7 +19,8 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] CLOSE IT (22.12): the processor's rate from its own timing test (x264_speed, x264_rate, x264_capture_rate); 15 tests
 - [ ] CLOSE IT: NOT FINISHED. Left: the proof on a half-speed processor, item 3 (a bound that holds when the load rises later), a way for the live run to force 45 and 30 fps. See "CLOSE IT (22.12)"
 - [x] Lead 22.12 decisions: X264Watch (step 60 -> 45 -> 30 in the same session), switch SHRAMKO_BRIDGE_X264, window sentence at 30 (14 languages); 20 tests
-- [ ] Lead 22.12: double-work table, step-down measurement, the three live commands, written below
+- [x] Lead 22.12: double-work table, step-down measurement, the three live commands (below)
+- [ ] A step-down measurement with the final code (the load of passes 2-4 left the encoder at the edge)
 - [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
@@ -206,6 +207,60 @@ The Integra run must show a processor stream at 45 and at 30 fps; there is no sw
 the old code; the 3 that pass there guard what must not change (a card that encodes is never timed). The 46 files that
 import bridge_goggles2: 1,138 passed, 2 skipped, 0 failed.
 
+### Lead 22.12 decisions: twice the work, the watch, the live switch
+
+**Twice the pixels = a processor half as fast for x264.** The encoder gets 1920x2160 (the picture twice, one above the
+other; the timing test's own source at 1920x2160). CPU ms a picture, 1080p -> 2160 (pass 1; pass 2): noise 11.8 -> 22.4
+(1.9x); 10.9 -> 21.4 (2.0x). Text 9.0 -> 18.2 (2.0x); 9.2 -> 17.0 (1.8x). Moving 8.3 -> 16.8 (2.0x); 8.3 -> 16.5 (2.0x).
+Timing test 11.6 -> 20.1 ms; 11.3 -> 20.2 ms: the rule picks 30. The conversion (capture to the end of the chain, p50)
+goes from 3.6-3.9 to 7.5-7.8 ms, so it is twice as dear too (+3.9 ms).
+
+| content (2160) | always 60: pictures/s, delay p50 / p95 ms (p1; p2) | the rule, 30: pictures/s, p50 / p95 (p1; p2) |
+|---|---|---|
+| text | 48.4, 80.1 / 87.5; 49.5, 77.8 / 87.2 | 30.0, 22.6 / 24.4; 30.0, 22.9 / 25.7 |
+| noise | 42.0, 93.1 / 98.9; 42.8, 90.8 / 97.8 | 29.9, 26.5 / 28.1; 30.0, 26.5 / 28.0 |
+| moving | 53.0, 72.6 / 78.7; 50.7, 75.1 / 86.7 | 30.0, 22.2 / 23.6; 30.0, 22.3 / 23.9 |
+
+For comparison 1080p at 60: text 59.9, 12.8 / 14.3; noise 60.0, 15.6 / 19.0; moving 59.9, 11.8 / 12.5 ms.
+
+**The watch (cdd1b5ed, 7b1e9c4d and the head).** X264Watch, libx264 on ddagrab only (a card that encodes builds none,
+gfxcapture sends nothing on a still screen so it gets none): the frames going out counted per whole second after an
+encoder's first 2 s; 3 seconds in a row under 90 % of the rate end the ffmpeg, and the engine starts it again in the
+same USB session through B-082's held capture restart, its silence shortened from 5 to 0.3 s for that once. The new rate
+is the highest lower one that 90 % of the measured pace holds (60 -> 45 or 30, 45 -> 30), never up again; at 30 the
+window line once more with "Even at 30 fps the processor cannot keep up..." (home.bridge_processor_slow, 14 languages,
+NEEDS NATIVE CHECK) and no more restarts. The window shows the line again at each new rate (notice key with the rate).
+Measured with scratchpad step.py (the engine's encoder loop in small with the lane's X264Watch and HeldEncoder; noise,
+1080p, ffmpeg on logical processors 0-3, at 6 s one busy loop on each of them):
+- Pass 1 (code of cdd1b5ed: next lower rate): 0-5 s at 60: 57-61 a second, delay p50 18.9-23.9 ms. Load at 6.0 s:
+  43-45 a second, p50 82-90 ms (p95 93-102). Step at 9.0 s ("46, 44, 43 of 60"), the picture stood still 399 ms, then
+  45 fps: 43-46 a second but p50 83-89 ms (p95 90-103) for the remaining 14 s, because that pace sat at the edge of 45
+  and the queues stayed full. Hence 7b1e9c4d: the step goes to the rate the measured pace holds with reserve (44.3 ->
+  30). That case is a unit test; it was not run again live.
+- Passes 2, 3, 4 (disturbed repeats, final code in 3 and 4): the same load took less: 56-60 a second at 60, p50 64-68 ms
+  (p95 67-82). No step: within 10 % of the rate.
+- Still screen, real ddagrab on this desktop (mostly still), 8 s: at 60: 58, 58, 59, 58, 55, 58, 59 a second; at 45:
+  45, 44, 45, 45, 46, 44, 46; at 30: 30 each. 95 % (tried in 7b1e9c4d) would sit 2 % from a still screen, so 90 %.
+- Limit: the frame rate cannot tell queues full at the edge (98-99 % of the rate) from a still screen (97 %). There
+  the delay stays at about 4 pictures: 64-68 ms measured at 60, 83-89 ms at 45; about 130 ms at 30 (estimated).
+  Under 60 ms only with a sign of the queue itself, which the AVI pipe does not carry (no timestamps).
+
+**Live switch (developer option, not in the window).** `SHRAMKO_BRIDGE_X264=60|45|30`: the processor at once at that
+rate, no card test, no timing test; the watch stays on. PowerShell, from the root of this branch, as in Live check
+step 1 (entry point assumed from the root file, not started here):
+
+    $env:SHRAMKO_BRIDGE_X264='60'; python -X utf8 shramko_goggles_link.py
+    $env:SHRAMKO_BRIDGE_X264='45'; python -X utf8 shramko_goggles_link.py
+    $env:SHRAMKO_BRIDGE_X264='30'; python -X utf8 shramko_goggles_link.py
+
+then `Remove-Item Env:SHRAMKO_BRIDGE_X264`. Expected: the window line "(45 fps, 12 Mbps)" (30: 8 Mbps), the run log
+"timing test took not measured (SHRAMKO_BRIDGE_X264): it encodes at 45 fps". In the goggles at 45 and 30: a moving
+picture, no freeze for 2 minutes each (these rates never went to the goggles before).
+
+**Tests.** Lane file 115 passed. Negative controls: against 53479df6 NEG OK (20 of the new tests fail on the old code);
+against cdd1b5ed NEG OK (the pace test fails). 149 files that import bridge_goggles2 or the window (stream, i18n,
+home.html, shell.html), at cdd1b5ed: 3,267 passed, 3 skipped, 0 failed; after it only the lane file was run again.
+
 ### Repeating the preset measurement
 
 On a quiet PC, holding C:/dev/.goggles-lock, about a minute in all (400 pictures per content, 1080p, 60 fps, 4 cores):
@@ -344,3 +399,4 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
 - 22.12 quiet minute: the CPU sampler took about 22 s per round instead of 3 s (Get-Process over every process); a
   sampler that reads only the total CPU counter would have shown when the disturbance began.
 - 22.12 CLOSE IT: most turns went to a slower processor that was not one (a job cap starves the whole process; busy loops had no effect) and to fixing the probe (showinfo names, the source as the bottleneck). Cheaper: try each slow-down method with one timing run and check the Windows calls' return values before building before/after scripts.
+- 22.12 lead decisions: most turns went to the step-down proof: the same 4 busy loops slowed ffmpeg to 43-46 a second once and to 56-60 three times, so the final step was not seen live. Cheaper: a load whose effect is measured first, for example a fixed share of a single pinned logical processor.

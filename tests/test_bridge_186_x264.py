@@ -852,7 +852,7 @@ def test_a_short_dip_or_the_start_does_not_step():
     for _ in range(3):
         _feed(w, clock, 50, 1)                    # a dip of 1 s touches two whole seconds at most
         _feed(w, clock, 60, 1.5)
-    _feed(w, clock, 58, 10)                       # 58 of 60: within WATCH_SHARE
+    _feed(w, clock, 55, 10)                       # 55 of 60, as ddagrab on a still screen: within WATCH_SHARE
     assert p.ended == 0 and s.x264_fps == 60 and said == []
 
 

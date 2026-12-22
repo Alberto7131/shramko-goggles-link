@@ -995,7 +995,9 @@ X264_ENV = 'SHRAMKO_BRIDGE_X264'                  # developer switch for the liv
 # in the first WATCH_SETTLE_S of an encoder. The step goes to the highest lower rate that WATCH_RESERVE of the pace just
 # measured can hold (measured 22.12: at 60 under load 43-46 a second; 45 would sit at that edge, where the queues stay
 # full and the delay is ~4 pictures, so it goes to 30). The engine waits WATCH_SILENT_S of silence, not 5 s, that once.
-WATCH_SHARE, WATCH_RESERVE, WATCH_SECONDS, WATCH_SETTLE_S, WATCH_SILENT_S = 0.95, 0.9, 3, 2.0, 0.3
+# ddagrab on a still screen here: 55-59 a second at 60 (97 %), so the share stays at 90 %; a pace within 10 % of the
+# rate (the queues full at its edge, ~4 pictures of delay) is not seen.
+WATCH_SHARE, WATCH_RESERVE, WATCH_SECONDS, WATCH_SETTLE_S, WATCH_SILENT_S = 0.9, 0.9, 3, 2.0, 0.3
 WATCH_LOG = 'bridge path: the processor sent %s of %d pictures a second in the last %d s: %s'
 
 # Reviews of lane 186: why a test on a graphics card failed (card_failure). 'cannot' only where the encoder's words prove
