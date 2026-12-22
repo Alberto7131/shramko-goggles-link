@@ -81,15 +81,30 @@ with d6, 2 of 2 times. The build was not released. It never ran on Goggles 3.
   is a known problem; "several smaller problems". README and docs/STATUS.md say the same. Checks: community,
   start-notice and B-082 tests 221 passed, 38 skipped (no `_upstream` in this worktree); docs tests 318 passed, 6
   skipped; LINKS PASS, 0 missing.
-- [ ] R4. Pushed 8fd2f0ca, PR body updated; CI poll `logs-185/ci_poll.sh` (`ci.log`, `ci-result.txt`).
-- [x] R4b. LOCAL ONLY: branch `train-185-final` from 8fd2f0ca, `git merge --no-ff 66598af5` (`lane/185-n3-listen`, merge
-  779848c8), clean, both release-note entries kept. Neither branch may be pushed before release day (lead). From here
-  this file is updated only on `train-185-final`.
-- [ ] R5. Full gates and base gates under the lock: `logs-185/chain-r2.sh`, summary `summary-<head>.txt`; it waits for
-  `DELTA: SHIP` in `C:/dev/ggl-wt/185-b082-d6-review.md` first.
-- [ ] R6. G7 of `train-185-final`: `build_release.sh --check-only` refused 779848c8 (rc 2, `logs-185/g7-check-final-early.log`):
-  "is on no branch or tag of origin ... a local-only commit is not built (push it first)". The tool's rule and "do not
-  push" exclude each other: a lead decision, not worked around here.
+- [x] R4. Pushed 8fd2f0ca, PR body updated; both CI jobs green on it (`logs-185/ci.log`, 21.12 18:47).
+- [x] R4b. Branch `train-185-final` from 8fd2f0ca, `git merge --no-ff 66598af5` (`lane/185-n3-listen`, merge 779848c8),
+  clean, both release-note entries kept. From here this file is updated only on `train-185-final`.
+- [x] R5. Head c1ffce3d: fast gates 6 run, 0 failed; base gates 4 run, 0 failed; pushed to `train-185`; both CI jobs green.
+- [x] R6. G7 of c1ffce3d: `build_release.sh --check-only` PASS, build PASS:
+  `C:/dev/ggl-wt/builds/build-c1ffce3/ShramkoGogglesLink-Setup-1.8.5.exe`, 63,635,336 bytes, SHA-256
+  89596b0535470b809d88601f584075ae2e515dfb7337ebaa7690cd5d08c60bc5, selfcheck PASS. Inventory diff build-f8b4511 ->
+  build-c1ffce3: 29 changed lines, nothing added or removed, all explained: those of step 7 plus `duml` and `n3_adb`
+  (`lane/185-n3-listen`), `bridge_goggles2`, `gui.stream`, `shell.html` and the locales again (`lane/185-b082-d6`), and
+  `gui/ui/community/snapshot.json` (R2).
+
+## Release run (lead decision after G8 on c1ffce3d, release.md §0-§4a; §5 is the lead's)
+
+- G8: `docs/wip/185-g8.md` (copy of the masked local report): no difference to 1.8.4 on Goggles 3 and Integra beyond the
+  spread between runs.
+- [x] S1. Docs-only commit: `docs/wip/185-g8.md`; Live check, Not verified and Known problems in docs/releases/1.8.5.md;
+  README, llms.txt and docs/STATUS.md where a sentence said "pending". No code, no tests, no texts of the window.
+- [ ] S2. CI green on the docs head; PR #426 ready and merged; code of `main` = code of c1ffce3d outside tests and docs;
+  tag v1.8.5; GitHub release without the installer.
+- [ ] S3. Site: set_release 1.8.5, lacks 1.8.4, check, build, backup, sync-files, sync-api, dist; verify-live
+  --only=gate, outside_check, form_health 60; site commit pushed.
+- [ ] S4. Update feed serial 25, latest 1.8.5, safety true (lead decision: the relaxed mode after Stop was seen live on
+  21.12); community.json rebuilt; both read back.
+- S2 to S4 are done after this commit; their results are in `C:/dev/ggl-wt/logs-185/release-progress.txt`.
 
 ## Notes
 
@@ -105,3 +120,5 @@ with d6, 2 of 2 times. The build was not released. It never ran on Goggles 3.
   build children hang under other Windows parents, then a second full run) and to edits of files never opened with
   Read (a one-shot replace script in the scratchpad instead). Cheaper: a `chain.sh --stop` that kills its own tree
   and releases its lock, and taking late lanes before the gates start.
+- 1.8.5 release worker: the most turns went to reading the G8 logs behind the report (how long the freezes were, which
+  check noticed them). Cheaper: a G8 report that names, for each fix, whether its own new log line appeared.
