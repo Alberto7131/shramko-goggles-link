@@ -104,6 +104,9 @@ with a saved gfxcapture, no wrong advice); sessions free again before the card's
 Review N1 (delta 2, fixed): proof is per card. An old NVIDIA card or a left-over NVIDIA DLL beside a healthy AMD card
 whose one test failed: the AMD card gets the same further test and window line as NVENC (unproved() per card,
 card_again() builds each card's test with the processor's capture); the mirror case (AMD proven, NVIDIA not) too.
+Tests (a1e037a0): lane file 79 passed; the N1 tests fail on ae6d863f (NEG OK); 4 mutations (unknown card as proof, proof
+for every card, only the own card again, the other card not awaited) each caught; the 46 files that import
+bridge_goggles2: 1,138 passed, 2 skipped, 0 failed (before the last test was added; the lane file passed after it).
 
 ### Repeating the preset measurement (left open)
 
@@ -238,3 +241,5 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
   never found a quiet PC in 86 min; cheaper would be a slot from the lead (all other runs paused for that minute).
 - 22.12 delta: most turns went to the longest-start counts (one dry run per kind) and to the session limit, which this
   PC did not reproduce; cheaper: print the rig's test lists once for all kinds, and ask the reviewer for the exact hold.
+- 22.12 delta 2: a test whose fake gave the AMD card the NVIDIA text cost a debug run; write each card's answer
+  explicitly in multi-card tests.
