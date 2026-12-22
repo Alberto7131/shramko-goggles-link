@@ -489,6 +489,19 @@ def test_proof_about_the_amd_card_says_nothing_about_the_nvidia_card(monkeypatch
     assert what(pc.started[0])[1] == 'h264_nvenc' and pc.processor_lines() == []
 
 
+def test_both_cards_unproved_both_get_their_further_test(monkeypatch, tmp_path):
+    seen = []
+
+    def says(capture, encoder, fps, mbps):
+        seen.append(encoder)
+        if encoder == 'h264_nvenc':
+            return AMF_FAILED.replace('amf', 'nvenc')
+        return None if encoder == 'libx264' or 'libx264' in seen else AMF_FAILED
+    pc = Pc(monkeypatch, tmp_path, RTX3060 + RADEON, BOTH, says).run()
+    assert [t[1] for t in pc.tests][-3:] == ['libx264', 'h264_nvenc', 'h264_amf']
+    assert what(pc.started[0])[1] == 'h264_amf' and pc.processor_lines() == []
+
+
 def test_a_video_card_of_unknown_maker_is_no_proof_that_nvidia_is_absent(monkeypatch, tmp_path):
     """absent_encoders: an unknown name in the list may be the NVIDIA card, so its failure proves nothing."""
     pc = Pc(monkeypatch, tmp_path, [('Microsoft Basic Display Adapter', 'unknown')], NVENC_DLL,
