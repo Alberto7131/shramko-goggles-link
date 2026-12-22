@@ -17,7 +17,9 @@ gates in this run.
 - [x] 2. The old wording about the freezes ("a gap in the screen capture, cause unknown") now says what PR #426 says: the
   sending queue can drop pictures that arrive in a bunch, 1.8.4 has the same queue. Places: docs/releases/1.8.5.md,
   docs/STATUS.md, llms.txt, docs/wip/185-g8.md section 6. S2 to S4 ticked in docs/wip/185-release.md.
-- [ ] 3. CONTRIBUTORS.md: jonkers71 #412, #413, #414.
+- [x] 3. CONTRIBUTORS.md: jonkers71 #412, #413, #414 as three lines of kind `help` under "Testing and reports" (documents,
+  as #411 was entered), merge day 2026-12-21; `build_feed.py` wrote the snapshot (still 75 people, 65,818 bytes),
+  `--check` up to date.
 - [ ] 4. Leftovers of the 1.8.5 reviews.
 - [ ] 5. Version 1.8.6 and the draft of the release notes.
 - [ ] 6. Plan of the live check, `docs/wip/186-g8.md`.
