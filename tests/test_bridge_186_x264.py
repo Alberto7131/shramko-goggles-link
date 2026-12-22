@@ -44,9 +44,32 @@ OLD_DRIVER = """[h264_nvenc @ 000001f0a1b2c3d4] Driver does not support the requ
 [out#0/null @ 000001f0a1b2c3d8] Nothing was written into output file, because at least one of its streams received no packets.
 """
 NO_DEVICE = '[h264_nvenc @ 000001f0a1b2c3d4] OpenEncodeSessionEx failed: no encode device (1): (no details)\n'
-NVENC_BUSY = '[h264_nvenc @ 000001f0a1b2c3d4] OpenEncodeSessionEx failed: out of memory (10): (no details)\n'
+# the session limit, real on an RTX 4090 (driver 616.92) with all 12 sessions in use (delta review of lane 186)
+NVENC_BUSY = ('[h264_nvenc @ 000001f0a1b2c3d4] OpenEncodeSessionEx failed: incompatible client key (21): (no details)\n'
+              '[h264_nvenc @ 000001f0a1b2c3d4] No capable devices found\n')
 NO_GRAB = '[Parsed_ddagrab_0 @ 000001f0a1b2c3d9] Selected output not supported\n'
-CANNOT = '[h264_nvenc @ 000001f0a1b2c3d4] InitializeEncoder failed: invalid param (8): (no details)\n'
+CANNOT = ('[h264_nvenc @ 000001f0a1b2c3d4] cuInit(0) failed -> CUDA_ERROR_NO_DEVICE: no CUDA-capable device is detected\n'
+          '[h264_nvenc @ 000001f0a1b2c3d4] No capable devices found\n')
+# texts that prove nothing (the reviewer's; 13, 18, 20 and the CUDA memory one built from the strings in ffmpeg.exe)
+NOT_PROOF = {
+    'session limit (21)': (NVENC_BUSY, 'busy'),
+    'out of memory (10)': ('[h264_nvenc @ 01] OpenEncodeSessionEx failed: out of memory (10): (no details)\n', 'busy'),
+    'encoder busy (18)': ('[h264_nvenc @ 01] Failed locking bitstream buffer: encoder busy (18): x\n', 'busy'),
+    'lock busy (13)': ('[h264_nvenc @ 01] Failed locking bitstream buffer: lock busy (13): x\n', 'busy'),
+    'video memory full': ('[h264_nvenc @ 01] dl_fn->cuda_dl->cuCtxCreate(&ctx->cu_context_internal, 0, cu_device) failed '
+                          '-> CUDA_ERROR_OUT_OF_MEMORY: out of memory\n[h264_nvenc @ 01] No capable devices found\n', 'busy'),
+    'generic error (20)': ('[h264_nvenc @ 01] OpenEncodeSessionEx failed: generic error (20): x\n', 'again'),
+    'invalid param (8)': ('[h264_nvenc @ 01] InitializeEncoder failed: invalid param (8): (no details)\n', 'again'),
+    'unknown text': ('[h264_nvenc @ 01] something new\n', 'again'),
+    'a crash without text': ('', 'again'),
+}
+PROOF = {
+    'no CUDA device': CANNOT,
+    'codec not supported': '[h264_nvenc @ 01] Codec not supported\n[h264_nvenc @ 01] No capable devices found\n',
+    'card too old': '[h264_nvenc @ 01] [ GPU #0 - < NVIDIA GeForce GT 710 > has Compute SM 3.5 ]\n'
+                    '[h264_nvenc @ 01] does not support NVENC\n',
+    'no NVIDIA library': '[h264_nvenc @ 01] Cannot load nvcuda.dll\n',
+}
 NO_DDAGRAB = "[AVFilterGraph @ 000001c2696f7700] No such filter: 'ddagrab'\nError parsing global options: Filter not found\n"
 NO_NVENC = "[vost#0:0 @ 000001c2696f7700] Unknown encoder 'h264_nvenc'\n"
 TIMEOUT = 'no frame in time'
@@ -140,7 +163,7 @@ class Pc:
         identity = types.SimpleNamespace(code=model) if model else None
         self.mp.setattr(bridge, 'ask_model_first', lambda *a, **k: identity)
         self.waited = []
-        self.mp.setattr(bridge, 'busy_wait', lambda: self.waited.append(bridge.BUSY_WAIT_S))
+        self.mp.setattr(bridge, 'pause', lambda seconds: self.waited.append(seconds))
 
         def popen(cmd, **kw):
             self.started.append(list(cmd))
@@ -334,10 +357,12 @@ def test_a_refused_gfxcapture_is_tried_with_ddagrab_before_the_card_is_given_up(
     monkeypatch.setattr(bridge, 'make_settings', make)
     pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, _hybrid).run()
     assert pc.tests == [('gfxcapture', 'h264_nvenc', 100, 32), ('ddagrab', 'h264_nvenc', 100, 32)]
-    # ddagrab refused too: the same lower rates as ever, then the processor
+    # ddagrab refused too: the same lower rates as ever, then the processor; "no encode device" proves nothing (on
+    # gfxcapture it is the hybrid laptop's refusal), so the card is tested once more, and the fix already tried is not named
     pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, only('libx264', stderr=NO_DEVICE)).run()
     assert [t[:2] for t in pc.tests] == [('gfxcapture', 'h264_nvenc')] + [('ddagrab', 'h264_nvenc')] * 3 + [
-        ('ddagrab', 'libx264')]
+        ('ddagrab', 'libx264'), ('ddagrab', 'h264_nvenc')]
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + bridge.X264_AGAIN_ADVICE]
     # the person's own --capture=gfxcapture stays, and the error names the fix as before lane 186 (review H1): the card
     # encodes with ddagrab, so the processor would hide that on every start
     pc = Pc(monkeypatch, tmp_path, INTEL + RTX3060, NVENC_DLL, _hybrid)
@@ -371,7 +396,7 @@ def test_a_screen_that_comes_back_gets_the_card_not_the_processor(monkeypatch, t
     pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, _first(5, stderr)).run()
     assert [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_nvenc']       # the card once more after the processor
     assert what(pc.started[0])[:3] == ('ddagrab', 'h264_nvenc', 100) and pc.processor_lines() == []
-    assert pc.waited == [] and any('tested once more' in t for t in pc.logged)
+    assert pc.waited == [] and any('it is tested again' in t for t in pc.logged)
 
 
 def test_the_card_is_tested_again_with_the_capture_that_works(monkeypatch, tmp_path):
@@ -389,10 +414,80 @@ def test_the_card_is_tested_again_with_the_capture_that_works(monkeypatch, tmp_p
     assert what(pc.started[0])[:2] == ('gfxcapture', 'h264_nvenc') and pc.processor_lines() == []
 
 
-def test_a_card_that_fails_again_with_a_working_capture_leaves_it_to_the_processor(monkeypatch, tmp_path):
+def test_a_card_that_never_gets_a_picture_is_tested_a_few_times_then_the_window_says_the_truth(monkeypatch, tmp_path):
+    """Delta review D2: the screen lost again in the card's second test is no verdict either."""
     pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=NO_GRAB)).run()
+    assert [t[1] for t in pc.tests][-4:] == ['libx264'] + ['h264_nvenc'] * bridge.CARD_RETESTS
+    assert what(pc.started[0])[1] == 'libx264' and pc.waited == [bridge.CAPTURE_WAIT_S] * (bridge.CARD_RETESTS - 1)
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + bridge.X264_AGAIN_ADVICE]   # the next Start: the card
+
+
+def test_a_screen_lost_again_in_the_second_test_still_gets_the_card(monkeypatch, tmp_path):
+    seen = []
+
+    def says(capture, encoder, fps, mbps):
+        if encoder == 'libx264':
+            return None
+        seen.append(encoder)
+        return NO_GRAB if len(seen) <= 6 else None          # 5 tests of the ladder and the card's second test
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, says).run()
+    assert what(pc.started[0])[1] == 'h264_nvenc' and pc.waited == [bridge.CAPTURE_WAIT_S]
+    assert pc.processor_lines() == []
+
+
+@pytest.mark.parametrize('name', sorted(NOT_PROOF))
+def test_a_text_that_proves_nothing_gives_the_card_another_test(monkeypatch, tmp_path, name):
+    """Lead's decision after the delta review: only proof keeps the card out; the next Start begins with the card."""
+    stderr, advice = NOT_PROOF[name]
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=stderr)).run()
     assert [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_nvenc'] and what(pc.started[0])[1] == 'libx264'
+    words = bridge.X264_BUSY_ADVICE if advice == 'busy' else bridge.X264_AGAIN_ADVICE
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + words]
+    assert pc.waited == ([bridge.BUSY_WAIT_S] if advice == 'busy' else [])
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, _first(4, stderr)).run()        # gone by the second test
+    assert what(pc.started[0])[:2] == ('ddagrab', 'h264_nvenc') and pc.processor_lines() == []
+
+
+@pytest.mark.parametrize('name', sorted(PROOF))
+def test_a_text_that_proves_the_card_cannot_goes_to_the_processor_without_more_tests(monkeypatch, tmp_path, name):
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=PROOF[name])).run()
+    assert [t[1] for t in pc.tests][-1] == 'libx264' and pc.tests.count(pc.tests[-1]) == 1 and pc.waited == []
     assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16)]
+
+
+def test_a_busy_card_on_a_saved_gfxcapture_is_busy_not_a_hybrid_laptop(monkeypatch, tmp_path):
+    """Delta review D5: the session limit says OpenEncodeSessionEx failed like a hybrid laptop's refusal."""
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=NVENC_BUSY)).run('--capture=gfxcapture')
+    assert pc.tests[-2:] == [('gfxcapture', 'libx264', 60, 16), ('gfxcapture', 'h264_nvenc', 100, 32)]
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + bridge.X264_BUSY_ADVICE]
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, _first(1, NVENC_BUSY)).run('--capture=gfxcapture')
+    assert what(pc.started[0])[:2] == ('gfxcapture', 'h264_nvenc') and pc.waited == [bridge.BUSY_WAIT_S]
+
+
+def test_an_intel_only_pc_with_a_left_over_driver_and_a_saved_gfxcapture_gets_a_picture(monkeypatch, tmp_path):
+    """Delta review D3: no NVIDIA card, so NVENC's refusal names no fix for this PC: the processor encodes."""
+    pc = Pc(monkeypatch, tmp_path, INTEL, NVENC_DLL, only('libx264', stderr=NO_DEVICE)).run('--capture=gfxcapture')
+    assert pc.tests == [('gfxcapture', 'h264_nvenc', 100, 32), ('gfxcapture', 'libx264', 60, 16)]
+    assert what(pc.started[0])[1] == 'libx264' and pc.processor_lines() == [bridge.X264_TEXT % (60, 16)]
+
+
+def _longest(capture, encoder, fps, mbps):
+    return None if (encoder, capture) == ('libx264', 'ddagrab') else TIMEOUT       # every test to its time limit
+
+
+# tests and waits of the longest start per kind: each test can take up to PREWARM_TIMEOUT_S
+LONGEST = {'passes': (None, GTX1060, lambda *a: None, 1, []),
+           'cannot (old driver)': (None, GTX1060, only('libx264', stderr=OLD_DRIVER), 2, []),
+           'unknown': (None, RTX3060, only('libx264', stderr='[h264_nvenc @ 01] something new\n'), 6, []),
+           'busy': (None, RTX3060, only('libx264', stderr=NVENC_BUSY), 6, [2.0]),
+           'capture': (None, RTX3060, _longest, 9, [1.0, 1.0])}
+
+
+@pytest.mark.parametrize('name', sorted(LONGEST))
+def test_the_longest_start_of_each_kind(monkeypatch, tmp_path, name):
+    _, cards, says, count, waits = LONGEST[name]
+    pc = Pc(monkeypatch, tmp_path, cards, NVENC_DLL, says).run()
+    assert (len(pc.tests), pc.waited) == (count, waits), (name, pc.tests)
 
 
 def test_a_busy_nvenc_is_asked_again_after_a_short_wait(monkeypatch, tmp_path):
@@ -534,11 +629,11 @@ def test_the_session_log_keeps_the_start_of_the_last_ffmpeg(tmp_path):
 
 # ---- the window ------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize('want', [(None, None), ('driver', 610), ('amd', None), ('busy', None)],
-                         ids=['plain', 'driver', 'amd', 'busy'])
+@pytest.mark.parametrize('want', [(None, None), ('driver', 610), ('amd', None), ('busy', None), ('again', None)],
+                         ids=['plain', 'driver', 'amd', 'busy', 'again'])
 def test_the_window_says_it_in_its_own_language(want):
     advice = {None: '', 'driver': bridge.X264_DRIVER_ADVICE % '610', 'amd': bridge.X264_AMD_ADVICE,
-              'busy': bridge.X264_BUSY_ADVICE}[want[0]]
+              'busy': bridge.X264_BUSY_ADVICE, 'again': bridge.X264_AGAIN_ADVICE}[want[0]]
     session = b006.S()
     ev = stream.Events(session, 'bridge')
     for _ in range(2):                                                       # once per session
@@ -552,6 +647,7 @@ def test_the_window_says_it_in_its_own_language(want):
         assert '{n}' in table['home.bridge_processor'] and '{need}' in table['home.bridge_processor_driver'], path.name
         assert not re.search(r'\{(?!n\}|need\})', table['home.bridge_processor_amd']), path.name
         assert table['home.bridge_processor_busy'] and '{' not in table['home.bridge_processor_busy'], path.name
+        assert table['home.bridge_processor_again'] and '{' not in table['home.bridge_processor_again'], path.name
 
 
 def test_the_words_of_the_line():

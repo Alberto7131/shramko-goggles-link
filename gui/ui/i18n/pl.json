@@ -84,6 +84,7 @@
  "home.bridge_processor_driver": "Ze sterownikiem NVIDIA {need} lub nowszym karta graficzna znów może to robić.",
  "home.bridge_processor_amd": "Z aktualnym sterownikiem AMD karta graficzna może to robić.",
  "home.bridge_processor_busy": "Koder karty graficznej był zajęty (może używa go inny program); następny Start spróbuje znów z kartą graficzną.",
+ "home.bridge_processor_again": "Karta graficzna tym razem nie przeszła testu; następny Start spróbuje znów z kartą graficzną.",
  "home.encoder_stall": "Koder dwa razy z rzędu nie dał obrazu, choć dalej działał. Jeśli działa gra, ogranicz jej klatki na sekundę albo zamknij inne programy, które używają karty graficznej; jeśli to się powtarza, wyślij raport („Zgłoś problem”).",
  "home.fps": "kl./s",
  "home.latency_p95": "opóźnienie p95",

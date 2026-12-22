@@ -981,34 +981,55 @@ X264_MORE = '8x8dct=1'                            # ultrafast turns it off and t
 X264_FPS, X264_MBPS = 60, 16                      # a lower --bridge-bitrate-mbps of the person is kept
 X264_BASE = 'amf'                                 # goggles-bridge's AMF command copies the picture off the card, as x264 needs
 
-# Review of lane 186 (H1, H2, M1): why a test on a graphics card failed (card_failure). 'cannot': FFmpeg's encoder said
-# it cannot (an old driver, an error of the encoder), the processor may stand in. 'fix': a missing capture or encoder,
-# or NVENC refusing the capture the person chose: the error names the fix as before lane 186, no processor (the card
-# encodes once the fix is made). 'capture': no picture came and the encoder never spoke; 'busy': NVENC's session limit
-# or full video memory: the processor's test first, then the card once more (after BUSY_WAIT_S when busy).
-NVENC_BUSY = ('out of memory (10)',)              # OpenEncodeSessionEx failed: out of memory (10)
-BUSY_WAIT_S = 2.0
+# Reviews of lane 186: why a test on a graphics card failed (card_failure). 'cannot' only where the encoder's words prove
+# that the card cannot encode with this FFmpeg (CARD_CANNOT, the old-driver line, or no video card of that maker: a
+# left-over DLL): the processor, and no further test of the card. 'fix': a missing capture or encoder, or NVENC refusing
+# the capture the person chose: the error names the fix as before lane 186, no processor. Everything else proves
+# nothing ('busy': NVENC_BUSY, 'capture': no picture came and the encoder never spoke, 'unknown': any other words or
+# none, a crash): the processor may start the session once its test passed, but the card is tested again first (after
+# BUSY_WAIT_S when busy; up to CARD_RETESTS times, CAPTURE_WAIT_S apart, while no picture comes), and the next Start
+# begins with the card again.
+CARD_CANNOT = ('no cuda capable device', 'no cuda-capable device', 'cuda_error_no_device', 'does not support nvenc',
+               "doesn't support required nvenc features", 'not supported', 'unsupported device (2)',
+               'unsupported param (12)', 'invalid version (15)', 'unimplemented (22)', 'cannot load nvcuda.dll',
+               'cannot load nvencodeapi64.dll', 'driver does not support the required nvenc api version',
+               'minimum required nvidia driver', 'amfrt64.dll failed to open')
+# real on an RTX 4090, driver 616.92, all 12 sessions in use: "OpenEncodeSessionEx failed: incompatible client key (21)"
+NVENC_BUSY = ('incompatible client key (21)', 'out of memory (10)', 'encoder busy (18)', 'lock busy (13)',
+              'cuda_error_out_of_memory')
+ENCODER_LINE = re.compile(r'\[(?:h264_nvenc|h264_amf) @')
+BUSY_WAIT_S, CAPTURE_WAIT_S, CARD_RETESTS = 2.0, 1.0, 3
 X264_PROBLEM_WORDS = (('Check the AMD AMF driver and --display index.', 'The encoder was the processor (libx264).'),
                       ('no AMD AMF encoder', 'no libx264 encoder'))
 
 
-def card_failure(t):
-    """'cannot' | 'fix' | 'capture' | 'busy' for a failed test on a graphics card (see NVENC_BUSY), None otherwise."""
+def card_failure(t, absent=frozenset()):
+    """'cannot' | 'busy' | 'fix' | 'capture' | 'unknown' for a failed test on a graphics card (see CARD_CANNOT), None
+    otherwise. `absent`: the encoders ('nvenc', 'amf') whose maker has no video card on this PC (absent_encoders)."""
     if t['ok'] or t.get('x264'):
         return None
-    if t.get('driver'):
+    said = '\n'.join(ln for ln in t.get('lines') or () if ENCODER_LINE.search(ln)).lower()
+    if t.get('driver') or t.get('card') in absent or any(w in said for w in CARD_CANNOT):
         return 'cannot'
-    if any(w in '\n'.join(t.get('lines') or ()).lower() for w in NVENC_BUSY):
+    if any(w in said for w in NVENC_BUSY):          # before the hint: the session limit shares its words
         return 'busy'
     if t.get('hint'):
         return 'fix'
     if t.get('grab') or t.get('timed_out'):
         return 'capture'
-    return 'cannot'
+    return 'unknown'
 
 
-def busy_wait():
-    time.sleep(BUSY_WAIT_S)
+def absent_encoders(cards):
+    """The encoders whose maker has no video card in `cards` (video_cards()); none when the list is empty or unsure."""
+    vendors = {vendor for _, vendor in cards}
+    if not vendors or 'unknown' in vendors:
+        return frozenset()
+    return frozenset(e for e, v in (('nvenc', 'nvidia'), ('amf', 'amd')) if v not in vendors)
+
+
+def pause(seconds):
+    time.sleep(seconds)
 
 
 def x264_keyframe_expr(fps):
@@ -1083,8 +1104,9 @@ X264_AMD_ADVICE = ' With the current AMD driver (AMD Software, amd.com/support) 
 X264_FAILED_TEXT = 'The processor could not encode it either: %s'
 X264_BUSY_ADVICE = (" The graphics card's encoder was busy (another program may be using it); the next Start tries the "
                     'graphics card again.')
-X264_CHOSEN_TEXT = ('The encoder was chosen by hand (--encoder=%s). The processor can still encode on this PC: start again '
-                    'without --encoder.')
+X264_AGAIN_ADVICE = ' The graphics card did not pass its test this time; the next Start tries the graphics card again.'
+X264_CHOSEN_TEXT = ('The encoder was chosen by hand (--encoder=%s). Start again without --encoder: the program then picks the '
+                    'encoder itself.')
 X264_SIZE_TEXT = ('%s. The processor\'s frames should stay under that limit at every bitrate; please tell us with "Report a '
                   'problem".')
 X264_ONLY_LOG = 'bridge path: no graphics card encoder can load on this PC: the processor (libx264) is tested instead'
@@ -1391,32 +1413,43 @@ def prewarm_failed_text(tries, log_file):
 
 def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=subprocess.run,
                     timeout_s=PREWARM_TIMEOUT_S, stopped=None, other_encoder=None, native=False, hardware=True,
-                    advice=None):
+                    advice=None, no_card=None):
     """The settings of the session: the first of prewarm_candidates() whose test encode passes on this PC (each
     checked by check_settings first), with prewarm_spares() between and after them (F4), and x264_candidates() when
     none of them passed (lane 186; `hardware` False: at once, no graphics card encoder can load). When NVENC refuses
     the frames of gfxcapture, the same card is tried with ddagrab before that. Returns (settings, the 'prewarm' row);
     none passing raises EncoderTestFailed naming the encoder with the tail of its log. The processor follows only when a
-    card test failed for a reason of the card (card_failure): never for a failure whose error names the fix, and after a
-    capture failure or a busy NVENC the card is tested once more once the processor's test passed. Runs before the
-    engine exists:
+    card test failed (card_failure): never for a failure whose error names the fix; unless a failure proved that the card
+    cannot, the card is tested again once the processor's test passed. Runs before the engine exists:
     nothing has gone to the goggles. `stopped()` true (the console close handler) raises
-    BridgeError(PREWARM_STOPPED_TEXT) before the next try. `advice(tries)`: words after X264_TEXT."""
+    BridgeError(PREWARM_STOPPED_TEXT) before the next try. `advice(tries)`: words after X264_TEXT. `no_card()`: the
+    encoders without a video card of their maker (absent_encoders), asked only once a card test failed."""
     say(PREWARM_TEXT)
     tries, log_file, outputs = [], None, {}
     candidates = prewarm_candidates(up, opts, dll, ffmpeg)
     own = candidates[0]                   # R6: the session's own settings twice (the first ffmpeg of a process can
     queue, k, spares = [own] + candidates, 0, None  # start cold) before any fallback
     x264, moved = None, False             # lane 186: the last step once it is reached; gfxcapture -> ddagrab done
-    retest = None                         # (settings, test) of the processor while the card is tested once more
+    retest, again, absent = None, 0, []   # the processor's (settings, test) while the card is tested again; how often
     if not hardware:
         queue, spares = [], []
 
-    def settle(s, t, busy=False, again=False):
+    def kind(t):
+        if not absent:
+            absent.append(no_card() if no_card is not None and not t['ok'] else frozenset())
+        return card_failure(t, absent[0])
+
+    def card_again():
+        try:
+            return prewarm_candidates(up, dict(opts, capture=retest[0].capture), dll, ffmpeg)[:1]
+        except BridgeError:
+            return []
+
+    def settle(s, t, words=None, again=False):
         if again:
             log_only('bridge path: the graphics card passed its test this time: it encodes, not the processor')
         elif is_x264(s):
-            say(X264_TEXT % (s.fps, s.bitrate_mbps) + (X264_BUSY_ADVICE if busy else
+            say(X264_TEXT % (s.fps, s.bitrate_mbps) + (words if words is not None else
                                                        advice(tries) if advice is not None else ''))
         elif spare_words(s, own):
             say(SPARE_CAPTURE_TEXT % s.capture if s.encoder == own.encoder else
@@ -1430,10 +1463,11 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
                                spawn=x['spawn']) for x in tries])
         return s, row
     while True:
-        if not queue and retest is not None:              # the card's second test could not even be built
-            return settle(*retest)
+        if not queue and retest is not None:              # the card's next test could not even be built
+            return settle(*retest, words=X264_AGAIN_ADVICE)
         if not queue and x264 is None:
-            kinds = {card_failure(t) for t in tries} - {None}
+            # a refusal of gfxcapture whose remedy, ddagrab, was tried already names no fix any more
+            kinds = {kind(t) for t in tries if not (moved and t['refused'])} - {None}
             x264 = x264_candidates(up, opts, dll, ffmpeg, tries) if 'cannot' in kinds or 'fix' not in kinds else []
             queue = list(x264)
         if not queue:
@@ -1453,30 +1487,36 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
             continue
         log_file = Path(log_path).with_name('%s.prewarm-%d.log' % (Path(log_path).stem, k))
         t = prewarm_encoder(up, s, mode, run=run, timeout_s=timeout_s, log_file=log_file, native=native)
-        t['encoder'], t['spare'], t['x264'] = encoder_name(s), spare, is_x264(s)
+        t['encoder'], t['spare'], t['x264'], t['card'] = encoder_name(s), spare, is_x264(s), s.encoder
         tries.append(t)
         log_only('bridge path: encoder test %d %s in %d ms at %d fps, %d Mbps%s (%s, ffmpeg start %s of this process)%s'
                  % (k, 'passed' if t['ok'] else 'FAILED', t['ms'], s.fps, s.bitrate_mbps, spare, t['encoder'], t['spawn'],
                     '' if t['ok'] else ': %s' % ((t['problem'] or '').splitlines() or [''])[0]))
         if not t['ok']:
             log_test_output(t, k, outputs, log_only)
-        if retest is not None:            # the card's second test decides
+        if retest is not None:            # the card's next test decides
             if t['ok']:
                 return settle(s, t, again=True)
-            return settle(*retest, busy=card_failure(t) == 'busy')
-        kinds = {card_failure(x) for x in tries} - {None}
-        if t['ok'] and is_x264(s) and 'cannot' not in kinds and kinds & {'capture', 'busy'}:
-            # the processor's test passed with this capture: the card once more with it before the processor is kept
-            retest = (s, t)
-            try:
-                queue = prewarm_candidates(up, dict(opts, capture=s.capture), dll, ffmpeg)[:1]
-            except BridgeError:
-                queue = []
+            why = kind(t)
+            if why == 'capture' and again < CARD_RETESTS:              # a screen lost again: no verdict either
+                again += 1
+                queue = card_again()
+                log_only('bridge path: no picture came in that test: the graphics card is tested again in %.0f s (%d of '
+                         '%d)' % (CAPTURE_WAIT_S, again, CARD_RETESTS))
+                pause(CAPTURE_WAIT_S)
+                continue
+            return settle(*retest, words=X264_BUSY_ADVICE if why == 'busy' else None if why == 'cannot' else
+                          X264_AGAIN_ADVICE)
+        kinds = {kind(x) for x in tries} - {None}
+        if t['ok'] and is_x264(s) and kinds and 'cannot' not in kinds:
+            # nothing proved that the card cannot: it is tested again with the capture the processor just proved
+            retest, again = (s, t), 1
+            queue = card_again()
             if 'busy' in kinds:
                 log_only('bridge path: NVENC was busy: the graphics card is tested again in %.0f s' % BUSY_WAIT_S)
-                busy_wait()
+                pause(BUSY_WAIT_S)
             else:
-                log_only('bridge path: no picture came in the tests of the graphics card: it is tested once more')
+                log_only('bridge path: nothing proved that the graphics card cannot encode: it is tested again')
             continue
         if not t['ok'] and t['hint'] and not spare:
             # R4: a missing capture / encoder or a driver refusal: fps cannot change it
@@ -2880,6 +2920,8 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
                                                                                                   dlls))
                                                         if hardware_check else None, hardware=hardware,
                                                         advice=(lambda tries: x264_advice(tries, video_cards(), dlls))
+                                                        if hardware_check else None,
+                                                        no_card=(lambda: absent_encoders(video_cards()))
                                                         if hardware_check else None,
                                                         **({'native': True} if native and native.ok else {}))
                 reporter.spare_capture = settings.capture == SPARE_CAPTURE and not opts.get('capture')
