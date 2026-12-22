@@ -31,6 +31,7 @@ Entry points by area. Line numbers drift; search the function name. Rules and ch
 | Linux launcher | `linux/` | `goggles_link_linux.py`; Wayland capture `portal_capture.py` (`--capture pipewire`); tests `tests/test_linux_branch.py`, `tests/test_linux_only_options.py`, `tests/test_capture_pipewire.py` |
 | macOS port | `mac/` | `HANDOFF-mac-port.md`, `goggles_link_mac.py`, `selftest_mac.sh` |
 | Tests | `tests/` | `python -m pytest -q tests` |
+| Delay, motion and trails from one phone film of the PC screen and an eyepiece (developer tool, not in the installer) | `tools/latcam/` | `film_show.py` (test screen and driver of the runs in `film-runs.example.json`), `film_read.py` (the report), `light_delay.py` (from the camera stand of December, branch `wip/latcam-stand-analyzer`); needs numpy and FFmpeg; tests `tests/test_186_film.py` |
 | Risks, recovery, what stays on the goggles | `SECURITY.md`, `docs/warnings.md`, `docs/FAQ.md` | rewrite these from the change table when behaviour changes |
 | Architecture and encoder requirements | `docs/ARCHITECTURE.md` | 1080p exact, one reference picture per frame, no B-frames |
 | Current state | `docs/STATUS.md` | what works, next step |
