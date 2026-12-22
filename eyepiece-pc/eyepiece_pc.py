@@ -1576,23 +1576,24 @@ class KeepAwake:
         self.held = False
 
 
-FRESH_PERIODS = 2          # never send a picture older than 2 frame periods
-# Lane 182-b006, A/B fixes 20.12 (train build-7968783, 4 of 6 runs): a freeze of 0.23-0.64 s 3.7-7.3 s after the
-# start was the sender's own drop, not ffmpeg: ffmpeg gave its full 60 pictures a second all through it, the queue
-# dropped one picture as late (`late-dropped` 15, 33, 39 in the 3 s window) and every one after it up to the next
-# keyframe, which ffmpeg makes only by time (every 15 pictures in the first 5 s, then 1 s). Annex-B pictures carry
-# their read time, and pictures read from the pipe together count each one period older than the one behind it, so
-# 3 read in one go made the oldest "2 periods + the pick delay" old. On the ffmpeg path a broken chain cannot ask for a
-# key, so for a reference picture (a key too) that guess from the pictures behind it may pass FRESH_PERIODS by
-# BURST_MARGIN_S. Measured on the A/B's sends.csv (`margin.py`): read-together groups went out 0.62-0.69 ms (p50)
-# after their read in r2/r6/r7/r11, at most 1.79 ms there and 2.68 ms in all 12 runs; 3 ms is the smallest whole ms
-# over every one. The lead's rule: at most 10 ms over 1.8.1's 2 periods at any fps (30/50/60/100 Hz: 69.7/43/36.3/23
-# ms). Never more than half a period, so 4 queued are a backlog and dropped whatever the clock's step (the installer's
-# Python 3.13.3: time.monotonic is QueryPerformanceCounter on Windows, no 15.6 ms tick). A picture's own age keeps
-# FRESH_PERIODS everywhere; pictures nothing refers to and the native helper (it can be asked for a key at once) keep
-# FRESH_PERIODS for the guess too.
-BURST_MARGIN_S = 0.003
-BURST_MARGIN_MAX_S = 0.010     # the lead's ceiling over 1.8.1's limit
+FRESH_PERIODS = 2          # a picture that waited longer than 2 frame periods is late
+# Lane 186-queue-freeze: which pictures of a path that cannot ask for a key (ffmpeg) are a backlog. A drop there costs
+# the picture up to the next key by time: 0.2-0.9 s frozen (43 of 43 recorded gaps end on a key). Until 1.8.5 the queue
+# counted: 4 pictures waiting were "3 periods old" and one was dropped, also when all 4 had just been read after a hole
+# in the capture and would have been sent in 2 ms. Now it measures how long a picture really waited, and whether the
+# link takes the queue away again:
+# - up to 2 periods of waiting: fresh, whatever stands behind it;
+# - longer: it may still go out while the queue drains, for CATCH_UP_S from the first such picture at most and never
+#   over CATCH_UP_AGE_S. A queue still behind after that is a standing one (a slow link) and is cut, so the wait cannot
+#   stay over 2 periods; a link that stood still longer than CATCH_UP_AGE_S is cut at once, as before;
+# - more than BURST_MAX waiting: cut. The receiver on the goggles holds 16 pictures (eyepiece_bridge QCAP) and throws
+#   all of them away when a 17th comes.
+# Measured on 94 recorded runs (302,000 pictures): one send takes 0.4 ms (p50), 2 ms at most, so 12 waiting pictures
+# are gone in 5-24 ms; the goggles showed the last of 4 or 5 read together 9-10 ms after its arrival (p50; p95 15-17).
+CATCH_UP_S = 0.050
+CATCH_UP_AGE_S = 0.100
+BURST_MAX = 12
+FREEZE_LOG_S = 0.100       # a gap of the sender's own making this long gets its line in the log
 GUARD_FPS = 105            # encoder output above this rate means it is draining a backlog
 GUARD_WINDOW_S = 3
 GUARD_WINDOWS = 2          # consecutive windows above GUARD_FPS before the pipeline restarts
@@ -1784,10 +1785,10 @@ class _NonRef(tuple):
 class FreshQueue:
     """Access units from the encoder reader thread to the sender; stale ones are dropped.
 
-    Age of a queued AU = max(time since it left the encoder, newer AUs queued x frame period):
-    the grabber runs at the target rate, so pictures are at least one period apart. A dropped
-    picture breaks the reference chain (1 reference frame), so after a drop everything up to the
-    next IDR is skipped. A late IDR is sent only when nothing newer is queued. If no IDR comes
+    With the native helper (it can be asked for an IDR) the age of a queued AU = max(time since it left
+    the encoder, newer AUs queued x frame period). On the ffmpeg path only the measured wait counts, and
+    a late AU may still go out while the queue drains (_backlog, CATCH_UP_S). A dropped picture breaks the
+    reference chain (1 reference frame), so after a drop everything up to the next IDR is skipped. A late IDR is sent only when nothing newer is queued. If no IDR comes
     within 2 keyframe periods, counted both in time and in pictures (see need_restart), the pipeline
     is restarted (a running ffmpeg cannot be asked for an IDR). The native helper can be asked
     (on_need_idr): when a drop breaks the chain, and once more in that wait when the IDR the wait is
@@ -1828,6 +1829,15 @@ class FreshQueue:
         # freshest picture there is; dropping it only breaks the chain and costs a key picture (live on Goggles 3:
         # 11 late drops in 100 s, each followed by a key picture; 0 with this). Agreed in the review of #160.
         self.send_late_if_alone = False
+        # lane 186-queue-freeze
+        self.by_capture = False      # the times given to put() are capture times (FLV), not read times
+        self.over_since = None       # when the queue began to send pictures older than `limit` (_backlog)
+        self.out_at = self.out_t = None     # when the last picture was handed to the sender, and its own time
+        self.away = None             # how long the sender was busy with it (the write to the link)
+        self.link_wait = False       # the last late drop came after a write that took over `limit`: the link
+        self.link_dropped = 0        # of late_dropped + chain_dropped, the ones of such a wait
+        self.broke = None            # what the drop that began the current wait found (see pick)
+        self.freeze = None           # the last gap a drop made, for freeze_line(); the session takes it
         self.set_fps(fps)
 
     def set_fps(self, fps):
@@ -1837,8 +1847,6 @@ class FreshQueue:
         with self.cond:
             self.period = 1.0 / fps
             self.limit = FRESH_PERIODS * self.period
-            # A/B fixes 20.12: see BURST_MARGIN_S
-            self.chain_limit = self.limit + min(BURST_MARGIN_S, BURST_MARGIN_MAX_S, 0.5 * self.period)
             # the encoder's GOP bound in pictures (-g fps*keyframe_s); since lane 182-b006 the keyframes are forced
             # by time (keyframe_force_expr), so a wait is at most that many pictures and keyframe_s seconds
             self.gop = max(1, round(fps * max(self.keyframe_s, 1)))
@@ -1862,8 +1870,23 @@ class FreshQueue:
             self.closed = True
             self.cond.notify()
 
+    def _backlog(self, now, own, newer):
+        """ffmpeg path: may the oldest picture, `own` s waiting with `newer` behind it, not go out any more?"""
+        if newer >= BURST_MAX:
+            return True
+        if own <= self.limit + 1e-9 or (newer == 0 and not self.by_capture):
+            self.over_since = None              # fresh, or the last one waiting: the queue has caught up
+            return False
+        if self.by_capture or own > CATCH_UP_AGE_S:
+            return True                         # its age is not a wait in this queue, or the link stood still
+        if self.over_since is None:
+            self.over_since = now
+        return now - self.over_since > CATCH_UP_S
+
     def pick(self, now):
         """Return (item, key) to send now, or None; drops stale AUs on the way."""
+        if self.away is None and self.out_at is not None:
+            self.away = now - self.out_at
         if (self.need_idr and self.ask_again_s and self.on_need_idr is not None and self.asked_at is not None
                 and now - self.asked_at >= self.ask_again_s):
             # no key picture has gone out since the helper was last asked: the ones it made were dropped as late
@@ -1876,21 +1899,26 @@ class FreshQueue:
             disposable = isinstance(entry, _NonRef)
             newer = len(self.items) - 1
             own = now - t
-            burst = now - self.items[-1][2] + newer * self.period
+            if self.on_need_idr is not None or disposable:
+                # a key can be asked for, or nothing refers to it: a drop is cheap, so the pictures behind it count
+                # it at least `newer` periods old
+                burst = now - self.items[-1][2] + newer * self.period
+                late = own > self.limit + 1e-9 or burst > self.limit + 1e-9
+            elif self.need_idr and not key:
+                late = own > self.limit + 1e-9              # dropped anyway: only which counter it goes to
+            else:
+                late = self._backlog(now, own, newer)
             del self.items[0]
-            # A/B fixes 20.12: the pictures behind it count it at least `newer` periods old; for a drop that breaks
-            # the chain on a path that cannot ask for a key (ffmpeg: the picture freezes up to the next key by
-            # time) that guess may pass FRESH_PERIODS by BURST_MARGIN_S, as pictures read from the pipe together
-            # are no backlog. Its own age keeps FRESH_PERIODS
-            blimit = self.chain_limit if not disposable and self.on_need_idr is None else self.limit
             # a late IDR still goes out when nothing newer is queued: it is the freshest picture
             # there is and it restores the reference chain (with the native helper any late picture does)
-            late = ((own > self.limit + 1e-9 or burst > blimit + 1e-9)
-                    and not ((key or self.send_late_if_alone) and newer == 0))
+            late = late and not ((key or self.send_late_if_alone) and newer == 0)
             if late or (self.need_idr and not key):
                 if self.need_idr and self.wait_held:
                     self.held += 1
                 else:
+                    if not self.need_idr:
+                        self.link_wait = self.away is not None and self.away > self.limit
+                    self.link_dropped += self.link_wait
                     self.dropped += 1
                     if late:
                         self.late_dropped += 1
@@ -1903,6 +1931,9 @@ class FreshQueue:
                 if not self.need_idr:
                     self.need_idr, self.idr_wait_since, self.idr_wait_puts = True, now, self.puts
                     self.asked_again = False
+                    if self.out_at is not None:
+                        self.broke = dict(since=self.out_at, waiting=newer + 1, hole=t - self.out_t, away=self.away,
+                                          late=self.late_dropped - 1, chain=self.chain_dropped)
                     if self.on_need_idr is not None:
                         self.asked_at = now
                         self.on_need_idr()
@@ -1917,7 +1948,13 @@ class FreshQueue:
                 continue
             if key:
                 self.need_idr, self.idr_wait_since, self.wait_held = False, None, False
+                if self.broke is not None:
+                    b, self.broke = self.broke, None
+                    self.freeze = dict(b, s=now - b['since'], late=self.late_dropped - b['late'],
+                                       chain=self.chain_dropped - b['chain'])
+            self.out_at, self.out_t, self.away = now, t, None
             return item, key
+        self.over_since = None                  # nothing waits any more
         return None
 
     def wait_for_key(self, now, held=False):
@@ -1931,6 +1968,7 @@ class FreshQueue:
             self.asked_again = False
             self.asked_at = now
             self.need_idr = True
+            self.broke, self.link_wait = None, False        # this wait is not a drop's
 
     def asked(self, now):
         """The caller has asked the helper for the IDR of the current wait itself (the session, when a pause ends):
@@ -2113,7 +2151,7 @@ def encoder_reader(stdout, fq, guard, stats, pts_clock, clock=time.monotonic, on
             au, cut = strip_filler(au)
             stats['filler_bytes'] += cut
             if stats.get('flow_counters') is not None:
-                stats['flow_counters'].add(len(au), key)     # lane 182-b006: every picture the encoder gave
+                stats['flow_counters'].add(len(au), key, now)     # lane 182-b006: every picture the encoder gave
             if guard.count(now):
                 fq.pileup = True
             # send-side IDR cap (R22): the goggles take at most 1 MiB per AU. An AU above it never
@@ -2155,6 +2193,7 @@ def encoder_reader(stdout, fq, guard, stats, pts_clock, clock=time.monotonic, on
             t_cap, age = capture_clock.capture(ts)
             if first:
                 stats['capture_clock'] = capture_clock.mode
+                fq.by_capture = capture_clock.trusted
                 if log is not None:
                     log('Frame age: capture clock %s%s.' % (capture_clock.mode, '' if capture_clock.trusted else
                         ' (startup included, so the age only shows in pts; stale frames are judged by read time)'))
@@ -2436,27 +2475,74 @@ FLOW_CAUSE_WINDOWS = 2      # the same cause in 2 windows in a row before it is 
 FLOW_CAUSE_REPEAT_S = 60.0  # one line per cause and minute at most
 
 
+WAIT_LONG_S = 0.050         # a wait for the next picture this long is a hole in the capture (3 periods at 60 Hz)
+AT_ONCE_S = 0.003           # pictures that come closer than this came together (200 a second are 5 ms apart)
+WAIT_WINDOWS = 10           # the send line's longest wait and most at once: the last 10 windows, as every tenth line
+#                             reaches the log
+
+
 class FlowCounters:
-    """Pictures from the encoder in the current window: count, bytes, largest, largest keyframe. The reader thread
-    adds, the session takes (and so starts a new window)."""
+    """Pictures from the encoder in the current window: count, bytes, largest, largest keyframe, and how they came
+    (longest wait, most at once). The reader thread adds, the session takes (and so starts a new window)."""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.frames = self.bytes = self.max_bytes = self.key_bytes = 0
+        self.last = None
+        self.longest, self.together, self.most, self.long_waits = 0.0, 0, 0, 0
+        self.recent = deque(maxlen=WAIT_WINDOWS)
 
-    def add(self, size, key):
+    def add(self, size, key, now=None):
+        """now: the time the reader has already taken for this picture (None: how it came is not counted)."""
         with self.lock:
             self.frames += 1
             self.bytes += size
             self.max_bytes = max(self.max_bytes, size)
             if key:
                 self.key_bytes = max(self.key_bytes, size)
+            if now is None:
+                return
+            wait, self.last = 0.0 if self.last is None else now - self.last, now
+            self.together = self.together + 1 if wait < AT_ONCE_S else 1
+            if self.together > self.most:
+                self.most = self.together
+            if wait > self.longest:
+                self.longest = wait
+            if wait > WAIT_LONG_S:
+                self.long_waits += 1
 
     def take(self):
         with self.lock:
             out = dict(frames=self.frames, bytes=self.bytes, max_bytes=self.max_bytes, key_bytes=self.key_bytes)
             self.frames = self.bytes = self.max_bytes = self.key_bytes = 0
             return out
+
+    def waits(self):
+        """Once per send line: (longest wait in s, most pictures at once) of the last WAIT_WINDOWS lines, and the
+        waits over WAIT_LONG_S since the start."""
+        with self.lock:
+            self.recent.append((self.longest, self.most))
+            self.longest, self.most = 0.0, 0
+            return max(w for w, _ in self.recent), max(n for _, n in self.recent), self.long_waits
+
+
+def wait_note(counters):
+    """The send line's part about the capture. In front of stats_tail: timeline.STATS_TAIL ends that line."""
+    if counters is None:
+        return ''
+    longest, most, over = counters.waits()
+    return ' | longest wait for a picture %.0f ms, most at once %d (last %d s), waits over %.0f ms %d' % (
+        longest * 1e3, most, 3 * WAIT_WINDOWS, WAIT_LONG_S * 1e3, over)
+
+
+def freeze_line(f, at_s):
+    """One line per gap the sender's own queue made, when the key picture that ends it has gone out. It starts as the
+    low-rate line does, so the launcher always logs it and the watchdog never takes it for progress (deadman.FLOW_LINES);
+    gui/stream.LOW_RATE_LINE does not match it: nothing new in the window."""
+    return ("%s picture frozen %.0f ms at %.1f s: the sender's queue dropped %d pictures (%d late, %d up to the key "
+            "picture); %d were waiting, %.0f ms since the picture before, the send before took %.0f ms."
+            % (LOW_RATE_PREFIX, f['s'] * 1e3, at_s, f['late'] + f['chain'], f['late'], f['chain'], f['waiting'],
+               f['hole'] * 1e3, (f['away'] or 0) * 1e3))
 
 
 def flow_numbers(enc, drops, sent, dt, asked_fps, mbit):
@@ -2477,7 +2563,7 @@ def flow_line(w):
 
 
 def flow_cause(w):
-    """'link' or None: fewer than FLOW_LOW_FRAC of the asked pictures reached the goggles in the window and the
+    """'link', 'queue' or None: fewer than FLOW_LOW_FRAC of the asked pictures reached the goggles in the window and the
     receiver's or the late drops show pictures lost on the way. Everything else (a busy graphics card, a slow or
     still capture, keyframes over 1 MiB, full picture budgets) is None: not measured here."""
     if not w['asked']:
@@ -2488,14 +2574,20 @@ def flow_cause(w):
     if not (w['late'] or w['goggles']):
         return None                         # chain drops alone follow a sized-cut doubt, not the link
     if (w['late'] + w['chain'] + w['goggles']) / w['dt'] >= FLOW_LINK_FRAC * w['asked']:
-        return 'link'
+        # lane 186-queue-freeze: our own drops are the link's only when a write to it had held the sender up;
+        # else the pictures were dropped here, in front of a link that took everything
+        link = w.get('link', 0) + w['goggles']
+        return 'link' if link >= w['late'] + w['chain'] + w['goggles'] - link else 'queue'
     return None
 
 
 def low_rate_line(w, cause):
-    """The event line for the 'link' cause (always logged; gui/stream.py LOW_RATE_LINE reads it)."""
+    """The event line for a cause (always logged; gui/stream.py LOW_RATE_LINE reads the link's, for the window; the
+    sender's own queue is for the log only)."""
     reach = max(0.0, (w['sent'] - w['goggles']) / w['dt'])
-    why = '%s (%d pictures lost on the way in %.0f s)' % (cause, w['late'] + w['chain'] + w['goggles'], w['dt'])
+    why = '%s (%d pictures %s in %.0f s)' % (
+        cause, w['late'] + w['chain'] + w['goggles'],
+        'lost on the way' if cause == 'link' else "dropped by the sender's own queue", w['dt'])
     return '%s %d of %d pictures a second reach the goggles; measured cause: %s.' % (
         LOW_RATE_PREFIX, round(reach), w['asked'], why)
 
@@ -2519,6 +2611,7 @@ class FlowWatch:
         enc = fc.take() if fc is not None else dict(frames=0, bytes=0, max_bytes=0, key_bytes=0)
         drops = dict(late=self._delta('late', getattr(fq, 'late_dropped', 0)),
                      chain=self._delta('chain', getattr(fq, 'chain_dropped', 0)),
+                     link=self._delta('link', getattr(fq, 'link_dropped', 0)),
                      cap=self._delta('cap', stats.get('cap_dropped', 0)) + self._delta('over', stats.get('idr_over_cap', 0)),
                      first_key=self._delta('first', stats.get('before_first_key_dropped', 0)),
                      goggles=self._delta('goggles', stats.get('dropped', 0)))
@@ -3577,6 +3670,10 @@ def session(args, ffmpeg, capture, encoder, fps):
                 if stats.get('after_send') is not None:
                     stats['after_send']()               # native: silence from the goggles while pictures go out
                 stats['bytes'] += len(au)
+            if fq.freeze is not None:       # lane 186-queue-freeze: once per gap, after the key that ends it has gone
+                gap, fq.freeze = fq.freeze, None
+                if gap['s'] >= FREEZE_LOG_S:
+                    args.on_stats(freeze_line(gap, time.monotonic() - t0))
             stats['stale_dropped'] = fq.dropped
             stats['pause_held'] = fq.held
             now = time.monotonic()
@@ -3644,7 +3741,7 @@ def session(args, ffmpeg, capture, encoder, fps):
                     lat = stats['latency'].stats()
                     lat_line = stats['latency'].line(lat)
                 stats.update(lat)
-                line += ' | ' + lat_line + stats_tail(stats, w)
+                line += ' | ' + lat_line + wait_note(stats.get('flow_counters')) + stats_tail(stats, w)
                 player = holder['player']
                 if player is not None:
                     player.predict_ms = predict360_ms(args, stats)

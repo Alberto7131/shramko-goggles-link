@@ -124,6 +124,7 @@ def test_the_reader_counts_every_picture_the_encoder_gave():
 class Q:
     def __init__(self, late=0, chain=0):
         self.late_dropped, self.chain_dropped = late, chain
+        self.link_dropped = late + chain            # 186-queue-freeze: the drops of a link that had stood still
 
 
 def _stats(fc, sent, dropped=0, cap=0):
