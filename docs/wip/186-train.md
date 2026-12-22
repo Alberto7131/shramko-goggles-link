@@ -48,7 +48,8 @@ gates in this run.
   passed. Links: 0 missing.
 - Merge preview, 22.12: `git merge-tree` of 809b090c with `lane/186-bridge-x264` 53479df6: no conflicts. On that merged tree
   `test_bridge_186_x264`, `test_window_texts_170` and `test_bridge_launcher` 145 passed, `test_bridge_b082_capture_restart` 98 passed.
-- [x] Live plan again (22.12, lead): the person is asked once: both goggles on USB at the start, one phone film at 1:35. Order of
+- [x] Live plan again (22.12, lead): the person is asked once: both goggles on USB, rehearsal, one phone film at 0:07, free after about
+  15 min; the checks that need no goggles come before he is called, everything unattended after the film. Order of
   the whole check with times (about 2 h 25 min) in `docs/wip/186-g8.md`; the switch `SHRAMKO_BRIDGE_X264` of the bridge lane
   (341f2d0b) in the four runs of the film, read from the code by the built program too (not run); a processor load in the
   middle of a libx264 session as an unattended step (`tests/u186_load.py`).
@@ -57,7 +58,8 @@ gates in this run.
     mutations, 11 caught at once, the 12th (delays near zero kept) by a test added for it. A drawn film file with "30" as its
     speed read to the end; two films of 05.12 give the old tool's numbers (83.5 and 87.7 ms), the third is refused as then.
   - Found on the way: in the first of those films 18 of 60 changes have no delay (the stream had ended). Without them it is
-    89.8 ms, so "84-88 ms" in docs/releases/1.6.0.md is rather 88 to 90. Not changed there: the lead decides.
+    89.8 ms, so "84-88 ms" in docs/releases/1.6.0.md is rather 88 to 90. Those notes stay as they are
+    (lead); the value to compare with is in `186-g8.md`, section 2.
 - [x] N1 of the second reader (`C:/dev/ggl-wt/186-train-review.md`, SHIP): `py.texts.session_held_end` in all 14 languages, with the
   Start button's own word. NEEDS NATIVE CHECK: the key in cs, de, fr, hu, id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans is a machine
   translation. Window text, i18n and B-082 files 232 passed, 46 skipped (no goggles-bridge beside this tree); NEG OK.
@@ -78,7 +80,8 @@ gates in this run.
 - `test_the_window_shows_the_wait_not_virtual_flight[mini-de]` (a window test from 1.8.5) failed once in the second reader's run, with
   six test runs at the same time (119 of 120 passed). It did not come back in 9 runs: 3 full ones side by side and 6 of that
   group. Its message was not kept. If it fails in the gates: keep the output before running it again.
-- The Integra left USB by itself after about two hours in the check of 1.8.5 (22.12, 14:50). The film is at 1:35 for that reason too.
+- The Integra left USB by itself after about two hours in the check of 1.8.5 (22.12, 14:50). The rest
+  of the Integra comes right after the film for that reason.
 
 ## Cost notes
 
