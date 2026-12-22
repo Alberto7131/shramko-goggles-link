@@ -395,6 +395,14 @@ STALL_LINE = 'The encoder gave no picture for '
 NVENC_OLD_CARD_LINE = re.compile(r"This program's FFmpeg needs NVIDIA driver (\d+)[\d.]* or newer for NVENC, and "
                                  r"NVIDIA's drivers for the (.+?) end before that version(?: \(installed: [^)]*\))?, so "
                                  r'a driver update does not help and the processor encodes')
+# Lane 186-bridge-x264: bridge_goggles2.X264_TEXT with its advice -> ONE 'notice' event {kind, id 'bridge_processor', n = the
+# fps, advice None | 'driver' (need = the NVIDIA driver) | 'amd' | 'busy' | 'again', gpu None, text}; Home shows home.bridge_processor and, with
+# an advice, home.bridge_processor_<advice> after it. The 13 non-English values are machine translations until a native
+# speaker checks them
+BRIDGE_PROCESSOR_LINE = re.compile(r'The graphics card could not encode the picture, so the processor does it now '
+                                   r'\((\d+) fps, \d+ Mbps\)\.[^\n]*?game may lose frames\.'
+                                   r'(?: With (?:NVIDIA driver (\d+)[\d.]* or newer|the current (AMD) driver)'
+                                   r"| The graphics card's encoder was (busy)| The graphics card did not pass its (test))?")
 SLOW_GPU_UNKNOWN = "this PC's graphics"     # = web360.session.SLOW_GPU_UNKNOWN (tests check they are equal)
 SETTINGS_KEYS = ('preset', 'fps', 'mbit', 'vbv_frames', 'vbv_ms', 'vbv_cut', 'encoder', 'encoder_preset', 'capture',
                  'chain', 'encoder_mbit', 'vbv_bytes')
@@ -647,7 +655,7 @@ class Events:
             return False
 
     def notice_line(self, s):
-        """1.7.0 lane 3: the first game_load / processor / encoder_stall / nvenc_old_card line of the session becomes
+        """1.7.0 lane 3: the first game_load / processor / encoder_stall / nvenc_old_card / bridge_processor line of the session becomes
         its 'notice' event (GAME_LOAD_LINE and the others above). Returns the id or None; never raises."""
         try:
             found = None
@@ -661,6 +669,11 @@ class Events:
                 found = ('processor', {'n': int(PROCESSOR_LINE.search(s).group(1))})
             elif STALL_LINE in s:
                 found = ('encoder_stall', {'n': 0})
+            elif BRIDGE_PROCESSOR_LINE.search(s):
+                fps, need, amd, busy, again = BRIDGE_PROCESSOR_LINE.search(s).groups()
+                found = ('bridge_processor', {'n': int(fps), 'advice': 'driver' if need else 'amd' if amd else
+                                              'busy' if busy else 'again' if again else None,
+                                              'need': int(need) if need else None})
             else:
                 m = NVENC_OLD_CARD_LINE.search(s)
                 if m:

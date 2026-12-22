@@ -137,8 +137,7 @@ def _installed(value):
 
 
 NO_NVIDIA_AMD_MODEL_TEXT = ('These goggles answered as {model} ({code}). This PC has no NVIDIA or AMD video card that can '
-                            'encode (video cards found: {cards}): this version sends the picture to {model} only '
-                            'through an NVIDIA or AMD encoder.')
+                            'encode (video cards found: {cards}).')
 ONLY_IDENTITY_SENT = 'Nothing but the identity request was sent to the goggles.'   # bridge_goggles2, may follow it
 # launcher lines that are the hint of the 'looking' step (gui/stream.py Events.line)
 HINT_LINES = (LINK_DROP_HINT, LINK_DROP_LAST)

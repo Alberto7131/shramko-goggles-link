@@ -50,7 +50,7 @@ def test_each_form_is_the_deploy_and_bridge_sentence():
         assert b.NVENC_OLD_CARD_TEXT % ('610', 'GeForce GTX 1060', inst) == texts.NVENC_OLD_CARD_TEXT.format(
             need='610', card='GeForce GTX 1060', installed=inst)
     assert b.ONLY_IDENTITY_SENT == texts.ONLY_IDENTITY_SENT
-    assert (b.NO_NVIDIA_AMD_MODEL_TEXT % ('DJI Integra', 'ZV901', 'Intel UHD 630', 'DJI Integra', '')
+    assert (b.NO_NVIDIA_AMD_MODEL_TEXT % ('DJI Integra', 'ZV901', 'Intel UHD 630', '')
             == texts.NO_NVIDIA_AMD_MODEL_TEXT.format(model='DJI Integra', code='ZV901', cards='Intel UHD 630'))
 
 
@@ -119,11 +119,12 @@ def test_a_failed_setup_keeps_the_facts_and_words_of_adb_in_english(xx):
 def test_the_bridge_stops_and_the_adb_rows(xx):
     b = bg()
     tail = ' ' + b.ONLY_IDENTITY_SENT
-    text = b.NO_NVIDIA_AMD_MODEL_TEXT % ('DJI Integra', 'ZV901', 'Intel UHD 630', 'DJI Integra', tail)
+    text = b.NO_NVIDIA_AMD_MODEL_TEXT % ('DJI Integra', 'ZV901', 'Intel UHD 630', tail)
     assert texts.localize(text) == (xx('py.texts.no_nvidia_amd_model', model='DJI Integra', code='ZV901',
                                        cards='Intel UHD 630') + ' ' + xx('py.texts.only_identity'))
-    other = b.NO_NVIDIA_AMD_MODEL_TEXT % ('DJI Integra', 'ZV901', 'Intel UHD 630', 'DJI Goggles 2', '')
-    assert texts.localize(other) == other                  # the model named twice must be the same model
+    why = '\n  The video encoder (processor, libx264) could not encode on this PC'      # lane 186: why the processor failed
+    assert texts.localize(text[:-len(tail)] + why) == xx('py.texts.no_nvidia_amd_model', model='DJI Integra',
+                                                         code='ZV901', cards='Intel UHD 630') + why
     text = b.NVENC_OLD_CARD_TEXT % ('610', 'GeForce GTX 1060', ' (installed: 456.71)')
     assert texts.localize(text) == xx('py.texts.nvenc_old_card', need='610', card='GeForce GTX 1060',
                                       installed=' (installed: 456.71)')
