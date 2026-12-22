@@ -14,9 +14,7 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] Measurement: slices, largest frame on hard content, time per picture and CPU, ladder with the old-driver stand-in
 - [x] Setting chosen by the numbers: ultrafast, one thread, 8x8dct=1
 - [x] Independent review (FIX, 22.12, `186-bridge-x264-review.md`): H1, H2, M1, H3, L1-L3 closed, see "Review fixes"
-- [ ] Repeat superfast against ultrafast on a quiet PC: NOT DONE. A job waited from 16:50 to 18:16 (22.12) for a quiet
-  PC (no ffmpeg, no pytest/gates run, under 1.5 cores in use for 10 s, lock free) and never got one: another project's
-  generator (about 10 cores until 17:00), then gate runs and pytest runs of other workers. Stopped; ultrafast kept.
+- [x] Superfast against ultrafast in the lead's quiet minute (22.12): ultrafast stays, see "Preset comparison"
 - [x] Delta review (FIX, 1c50245f): D1-D5 closed by the lead's turned sorting, see "Delta fixes"
 - [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
@@ -108,7 +106,36 @@ Tests (a1e037a0): lane file 79 passed; the N1 tests fail on ae6d863f (NEG OK); 4
 for every card, only the own card again, the other card not awaited) each caught; the 46 files that import
 bridge_goggles2: 1,138 passed, 2 skipped, 0 failed (before the last test was added; the lane file passed after it).
 
-### Repeating the preset measurement (left open)
+### Preset comparison (22.12, the lead's quiet minute)
+
+Lock held 73 s; 1080p, 60 fps, 16 Mbps, one thread, 4 cores, 180 pictures measured per run after the first second;
+alternating ultrafast / superfast, pass A then pass B in the other order. Other processes, sampled (about every 22 s,
+not every 3 s as planned): about 0.4 cores (browser, Creative Cloud) during pass A; 2.8 to 3.5 cores (two node
+processes of another worker) during pass B, so pass B is thrown away (its superfast text median jumped to 151 ms).
+
+Pass A (median / p95 / max ms from picture in to frame out, late pictures of 180, CPU ms per picture):
+
+| Preset | Text, idle | Noise, idle | Text, 4 busy loops | Noise, 4 busy loops |
+|---|---|---|---|---|
+| ultrafast | 10.6/11.8/13.4, 0, 11.5 | 12.6/14.9/15.7, 0, 14.1 | 11.4/16.0/17.0, 0, 13.5 | 13.3/19.7/21.2, 0, 16.9 |
+| superfast | 16.8/22.7/25.0, 0, 18.0 | 189.1/205.9/207.9, 139, 20.5 | 17.1/35.2/38.0, 0, 18.1 | 205.1/246.8/261.7, 140, 21.7 |
+
+The same numbers as the disturbed 16:00 run (ultrafast text 10.4/11.6/13.3, superfast noise 181.9 ms with 537 of 1800
+late), so the result holds. Superfast on noise needs 20.5 ms of one thread per picture, more than the 16.7 ms a picture
+has at 60 fps: it cannot keep up even on this PC, and the queue grows to about 200 ms.
+
+Picture quality, the lane's exact arguments, the same 60 pictures (PSNR / SSIM in dB, bytes): text ultrafast 32.71 /
+18.59 / 1,007,026, superfast 33.90 / 19.96 / 876,509 (better by about 1.2 dB with 13 % fewer bytes); noise 18.86 / 0.43
+/ 1,239,748 against 18.90 / 0.47 / 1,295,633 (no difference). Superfast is better only on text, and fails the lane's
+limit on hard content: **ultrafast stays** (X264_PRESET unchanged).
+
+A processor about half as fast per core (many PCs with an old card): estimated, not measured, by doubling the CPU time,
+since one thread is bound by one core: ultrafast about 23 ms per picture on text and 28 to 34 ms on noise, so about 30
+to 43 fps instead of 60 on hard content: late pictures and growing delay at 60 fps. Superfast would need about 36 to
+43 ms (23 to 28 fps). "Next": for such PCs a second thread (2 slices per frame, measured earlier: see the threads table)
+or 30 fps when the processor's test shows it cannot keep up; this needs a timing check in the test encode.
+
+### Repeating the preset measurement
 
 On a quiet PC, holding C:/dev/.goggles-lock, about a minute in all (400 pictures per content, 1080p, 60 fps, 4 cores):
 
@@ -243,3 +270,5 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
   PC did not reproduce; cheaper: print the rig's test lists once for all kinds, and ask the reviewer for the exact hold.
 - 22.12 delta 2: a test whose fake gave the AMD card the NVIDIA text cost a debug run; write each card's answer
   explicitly in multi-card tests.
+- 22.12 quiet minute: the CPU sampler took about 22 s per round instead of 3 s (Get-Process over every process); a
+  sampler that reads only the total CPU counter would have shown when the disturbance began.
