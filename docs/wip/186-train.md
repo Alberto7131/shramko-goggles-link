@@ -26,7 +26,7 @@ gates in this run.
   - A link lost while the picture was on, then a session refused with d6: `SessionHeld` is armed after the first picture, not
     only after a capture end, so the same silent waits (5, 10, 45 s) and tries come before the run ends; every lost link has
     all its tries. After the last one `SESSION_HELD_END_TEXT` says what to do instead of the raw line (it stays in the
-    log). New window text in English only, like the other end texts of B-082. Nothing new is sent to the goggles, but
+    log), in the window's 14 languages (N1 below). Nothing new is sent to the goggles, but
     after such a loss up to 3 more normal handshakes are. Not seen on goggles.
   - Each refusal that is tried again is a `session_refused` row in the jsonl (reply, attempt, wait).
   - `avi_header()` of the simulator has 0xFFFFFFFF as its open sizes; `run_engine()` passes the consent that Goggles 2 need
@@ -58,6 +58,9 @@ gates in this run.
     speed read to the end; two films of 05.12 give the old tool's numbers (83.5 and 87.7 ms), the third is refused as then.
   - Found on the way: in the first of those films 18 of 60 changes have no delay (the stream had ended). Without them it is
     89.8 ms, so "84-88 ms" in docs/releases/1.6.0.md is rather 88 to 90. Not changed there: the lead decides.
+- [x] N1 of the second reader (`C:/dev/ggl-wt/186-train-review.md`, SHIP): `py.texts.session_held_end` in all 14 languages, with the
+  Start button's own word. NEEDS NATIVE CHECK: the key in cs, de, fr, hu, id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans is a machine
+  translation. Window text, i18n and B-082 files 232 passed, 46 skipped (no goggles-bridge beside this tree); NEG OK.
 - [ ] 7. Merge `lane/186-bridge-x264` when it is ready (its status says not finished), fill the places marked
   `LANE 186-bridge-x264`, and check the words the program says at 60, 45 and 30 against `film-runs.example.json`.
 - [ ] 8. Gates, CI, build, live check, release: the lead.

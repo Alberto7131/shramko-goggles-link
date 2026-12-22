@@ -470,6 +470,7 @@
  "py.texts.service_mode_stop": "眼镜已连接 USB，但未在 {n} 秒内进入服务模式，因此本程序已停止。\n  请关闭再打开眼镜，然后再次运行本程序。",
  "py.texts.no_answer": "眼镜已连接 USB，但没有响应 USB 握手，因此本程序已停止。\n  请关闭再打开眼镜，把数据线插到电脑主机自身的 USB 接口上（不要用集线器或机箱前面板），\n  然后再次运行本程序。",
  "py.texts.still_starting": "眼镜已响应，但仍在启动中。程序正在等待，会自动继续。",
+ "py.texts.session_held_end": "与眼镜的 USB 连接已断开，眼镜在大约一分钟内没有接受新的画面连接。\n  请等待一分钟，然后再次按开始。如果没有用，请先关闭再打开眼镜。",
  "py.texts.silent_block": "SELinux：唯一一次写入后眼镜立即停止响应，因此这台电脑无法检查它；没有再写入任何内容。在眼镜重启之前它可能保持 permissive：请关闭再打开眼镜。",
  "py.texts.adb_lost_setup": "adb 在安装过程中失去了眼镜（{where}）：{words}",
  "py.texts.loader_failed": "dji_glasses 没有随加载器启动",

@@ -470,6 +470,7 @@
  "py.texts.service_mode_stop": "A szemüveg USB-n csatlakozik, de {n} mp alatt nem lépett szervizmódba, ezért a program leállt.\n  Kapcsold ki és be a szemüveget, majd indítsd újra ezt a programot.",
  "py.texts.no_answer": "A szemüveg USB-n csatlakozik, de nem válaszolt az USB-kézfogásra (handshake), ezért a program leállt.\n  Kapcsold ki és be a szemüveget, a kábelt a számítógép saját USB-portjába dugd (ne hubba és ne az előlapba),\n  majd indítsd újra ezt a programot.",
  "py.texts.still_starting": "A szemüveg válaszolt, de még indul. A program vár, és magától folytatja.",
+ "py.texts.session_held_end": "Megszakadt az USB-kapcsolat a szemüveggel, és a szemüveg körülbelül egy percig nem fogadott el új képkapcsolatot.\n  Várj egy percet, majd nyomd meg újra az Indítás gombot. Ha ez nem segít, előbb kapcsold ki és be a szemüveget.",
  "py.texts.silent_block": "SELinux: a szemüveg közvetlenül az egyetlen írás után nem válaszolt, ezért a gép nem tudta ellenőrizni; más nem lett írva. A szemüveg újraindításáig permissive módban maradhat: kapcsold ki és be a szemüveget.",
  "py.texts.adb_lost_setup": "az adb telepítés közben elvesztette a szemüveget ({where}): {words}",
  "py.texts.loader_failed": "a dji_glasses nem indult el a betöltővel",

@@ -455,6 +455,7 @@
  "py.texts.service_mode_stop": "Brýle jsou připojené přes USB, ale do {n} s nepřešly do servisního režimu, takže tento program se zastavil.\n  Vypněte brýle a zapněte, a spusťte tento program znovu.",
  "py.texts.no_answer": "Brýle jsou připojené přes USB, ale neodpověděly na USB handshake, takže tento program se zastavil.\n  Vypněte brýle a zapněte, zapojte kabel do USB portu na samotném počítači (ne do hubu nebo předního panelu),\n  a spusťte tento program znovu.",
  "py.texts.still_starting": "Brýle odpověděly, ale ještě se spouštějí. Program čeká a pokračuje sám.",
+ "py.texts.session_held_end": "Spojení s brýlemi přes USB se přerušilo a brýle asi minutu nepřijaly nové připojení pro obraz.\n  Počkejte minutu a stiskněte znovu Start. Pokud to nepomůže, brýle nejdřív vypněte a zapněte.",
  "py.texts.silent_block": "SELinux: brýle přestaly odpovídat hned po jednom zápisu, takže tento počítač nemohl zkontrolovat; nic víc se nezapsalo. Může zůstat permissive, dokud brýle nerestartujete: vypněte je a zapněte.",
  "py.texts.adb_lost_setup": "adb ztratilo brýle během nastavení ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses nenaskočilo s loaderem",

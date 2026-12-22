@@ -470,6 +470,7 @@
  "py.texts.service_mode_stop": "Gözlük USB'de görünüyor ama {n} sn içinde servis moduna geçmedi, bu yüzden program durdu.\n  Gözlüğü kapatıp açın, ardından bu programı yeniden çalıştırın.",
  "py.texts.no_answer": "Gözlük USB'de görünüyor ama USB el sıkışmasına (handshake) yanıt vermedi, bu yüzden program durdu.\n  Gözlüğü kapatıp açın, kabloyu bilgisayarın kendi USB portuna takın (hub veya ön panel değil),\n  ardından bu programı yeniden çalıştırın.",
  "py.texts.still_starting": "Gözlük yanıt verdi ama hâlâ açılıyor. Program bekliyor ve kendiliğinden devam edecek.",
+ "py.texts.session_held_end": "Gözlükle USB bağlantısı koptu ve gözlük yaklaşık bir dakika boyunca yeni bir görüntü bağlantısını kabul etmedi.\n  Bir dakika bekleyin ve yeniden Başlat'a basın. Bu işe yaramazsa önce gözlüğü kapatıp açın.",
  "py.texts.silent_block": "SELinux: gözlük tek yazmadan hemen sonra yanıt vermeyi bıraktı, bu yüzden bu bilgisayar onu kontrol edemedi; başka hiçbir şey yazılmadı. Gözlük yeniden başlayana kadar permissive kalabilir: gözlüğü kapatıp açın.",
  "py.texts.adb_lost_setup": "ADB kurulum sırasında gözlüğü kaybetti ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses yükleyiciyle başlamadı",

@@ -20,7 +20,7 @@ Updated for version 1.8.6. Version 1.8.6 lets a burst of pictures out to Goggles
 Full list: [release notes](releases/1.8.6.md). Lane: [186-queue-freeze](wip/186-queue-freeze.md) (adversary SHIP). Train: [186-train](wip/186-train.md). Simulation and unit tests; no 1.8.6 installer has run on goggles yet ([plan](wip/186-g8.md)).
 
 - **Picture freezes (Goggles 3, ffmpeg path, at most `PANEL_FPS_MAX` = 75 pictures a second):** `FreshQueue.pick` keeps 1.8.5's rule and then asks `_late()`: a picture that rule would drop still goes out while the queue drains, no key picture waits behind it, and the budget (`LATE_SHARE`) holds the late pictures it makes. `PanelLead` counts how far the sender is ahead of the goggles' panel. Above 75 the rule of 1.8.5, unchanged. Log line `picture frozen ... ms`, cause word `queue`.
-- **A refused bridge session after a lost link (Integra, Goggles 2):** `SessionHeld` is armed once the picture was on, not only after a capture end: waits of 5, 10 and 45 s, a `session_refused` row in the jsonl for each, then `SESSION_HELD_END_TEXT` (English only) instead of the raw `0b/1a: d6`.
+- **A refused bridge session after a lost link (Integra, Goggles 2):** `SessionHeld` is armed once the picture was on, not only after a capture end: waits of 5, 10 and 45 s, a `session_refused` row in the jsonl for each, then `SESSION_HELD_END_TEXT` (window: `py.texts.session_held_end`) instead of the raw `0b/1a: d6`.
 <!-- LANE 186-bridge-x264: libx264 as the last encoder of the bridge path goes here. -->
 
 **Known open problems of 1.8.6:** above 75 pictures a second the queue still drops at a burst; those of 1.8.5 that are not named above.

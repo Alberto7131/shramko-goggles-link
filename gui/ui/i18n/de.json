@@ -455,6 +455,7 @@
  "py.texts.service_mode_stop": "Die Goggles sind per USB verbunden, wechselten aber nicht innerhalb von {n} s in den Service-Modus, daher stoppte dieses Programm.\n  Schalte die Goggles aus und wieder ein, und führe dieses Programm dann erneut aus.",
  "py.texts.no_answer": "Die Goggles sind per USB verbunden, antworteten aber nicht auf den USB-Handshake, daher stoppte dieses Programm.\n  Schalte die Goggles aus und wieder ein, stecke das Kabel in einen USB-Anschluss des PCs selbst (nicht einen Hub oder das Frontpanel),\n  und führe dieses Programm dann erneut aus.",
  "py.texts.still_starting": "Die Goggles haben geantwortet, starten aber noch. Das Programm wartet und macht von selbst weiter.",
+ "py.texts.session_held_end": "Die USB-Verbindung zu den Goggles ist abgebrochen, und die Goggles nahmen etwa eine Minute lang keine neue Bildverbindung an.\n  Warte eine Minute und drücke erneut auf Start. Hilft das nicht, schalte die Goggles vorher aus und wieder ein.",
  "py.texts.silent_block": "SELinux: Die Goggles hörten auf zu antworten direkt nach dem einen Schreiben, daher konnte dieser PC es nicht prüfen; es wurde nichts weiter geschrieben. Es kann permissiv bleiben, bis die Goggles neu starten: schalte die Goggles aus und wieder ein.",
  "py.texts.adb_lost_setup": "adb verlor die Goggles während des Einrichtens ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses kam mit dem Loader nicht hoch",

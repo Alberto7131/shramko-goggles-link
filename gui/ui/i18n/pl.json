@@ -472,6 +472,7 @@
  "py.texts.service_mode_stop": "Gogle są podłączone przez USB, ale nie przeszły w tryb serwisowy w ciągu {n} s, więc program się zatrzymał.\n  Wyłącz i włącz gogle, a potem uruchom ten program jeszcze raz.",
  "py.texts.no_answer": "Gogle są podłączone przez USB, ale nie odpowiedziały na handshake USB, więc program się zatrzymał.\n  Wyłącz i włącz gogle, podłącz kabel do portu USB w samym komputerze (nie do huba ani przedniego panelu),\n  a potem uruchom ten program jeszcze raz.",
  "py.texts.still_starting": "Gogle odpowiedziały, ale jeszcze się uruchamiają. Program czeka i sam przejdzie dalej.",
+ "py.texts.session_held_end": "Połączenie USB z goglami zostało przerwane, a gogle przez około minutę nie przyjęły nowego połączenia obrazu.\n  Poczekaj minutę i naciśnij ponownie Start. Jeśli to nie pomoże, najpierw wyłącz i włącz gogle.",
  "py.texts.silent_block": "SELinux: gogle przestały odpowiadać zaraz po jedynym zapisie, więc ten komputer nie mógł go sprawdzić; nic więcej nie zostało zapisane. Tryb permissive może zostać do restartu gogli: wyłącz i włącz gogle.",
  "py.texts.adb_lost_setup": "adb stracił gogle podczas instalacji ({where}): {words}",
  "py.texts.loader_failed": "dji_glasses nie uruchomił się z loaderem",
