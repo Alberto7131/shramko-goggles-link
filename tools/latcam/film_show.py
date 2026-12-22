@@ -291,6 +291,52 @@ def play(screen, schedule, label, clock=time.perf_counter_ns, sleep=time.sleep):
 
 # ---------------------------------------------------------------- the program
 
+# Runs in a process of its own: whoever attaches to a console leaves its old one. rc 0 = sent, 2 = that process has no console,
+# 4 = it is this driver's console, where a Ctrl+C would end the driver too.
+CTRL_C = '''
+import ctypes, sys
+k = ctypes.windll.kernel32
+k.FreeConsole()
+if not k.AttachConsole(int(sys.argv[1])):
+    sys.exit(2)
+pids = (ctypes.c_ulong * 256)()
+if int(sys.argv[2]) in pids[:k.GetConsoleProcessList(pids, 256)]:
+    sys.exit(4)
+k.SetConsoleCtrlHandler(None, True)
+sys.exit(0 if k.GenerateConsoleCtrlEvent(0, 0) else 3)
+'''
+
+
+def process_tree(pid):
+    """`pid` and what it started, from the process list of Windows (the one-file program: a starter and the program)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [('size', wintypes.DWORD), ('usage', wintypes.DWORD), ('pid', wintypes.DWORD), ('heap', ctypes.c_size_t),
+                    ('module', wintypes.DWORD), ('threads', wintypes.DWORD), ('parent', wintypes.DWORD),
+                    ('priority', wintypes.LONG), ('flags', wintypes.DWORD), ('exe', wintypes.WCHAR * 260)]
+    k = ctypes.WinDLL('kernel32')
+    k.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    snap = ctypes.c_void_p(k.CreateToolhelp32Snapshot(2, 0))      # TH32CS_SNAPPROCESS
+    entry, rows = Entry(size=ctypes.sizeof(Entry)), []
+    more = k.Process32FirstW(snap, ctypes.byref(entry))
+    while more:
+        rows.append((entry.pid, entry.parent))
+        more = k.Process32NextW(snap, ctypes.byref(entry))
+    k.CloseHandle(snap)
+    tree = [pid]
+    for p in tree:
+        tree += [child for child, parent in rows if parent == p and child not in tree]
+    return tree
+
+
+def own_console_ctrl_c(pid):
+    """Ctrl+C into the console of the program `pid` or of what it started; False when none of them has one of its own."""
+    return sys.platform == 'win32' and any(
+        subprocess.run([sys.executable, '-I', '-c', CTRL_C, str(p), str(os.getpid())]).returncode == 0 for p in process_tree(pid))
+
+
 class Program:
     """One run of the program, its output in `path` (a file and not a pipe, as the bench rig starts the built program). It
     ends by itself; stop() is for a run that does not."""
@@ -313,15 +359,21 @@ class Program:
         return self.proc.poll() is not None
 
     def stop(self):
-        """Asks the program to end (Ctrl+Break, its own way out), after 15 s ends it. Returns what was needed."""
+        """Asks the program to end, its own way out and never a kill. Returns what was needed. Ctrl+Break reaches a program
+        that shares this console (the source). The built program is windowed and opens a console of its own, where only a
+        Ctrl+C from inside that console arrives."""
         if self.over():
             return 'ended by itself'
         self.proc.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == 'win32' else signal.SIGINT)
-        try:
-            self.proc.wait(15)
-            return 'ended after Ctrl+Break'
-        except subprocess.TimeoutExpired:
-            return 'LEFT RUNNING: end it by hand, then look at the goggles'
+        for name, seconds in (('Ctrl+Break', 4), ('Ctrl+C in its own console', 15)):
+            if name != 'Ctrl+Break' and not own_console_ctrl_c(self.proc.pid):
+                break
+            try:
+                self.proc.wait(seconds)
+                return 'ended after ' + name
+            except subprocess.TimeoutExpired:
+                pass
+        return 'LEFT RUNNING: end it by hand, then look at the goggles'
 
     def close(self):
         self.out.close()

@@ -77,7 +77,19 @@ gates in this run.
     the simulated engine restarts a silent capture after 0.7 s, and on a busy PC that came before the test's lost link. With that delay
     forced, 20 tests fail in the same way, among them the window test under "Watch". Test only: no silence counts until the link is
     lost. 59 of 59 pass with the delay forced.
-- [ ] 8. Gates, CI, build, live check, release: the lead.
+- [x] 8. Gates, security check and build of 2e802f5e (22.12). Fast gates 6 run, 0 failed. The whole suite in 6 parts side by side:
+  9488 passed, 218 skipped, 1456 subtests, 0 failed, 693 s; the bridge files with goggles-bridge beside them 1338 passed, 2 skipped;
+  the test files of this train on Python 3.13 598 passed, 79 skipped. Whole diff against main: no secret, serial or user path, no new
+  network or shell call. Installer `C:/dev/ggl-wt/builds/build-2e802f5/ShramkoGogglesLink-Setup-1.8.6.exe`, 63,663,282 bytes, SHA-256
+  ef794bf61fff4725e7de568a63c835e4fb41e953f8a765d87a76cebe260bbc60, Python 3.13.3, selfcheck PASS. Against the 1.8.5 build: 1088
+  entries in both, none added or removed; ffmpeg.exe, both eyepiece_bridge, native_sender, adb.exe, python313.dll and the licences the
+  same; changed are only the texts and pages of the window and five modules of ours, all from this train's commits.
+- [x] The block of the live plan without goggles: dry run 4 of 4 ok; test screen at 1920x1080, 60 Hz fills the screen, 421 motion
+  frames (420 planned); the built program waits as expected. It found a fault in `film_show.py`: the built program has a console of its
+  own, the driver's Ctrl+Break never got there and it stayed open. Now the driver sends Ctrl+C into that console (2 tests, NEG OK, run
+  again with the built program: ended, nothing left). The driver is not in the installer: the build stays the one of 2e802f5e.
+- [ ] 9. CI (needs the PR), live check, release: the lead. Before the live check: the PC screen stood at 3840x2160, 30 Hz on 22.12 and
+  must be set to 1920x1080, 60 Hz; `C:/dev/ggl-wt/logs-186/film-runs.json` is filled in except for the bus name.
 
 ## Watch
 
@@ -99,3 +111,5 @@ gates in this run.
   and four at a time before it says ready; an own folder in the shared scratchpad from the start.
 - Film tool (22.12): the most turns went to finding the December camera tool and where its published numbers came from (a branch
   never merged, films in three folders). Cheaper: the live-check report of a number names its tool, its commit and its files.
+- Gates and build (22.12): most turns went to waiting for the parts of the suite. Six parts took 693 s, one process 3758 s for 1.8.5:
+  keep `C:/dev/ggl-wt/logs-186/chain.sh`. Cheaper: run the built program under a new test driver before the driver is called done.

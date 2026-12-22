@@ -11,6 +11,7 @@ import math
 import os
 import statistics
 import sys
+import time
 
 import pytest
 
@@ -122,6 +123,27 @@ def test_escape_ends_the_program_too(tmp_path):
                      start_s=0.1, seed=1, times=FAST)
     assert doc['stopped'] and len(doc['runs']) == 1
     assert doc['runs'][0]['end'] == 'ended after Ctrl+Break'
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='consoles of Windows')
+def test_a_program_with_a_console_of_its_own_is_ended_too(tmp_path):
+    """The built program: a starter without a console and the program in a console of its own. Ctrl+Break does not get there."""
+    inner = ("import ctypes, time; ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)\n"
+             "try:\n    print('up', flush=True); time.sleep(40)\nexcept KeyboardInterrupt:\n    print('Stopped.', flush=True)")
+    outer = ("import ctypes, subprocess, sys; ctypes.windll.kernel32.FreeConsole()\n"
+             "sys.exit(subprocess.run([sys.executable, '-c', %r], stdout=sys.stdout, creationflags=0x08000000).returncode)" % inner)
+    program = show.Program([sys.executable, '-c', outer], {}, str(tmp_path / 'out.txt'))
+    until = time.monotonic() + 20
+    while 'up' not in program.lines() and time.monotonic() < until:
+        time.sleep(0.1)
+    end = program.stop()
+    program.close()
+    assert end == 'ended after Ctrl+C in its own console' and program.lines()[-1] == 'Stopped.'
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='consoles of Windows')
+def test_no_ctrl_c_into_the_console_of_the_driver():
+    assert not show.own_console_ctrl_c(os.getpid())
 
 
 def test_the_window_can_be_drawn():
