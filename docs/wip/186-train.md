@@ -83,7 +83,7 @@ gates in this run.
   network or shell call. Installer `C:/dev/ggl-wt/builds/build-2e802f5/ShramkoGogglesLink-Setup-1.8.6.exe`, 63,663,282 bytes, SHA-256
   ef794bf61fff4725e7de568a63c835e4fb41e953f8a765d87a76cebe260bbc60, Python 3.13.3, selfcheck PASS. Against the 1.8.5 build: 1088
   entries in both, none added or removed; ffmpeg.exe, both eyepiece_bridge, native_sender, adb.exe, python313.dll and the licences the
-  same; changed are only the texts and pages of the window and five modules of ours, all from this train's commits.
+  same; changed are only the texts and pages of the window and six modules of ours, all from this train's commits.
 - [x] The block of the live plan without goggles: dry run 4 of 4 ok; test screen at 1920x1080, 60 Hz fills the screen, 421 motion
   frames (420 planned); the built program waits as expected. It found a fault in `film_show.py`: the built program has a console of its
   own, the driver's Ctrl+Break never got there and it stayed open. Now the driver sends Ctrl+C into that console (2 tests, NEG OK, run
