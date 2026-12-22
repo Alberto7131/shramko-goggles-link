@@ -41,9 +41,7 @@ UPSTREAM = (bridge.upstream_root() / 'goggles_bridge' / 'engine.py').is_file()
 SILENT_S = 0.7                       # goggles-bridge: 5 s without a picture, then the capture restarts; over its
                                      # heartbeat's 0.5 s here, so a lost link shows before the restart
 SERIAL = '0123456789ABCDEF'
-# FFmpeg on a pipe leaves the two open sizes at 0xFFFFFFFF; goggles-bridge's reader refuses the simulator's 0
-AVI_HEADER = (sim.avi_header().replace(b'RIFF' + bytes(4), b'RIFF' + b'\xff' * 4)
-              .replace(b'LIST' + bytes(4) + b'movi', b'LIST' + b'\xff' * 4 + b'movi'))
+AVI_HEADER = sim.avi_header()         # goggles-bridge's own reader takes it: every 'real' run below goes through it
 RAW_D6 = 'Goggles rejected 0b/1a: d6'
 HELD = 'The goggles do not accept a new picture connection yet.'
 AGAIN = 'The screen capture stopped before the picture came back; starting it once more...'
@@ -97,7 +95,7 @@ class Link(sim.FakeLink):
 
 class Encoder:
     """One ffmpeg by plan word: 'end' (a picture, then it ends by itself), 'slow' (the same 0.3 s later), 'early' (ends
-    before any picture), 'novideo' (runs, no picture), 'still' (a picture, then nothing), 'exits' (the same, and it ends
+    before any picture), 'early-stop' / 'early-close' (the same, just after a Stop / a window close, see 'close'), 'novideo' (runs, no picture), 'still' (a picture, then nothing), 'exits' (the same, and it ends
     by itself just as the engine stops it), 'play' (pictures until it is stopped), 'ok' (a few pictures, then the run ends as after a Stop), 'lost' (pictures, then the USB link fails), 'stop' (Stop, then it ends), 'close' (the
     window close handler ran, `closed` set and stop cleared again to test that guard alone, then it ends)."""
     pid = 4242
@@ -116,7 +114,11 @@ class Encoder:
         self.n += 1
         if self.what == 'novideo' or (self.what in ('still', 'exits') and self.n > 1):
             self.gone.wait(10)
-        if self.what == 'early':
+        if self.what == 'early-stop':
+            self.box.stop.set()
+        if self.what == 'early-close':
+            self.window_close()
+        if self.what.startswith('early'):
             self.gone.set()
         if self.gone.is_set():
             return b''
@@ -138,11 +140,14 @@ class Encoder:
         if self.what == 'stop':
             self.box.stop.set()
         if self.what == 'close':
-            threading.Thread(target=self.box.on_close, args=('close',), daemon=True).start()
-            assert self.box.stop.wait(5)
-            self.box.stop.clear()          # the moment between `closed` and stop, held open
+            self.window_close()
         self.gone.set()
         return b''
+
+    def window_close(self):
+        threading.Thread(target=self.box.on_close, args=('close',), daemon=True).start()
+        assert self.box.stop.wait(5)
+        self.box.stop.clear()              # the moment between `closed` and stop, held open
 
     def close(self):
         pass
@@ -464,6 +469,23 @@ def test_the_advice_never_says_on_when_it_was_not(tmp_path, monkeypatch, kind, p
     assert 'borderless window' in hint
 
 
+@pytest.mark.parametrize('how', ['early-stop', 'early-close'])
+@pytest.mark.parametrize('first', ['lost', 'still'])
+def test_an_early_end_after_a_stop_or_a_window_close_is_not_started_again(tmp_path, monkeypatch, kind, first, how):
+    monkeypatch.setattr(bridge, 'CAPTURE_END_GRACE_S', 0)      # else the engine's own stop hides a missing check
+    r = run(tmp_path, monkeypatch, kind, [first, how, 'ok'])
+    assert len(r.encoders) == 2 and AGAIN not in r.said
+    assert not any('B-082 capture ended before the picture came back' in ln for ln in r.logged)
+    assert isinstance(r.out, dict) or (r.out.startswith('Capture ended. See ') and '\n' not in r.out), r.out
+
+
+def test_once_an_early_end_is_not_started_again(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['still', 'early', 'ok'], argv=['--once'])
+    assert len(r.encoders) == 2 and r.goggles.opens == 1 and AGAIN not in r.said
+    assert r.out.startswith('Capture ended. See ') and AGAIN not in r.out     # why it ended, never a restart that is not coming
+    assert NOT_BACK in r.out and NO_HELP not in r.out
+
+
 # --- the ffmpegs of one session share the encoder log (finding 3)
 
 def test_the_exact_advice_is_read_from_the_last_ffmpegs_part_of_the_log(tmp_path, monkeypatch, kind):
@@ -614,10 +636,46 @@ def test_d6_on_the_first_session_is_unchanged(tmp_path, monkeypatch, kind):
     assert len(r.goggles.asked) == 1 and not any(t.startswith(HELD) for t in r.said)
 
 
-def test_d6_after_a_lost_link_without_a_capture_end_is_unchanged(tmp_path, monkeypatch, kind):
-    # reported, not changed here: goggles-bridge's own USB reconnect meets the same refusal
-    r = run(tmp_path, monkeypatch, kind, ['lost'], replies=[0, 0xD6])
-    assert r.out == RAW_D6 + '\n  Nothing else was sent to them.' and len(r.goggles.asked) == 2
+# --- train 1.8.6: the same refusal after a link that was lost without a capture end
+
+def refused_rows(r, tmp_path, kind):
+    """The refusals that were tried again, from the run log; the jsonl of the real engine has the same."""
+    rows = [ln for ln in r.logged if ln.startswith('[bridge] ') and "'session_refused'" in ln]
+    if kind == 'real':
+        text = Path(r.engines[0].log_path).read_text(encoding='utf-8')
+        jsonl = [row for row in map(json.loads, text.splitlines()) if row['event'] == 'session_refused']
+        assert [(row['reply'], row['attempt']) for row in jsonl] == [('d6', n + 1) for n in range(len(rows))]
+    return len(rows)
+
+
+def test_d6_after_a_lost_link_is_tried_again(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['lost', 'ok'], replies=[0, 0xD6, 0xD6], waits=(0.3, 0.4, 5))
+    assert isinstance(r.out, dict), r.out
+    assert len(r.goggles.asked) == r.goggles.opens == 4           # nothing is opened during a wait
+    gaps = [b - a for a, b in zip(r.goggles.asked[1:], r.goggles.asked[2:])]
+    assert gaps[0] >= 0.3 and gaps[1] >= 0.4, gaps
+    assert sum(t.startswith(HELD) for t in r.said) == 1 and r.said[-1] == 'The picture is back.'
+    assert not any('d6' in t or 'screen capture' in t for t in r.said)
+    assert refused_rows(r, tmp_path, kind) == 2 and r.out['lost'] == 1
+
+
+def test_d6_after_a_lost_link_to_the_last_try_ends_with_what_to_do(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['lost'], replies=[0] + [0xD6] * 9, waits=(0.1, 0.1, 0.1))
+    assert r.out == bridge.SESSION_HELD_END_TEXT and 'press Start again' in r.out
+    assert len(r.goggles.asked) == 1 + 1 + 3 and refused_rows(r, tmp_path, kind) == 3
+    assert not any('d6' in t for t in r.said) and any(RAW_D6 in ln for ln in r.logged)
+    assert restarts(r) == 0 and 'screen capture' not in r.out       # nothing ended the capture
+
+
+def test_every_lost_link_has_all_its_tries(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['lost', 'lost', 'ok'], replies=[0, 0xD6, 0, 0xD6], waits=(0.1,))
+    assert isinstance(r.out, dict), r.out
+    assert len(r.encoders) == 3 and r.said.count('The picture is back.') == 2
+
+
+def test_another_refusal_after_a_d6_keeps_its_own_words(tmp_path, monkeypatch, kind):
+    r = run(tmp_path, monkeypatch, kind, ['lost'], replies=[0, 0xD6, 0xE0], waits=(0.1, 0.1, 0.1))
+    assert r.out == 'Goggles rejected 0b/1a: e0\n  Nothing else was sent to them.'
 
 
 def test_the_wait_is_said_once_even_when_the_link_goes_away_in_between():

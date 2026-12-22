@@ -20,7 +20,19 @@ gates in this run.
 - [x] 3. CONTRIBUTORS.md: jonkers71 #412, #413, #414 as three lines of kind `help` under "Testing and reports" (documents,
   as #411 was entered), merge day 2026-12-21; `build_feed.py` wrote the snapshot (still 75 people, 65,818 bytes),
   `--check` up to date.
-- [ ] 4. Leftovers of the 1.8.5 reviews.
+- [x] 4. Leftovers of the 1.8.5 reviews, all three taken (`orchestrator/bridge_goggles2.py`, `scripts/simulate_goggles2.py`):
+  - The two missing tests of B-082: an ffmpeg that ends before its picture is not started again after a Stop or a window
+    close, nor with `--once`. The review's two missed mutations are caught now.
+  - A link lost while the picture was on, then a session refused with d6: `SessionHeld` is armed after the first picture, not
+    only after a capture end, so the same silent waits (5, 10, 45 s) and tries come before the run ends; every lost link has
+    all its tries. After the last one `SESSION_HELD_END_TEXT` says what to do instead of the raw line (it stays in the
+    log). New window text in English only, like the other end texts of B-082. Nothing new is sent to the goggles, but
+    after such a loss up to 3 more normal handshakes are. Not seen on goggles.
+  - Each refusal that is tried again is a `session_refused` row in the jsonl (reply, attempt, wait).
+  - `avi_header()` of the simulator has 0xFFFFFFFF as its open sizes; `run_engine()` passes the consent that Goggles 2 need
+    since 1.6.7. All ten scenes pass with goggles-bridge f153064 (before: "Invalid AVI RIFF length", or stopped at the risk box).
+  - Checks: `test_bridge_b082_capture_restart` 98 passed, the other 23 bridge files with the window steps and the hand-over
+    475 passed, both with goggles-bridge f153064; NEG OK on 50623fbe's code; 8 mutations, all caught; ruff clean.
 - [ ] 5. Version 1.8.6 and the draft of the release notes.
 - [ ] 6. Plan of the live check, `docs/wip/186-g8.md`.
 - [ ] 7. Merge `lane/186-bridge-x264` when it is ready, fill the places marked `LANE 186-bridge-x264`.

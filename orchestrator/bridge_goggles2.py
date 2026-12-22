@@ -1793,6 +1793,10 @@ SESSION_HELD_REPLY = b'\xd6'
 SESSION_HELD_TEXT = ('The goggles do not accept a new picture connection yet. The program waits and tries again by '
                      'itself, for about a minute; leave the goggles connected.')
 SESSION_HELD_LOG = 'bridge path: B-082 the goggles refused the new session (0b/1a: d6); %s'
+# Train 1.8.6: the link was lost without a capture end and every try was refused (1.8.5: the raw "0b/1a: d6" at once)
+SESSION_HELD_END_TEXT = ('The USB connection to the goggles was lost, and the goggles did not accept a new picture '
+                         'connection for about a minute.\n  Wait a minute and press Start again. If that does not help, '
+                         'switch the goggles off and on first.')
 ENCODER_TAIL_LOG = 'bridge path: encoder log tail (%d of its last lines, %s):'
 ENCODER_TAIL_LINE = 'bridge path: encoder log | %s'
 ENCODER_TAIL_LINES = 25
@@ -1881,19 +1885,26 @@ class _HeldOutput:
 
 
 class SessionHeld:
-    """B-082: the USB session was lost after a capture end and the goggles refuse the new one (d6 to simulator mode).
+    """B-082: the USB session was lost once the picture had been on and the goggles refuse the new one (d6 to simulator
+    mode): after a capture end or, since 1.8.6, any other loss of the link.
 
     While `armed()`, a session is opened through _HeldSession: its read turns that one reply into the engine's retried
     USB error, and check() keeps the next open back until the wait is over (SESSION_HELD_WAITS_S). The engine's own
     reconnect loop does the rest: it asks about once a second, ends at once on Stop, a window close and
     --bridge-seconds, and reports an unchanged reason once. After the last wait the reply goes through and the engine
-    ends the run as before. Nothing new is sent: a try is the engine's normal handshake."""
+    ends the run as before (`gave_up`). Nothing new is sent: a try is the engine's normal handshake. `row(event, **fields)`
+    writes each refusal that is tried again to the jsonl: the engine logs a reply only after the read that raises here."""
 
-    def __init__(self, armed, retry_error, log_only, *, waits=None, clock=time.monotonic):
-        self.armed, self.retry_error, self.log_only, self.clock = armed, retry_error, log_only, clock
+    def __init__(self, armed, retry_error, log_only, *, waits=None, clock=time.monotonic, row=lambda event, **fields: None):
+        self.armed, self.retry_error, self.log_only, self.clock, self.row = armed, retry_error, log_only, clock, row
         self.waits = SESSION_HELD_WAITS_S if waits is None else waits
         self.tries = 0                    # refused sessions so far
         self.not_before = None            # clock time of the next open
+        self.gave_up = False              # the last try was refused too
+
+    def accepted(self):
+        """The picture is on (again): the next lost link has all its tries."""
+        self.tries, self.not_before = 0, None
 
     def check(self):
         """Before a session is opened: raises the retried error while the wait goes on."""
@@ -1907,11 +1918,13 @@ class SessionHeld:
         """The goggles refused a session: True = wait and try again, False = that was the last try."""
         if self.tries >= len(self.waits):
             self.log_only(SESSION_HELD_LOG % ('no more tries after %d' % self.tries))
+            self.gave_up = True
             return False
         wait = self.waits[self.tries]
         self.tries += 1
         self.not_before = self.clock() + wait
         self.log_only(SESSION_HELD_LOG % ('try %d of %d in %g s' % (self.tries, len(self.waits), wait)))
+        self.row('session_refused', reply=SESSION_HELD_REPLY.hex(), attempt=self.tries, tries=len(self.waits), wait_s=wait)
         return True
 
 
@@ -2420,8 +2433,8 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
     prewarm). Rows for the live A/B go to the jsonl and the run log: session_in_process and prewarm after 'starting',
     encoder_spawn at every encoder start, first_frames per session.
     B-082: a capture that ends by itself while the picture is on is started once more per run inside the same USB
-    session (HeldEncoder); if that session is lost before the picture is back and the goggles refuse the new one
-    (d6), it is tried again after silent waits (SessionHeld). A new ffmpeg that ends before its first picture, after
+    session (HeldEncoder). A session lost once the picture was on whose successor the goggles refuse (d6) is tried
+    again after silent waits (SessionHeld). A new ffmpeg that ends before its first picture, after
     the picture was on in this run, uses the same one restart, in a new session. No picture then: mid_stream_end_text()."""
     opts = parse_options(argv)
     consent = GOGGLES2_CONSENT_FLAG in argv if goggles2_consent is None else bool(goggles2_consent)
@@ -2518,6 +2531,7 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
         if event == 'streaming':          # B-082: the picture was on in this run / from the ffmpeg that runs now
             holder['streamed'] = holder['encoder_on'] = True
             restart['recovering'] = False
+            held.accepted()
         if event == 'ready':
             first_frames_row(True)
             ab['ready'], ab['frames'] = time.perf_counter(), []
@@ -2572,7 +2586,7 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
                                 pnp=pnp, open_inner=open_inner, goggles2_consent=consent, on_frame=on_frame,
                                 choice=choice)
 
-    held = SessionHeld(lambda: restart['recovering'], f1.retry_error, log_only)
+    held = SessionHeld(lambda: holder.get('streamed'), f1.retry_error, log_only, row=jlog)
 
     def engine_factory(dll):
         held.check()                      # B-082: a refused session waits here before anything is opened
@@ -2674,6 +2688,8 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
         if restart['recovering'] and not (stop.is_set() or closed):   # B-082: the engine's words stay in the log
             raise BridgeError(mid_stream_end_text(getattr(settings, 'capture', None), True,
                                                   restart['was_on'])) from None
+        if held.gave_up and not (stop.is_set() or closed):
+            raise BridgeError(SESSION_HELD_END_TEXT) from None
         raise BridgeError('%s\n  Nothing else was sent to them.' % e) from None
     except RuntimeError as e:
         if 'exceed the size limit' in str(e):
