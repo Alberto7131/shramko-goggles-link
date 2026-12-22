@@ -508,7 +508,9 @@ def test_a_gap_that_ends_in_an_encoder_restart_is_one_gap():
 def _session(monkeypatch, gop, life_s, **more):
     from test_idr_wait_slow_capture import FAKE
     from test_resume_after_pause import DARK, Receiver
-    monkeypatch.setattr(e, 'FRESH_PERIODS', 0)             # every picture but a key alone is a backlog
+    # every picture but a key alone is a backlog. Not 0: before Python 3.13 the clock on Windows steps by 15.6 ms, and a
+    # picture sent in the step it was read in is 0 s old
+    monkeypatch.setattr(e, 'FRESH_PERIODS', -1)
     monkeypatch.setattr(e, 'BURST_MAX', 0)
     monkeypatch.setattr(e, 'encoder_command', lambda *a, **k: [sys.executable, FAKE, '60', '30' if a[2] == 50 else str(gop)])
     rx, lines = Receiver(life_s), []
@@ -533,7 +535,7 @@ def test_the_session_counts_what_it_sends_and_takes_an_open_gap(monkeypatch):
 
     monkeypatch.setattr(e, 'PanelLead', Lead)
     q = e.FreshQueue(60, 1, clock=time.monotonic)
-    now = time.monotonic()
+    now = time.monotonic() - 1     # a gap of 1 s: the first key of a quick encoder must not end it before 100 ms
     q.put('K', True, t=now)
     q.pick(now)
     for k in range(13):
