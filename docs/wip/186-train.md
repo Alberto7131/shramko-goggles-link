@@ -2,8 +2,8 @@
 
 Worktree `C:/dev/ggl-wt/train-186`, branch `train-186` from origin/main e32c4fe1 (the 1.8.5 release merge, PR #426).
 Contents: `lane/186-queue-freeze` head 6b649f23 (the picture freezes of Goggles 3; adversary SHIP; facts in
-`docs/wip/186-queue-freeze.md`), and later `lane/186-bridge-x264` (the processor as the last encoder on Integra and
-Goggles 2), which its author still finishes. Template: `docs/wip/185-release.md`. No goggles, USB, adb, launcher, build or
+`docs/wip/186-queue-freeze.md`), and `lane/186-bridge-x264` head da5937ae (the processor as the last encoder on Integra and
+Goggles 2; adversary SHIP, "Delta 4"). Template: `docs/wip/185-release.md`. No goggles, USB, adb, launcher, build or
 gates in this run.
 
 ## Status
@@ -39,7 +39,7 @@ gates in this run.
 - [x] 5. `__version__ = '1.8.6'`; README.md (status line, `## What 1.8.6 changes`), docs/i18n/README.ko.md status line, AGENTS.md,
   llms.txt, docs/STATUS.md (line 3, `## What 1.8.6 changes`), docs/releases/1.8.5.md (the d6 item points to 1.8.6),
   docs/releases/1.8.6.md as a draft: "up to 75 pictures a second", 100 unchanged, numbers from simulation, live check not run
-  yet. Places for the other lane: `grep -rn "LANE 186-bridge-x264" README.md docs`.
+  yet. The places for the other lane were filled in step 7.
 - [x] 6. Plan of the live check, `docs/wip/186-g8.md`, both lanes in one session. The hold tool `tests/u186_hold.py` knew only a
   source run and would have found no ffmpeg of the installed program; it takes both now (test with a stand-in for psutil;
   not tried on a running installer).
@@ -69,19 +69,28 @@ gates in this run.
   `build_release.sh` runs this script with `SHRAMKO_PY`, so it gets all three checks without a change (its log names them).
   Tests with a stand-in for the interpreter, nothing was built: `test_python_pin` 13 passed, with the ten other files that read
   the spec or the script 213 passed, 3 skipped; NEG OK; 5 mutations, 4 caught, the 5th by a case added for it.
-- [ ] 7. Merge `lane/186-bridge-x264` when it is ready (its status says not finished), fill the places marked
-  `LANE 186-bridge-x264`, and check the words the program says at 60, 45 and 30 against `film-runs.example.json`.
-  Merge preview with 341f2d0b: one conflict, `gui/ui/shell.html` (one generated line): take either side, then
-  `python scripts/sync_shell_i18n.py`.
+- [x] 7. `git merge --no-ff da5937ae` (merge 713eef67): one conflict, the generated line of `gui/ui/shell.html`, written again by
+  `scripts/sync_shell_i18n.py`. The marked places are filled: docs/releases/1.8.6.md, README.md, docs/STATUS.md, llms.txt, FAQ, and
+  the line on graphics cards in seven translated READMEs. The words the program says at 60, 45 and 30 are those of
+  `film-runs.example.json`.
+  - One test failed once on the merged tree (`test_the_wait_ends_at_once[mini-stop_later]`, two runs side by side) and was explained:
+    the simulated engine restarts a silent capture after 0.7 s, and on a busy PC that came before the test's lost link. With that delay
+    forced, 20 tests fail in the same way, among them the window test under "Watch". Test only: no silence counts until the link is
+    lost. 59 of 59 pass with the delay forced.
 - [ ] 8. Gates, CI, build, live check, release: the lead.
 
 ## Watch
 
-- `test_the_window_shows_the_wait_not_virtual_flight[mini-de]` (a window test from 1.8.5) failed once in the second reader's run, with
-  six test runs at the same time (119 of 120 passed). It did not come back in 9 runs: 3 full ones side by side and 6 of that
-  group. Its message was not kept. If it fails in the gates: keep the output before running it again.
+- `test_the_window_shows_the_wait_not_virtual_flight[mini-de]` (a window test from 1.8.5) failed once in the second reader's run, with six
+  test runs at the same time. Explained and fixed in step 7: the race in the simulated engine.
 - The Integra left USB by itself after about two hours in the check of 1.8.5 (22.12, 14:50). The rest
   of the Integra comes right after the film for that reason.
+
+## Later
+
+- The run log's row "settings BridgeSettings(... fps=60 ...)" and goggles-bridge's "starting" row say 60 when the processor sends 45 or
+  30 (lane 186-bridge-x264, "Delta 4"). The start line and the window are right: read the start line in a report.
+- `check_settings()` never sees the command at 45 or 30 (same review): it runs before the rate is chosen.
 
 ## Cost notes
 

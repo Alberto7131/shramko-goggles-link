@@ -59,7 +59,7 @@ DJI 고글에는 HDMI 입력이 없어서 보통은 컴퓨터 모니터를 고�
 | 요구 사항 | 필요 | 비고 |
 |---|---|---|
 | Windows 10/11, 64비트 | 예 | 설치 파일 기준. Mac: 베타 패키지, [mac/README.md](../../mac/README.md) 참고. Linux: 실험적, 소스에서 실행, [linux/README.md](../../linux/README.md) 참고. 둘 다 Goggles 3 전용 |
-| 그래픽 카드 | 아무거나 | 다음 순서로 시도: NVIDIA(`h264_nvenc`), AMD(`h264_amf`), Intel(`h264_qsv`), 그다음 프로세서(`libx264`, 60 fps). 실제 테스트: NVIDIA와 프로세서만; AMD와 Intel은 실제 하드웨어에서 아직 시도하지 않음. Integra와 Goggles 2는 NVIDIA 또는 AMD에서만 작동 |
+| 그래픽 카드 | 아무거나 | 다음 순서로 시도: NVIDIA(`h264_nvenc`), AMD(`h264_amf`), Intel(`h264_qsv`), 그다음 프로세서(`libx264`, 60 fps). 실제 테스트: NVIDIA와 프로세서만; AMD와 Intel은 실제 하드웨어에서 아직 시도하지 않음. Integra와 Goggles 2: NVIDIA 또는 AMD, 1.8.6부터는 안 되면 프로세서 |
 | DJI Assistant 2 | 아니요 | Goggles 3만 해당(Integra와 Goggles 2는 이와 함께 제공되는 USB 드라이버가 필요): 예전 드라이버(`libusb0_dji`), 새 드라이버(`libusb0_device`, 2023년 8월 이후 Assistant) 및 드라이버 없이도 작동합니다: 드라이버가 없으면 처음 실행할 때 Windows 자체 WinUSB 드라이버가 고글에 바인딩됩니다. 시작하기 전에 닫으세요: Assistant가 고글을 붙잡고 있습니다. 1.7.1부터 프로그램은 Assistant가 열려 있는 동안 고글을 건드리지 않습니다: 닫기 전에 물어보고, 열려 있는 Assistant 창을 강제로 끝내지 않습니다. **1.1.0부터 1.7.0까지의 버전은 강제로 닫았습니다: Assistant가 고글 펌웨어를 업데이트하는 중에는 절대 실행하지 마세요** |
 | **DJI Goggles 3** | **확인됨** | 화면, 헤드 트래킹, 360 비디오 |
 | DJI Goggles Integra | **지원됨** (1.6.1) | 빌드된 설치 파일로 저희 Integra에서 실행; 헤드 트래킹 없음; 고글에서 먼저 *More > DJI Virtual Flight*를 여세요 |
