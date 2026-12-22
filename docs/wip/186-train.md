@@ -48,8 +48,18 @@ gates in this run.
   passed. Links: 0 missing.
 - Merge preview, 22.12: `git merge-tree` of 809b090c with `lane/186-bridge-x264` 53479df6: no conflicts. On that merged tree
   `test_bridge_186_x264`, `test_window_texts_170` and `test_bridge_launcher` 145 passed, `test_bridge_b082_capture_restart` 98 passed.
+- [x] Live plan again (22.12, lead): the person is asked once: both goggles on USB at the start, one phone film at 1:35. Order of
+  the whole check with times (about 2 h 25 min) in `docs/wip/186-g8.md`; the switch `SHRAMKO_BRIDGE_X264` of the bridge lane
+  (341f2d0b) in the four runs of the film, read from the code by the built program too (not run); a processor load in the
+  middle of a libx264 session as an unattended step (`tests/u186_load.py`).
+  - Film tool `tools/latcam/`: `film_show.py`, `film_read.py`, `light_delay.py` (the measuring part of the December stand,
+    `origin/wip/latcam-stand-analyzer`). `tests/test_186_film.py` 24 passed (78 s, skips its film part without numpy); 12
+    mutations, 11 caught at once, the 12th (delays near zero kept) by a test added for it. A drawn film file with "30" as its
+    speed read to the end; two films of 05.12 give the old tool's numbers (83.5 and 87.7 ms), the third is refused as then.
+  - Found on the way: in the first of those films 18 of 60 changes have no delay (the stream had ended). Without them it is
+    89.8 ms, so "84-88 ms" in docs/releases/1.6.0.md is rather 88 to 90. Not changed there: the lead decides.
 - [ ] 7. Merge `lane/186-bridge-x264` when it is ready (its status says not finished), fill the places marked
-  `LANE 186-bridge-x264`, and look at section 2 of `186-g8.md` again: it needs the lane's way to force 45 and 30.
+  `LANE 186-bridge-x264`, and check the words the program says at 60, 45 and 30 against `film-runs.example.json`.
 - [ ] 8. Gates, CI, build, live check, release: the lead.
 
 ## Cost notes
@@ -57,3 +67,5 @@ gates in this run.
 - Train worker (22.12): the most turns went to tests that depend on timing: two of the lane and one of step 4 (Python 3.11's
   clock, encoder start, a set-and-clear of an event). Cheaper: a lane runs its new tests on the Python of the gates (3.11 here)
   and four at a time before it says ready; an own folder in the shared scratchpad from the start.
+- Film tool (22.12): the most turns went to finding the December camera tool and where its published numbers came from (a branch
+  never merged, films in three folders). Cheaper: the live-check report of a number names its tool, its commit and its files.
