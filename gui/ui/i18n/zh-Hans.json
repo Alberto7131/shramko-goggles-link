@@ -85,7 +85,6 @@
  "home.bridge_processor_amd": "使用最新的 AMD 驱动后，显卡可以负责编码。",
  "home.bridge_processor_busy": "显卡编码器正忙（可能有其他程序在使用）；下次开始时会再次尝试显卡。",
  "home.bridge_processor_again": "显卡这次没有通过测试；下次开始时会再次尝试显卡。",
- "home.bridge_processor_slow": "即使在 30 fps 下处理器也跟不上，因此画面会延迟；关闭其他程序会有帮助。",
  "home.encoder_stall": "编码器在持续运行时连续两次没有输出画面。如果正在运行游戏，请限制其帧率或关闭其他使用显卡的程序；如果仍然发生，请发送报告（“反馈问题”）。",
  "home.fps": "帧率",
  "home.latency_p95": "延迟 p95",

@@ -85,7 +85,6 @@
  "home.bridge_processor_amd": "A legújabb AMD-illesztőprogrammal a videokártya el tudja végezni.",
  "home.bridge_processor_busy": "A videokártya kódolója foglalt volt (talán egy másik program használja); a következő Indítás újra megpróbálja a videokártyát.",
  "home.bridge_processor_again": "A videokártya ezúttal nem ment át a teszten; a következő Indítás újra megpróbálja a videokártyát.",
- "home.bridge_processor_slow": "A processzor még 30 fps-nél sem bírja, ezért a kép késve érkezik; segít, ha bezár más programokat.",
  "home.encoder_stall": "A kódoló kétszer egymás után nem adott képet, miközben tovább futott. Ha fut egy játék, korlátozd a képkockasebességét, vagy zárd be a videokártyát használó többi programot; ha továbbra is előfordul, küldj jelentést (Hiba jelentése).",
  "home.fps": "fps",
  "home.latency_p95": "késleltetés p95",

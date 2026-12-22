@@ -144,12 +144,11 @@ class Pc:
             finally:
                 monkeypatch.setattr(f1c, 'cmd_of', REAL_CMD_OF)
         engine = types.SimpleNamespace(BridgeEngine=Engine, BridgeSettings=settings, check_encoder=check,
-                                       encoder_command=cmd_of, SILENT_SECONDS=5)
+                                       encoder_command=cmd_of)
         if up is not None:                # goggles-bridge's own settings, command and test
             engine = types.SimpleNamespace(BridgeEngine=Engine, BridgeSettings=up.engine.BridgeSettings,
                                            check_encoder=up.engine.check_encoder,
-                                           encoder_command=up.engine.encoder_command,
-                                           SILENT_SECONDS=up.engine.SILENT_SECONDS)
+                                           encoder_command=up.engine.encoder_command)
         self.up = types.SimpleNamespace(root=Path('.'), engine=engine,
                                         usb=types.SimpleNamespace(UsbTransportError=type('UE', (Exception,), {})),
                                         session=types.SimpleNamespace(SessionError=type('SE', (Exception,), {})))
@@ -794,154 +793,36 @@ def test_the_timing_test_command_and_its_reading():
     assert bridge.x264_speed('ff.exe', run=late) is None and bridge.x264_speed('ff.exe', run=gone) is None
 
 
-# ---- the watch (lead 22.12): one step down when the processor stays behind; the live run's switch --------------
-
-class _Clock:
-    def __init__(self):
-        self.t = 0.0
-
-    def __call__(self):
-        return self.t
-
-
-class _Proc:
-    def __init__(self):
-        self.ended = 0
-
-    def terminate(self):
-        self.ended += 1
-
-
-def _watch(fps=60):
-    clock, said, logged = _Clock(), [], []
-    engine = types.SimpleNamespace(SILENT_SECONDS=5)
-    s = types.SimpleNamespace(fps=60, bitrate_mbps=16, x264=True, capture='ddagrab', x264_fps=fps)
-    return bridge.X264Watch(s, engine, said.append, logged.append, clock=clock), s, engine, clock, said, logged
-
-
-def _feed(w, clock, rate, seconds):
-    for _ in range(int(rate * seconds)):          # `rate` pictures a second, evenly
-        clock.t += 1.0 / rate
-        w.frame()
-
-
-def test_the_watch_steps_down_once_the_processor_stays_behind():
-    w, s, engine, clock, said, logged = _watch()
-    first = _Proc()
-    w.started(first)
-    _feed(w, clock, 60, 10)                       # it keeps up: nothing
-    assert first.ended == 0 and said == []
-    _feed(w, clock, 52, 4.5)                      # 52 of 60 a second (measured under load: 51-52): 45 holds that
-    assert first.ended == 1 and s.x264_fps == 45 and engine.SILENT_SECONDS == bridge.WATCH_SILENT_S
-    assert said == [bridge.X264_TEXT % (45, 12)] and 'starts again at 45 fps' in logged[-1]
-    assert w.hold(lambda let_go: False)(None) is True               # its own end is held: the engine restarts it
-    w.started(_Proc())
-    assert engine.SILENT_SECONDS == 5 and w.restarted() is True and w.restarted() is False
-    assert w.hold(lambda let_go: 'theirs')(None) == 'theirs'        # any other end: B-082 decides as before
-    _feed(w, clock, 45, 10)
-    _feed(w, clock, 38, 4.5)                      # behind at 45 as well: 30
-    assert s.x264_fps == 30 and said[-1] == bridge.X264_TEXT % (30, 8)
-
-
-def test_a_short_dip_or_the_start_does_not_step():
-    w, s, engine, clock, said, logged = _watch()
-    p = _Proc()
-    w.started(p)
-    _feed(w, clock, 20, 1.9)                      # an encoder's first 2 s do not count
-    _feed(w, clock, 60, 3)
-    for _ in range(3):
-        _feed(w, clock, 50, 1)                    # a dip of 1 s touches two whole seconds at most
-        _feed(w, clock, 60, 1.5)
-    _feed(w, clock, 55, 10)                       # 55 of 60, as ddagrab on a still screen: within WATCH_SHARE
-    assert p.ended == 0 and s.x264_fps == 60 and said == []
-
-
-def test_a_pace_that_45_would_not_hold_with_reserve_goes_to_30():
-    w, s, engine, clock, said, logged = _watch()
-    p = _Proc()
-    w.started(p)
-    _feed(w, clock, 60, 3)
-    _feed(w, clock, 44, 4.5)                      # measured: 43-46 a second at 60 under load; 45 would stay full
-    assert p.ended == 1 and s.x264_fps == 30 and said == [bridge.X264_TEXT % (30, 8)]
-
-
-def test_at_30_fps_one_line_and_no_more_restarts():
-    w, s, engine, clock, said, logged = _watch(fps=30)
-    p = _Proc()
-    w.started(p)
-    _feed(w, clock, 30, 3)
-    _feed(w, clock, 20, 10)
-    assert p.ended == 0 and s.x264_fps == 30 and engine.SILENT_SECONDS == 5
-    assert said == [bridge.X264_TEXT % (30, 8) + bridge.X264_SLOW_ADVICE] and 'no more restarts' in logged[-1]
-
-
-def test_never_up_again_within_a_session():
-    w, s, engine, clock, said, logged = _watch(fps=45)
-    w.started(_Proc())
-    _feed(w, clock, 60, 20)                       # faster than its rate: still 45
-    assert s.x264_fps == 45 and said == []
-
-
-def _built(monkeypatch):
-    built, real = [], bridge.X264Watch
-
-    def make(*a, **k):
-        built.append(real(*a, **k))
-        return built[-1]
-    monkeypatch.setattr(bridge, 'X264Watch', make)
-    return built
-
+# ---- what the window says about the rate (review Delta 3 E4, E6); the live run's switch ------------------------
 
 @kinds
-def test_a_card_that_encodes_starts_no_watch(monkeypatch, tmp_path, up):
-    built = _built(monkeypatch)
-    monkeypatch.setattr(bridge, 'make_settings', _for_dll(NVENC_DLL))
-    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, lambda *a: None, up).run()
-    assert built == [] and 'h264_nvenc' in pc.started[0]
-
-
-@kinds
-@pytest.mark.parametrize('capture, watched', [('ddagrab', 1), ('gfxcapture', 0)])
-def test_only_a_processor_session_on_ddagrab_is_watched(monkeypatch, tmp_path, up, capture, watched):
-    built = _built(monkeypatch)
-    pc = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, only('libx264'), up).run('--capture=%s' % capture, model='ZV901')
-    assert len(built) == watched and pc.processor_lines() == [bridge.X264_TEXT % (60, 16)]
-
-
-@kinds
-def test_a_step_restarts_the_encoder_at_the_lower_rate_in_the_same_session(monkeypatch, tmp_path, up):
-    built = _built(monkeypatch)
+@pytest.mark.parametrize('argv, ms, env, fps, mbps', [((), 20.0, None, 30, 8), ((), None, None, 30, 8),
+                                                      (('--fps=60',), 12.0, None, 45, 12), ((), 8.0, '45', 45, 12),
+                                                      ((), 8.0, None, 60, 16)],
+                         ids=['timing', 'unknown', 'user-set', 'switch', 'fast'])
+def test_the_start_line_and_home_name_the_rate_that_is_sent(monkeypatch, tmp_path, up, argv, ms, env, fps, mbps):
     pc = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, only('libx264'), up)
-
-    def script(engine):                           # what the engine does after a step: silence, restart, its event
-        w = built[0]
-        w.proc, w.slow = _Proc(), [52, 52, 52]
-        w.step(60)                                # as after 3 seconds of 52 pictures
-        assert pc.up.engine.SILENT_SECONDS == bridge.WATCH_SILENT_S and w.proc.ended == 1
-        engine.kw['process_factory'](pc.up.engine.encoder_command(engine.settings), stdout=subprocess.PIPE)
-        engine.kw['on_event'](dict(event='capture_restart'))
-    pc.script = script
-    pc.run(model='ZV901')
-    assert len(pc.started) == 2 and 'framerate=45' in ' '.join(pc.started[1]) and 'framerate=60' in ' '.join(pc.started[0])
-    assert pc.started[1][pc.started[1].index('-g') + 1] == '45' and pc.up.engine.SILENT_SECONDS == 5
-    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16), bridge.X264_TEXT % (45, 12)]
-    assert not any(bridge.STILL_SCREEN_TEXT.split('\n')[0] in x for x in pc.said)      # not called a still screen
-    assert sum('runs again at 45 fps' in x for x in pc.logged) == 1
-
-
-def test_the_window_shows_the_lower_rate_and_the_sentence_at_30():
+    pc.speed = ms
+    if env:
+        monkeypatch.setenv(bridge.X264_ENV, env)
+    pc.run(*argv, model='ZV901')
+    plan = [x for x in pc.said if ': picture at ' in x]
+    assert len(plan) == 1 and ': picture at %d fps, %d Mbps, ddagrab + libx264.' % (fps, mbps) in plan[0], plan
     session = b006.S()
     ev = stream.Events(session, 'bridge')
-    for line in (bridge.X264_TEXT % (60, 16), bridge.X264_TEXT % (45, 12), bridge.X264_TEXT % (45, 12),
-                 bridge.X264_TEXT % (30, 8) + bridge.X264_SLOW_ADVICE):
+    for line in pc.said:
+        ev.line(line)
+    assert ev._plan == ('ddagrab', 'libx264', fps)                     # Home: "ddagrab + libx264 · <fps> fps"
+    assert 'framerate=%d' % fps in ' '.join(pc.started[0])
+
+
+def test_the_driver_advice_stays_on_home_for_the_session():
+    session = b006.S()
+    ev = stream.Events(session, 'bridge')
+    for line in (bridge.X264_TEXT % (45, 12) + bridge.X264_DRIVER_ADVICE % '610', bridge.X264_TEXT % (45, 12)):
         ev.line(line)
     notes = [p for name, p in session.got if name == 'notice']
-    assert [(p['n'], p['advice']) for p in notes] == [(60, None), (45, None), (30, 'slow')]
-    home = (ROOT / 'gui' / 'ui' / 'screens' / 'home.html').read_text(encoding='utf-8')
-    assert "slow: 'home.bridge_processor_slow'" in home
-    for path in sorted((ROOT / 'gui' / 'ui' / 'i18n').glob('*.json')):
-        table = json.loads(path.read_text(encoding='utf-8'))
-        assert '30' in table['home.bridge_processor_slow'] and '{' not in table['home.bridge_processor_slow'], path.name
+    assert [(p['n'], p['advice'], p['need']) for p in notes] == [(45, 'driver', 610)]
 
 
 def test_the_live_run_switch_reads_60_45_30_only():

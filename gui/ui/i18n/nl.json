@@ -89,7 +89,6 @@
  "home.bridge_processor_amd": "Met de huidige AMD-driver kan de videokaart het doen.",
  "home.bridge_processor_busy": "De encoder van de videokaart was bezet (misschien gebruikt een ander programma hem); de volgende Start probeert de videokaart opnieuw.",
  "home.bridge_processor_again": "De videokaart is deze keer niet door de test gekomen; de volgende Start probeert de videokaart opnieuw.",
- "home.bridge_processor_slow": "Zelfs bij 30 fps kan de processor het niet bijhouden, dus het beeld komt te laat; andere programma's sluiten helpt.",
  "home.encoder_stall": "De encoder gaf tweemaal achter elkaar geen beeld terwijl hij bleef draaien. Als er een game draait, beperk dan de framerate ervan of sluit andere programma's die de grafische kaart gebruiken; als het blijft gebeuren, stuur dan een rapport (Meld een probleem).",
  "home.fps": "fps",
  "home.latency_p95": "vertraging p95",

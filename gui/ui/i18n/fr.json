@@ -85,7 +85,6 @@
  "home.bridge_processor_amd": "Avec le pilote AMD actuel, la carte graphique peut s'en charger.",
  "home.bridge_processor_busy": "L'encodeur de la carte graphique était occupé (un autre programme l'utilise peut-être) ; le prochain Démarrage réessaiera la carte graphique.",
  "home.bridge_processor_again": "La carte graphique n'a pas réussi son test cette fois ; le prochain Démarrage réessaiera la carte graphique.",
- "home.bridge_processor_slow": "Même à 30 fps, le processeur ne suit pas, l'image arrive donc en retard ; fermer d'autres programmes aide.",
  "home.encoder_stall": "L'encodeur n'a donné aucune image deux fois de suite alors qu'il tournait encore. Si un jeu tourne, limitez ses images par seconde ou fermez les autres programmes qui utilisent la carte graphique ; si cela continue, envoyez un rapport (Signaler un problème).",
  "home.fps": "fps",
  "home.latency_p95": "latence p95",
