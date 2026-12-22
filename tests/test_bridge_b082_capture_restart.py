@@ -97,7 +97,7 @@ class Encoder:
     """One ffmpeg by plan word: 'end' (a picture, then it ends by itself), 'slow' (the same 0.3 s later), 'early' (ends
     before any picture), 'early-stop' / 'early-close' (the same, just after a Stop / a window close, see 'close'), 'novideo' (runs, no picture), 'still' (a picture, then nothing), 'exits' (the same, and it ends
     by itself just as the engine stops it), 'play' (pictures until it is stopped), 'ok' (a few pictures, then the run ends as after a Stop), 'lost' (pictures, then the USB link fails), 'stop' (Stop, then it ends), 'close' (the
-    window close handler ran, `closed` set and stop cleared again to test that guard alone, then it ends)."""
+    window close handler ran, `closed` set and stop held back to test that guard alone, then it ends)."""
     pid = 4242
 
     def __init__(self, what, box, stderr):
@@ -145,9 +145,12 @@ class Encoder:
         return b''
 
     def window_close(self):
+        """The moment between `closed` and stop, held open: the engine must not see this stop, or it ends the session."""
+        told = threading.Event()
+        self.box.stop.set = told.set
         threading.Thread(target=self.box.on_close, args=('close',), daemon=True).start()
-        assert self.box.stop.wait(5)
-        self.box.stop.clear()              # the moment between `closed` and stop, held open
+        assert told.wait(5)
+        del self.box.stop.set              # Event.set again
 
     def close(self):
         pass
