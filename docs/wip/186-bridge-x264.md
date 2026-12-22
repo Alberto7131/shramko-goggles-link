@@ -20,7 +20,7 @@ offline encodes only: no goggles, no launcher, no USB.
 - [ ] CLOSE IT: NOT FINISHED. Left: the proof on a half-speed processor, item 3 (a bound that holds when the load rises later), a way for the live run to force 45 and 30 fps. See "CLOSE IT (22.12)"
 - [x] Lead 22.12 decisions: X264Watch (step 60 -> 45 -> 30 in the same session), switch SHRAMKO_BRIDGE_X264, window sentence at 30 (14 languages); 20 tests
 - [x] Lead 22.12: double-work table, step-down measurement, the three live commands (below)
-- [ ] A step-down measurement with the final code (the load of passes 2-4 left the encoder at the edge)
+- [x] The watch removed again (review Delta 3, lead 22.12); E4 fixed: the start line and Home name the rate that is sent
 - [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
@@ -223,7 +223,7 @@ goes from 3.6-3.9 to 7.5-7.8 ms, so it is twice as dear too (+3.9 ms).
 
 For comparison 1080p at 60: text 59.9, 12.8 / 14.3; noise 60.0, 15.6 / 19.0; moving 59.9, 11.8 / 12.5 ms.
 
-**The watch (cdd1b5ed, 7b1e9c4d and the head).** X264Watch, libx264 on ddagrab only (a card that encodes builds none,
+**The watch (cdd1b5ed, 7b1e9c4d, 341f2d0b; REMOVED in 9fa18c58, see "The watch: removed" below).** X264Watch, libx264 on ddagrab only (a card that encodes builds none,
 gfxcapture sends nothing on a still screen so it gets none): the frames going out counted per whole second after an
 encoder's first 2 s; 3 seconds in a row under 90 % of the rate end the ffmpeg, and the engine starts it again in the
 same USB session through B-082's held capture restart, its silence shortened from 5 to 0.3 s for that once. The new rate
@@ -260,6 +260,46 @@ picture, no freeze for 2 minutes each (these rates never went to the goggles bef
 **Tests.** Lane file 115 passed. Negative controls: against 53479df6 NEG OK (20 of the new tests fail on the old code);
 against cdd1b5ed NEG OK (the pace test fails). 149 files that import bridge_goggles2 or the window (stream, i18n,
 home.html, shell.html), at cdd1b5ed: 3,267 passed, 3 skipped, 0 failed; after it only the lane file was run again.
+
+### The watch: removed (22.12, review Delta 3, the lead's decision). Do not build it again
+
+What it was: X264Watch counted the frames going out; 3 seconds under 90 % of the rate ended the ffmpeg, and the engine
+started it again at a lower rate in the same USB session (B-082's held capture restart, silence 0.3 s). Built in
+cdd1b5ed, 7b1e9c4d and 341f2d0b; taken out completely in 9fa18c58: code, the window sentence "Even at 30 fps..." in 14
+languages, the notice key with the rate, the packet counting, its tests. No option is left.
+
+Why (C:/dev/ggl-wt/186-bridge-x264-review.md, "Delta 3", the real run_bridge and engine with real FFmpeg and ddagrab):
+- E1: a step while the processor is full froze the picture for 6.9 s (8 loops on 8 processors) and 12.5 to 13.4 s
+  (8 or 16 loops, 4 runs), in 9 of 9 runs with 8 or more loops; the same load without the watch kept 36 to 42 pictures
+  a second, then 50 to 52. Cause: NVIDIA's nvwgf2umx.dll starts 36 threads at priority 1 in every ffmpeg that uses
+  ddagrab; a terminated ffmpeg is gone only after they ran, which they cannot while every processor is full (7.5 s
+  until the pipe closed, 0.02 s with testsrc2). The engine's thread waited all that time: no heartbeat for 6.4 s.
+  My own 399 ms came from a file source without ddagrab.
+- E2: 3 s of load (a game's loading screen) left 30 for the whole session, although the PC held 50 to 52 again.
+- E3: on a 4K desktop with 8 processors the capture chain alone gives 49 to 52 pictures a second at 60: steps to 45
+  (and to 30 on 4 processors) with nothing to gain (delay 24.5 / 24.9 / 27.9 ms at 60 / 45 / 30).
+- E5: the "cannot keep up" sentence stayed for the session, also after a link pause of 3.2 s. E6: the step's notice
+  replaced the driver advice on Home. Both went with the window files back at 53479df6; a test keeps the advice.
+- My own measurement: the frame rate cannot tell queues full at the edge (98-99 % of the rate) from a still screen
+  with ddagrab (55-59 a second at 60, 97 %), so a watch on it misses the very case it was for.
+
+Kept: the rate from the timing test at the start (60 / 45 / 30, 64 % of the period, unknown time 30, a rate the person
+set as the upper bound), the bitrate that follows it, the further test per card, SHRAMKO_BRIDGE_X264.
+
+E4 fixed (9fa18c58): the start line ("picture at 45 fps, 12 Mbps, ddagrab + libx264.") and so Home and the window's
+numbers name the rate that is sent (stream_rate()), for the timing test, an unknown time, a rate the person set and
+the switch; the libx264 command check uses the same rate.
+
+**Known limit, in plain words.** The rate is chosen once, at the start. When a game takes the processor later in the
+session, the processor can fall behind; FFmpeg then holds about 4 pictures and the delay rises to about 65 ms at 60 fps
+and about 90 ms at 45 (measured), until the load ends. Nothing in the session lowers the rate; the next Start measures
+again and picks the rate that then fits.
+
+**Tests.** Lane file 112 passed. E4: negative control against 341f2d0b NEG OK (8 of 10 cases fail there; the 2 at 60
+fps pass, as they should). The command list of a PC whose card encodes (NVENC, AMF, QSV; ddagrab and gfxcapture; 60
+and 100 fps; modes new, 160, new60; native on and off; test and session commands: 200 entries, 8 refused by
+goggles-bridge in both) equals origin/main e32c4fe1 entry for entry. The 149 files that import bridge_goggles2 or read the window (stream, i18n, home.html, shell.html), at 9fa18c58: 3,265 passed, 3 skipped, 0 failed.
+Program change of the lane against ae6d863f: orchestrator/bridge_goggles2.py +113 / -21; the window files unchanged.
 
 ### Repeating the preset measurement
 
@@ -400,3 +440,4 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
   sampler that reads only the total CPU counter would have shown when the disturbance began.
 - 22.12 CLOSE IT: most turns went to a slower processor that was not one (a job cap starves the whole process; busy loops had no effect) and to fixing the probe (showinfo names, the source as the bottleneck). Cheaper: try each slow-down method with one timing run and check the Windows calls' return values before building before/after scripts.
 - 22.12 lead decisions: most turns went to the step-down proof: the same 4 busy loops slowed ffmpeg to 43-46 a second once and to 56-60 three times, so the final step was not seen live. Cheaper: a load whose effect is measured first, for example a fixed share of a single pinned logical processor.
+- 22.12 after Delta 3: the removal was cheap because the window files could go back to 53479df6 whole and the switch was re-applied on the bridge file of that commit; most turns went to the E4 test through the window.
