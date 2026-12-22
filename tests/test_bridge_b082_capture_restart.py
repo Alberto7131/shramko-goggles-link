@@ -330,6 +330,8 @@ def run(tmp_path, monkeypatch, kind, plan, argv=(), enc_text=ENCODER_LOG, replie
     error, engines, encoders, goggles, said, logged, lines (both in order), seconds."""
     box = types.SimpleNamespace(engines=[], encoders=[], said=[], logged=[], lines=[], enc_text=enc_text, stop=None,
                                 on_close=None, streaming=threading.Event(), error=None, exit_s=exit_s)
+    if lose:      # the link is lost before any silence counts: with 0.7 s a busy PC restarted the capture first (seen twice)
+        monkeypatch.setattr(sys.modules[__name__], 'SILENT_S', 5.0)
     up = upstream(kind, monkeypatch, box)
     goggles = box.goggles = Goggles(up, replies)
     if waits is not None:
