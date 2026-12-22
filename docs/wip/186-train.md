@@ -33,8 +33,13 @@ gates in this run.
     since 1.6.7. All ten scenes pass with goggles-bridge f153064 (before: "Invalid AVI RIFF length", or stopped at the risk box).
   - Checks: `test_bridge_b082_capture_restart` 98 passed, the other 23 bridge files with the window steps and the hand-over
     475 passed, both with goggles-bridge f153064; NEG OK on 50623fbe's code; 8 mutations, all caught; ruff clean.
-- [ ] 5. Version 1.8.6 and the draft of the release notes.
-- [ ] 6. Plan of the live check, `docs/wip/186-g8.md`.
+- [x] 5. `__version__ = '1.8.6'`; README.md (status line, `## What 1.8.6 changes`), docs/i18n/README.ko.md status line, AGENTS.md,
+  llms.txt, docs/STATUS.md (line 3, `## What 1.8.6 changes`), docs/releases/1.8.5.md (the d6 item points to 1.8.6),
+  docs/releases/1.8.6.md as a draft: "up to 75 pictures a second", 100 unchanged, numbers from simulation, live check not run
+  yet. Places for the other lane: `grep -rn "LANE 186-bridge-x264" README.md docs`.
+- [x] 6. Plan of the live check, `docs/wip/186-g8.md`, both lanes in one session. The hold tool `tests/u186_hold.py` knew only a
+  source run and would have found no ffmpeg of the installed program; it takes both now (test with a stand-in for psutil;
+  not tried on a running installer).
 - [ ] 7. Merge `lane/186-bridge-x264` when it is ready, fill the places marked `LANE 186-bridge-x264`.
 - [ ] 8. Gates, CI, build, live check, release: the lead.
 

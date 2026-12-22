@@ -2,8 +2,8 @@
 
   python -X utf8 tests/u186_hold.py [--ms 60] [--every 10] [--minutes 5]
 
-Only an ffmpeg whose parent process runs shramko_goggles_link.py or deploy_goggles3.py is touched; none or more than
-one: it stops and touches nothing. The process is always let go again. Developer tool, needs psutil (as tools/latprobe).
+Only an ffmpeg whose parent process runs shramko_goggles_link.py or deploy_goggles3.py, or is the installed program
+(ShramkoGogglesLink-Setup-<version>.exe), is touched; none or more than one: it stops and touches nothing. The process is always let go again. Developer tool, needs psutil (as tools/latprobe).
 """
 import argparse
 import sys
@@ -12,6 +12,7 @@ import time
 import psutil
 
 OURS = ('shramko_goggles_link.py', 'deploy_goggles3.py')
+OURS_EXE = 'shramkogoggleslink'         # packaging/ShramkoGogglesLink-Setup.spec NAME, without the version
 
 
 def our_ffmpeg():
@@ -21,7 +22,8 @@ def our_ffmpeg():
             continue
         try:
             parent = p.parent()
-            if parent is not None and any(name in arg for arg in parent.cmdline() for name in OURS):
+            if parent is not None and (parent.name().lower().startswith(OURS_EXE)
+                                       or any(name in arg for arg in parent.cmdline() for name in OURS)):
                 found.append(p)
         except psutil.Error:
             continue

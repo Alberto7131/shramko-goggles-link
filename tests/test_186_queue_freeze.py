@@ -588,3 +588,18 @@ def test_only_the_eyepiece_receiver_gets_the_count(monkeypatch, theirs):
         monkeypatch.setattr(e, 'connect_goggles', lambda args: (connect(args)[0], other))
     _session(monkeypatch, 30, 1.5)
     assert made and all((q.panel is None) == theirs for q in made)
+
+
+def test_the_hold_tool_finds_only_our_own_ffmpeg(monkeypatch):
+    """Of a source run and of the installed program; never another program's."""
+    def proc(name, parent=None, cmdline=()):
+        return SimpleNamespace(info=dict(name=name), name=lambda: name, parent=lambda: parent, cmdline=lambda: list(cmdline))
+    ours = [proc('ffmpeg.exe', proc('python.exe', cmdline=['python', 'C:/x/shramko_goggles_link.py', '--cli'])),
+            proc('ffmpeg.exe', proc('ShramkoGogglesLink-Setup-1.8.5.exe', cmdline=['C:/x/ShramkoGogglesLink-Setup-1.8.5.exe']))]
+    others = [proc('ffmpeg.exe', proc('obs64.exe', cmdline=['obs64.exe'])), proc('ffmpeg.exe'),
+              proc('ShramkoGogglesLink-Setup-1.8.5.exe')]
+    monkeypatch.setitem(sys.modules, 'psutil', SimpleNamespace(process_iter=lambda fields: others + ours, Error=OSError))
+    monkeypatch.delitem(sys.modules, 'u186_hold', raising=False)
+    import u186_hold
+    monkeypatch.delitem(sys.modules, 'u186_hold')            # not kept with the stand-in inside
+    assert u186_hold.our_ffmpeg() == ours
