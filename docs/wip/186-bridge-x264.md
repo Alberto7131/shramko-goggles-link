@@ -17,7 +17,8 @@ offline encodes only: no goggles, no launcher, no USB.
 - [ ] Repeat superfast against ultrafast on a quiet PC: NOT DONE. A job waited from 16:50 to 18:16 (22.12) for a quiet
   PC (no ffmpeg, no pytest/gates run, under 1.5 cores in use for 10 s, lock free) and never got one: another project's
   generator (about 10 cores until 17:00), then gate runs and pytest runs of other workers. Stopped; ultrafast kept.
-- [ ] Delta review
+- [x] Delta review (FIX, 1c50245f): D1-D5 closed by the lead's turned sorting, see "Delta fixes"
+- [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
 ## What was built
@@ -64,6 +65,39 @@ error: `cannot` (old driver, an encoder error), `fix`, `capture`, `busy`.
 - L3 (fixed): with --encoder the text says "The processor can still encode on this PC: start again without --encoder."
 - A PC whose first test passes: one test, the same command (test_a_card_that_encodes_gets_one_test_and_its_own_command,
   NVENC and AMF, fake and goggles-bridge's own command).
+
+## Delta fixes (22.12 evening, lead's decision)
+
+`cannot` only for words that prove the card cannot encode with this FFmpeg (CARD_CANNOT: the old-driver line, no
+CUDA(-capable) device, "not supported", "does not support NVENC", unsupported device (2) / param (12), invalid version
+(15), unimplemented (22), Cannot load nvcuda.dll / nvEncodeAPI64.dll, amfrt64.dll missing), read only in the encoder's
+own lines, or a failure of NVENC / AMF on a PC without a card of that maker (a left-over DLL, absent_encoders).
+Everything else proves nothing: the processor may start the session after its test passed, the card is tested again
+first, and the next Start begins with the card again.
+
+- D1: busy = incompatible client key (21) (the real session limit, reviewer's text), out of memory (10), encoder busy
+  (18), lock busy (13), CUDA_ERROR_OUT_OF_MEMORY: 2 s wait, then the card again. Generic error (20), invalid param (8),
+  unknown words, a crash without text: the card again without a wait. All are test data (NOT_PROOF).
+- D2: no picture in a later card test: up to CARD_RETESTS = 3 card tests after the processor's passed, CAPTURE_WAIT_S
+  = 1 s apart; then "The graphics card did not pass its test this time; the next Start tries the graphics card again."
+  (new `home.bridge_processor_again`: no sentence in the 14 languages said this; the busy one names a cause that is not
+  true here).
+- D3: no NVIDIA card + left-over driver + saved gfxcapture: the failure is proof (no card), the processor encodes. Also:
+  a gfxcapture refusal whose remedy (ddagrab) the ladder already tried no longer blocks the processor.
+- D4: "Start again without --encoder: the program then picks the encoder itself."
+- D5: test_a_busy_card_on_a_saved_gfxcapture_is_busy_not_a_hybrid_laptop; the mutation "hint before busy" fails it.
+- Unchanged: a PC whose first test passes: 1 test, the same command; the old driver: 2 tests, no further card test,
+  no wait (rig through run_bridge).
+
+Longest start per kind (test_the_longest_start_of_each_kind; each test may take PREWARM_TIMEOUT_S = 20 s):
+first test passes 1 test (20 s); cannot (old driver) 2 tests (40 s); unknown 6 tests (120 s); busy 6 tests + 2 s
+(122 s); capture, every test to its time limit, 9 tests + 2 x 1 s (182 s). Real FFmpeg on this PC (reviewer's
+delta_real.py on a3830a6c, lock held 35 s): healthy 1 test 0.6-0.9 s; screen lost in tests 1-5: NVENC after 7 tests,
+3.3 s (Goggles 2: 3.4 s); lost again in test 7: NVENC after 8 tests, 4.7 s; old-driver stand-in: libx264 after 5 tests,
+2.4 s (in this direct call the real 616.92 driver keeps the old-driver hint off, so the base's cut of lower rates does not
+apply; no further card test, no wait); CUDA hidden (CUDA_VISIBLE_DEVICES=-1): libx264 after 5 tests, 2.7 s.
+Session limit NOT reproduced: 8 to 32 sessions held in one FFmpeg on the RTX 4090 (616.92) ran without an error,
+nvidia-smi counted 9-10, and the ladder's test passed at once (1 test) with 10 held; the (21) text is the reviewer's.
 
 ### Repeating the preset measurement (left open)
 
@@ -150,10 +184,17 @@ number of this route (Integra, NVENC, 1.6.0: 84 to 88 ms median, docs/research/p
 4. Also with Goggles 2 if at hand (gfxcapture: test 2 "with the processor and gfxcapture").
 
 NEEDS NATIVE CHECK: `home.bridge_processor`, `home.bridge_processor_driver`, `home.bridge_processor_amd`,
-`home.bridge_processor_busy` in cs, de, fr, hu,
+`home.bridge_processor_busy`, `home.bridge_processor_again` in cs, de, fr, hu,
 id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans are machine translations; `py.texts.no_nvidia_amd_model` was only shortened.
 
 ## Tests
+
+22.12 after the delta review (a3830a6c): tests/test_bridge_186_x264.py 75 passed; the new tests fail on 1c50245f
+(neg_control NEG OK); 21 single mutations, each caught (unknown as proof, hint before busy, proof words ignored, absent
+card ignored, fix gate, tried remedy, capture retests none / one too many, second test off / ignored / own capture, busy
+wait, busy and again texts, size text, restart uses the card, the window's busy and again reading, last step, log ends,
+ddagrab retry). 104 test files (all that import bridge_goggles2 or read its source, and all that read the window files),
+four parallel parts: 2,338 passed, 3 skipped, 0 failed.
 
 22.12 after the review: tests/test_bridge_186_x264.py 53 tests; 14 single mutations of the new logic (fix gate, second
 card test and its capture, its result, busy wait, busy text, busy and capture sorting, size text, the reviewer's restart
@@ -189,3 +230,5 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
 - 22.12 review: four red tests were missed because tests were picked by file name; select by `grep -l bridge_goggles2`
   from the start. The mutation script copies HEAD, so commit before mutating. Most waiting: the one-minute measurement
   never found a quiet PC in 86 min; cheaper would be a slot from the lead (all other runs paused for that minute).
+- 22.12 delta: most turns went to the longest-start counts (one dry run per kind) and to the session limit, which this
+  PC did not reproduce; cheaper: print the rig's test lists once for all kinds, and ask the reviewer for the exact hold.
