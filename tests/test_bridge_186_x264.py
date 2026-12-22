@@ -374,6 +374,21 @@ def test_a_screen_that_comes_back_gets_the_card_not_the_processor(monkeypatch, t
     assert pc.waited == [] and any('tested once more' in t for t in pc.logged)
 
 
+def test_the_card_is_tested_again_with_the_capture_that_works(monkeypatch, tmp_path):
+    """ddagrab gives no picture at all; gfxcapture timed out at first (a still screen) and then works: the card's second
+    test uses gfxcapture, the one the processor's test just proved."""
+    seen = []
+
+    def says(capture, encoder, fps, mbps):
+        if capture == 'ddagrab':
+            return NO_GRAB
+        seen.append(encoder)
+        return TIMEOUT if len(seen) == 1 else None
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, says).run()
+    assert pc.tests[-2:] == [('gfxcapture', 'libx264', 60, 16), ('gfxcapture', 'h264_nvenc', 100, 32)]
+    assert what(pc.started[0])[:2] == ('gfxcapture', 'h264_nvenc') and pc.processor_lines() == []
+
+
 def test_a_card_that_fails_again_with_a_working_capture_leaves_it_to_the_processor(monkeypatch, tmp_path):
     pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=NO_GRAB)).run()
     assert [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_nvenc'] and what(pc.started[0])[1] == 'libx264'
