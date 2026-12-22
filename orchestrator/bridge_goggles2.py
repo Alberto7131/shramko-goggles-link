@@ -969,11 +969,15 @@ BRIDGE_VBV_BITS = {60: 384_000, 100: 400_000}     # NVENC buffer measured under 
 
 # Lane 186-bridge-x264 (B-003, B-008): the processor encodes when no graphics card encoder of this PC can. GTX 900/10 cards
 # never get the NVIDIA driver our FFmpeg's NVENC needs, and a PC with Intel graphics only has neither NVENC nor AMF.
-# Settings: `-tune zerolatency` and regular IDRs as in the live libx264 runs on Goggles 2 (docs/research/goggles2, tests 4
-# and 4b; ultrafast left trails there, superfast did not), 60 fps and 16 Mbps to leave the simulator processor time, the
-# NVENC path's buffer. Measured by scripts/bridge_x264_bench.py; the numbers are in docs/wip/186-bridge-x264.md.
+# Settings: those of the Goggles 3 route's processor encoder (eyepiece_pc._encoder_args: ultrafast, zerolatency, one
+# thread, 8x8dct=1 so that the stream stays High) with regular IDRs as in the live libx264 runs on Goggles 2
+# (docs/research/goggles2), 60 fps, 16 Mbps and the NVENC path's buffer. One thread = one slice in every frame:
+# NVENC sends one in its keyframes, which Integra plays; zerolatency gives one slice per thread. Measured 22.12 with
+# scripts/bridge_x264_bench.py (docs/wip/186-bridge-x264.md): superfast with one thread fell behind on noise at 60 fps,
+# ultrafast kept up (p95 14.7 ms, largest frame 45,898 bytes).
 X264 = 'libx264'
-X264_PRESET, X264_THREADS = 'superfast', 4        # one slice per thread
+X264_PRESET, X264_THREADS = 'ultrafast', 1        # one slice per frame
+X264_MORE = '8x8dct=1'                            # ultrafast turns it off and the stream drops to Constrained Baseline
 X264_FPS, X264_MBPS = 60, 16                      # a lower --bridge-bitrate-mbps of the person is kept
 X264_BASE = 'amf'                                 # goggles-bridge's AMF command copies the picture off the card, as x264 needs
 
@@ -996,7 +1000,7 @@ def x264_encoder_args(fps=X264_FPS, mbps=X264_MBPS, *, preset=X264_PRESET, threa
             '-level:v', '4.2' if fps == 60 else '5.1', '-b:v', bitrate, '-maxrate', bitrate,
             '-bufsize', str(BRIDGE_VBV_BITS[fps]), '-bf', '0', '-refs', '1', '-g', str(fps),
             '-force_key_frames', x264_keyframe_expr(fps), '-forced-idr', '1',
-            '-x264-params', 'aud=1:repeat-headers=1:scenecut=0:threads=%d' % threads, '-flush_packets', '1']
+            '-x264-params', 'aud=1:repeat-headers=1:scenecut=0:threads=%d:%s' % (threads, X264_MORE), '-flush_packets', '1']
 
 
 def enc_mode(environ=None):

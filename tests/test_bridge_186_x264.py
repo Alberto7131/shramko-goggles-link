@@ -347,11 +347,14 @@ def test_the_libx264_command(capture, mode):
     def option(name):
         assert cmd.count(name) == 1, name
         return cmd[cmd.index(name) + 1]
-    assert (option('-c:v'), option('-preset'), option('-tune')) == ('libx264', 'superfast', 'zerolatency')
+    assert (option('-c:v'), option('-preset'), option('-tune')) == ('libx264', 'ultrafast', 'zerolatency')
+    assert option('-profile:v') == 'high'
     assert option('-bf') == '0' and option('-refs') == '1' and option('-g') == '60'
     assert int(option('-bufsize')) == 384_000 <= bridge.MAX_VBV_BITS and option('-maxrate') == option('-b:v') == '16000000'
     params = dict(p.split('=') for p in option('-x264-params').split(':'))
-    assert params == {'aud': '1', 'repeat-headers': '1', 'scenecut': '0', 'threads': '4'}
+    # one thread: one slice in every frame, as NVENC's keyframes (measured 22.12: n threads -> n slices in every frame);
+    # 8x8dct: High, as the hardware encoders and the Goggles 3 route's x264
+    assert params == {'aud': '1', 'repeat-headers': '1', 'scenecut': '0', 'threads': '1', '8x8dct': '1'}
     assert not [c for c in cmd if 'nvenc' in c or 'amf' in c or c in ('-intra-refresh', '-usage', '-max_au_size')]
     assert cmd[-6:] == ['-bsf:v', 'filter_units=remove_types=12', '-thread_queue_size', '1', '-f', 'avi', 'pipe:1'][-6:]
     text = ' '.join(cmd)

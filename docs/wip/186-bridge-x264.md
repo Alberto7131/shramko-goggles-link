@@ -7,14 +7,14 @@ offline encodes only: no goggles, no launcher, no USB.
 
 ## Status
 
-- [ ] Measurement: slices of NVENC against libx264, largest frame on hard content, time per picture and CPU on 4 cores
-      (waits for `C:/dev/.goggles-lock`)
-- [ ] Final thread count: see "Open: slices"
 - [x] Ladder: libx264 last; Intel-only and other cards without an encoder go there; gfxcapture -> ddagrab retry
 - [x] Run log keeps the first and the last lines of FFmpeg's output, masked
 - [x] Window: one plain line, 14 languages
 - [x] Tests with negative controls
-- [ ] Live run on Integra (the lead)
+- [x] Measurement: slices, largest frame on hard content, time per picture and CPU, ladder with the old-driver stand-in
+- [x] Setting chosen by the numbers: ultrafast, one thread, 8x8dct=1
+- [ ] Independent review
+- [ ] Live run on Integra (the lead): see "Live check"
 
 ## What was built
 
@@ -24,20 +24,95 @@ offline encodes only: no goggles, no launcher, no USB.
 - No NVENC and no AMF on the PC: libx264 at once, no test of a card first.
 - NVENC that refuses the frames of gfxcapture: the same card with ddagrab, then the rest.
 - goggles-bridge accepts only `nvenc` and `amf`, so the libx264 settings are built as `amf` (that command copies the
-  picture off the card) and `bridge_command()` replaces the encoder part. `check_settings()` checks the result.
+  picture off the card) and `bridge_command()` replaces the encoder part in every mode. `check_settings()` checks it.
+  goggles-bridge's "Check the AMD AMF driver" for a failed test is replaced (`X264_PROBLEM_WORDS`).
 - Window: "The graphics card could not encode the picture, so the processor does it now (...). The picture may be slower
   and the game may lose frames." A driver is named only for a card that can get it, never for GTX 900/10.
 - Run log: first 12 and last lines of each failed encoder test, first 25 and last lines for the session, whole lines. The
   report masks them before it cuts.
 
-## Open: slices
+## Chosen setting and why
 
-`-tune zerolatency` gives one slice per thread. The Goggles 3 route uses `threads=1` because "the goggles' decoder wants one
-slice per frame" (`eyepiece_pc._encoder_args`). Whether Integra and Goggles 2 take several is not proven. To decide:
-the slices per frame of the NVENC command that Integra already plays, and the time per picture with one thread.
+`-c:v libx264 -preset ultrafast -tune zerolatency -profile:v high`, 60 fps, 16 Mbps, buffer 384,000 bits (the NVENC
+path's at 60 fps), no B-frames, one reference, IDRs at pictures 0, 6, 12, then one a second, `-x264-params
+aud=1:repeat-headers=1:scenecut=0:threads=1:8x8dct=1`.
+
+- One thread, because zerolatency gives one slice per thread in **every** frame (measured: threads 1/2/3/4 -> 1/2/3/4
+  slices in keyframes and in all other frames). NVENC as the Integra path runs it sends **1 slice in keyframes** and 1 to 3
+  in other frames (measured 21.12 on testsrc2: new/100 fps 169x1, 124x3, 2x2 slices; 160/100 fps all 1). Only one thread
+  matches its keyframes; the Goggles 3 route uses one thread for the same reason ("the goggles' decoder wants one slice
+  per frame"). Every libx264 frame then has fewer or as many slices as NVENC's frames of the same kind.
+- ultrafast, because superfast with one thread misses the frame time: on noise it fell behind at once (537 of 600
+  pictures late, median 182 ms). ultrafast with one thread kept up on all content, idle and loaded.
+- 8x8dct=1: ultrafast turns it off and the stream drops to Constrained Baseline (eyepiece_pc's note); the Goggles 3 route
+  sets it too. Live Goggles 2 test 4 (ultrafast, 8 Mbps, without it) left trails; test 4b (superfast 20 Mbps) did not.
+  Whether ultrafast at 16 Mbps with 8x8dct leaves trails is for the live run.
+
+## Measured (22.12, this PC: i9-7980XE, RTX 4090, monitor 3840x2160 at 30 Hz; FFmpeg 9.1 essentials)
+
+Script `scripts/bridge_x264_bench.py` (raw logs were in the scratchpad). 1080p, 60 fps, pinned to 4 cores (8 logical
+processors); "load 4" = four busy loops on the same cores as a stand-in for a simulator (estimate of a simulator, not one).
+
+| libx264 | content | median / p95 / max ms per picture | late | CPU ms per picture | cores |
+|---|---|---|---|---|---|
+| ultrafast, 1 thread (chosen) | text, idle | 10.4 / 11.6 / 13.3 | 0 | 11.4 | 0.68 |
+| ultrafast, 1 thread (chosen) | noise, idle | 12.5 / 14.7 / 21.7 | 0 | 13.7 | 0.82 |
+| ultrafast, 1 thread (chosen) | text, load 4 | 10.4 / 11.7 / 15.4 | 0 | 11.6 | 0.70 |
+| ultrafast, 1 thread (chosen) | noise, load 4 | 12.6 / 14.5 / 22.3 | 0 | 14.4 | 0.87 |
+| superfast, 1 thread | text / noise, idle | 15.8 / 20.5 / 25.5 and 181.9 / 201.4 / 209.6 | 0 / 537 | 17.3 / 19.9 | 1.04 / 1.09 |
+| superfast, 3 threads | text / noise, idle | 8.2 / 11.0 / 17.0 and 9.8 / 13.3 / 19.4 | 0 | 18.4 / 24.1 | 1.10 / 1.45 |
+| superfast, 4 threads | text / noise, idle | 7.8 / 9.7 / 14.0 and 9.7 / 12.3 / 17.3 | 0 | 21.3 / 29.0 | 1.28 / 1.74 |
+| NVENC, Integra command, 60 fps | text / noise, idle | 4.6 / 5.0 / 5.5 and 5.4 / 9.2 / 15.8 | - | 4.4 / 3.7 | 0.26 / 0.22 |
+| NVENC, Integra command, 100 fps | text / noise, idle | 4.6 / 5.1 / 5.6 and 5.1 / 5.4 / 5.9 | - | 4.7 / 4.0 | 0.47 / 0.40 |
+
+Largest frame, 1800 pictures (30 s) each, limit 56,000 bytes, none over: chosen setting text 44,629, noise 43,887,
+cuts (text and noise every other picture) **45,898**; superfast 1 thread 45,596 / 45,888 / 44,861; superfast 4 threads
+44,505 / 39,480 / 44,370.
+
+Colour conversion of the session's command (scale + pad + bgra -> nv12) on the processor: **4.9 ms CPU per picture at
+1080p**, 18.6 ms from a 4K screen (ffmpeg -benchmark, 600 pictures, minus the source alone).
+
+The session's whole command (ddagrab of this 4K screen, download, scaling, encode), 600 pictures: 36.4 pictures a second
+(the monitor refreshes 30 times a second), 41.5 ms CPU per picture, 1.51 cores for the chosen setting. Not a 1080p number:
+there is no 1080p monitor here.
+
+The ladder with real FFmpeg and goggles-bridge and the old-driver stand-in (`nvEncodeAPI64.dll` answering NVENC 13.0
+beside a copy of ffmpeg.exe; source in the analysis, section 5): ddagrab -> NVENC refused ("Driver does not support the
+required nvenc API version"), libx264 passed, the window's reader gave the notice `bridge_processor` (60 fps): **1.42 s,
+2 tests**. With gfxcapture (Goggles 2): 1.02 s, 2 tests. No NVIDIA/AMD encoder: 0.47 s, 1 test. The same PC without the
+stand-in: NVENC passed in 0.80 s, 1 test, no notice (unchanged).
+
+## Latency against the owner's 60 ms
+
+What libx264 adds against NVENC on the same content, both at 60 fps: encode median **+5.8 ms** (text) and **+7.1 ms**
+(noise), p95 +6.6 and +5.5 ms [measured]. The picture is also copied off the card and converted on the processor
+(4.9 ms CPU per picture at 1080p [measured]; it runs in slices on several threads, so its share of the latency is up to
+about 5 ms [estimate]). Against NVENC at its usual 100 fps, waiting for the next capture adds about 3.3 ms on average
+[estimate, half the difference of the picture intervals]. Together about **+10 to +16 ms** [estimate]. The only camera
+number of this route (Integra, NVENC, 1.6.0: 84 to 88 ms median, docs/research/pc-to-goggles-latency.md) is already above
+60 ms, so the processor step cannot meet it either; it is the last step, with the line in the window.
+
+## Live check (Integra, the lead)
+
+1. Source run of this branch, the stand-in `nvEncodeAPI64.dll` beside a copy of ffmpeg.exe, `SHRAMKO_FFMPEG` pointing at
+   that copy, a simulator running.
+2. Window: the line "The graphics card could not encode the picture, so the processor does it now (60 fps, 16 Mbps)...",
+   the plan line ending "ddagrab + libx264."; run log: "encoder test 1 FAILED ... NVIDIA NVENC" with the two driver lines,
+   "encoder test 2 passed ... with the processor and ddagrab".
+3. In the goggles: a picture (one slice per frame), no trails when windows move, no freeze for 10 minutes; the run log's
+   largest frame under 56,000 bytes and no oversize stop.
+4. Also with Goggles 2 if at hand (gfxcapture: test 2 "with the processor and gfxcapture").
 
 NEEDS NATIVE CHECK: `home.bridge_processor`, `home.bridge_processor_driver`, `home.bridge_processor_amd` in cs, de, fr, hu,
 id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans are machine translations; `py.texts.no_nvidia_amd_model` was only shortened.
+
+## Tests
+
+`tests/test_bridge_186_x264.py`, 42 tests: 36 of the first 40 failed on 5e1678ad (NEG OK); 18 single mutations of the new
+code each made at least one test fail; the command test fails on the superfast/4-thread commit (NEG OK, 22.12). Older
+tests changed only where the ladder now goes on: test_bridge_161_f1c, test_bridge_second_try, test_bridge_163_f4,
+test_bridge_170_qsv, test_bridge_identity_first, test_window_texts_170, test_nvenc_old_driver, test_goggles3_hand_over.
+Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice', uses none of the changed files).
 
 ## Next (not in this lane)
 
@@ -46,4 +121,13 @@ id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans are machine translations; `py.texts.n
 - A second FFmpeg with NVENC headers 11.1 for GTX 900/10: a pinned build, its licence files, a choice by driver, a tester
   with such a card.
 - QSV for Intel: the largest frame on hard content under 56,000 bytes must be shown first, on a PC with Intel graphics.
+- Seen while measuring, not this lane: NVENC with the Integra command fed pure noise from system memory gave frames of
+  130,359 (100 fps) and 138,499 bytes (60 fps), over the guard's limit; which frames (first IDR or later) was not checked.
 - README.md lines 55 and 395 say "NVIDIA or AMD graphics" for this route: change after the live run.
+
+## Cost notes
+
+- 21.12: the release gates held the lock for hours; queued measurement jobs had to be stopped twice and requeued. The
+  scrolling-text content drew the whole source file each picture (7.6 pictures a second); drawing it once and cropping
+  made 1800 pictures take 17 to 25 s. Cheaper: write the measurement as one self-contained queued script from the start,
+  with its own lock handling and a time cap, and test the content generator's speed before the first long run.
