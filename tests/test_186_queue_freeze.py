@@ -155,16 +155,34 @@ def test_a_burst_that_stays_in_the_goggles_is_made_up_for_and_the_rule_is_1_8_5_
     assert line(5, owed=True) == (True, e.PANEL_HOLD)
 
 
+def test_the_drop_that_makes_up_for_a_burst_is_no_key_picture():
+    q = _queue(3)
+    q.items[0] = (0, True, 1.0)
+    q.panel.payback = True
+    assert q.pick(1.001) == (0, True) and q.panel.payback
+    assert q.pick(1.002) is None and q.dropped == 2 and not q.panel.payback
+
+
+def test_a_line_with_more_waiting_puts_the_count_right():
+    lead = e.PanelLead()
+    lead.report(_line(5), 10.0)
+    lead.sent(10.0)
+    assert lead.ahead(10.0) == pytest.approx(6)
+    lead.report(_line(3), 20.0)                             # judged at the time it came, 40 ms ago
+    lead.sent(20.04)
+    assert lead.ahead(20.04) == pytest.approx(1, abs=0.01)
+
+
 def test_a_panel_set_to_60_hz_gets_rid_of_the_burst_and_then_the_rule_of_1_8_5():
-    rows = replay.holes_a_minute(60, 100, 0, 0)
-    for at in (40.3, 60.3):
+    rows = replay.holes_a_minute(60, 110, 0, 0)
+    for at in (40.3, 90.3):
         rows = replay.with_hole(rows, at, 0.100, 6)
     shown, q = replay.replay(e, rows, 60, hz=60.0)
     calm = _median(shown, 20, 40)
     assert _freeze(shown, 40.3, 41) <= 100 + 3 * 1000 / 60 and _median(shown, 41, 48) >= calm + 50      # it does stay there
     assert _median(shown, 53, 60) <= calm + 5                        # one line of the receiver later it is gone
-    assert _freeze(shown, 60.3, 62) > 300 and _median(shown, 62, 70) <= calm + 5
-    assert (q.panel.hold, q.panel.payback) != (0, True) and q.panel.next_hold == 2 * e.PANEL_HOLD
+    assert _freeze(shown, 90.3, 92) > 300 and _median(shown, 92, 100) <= calm + 5
+    assert q.panel.next_hold == 2 * e.PANEL_HOLD
 
 
 def test_a_stream_faster_than_the_panel_is_not_cut_for_it():
@@ -255,9 +273,12 @@ def test_late_pictures_nobody_paid_for_are_taken_off_too():
     q.put('K', True, t=1.0)
     assert q.pick(1.001) == ('K', True) and q.pick(1.002) is None
     assert q.late_left == pytest.approx(10.0 + e.LATE_SHARE)
-    q.late_left = 60.0                                     # one key period in store at most
-    q.put('P', False, t=1.02)
-    assert q.pick(1.021) == ('P', False) and q.pick(1.022) is None and q.late_left == 60.0
+    q = _fresh(budget=-60.0)                               # one key period of debt at most
+    q.put('K', True, t=1.0)
+    assert q.pick(1.001) == ('K', True) and q.pick(1.051) is None and q.late_left == -60.0
+    q = _fresh(budget=60.0)                                # and in store
+    q.put('K', True, t=1.0)
+    assert q.pick(1.001) == ('K', True) and q.pick(1.002) is None and q.late_left == 60.0
 
 
 def test_twelve_waiting_go_out_thirteen_are_more_than_the_goggles_hold():
@@ -283,6 +304,23 @@ def test_a_late_queue_gets_one_catch_up_time_only():
         q.put(k, False, t=1.101)
     for k in range(3):                                     # the queue had been empty: a new catch-up time
         assert q.pick(1.140 + k * 0.002) == (k, False)
+
+
+def test_a_fresh_picture_ends_the_catch_up_time():
+    q = _fresh()
+    q.put(0, False, t=1.0)
+    q.put(1, False, t=1.03)
+    assert q.pick(1.040) == (0, False) and q.pick(1.041) == (1, False)
+    for k in (2, 3):
+        q.put(k, False, t=1.101)
+    assert q.pick(1.140) == (2, False)                     # 100 ms after the first late one
+
+
+def test_a_picture_nothing_refers_to_is_left_out_as_before():
+    q = _fresh()
+    for k in range(4):
+        q.put(k, False, t=1.0, disposable=True)
+    assert q.pick(1.001) == (2, False) and q.dropped == 2 and not q.need_idr      # 2 periods without the 3 ms
 
 
 def test_a_link_hardly_faster_than_the_pictures_is_cut_after_one_late_picture():

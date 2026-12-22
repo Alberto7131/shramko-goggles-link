@@ -1950,9 +1950,9 @@ class FreshQueue:
     def _late(self, late, own, newer, now):
         """ffmpeg path with a known panel: is the oldest picture, `own` s waiting with `newer` behind it and still in
         `items`, to be left out? `late` is what 1.8.5's rule says; a picture it lets out goes out."""
-        if self.panel.payback:
+        if self.panel.payback and not self.items[0][1]:
             self.panel.payback = False              # the drop 1.8.5 made at the burst, made up for: see PanelLead
-            return newer > 0 or not self.items[0][1]
+            return True
         if not late:
             self.over_since = None
             return False
