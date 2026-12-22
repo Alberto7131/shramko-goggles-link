@@ -17,7 +17,7 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] Superfast against ultrafast in the lead's quiet minute (22.12): ultrafast stays, see "Preset comparison"
 - [x] Delta review (FIX, 1c50245f): D1-D5 closed by the lead's turned sorting, see "Delta fixes"
 - [x] CLOSE IT (22.12): the processor's rate from its own timing test (x264_speed, x264_rate, x264_capture_rate); 15 tests
-- [ ] CLOSE IT: before/after on a half-speed processor, written below
+- [ ] CLOSE IT: NOT FINISHED. Left: the proof on a half-speed processor, item 3 (a bound that holds when the load rises later), a way for the live run to force 45 and 30 fps. See "CLOSE IT (22.12)"
 - [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
@@ -136,6 +136,73 @@ since one thread is bound by one core: ultrafast about 23 ms per picture on text
 to 43 fps instead of 60 on hard content: late pictures and growing delay at 60 fps. Superfast would need about 36 to
 43 ms (23 to 28 fps). "Next": for such PCs a second thread (2 slices per frame, measured earlier: see the threads table)
 or 30 fps when the processor's test shows it cannot keep up; this needs a timing check in the test encode.
+
+### CLOSE IT (22.12, the lead): where the delay sits, and the processor's rate. NOT FINISHED
+
+**Cause (measured).** Probe (scratchpad probe.py): pictures from a file at the stream's rate, the wall clock stamped at
+capture (setpts RTCTIME), showinfo after the capture and after the session's conversion chain, frames read out of the
+AVI pipe; 4 s runs under C:/dev/.goggles-lock.
+- Capture to the end of the conversion chain: 4.2-4.4 ms (p50) in every run.
+- End of the chain to the frame out of the pipe, when x264 keeps up: 7.8-13.6 ms (about 1.3 pictures).
+- When x264 needs longer than the period: 3.6-3.85 pictures. Superfast, noise, 60 fps, Integra form: 32-34 pictures/s,
+  delay p50 114-125 ms, p95 129-137 ms. Ultrafast, noise, 60 fps, with other workers' load on the PC: 51-52
+  pictures/s, p50 74-75 ms, p95 80-82 ms. Goggles 2 form (`-f lavfi -i`, mode 160), superfast noise: 258 / 300 ms
+  (an input queue on top).
+- Where: FFmpeg's own frame queues between the filter thread and the encoder thread (about 2 queued, 1 waiting in the
+  filter thread, 1 in the encoder). They are fixed inside FFmpeg; no command-line option sizes them
+  (`-thread_queue_size` sizes only the muxer's packet queue, already 1; the `-filter_complex` form against `-vf`, and
+  `-fps_mode passthrough`, changed nothing). ddagrab does not queue: the filter thread asks for a picture only after
+  the encoder took one, so the queue never grows past those 4 pictures, but 4 pictures of a slow encoder are 75-125 ms.
+
+**Rule (bd62d058).** When the processor is chosen (never on a PC whose card encodes, and not when the card passes its
+further test), `x264_speed()` times 60 pictures of X264_TEST_SOURCE (testsrc2 with noise, 20 pictures made once so
+their making costs nothing; 9.9 ms against 10.6 ms for noise from a file here) in the session's x264 settings, from
+ffmpeg's `-benchmark`. `x264_rate()`: the highest of 60, 45, 30 at which that time is at most 64 % of the picture
+period: 60 up to 10.6 ms, 45 up to 14.2 ms, else 30; an unknown time gives 30; a rate the person set is an upper bound.
+Basis of the 64 %: noise at 64 % of the period (10.6 of 16.7 ms) held 59.5-60 pictures/s with 16-26 ms delay; at 83 %
+(13.9 ms, under other workers' load) it fell to 51 pictures/s and 75 ms. `x264_capture_rate()` sets ddagrab's
+framerate (gfxcapture: its pacing and -r) to that rate, so pictures the encoder has no time for are never taken; the
+bitrate follows the rate (16 / 12 / 8 Mbps: a frame keeps its 60 fps size, VBV 384,000 bits). The window line is the
+existing X264_TEXT with the rate (all 14 languages already carry it); the run log says the time and the rate.
+This PC at full speed sits on the 60/45 border (timing 9.9-11.2 ms between runs).
+
+**Before / after on this PC at full speed, quiet (two passes, ultrafast; timing 11.2 ms, so the rule chose 45).**
+Delay p50 / p95 ms, pictures/s:
+
+| content | before 60 fps (pass 1; pass 2) | after 45 fps (pass 1; pass 2) |
+|---|---|---|
+| text | 13.5 / 18.2, 59.8; 13.0 / 17.4, 60.1 | 13.2 / 15.9, 45.0; 12.4 / 13.6, 45.1 |
+| noise | 16.6 / 23.2, 60.1; 17.4 / 28.2, 59.8 | 14.8 / 17.0, 44.9; 14.6 / 16.2, 45.0 |
+| moving (testsrc2) | 11.8 / 15.3, 60.2; 12.3 / 16.1, 60.3 | 11.7 / 12.4, 45.0; 12.0 / 13.8, 45.2 |
+| noise, Goggles 2 form | 15.3 / 23.2, 60.1; 16.2 / 23.1, 59.9 | 14.8 / 16.7, 45.1; 15.2 / 16.5, 45.2 |
+
+Largest frame in these runs: 46,743 bytes (noise, 30 fps); 46,407 at 45 fps; limit 56,000.
+
+**Not done: the proof on a half-speed processor.** Two ways failed:
+- Job object, hard CPU cap 140 of 10,000 (about half a logical processor of 36 for the whole ffmpeg): the timing test
+  went from 11.2 to 19.1 ms a picture (1.7x), but in a session the cap also starves the conversion thread and the
+  source: 7-12 pictures/s and 1.1-2.4 s delay at 60 and at 30 fps alike. That is not a half-speed multi-core PC.
+- 8 busy loops at HIGH priority, each on one of ffmpeg's logical processors 0-7, all busy in the same 2 of every 4 ms:
+  10.4 ms became 10.7-11.0 ms, no slowdown. The return values of SetProcessAffinityMask / SetPriorityClass were not
+  checked; that is the first thing to check.
+- Left: a method that halves every thread but keeps the parallelism (check those calls; or the processor's maximum
+  state via powercfg, which is system-wide on a shared PC and needs the lead), checked with ultrafast noise at about
+  2x 10.5 ms; then before (60) and after (the rule) on text, noise and moving, and one pass while the PC is disturbed.
+
+**Item 3, open.** Within one FFmpeg command no bound in milliseconds holds by itself: past the reserve the delay grows
+to about 4 encode times (at 30 fps up to about 130 ms). Proposal, not built and its cost not measured: our process
+watches the encoder's packet rate (below 90 % of the rate for 2 s) and restarts the encoder at the next lower rate
+through goggles-bridge's existing encoder restart (same connection, the new encoder starts with an IDR).
+
+**Item 4: no second thread.** threads=2 gives 2 slices a picture (measured earlier: 1/2/3/4 threads, 1/2/3/4 slices),
+the goggles get one slice from NVENC today; frame threads would add a picture of delay.
+
+**Live run, added.** 45 and 30 fps have never gone to the goggles (FPS_CHOICES 60, 100 is what ran live on Goggles 2).
+The Integra run must show a processor stream at 45 and at 30 fps; there is no switch to force a rate yet (left).
+
+**Tests.** Lane file 94 passed (79 + 15 new). Negative control against e45d7ba6: NEG OK, 12 of the 15 new tests fail on
+the old code; the 3 that pass there guard what must not change (a card that encodes is never timed). The 46 files that
+import bridge_goggles2: 1,138 passed, 2 skipped, 0 failed.
 
 ### Repeating the preset measurement
 
@@ -274,3 +341,4 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
   explicitly in multi-card tests.
 - 22.12 quiet minute: the CPU sampler took about 22 s per round instead of 3 s (Get-Process over every process); a
   sampler that reads only the total CPU counter would have shown when the disturbance began.
+- 22.12 CLOSE IT: most turns went to a slower processor that was not one (a job cap starves the whole process; busy loops had no effect) and to fixing the probe (showinfo names, the source as the bottleneck). Cheaper: try each slow-down method with one timing run and check the Windows calls' return values before building before/after scripts.
