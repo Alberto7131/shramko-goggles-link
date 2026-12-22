@@ -1583,9 +1583,10 @@ FRESH_PERIODS = 2          # a picture that waited longer than 2 frame periods i
 # in the capture and would have been sent in 2 ms. Now it measures how long a picture really waited, and whether the
 # link takes the queue away again:
 # - up to 2 periods of waiting: fresh, whatever stands behind it;
-# - longer: it may still go out while the queue drains, for CATCH_UP_S from the first such picture at most and never
-#   over CATCH_UP_AGE_S. A queue still behind after that is a standing one (a slow link) and is cut, so the wait cannot
-#   stay over 2 periods; a link that stood still longer than CATCH_UP_AGE_S is cut at once, as before;
+# - longer: it may still go out while the queue drains: the send before took less than half a period, for CATCH_UP_S from
+#   the first such picture at most, and never over CATCH_UP_AGE_S. A queue still behind after that, or a link hardly
+#   faster than the pictures come, is a standing one and is cut, so the wait cannot stay over 2 periods; a link that stood still
+#   longer than CATCH_UP_AGE_S is cut at once, as before;
 # - more than BURST_MAX waiting: cut. The receiver on the goggles holds 16 pictures (eyepiece_bridge QCAP) and throws
 #   all of them away when a 17th comes.
 # Measured on 94 recorded runs (302,000 pictures): one send takes 0.4 ms (p50), 2 ms at most, so 12 waiting pictures
@@ -1880,8 +1881,9 @@ class FreshQueue:
         if self.by_capture or own > CATCH_UP_AGE_S:
             return True                         # its age is not a wait in this queue, or the link stood still
         if self.over_since is None:
-            self.over_since = now
-        return now - self.over_since > CATCH_UP_S
+            self.over_since = now               # the first one: only the next send shows whether the link drains
+            return False
+        return now - self.over_since > CATCH_UP_S or self.away > 0.5 * self.period
 
     def pick(self, now):
         """Return (item, key) to send now, or None; drops stale AUs on the way."""

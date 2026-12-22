@@ -71,6 +71,7 @@ def test_a_native_pan_session_counts_late_with_the_streams_rate(monkeypatch, tmp
 
 def test_late_on_a_60_hz_screen_is_two_of_its_periods():
     q = e.FreshQueue(native.fresh_fps(100, (1920, 1080, 60)), 1, clock=lambda: 0.0)
+    q.on_need_idr = lambda: None                            # the native helper's queue, as the session sets it up
     q.put('P1', False, t=0.0)
     assert q.pick(0.030) == ('P1', False)                   # 30 ms: late in 10 ms periods, not in 16.7 ms ones
     q.put('P2', False, t=0.040)
@@ -108,6 +109,7 @@ def test_a_helper_built_before_the_screen_rule_names_no_rate():
 
 def test_the_late_limit_follows_a_new_rate():
     q = e.FreshQueue(100, 1, clock=lambda: 0.0)
+    q.on_need_idr = lambda: None                            # the native helper's queue, as the session sets it up
     assert (round(q.limit * 1000, 1), q.gop) == (20.0, 100)
     q.set_fps(60)
     assert (round(q.limit * 1000, 1), q.gop) == (33.3, 60)

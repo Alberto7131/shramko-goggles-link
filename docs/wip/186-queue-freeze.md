@@ -13,14 +13,16 @@ No goggles, USB, adb, build or GitHub write besides pushing this branch.
 - [x] Log lines (`freeze_line`, `wait_note`) and cause word `queue` (`flow_cause`).
 - [x] Replay `tests/u186_replay.py`, tests `tests/test_186_queue_freeze.py`, data `tests/data/u186_gaps.csv`.
 - [x] Bridge read: no such trap (below).
-- [ ] Negative control, related test files, ruff.
+- [x] Negative control on c1ffce3d: NEG OK. 6 mutations of the rule and the cause word, each caught. 23 related test files:
+  349 passed, 1 skipped; ruff clean. Not run: gates, whole suite, builds, any live run.
 - [ ] Experiment capgap.py, last, when nothing else runs.
 
 ## Design
 
 A picture is late by the time it really waited in the queue, not by how many stand behind it. Up to 2 periods: it goes
-out. Longer: it still goes out while the queue drains, for 50 ms from the first such picture (`CATCH_UP_S`) and never
-older than 100 ms (`CATCH_UP_AGE_S`); a queue still behind after that is a standing one and is cut. More than 12 waiting
+out. Longer: it still goes out while the queue drains (the send before took less than half a period), for 50 ms from the
+first such picture (`CATCH_UP_S`) and never older than 100 ms (`CATCH_UP_AGE_S`); a queue still behind after that is a
+standing one and is cut. More than 12 waiting
 (`BURST_MAX`) are cut: the receiver holds 16 and throws all away at the 17th. The last picture waiting always goes.
 Why: a send takes 0.4 ms (p50, 2 ms at most, 302,000 pictures), so a burst is gone in a few ms, while a drop on this path
 costs the picture up to the next key (1 a second). Only the ffmpeg path with read times changed (default framing, also
@@ -31,6 +33,30 @@ more keys cost bitrate. It is shorter now when a key picture is among the last 1
 
 Changed on purpose: the rule of d4c10e46 "at most 10 ms over 2 periods" was a bound on the guess. A picture may now
 really wait up to 100 ms, but only in a queue that is empty again within 50 ms.
+
+Log: `Low picture rate: picture frozen 907 ms at 6.8 s: the sender's queue dropped ...`, once per gap of 100 ms or more,
+through `on_stats`. It starts with the low-rate prefix on purpose: the launcher always logs that, `deadman.FLOW_LINES`
+never takes it for progress, `gui/stream.LOW_RATE_LINE` does not match it. The send line's new part stands in front of
+`stats_tail`, because `timeline.STATS_TAIL` ends the line.
+
+## Replay (old c1ffce3d against this branch, ms: freeze / oldest picture shown / normal after)
+
+`python -X utf8 tests/u186_replay.py --old c1ffce3d`; made-up cases: the worst of 5 positions of the key picture.
+
+| Case | old | new |
+|---|---|---|
+| 7 recorded gaps, dropped pictures put back, 4 together | 234-962 / 6-11 / 172-901 | 66-77 / 15 / 4-5 |
+| 60 fps, holes 64 / 100 / 150 / 250 ms, 4 / 6 / 8 / 8 together | 951-1051 / 5-9 / 805-955 | the hole + 0-2 / 15-28 / 5-6 |
+| 100 fps, the same | 951-1051 / 5-9 / 805-955 | the hole + 0-2 / 15-28 / 6-35 |
+| link stands still 0.06 s (60 / 100 fps) | 891 / 64 / 895 | 78 and 73 / 64 / 14 and 28 |
+| 0.3 s | 951 / 304 / 955 | 751 / 304 / 755 |
+| 1 s | 1009-1016 / 1004 / 955 | the same / 1004 / 755 |
+| 3 s | 3009-3016 / 3004 / 955 | the same / 3004 / 755 |
+
+"Oldest" in a stall is the picture in the write that stood still, not one from the queue. A link that takes 0.9-1.1 of a
+period per picture: one late picture, then the cut (p95 of the age: 19-21 ms at 60 fps up to 1.0, as before). The recorded
+rows do not show how the dropped pictures came (they have no row): 4 at the end of a hole is made up, as is the model of
+the link (a plain blocked write, no socket buffer).
 
 ## Bridge (Integra, Goggles 2)
 

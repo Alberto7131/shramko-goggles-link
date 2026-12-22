@@ -61,9 +61,11 @@ def test_slow_socket_drops_late_frames_and_waits_for_idr():
     assert fq.dropped == 0                       # normal pace: nothing dropped
     sent, fq = run_sender(arrivals, send_cost=0.025, end=3.0)   # socket slower than 100 fps
     assert fq.dropped > 0
-    for t, i in sent:
-        if i % 100:                              # every non-IDR picture is fresh
-            assert t - capture(i) <= ep_pc.FRESH_PERIODS * PERIOD + ENCODE + 1e-9
+    fresh = ep_pc.FRESH_PERIODS * PERIOD + ENCODE + 1e-9
+    late = [k for k, (t, i) in enumerate(sent) if i % 100 and t - capture(i) > fresh]
+    # 186-queue-freeze: one late picture shows whether the link drains; this one does not, so the next is cut
+    assert not any(b - a == 1 for a, b in zip(late, late[1:]))
+    assert all(sent[k][0] - capture(sent[k][1]) <= fresh + 0.025 for k in late)       # one send more at most
 
 
 def test_need_restart_without_idr():

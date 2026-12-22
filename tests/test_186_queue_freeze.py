@@ -59,15 +59,12 @@ def test_a_slow_link_builds_no_standing_queue(fps, load):
     the wait it has then would stay for good."""
     rows = [(t, 1000, key) for t, _size, key in replay.steady(fps, 8.0, 0.5)]
     shown, q = replay.replay(e, rows, fps, stall=(1.0, 1.06), send_s=lambda t, _n: load / fps if t >= 1.0 else 0.001)
-    over = [t for t, read in shown if t > 1.06 and t - read > (2 + load) / fps + replay.DECODE_S + 1e-6]
-    spans, start = [], None
-    for a, b in zip(over, over[1:] + [1e9]):
-        start = a if start is None else start
-        if b - a > 0.1:
-            spans.append(a - start)
-            start = None
-    assert all(s <= e.CATCH_UP_S + 2 * load / fps for s in spans), spans
-    assert max(t - read for t, read in shown if t > 1.3) <= (2 + load) / fps + e.CATCH_UP_S
+    late = [k for k, (t, read) in enumerate(shown) if t > 1.06 and t - read > (2 + load) / fps + replay.DECODE_S + 1e-6]
+    # the picture in the write that stood still and one more; later one per cut at most, never two in a row
+    assert len([k for k in late if shown[k][0] < 1.3]) <= 2
+    later = [k for k in late if shown[k][0] >= 1.3]
+    assert not any(b - a == 1 for a, b in zip(later, later[1:]))
+    assert max(t - read for t, read in shown if t > 1.3) <= (2 + 2 * load) / fps + replay.DECODE_S
     assert q.longest_wait <= e.CATCH_UP_AGE_S
 
 
@@ -93,15 +90,22 @@ def test_a_late_queue_gets_one_catch_up_time_only():
     q = e.FreshQueue(60, 1, clock=lambda: 0.0)
     for k in range(10):
         q.put(k, False, t=1.0 + k * 0.001)
-    assert q.pick(1.040) == (0, False)                     # 40 ms waited: over 2 periods, the catch-up begins
-    assert q.pick(1.080) == (1, False)
-    assert q.pick(1.091) is None and q.need_idr            # 51 ms later still over: a standing queue
-    q.put('K', True, t=1.095)
-    assert q.pick(1.096) == ('K', True)
+    for k in range(7):                                     # 40 ms waited, over 2 periods: the catch-up begins, 8 ms a send
+        assert q.pick(1.040 + k * 0.008) == (k, False)
+    assert q.pick(1.096) is None and q.need_idr            # 56 ms later and still over: a standing queue
+    assert (q.late_dropped + q.chain_dropped, q.items) == (3, [])
+    q.put('K', True, t=1.099)
+    assert q.pick(1.100) == ('K', True)
     for k in range(3):
-        q.put(k, False, t=1.1)
-    assert q.pick(1.140) == (0, False)                     # the queue had been empty: a new catch-up time
-    assert q.pick(1.150) == (1, False) and q.pick(1.160) == (2, False)
+        q.put(k, False, t=1.101)
+    for k in range(3):                                     # the queue had been empty: a new catch-up time
+        assert q.pick(1.140 + k * 0.002) == (k, False)
+
+
+def test_a_link_hardly_faster_than_the_pictures_is_cut_after_one_late_picture():
+    q = _queue(4)
+    assert q.pick(1.040) == (0, False)
+    assert q.pick(1.049) is None and q.need_idr            # that send took 9 ms, over half a period: it hardly drains
 
 
 def test_older_than_the_limit_is_cut_the_last_one_alone_goes():

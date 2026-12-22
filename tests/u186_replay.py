@@ -88,6 +88,8 @@ def replay(e, rows, fps, stall=None, send_s=None):
             longest = max(longest, t - got[0][0])
             t = send(t, got[0][1])
             sent.append((t, got[0]))
+            if not q.items:
+                q.pick(t)                       # the sender asks again at once and then waits
     q.longest_wait = longest
     return receiver(sent), q
 
@@ -187,7 +189,7 @@ def main():
             for n, r in recorded().items()]
     rows += [('%d fps, hole %d ms, %d together' % (f, h * 1e3, k), worst(bursts(old, f, h, k)),
               worst(bursts(eyepiece_pc, f, h, k))) for f in (60, 100) for h, k in HOLES]
-    rows += [('%d fps, link stalls %.1f s' % (f, s), worst(stalls(old, f, s)), worst(stalls(eyepiece_pc, f, s)))
+    rows += [('%d fps, link stalls %.2f s' % (f, s), worst(stalls(old, f, s)), worst(stalls(eyepiece_pc, f, s)))
              for f in (60, 100) for s in (0.06,) + STALLS]
     for name, a, b in rows:
         print('%-34s | %5.0f %5.0f %5.0f | %5.0f %5.0f %5.0f' % ((name,) + a + b))

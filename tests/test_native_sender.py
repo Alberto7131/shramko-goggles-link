@@ -198,14 +198,14 @@ class NativeReader(unittest.TestCase):
                 self.assertIs(fq.get(), sender.FreshQueue.END)
 
     def test_filler_accounting_and_latest_frame_idr_recovery_remain_active(self):
-        # Three queued pictures at 100 fps exceed the two-period freshness budget.
+        # More pictures in one read than the receiver on the goggles holds: only the newest key goes out.
         filler = START + b'\x0c\xff\x80'
-        fq, stats = self.read(record(KEY + filler, True) + record(PFRAME) * 3 + record(KEY, True))
+        fq, stats = self.read(record(KEY + filler, True) + record(PFRAME) * sender.BURST_MAX + record(KEY, True))
         self.assertEqual(stats['filler_bytes'], len(filler))
         (au, _pts), key = fq.get()
         self.assertEqual(au, KEY)
         self.assertTrue(key)
-        self.assertEqual(fq.dropped, 4)
+        self.assertEqual(fq.dropped, 1 + sender.BURST_MAX)
         self.assertFalse(fq.need_idr)
         self.assertIs(fq.get(), sender.FreshQueue.END)
 
@@ -396,7 +396,7 @@ class FrameDiagnosticSession(unittest.TestCase):
         fq.pileup = False
         fq.stalled.return_value = False
         fq.need_restart.return_value = False
-        fq.dropped = 0
+        fq.dropped, fq.freeze = 0, None
         tail.text.return_value = ''
         factory = mock.Mock(return_value=fq, END=end)
         with mock.patch.object(sender, 'encoder_command', return_value=['fake']), \

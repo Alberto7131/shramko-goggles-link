@@ -203,13 +203,15 @@ def test_a_late_key_picture_with_nothing_newer_behind_it_goes_out_and_nobody_is_
     assert not asked and not gone and not q.need_idr
 
 
-def test_ffmpeg_cannot_be_asked_and_drops_as_before():
+def test_ffmpeg_cannot_be_asked_and_drops_what_is_older_than_its_limit(monkeypatch):
+    # 186-queue-freeze: a key 50 ms old with a newer picture now goes out on this path (up to CATCH_UP_AGE_S)
+    monkeypatch.setattr(ep_pc, 'CATCH_UP_AGE_S', 0.030)
     now = [1.0]
     q = ep_pc.FreshQueue(100, 1, clock=lambda: now[0])
     q.wait_for_key(1.0)
     assert q.on_need_idr is None
     assert late_key_with_a_newer_picture(q, now, 1.10) is None
-    assert q.dropped == 2 and q.need_idr
+    assert q.dropped == 2 and q.need_idr                # the picture behind the key goes with it
     q.put('key', True, 1.16)
     now[0] = 1.16
     assert q.get(0) == ('key', True)
