@@ -98,13 +98,14 @@ with d6, 2 of 2 times. The build was not released. It never ran on Goggles 3.
   spread between runs.
 - [x] S1. Docs-only commit: `docs/wip/185-g8.md`; Live check, Not verified and Known problems in docs/releases/1.8.5.md;
   README, llms.txt and docs/STATUS.md where a sentence said "pending". No code, no tests, no texts of the window.
-- [ ] S2. CI green on the docs head; PR #426 ready and merged; code of `main` = code of c1ffce3d outside tests and docs;
+- [x] S2. CI green on the docs head; PR #426 ready and merged; code of `main` = code of c1ffce3d outside tests and docs;
   tag v1.8.5; GitHub release without the installer.
-- [ ] S3. Site: set_release 1.8.5, lacks 1.8.4, check, build, backup, sync-files, sync-api, dist; verify-live
+- [x] S3. Site: set_release 1.8.5, lacks 1.8.4, check, build, backup, sync-files, sync-api, dist; verify-live
   --only=gate, outside_check, form_health 60; site commit pushed.
-- [ ] S4. Update feed serial 25, latest 1.8.5, safety true (lead decision: the relaxed mode after Stop was seen live on
+- [x] S4. Update feed serial 25, latest 1.8.5, safety true (lead decision: the relaxed mode after Stop was seen live on
   21.12); community.json rebuilt; both read back.
-- S2 to S4 are done after this commit; their results are in `C:/dev/ggl-wt/logs-185/release-progress.txt`.
+- S2 to S4 were done after that commit: 1.8.5 is live everywhere since 22.12.2026. Their results are in
+  `C:/dev/ggl-wt/logs-185/release-progress.txt`; the boxes were ticked on `train-186`.
 
 ## Notes
 

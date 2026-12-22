@@ -14,7 +14,9 @@ gates in this run.
   and passed on 3.13: the test counted on a clock finer than 15.6 ms. The program is not touched, the test no longer
   depends on the clock's step or on how quick the simulated encoder starts (3.11 and 3.13 pass, NEG OK on c1ffce3d).
   Why it matters: the release chain runs the gates with the default `python`, which is 3.11.
-- [ ] 2. The old wording about the freezes (release notes 1.8.5, STATUS, llms.txt, 185-g8 section 6); S2 to S4 of 185.
+- [x] 2. The old wording about the freezes ("a gap in the screen capture, cause unknown") now says what PR #426 says: the
+  sending queue can drop pictures that arrive in a bunch, 1.8.4 has the same queue. Places: docs/releases/1.8.5.md,
+  docs/STATUS.md, llms.txt, docs/wip/185-g8.md section 6. S2 to S4 ticked in docs/wip/185-release.md.
 - [ ] 3. CONTRIBUTORS.md: jonkers71 #412, #413, #414.
 - [ ] 4. Leftovers of the 1.8.5 reviews.
 - [ ] 5. Version 1.8.6 and the draft of the release notes.
