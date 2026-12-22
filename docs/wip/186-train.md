@@ -50,11 +50,11 @@ gates in this run.
   `test_bridge_186_x264`, `test_window_texts_170` and `test_bridge_launcher` 145 passed, `test_bridge_b082_capture_restart` 98 passed.
 - [x] Live plan again (22.12, lead): the person is asked once: both goggles on USB, rehearsal, one phone film at 0:07, free after about
   15 min; the checks that need no goggles come before he is called, everything unattended after the film. Order of
-  the whole check with times (about 2 h 25 min) in `docs/wip/186-g8.md`; the switch `SHRAMKO_BRIDGE_X264` of the bridge lane
-  (341f2d0b) in the four runs of the film, read from the code by the built program too (not run); a processor load in the
-  middle of a libx264 session as an unattended step (`tests/u186_load.py`).
+  the whole check with times (about 2 h 20 min) in `docs/wip/186-g8.md`; the switch `SHRAMKO_BRIDGE_X264` of the bridge lane
+  (341f2d0b) in the four runs of the film, read from the code by the built program too (not run). The
+  load check for the step-down in a session is out again: that step-down leaves the bridge lane (22.12, lead).
   - Film tool `tools/latcam/`: `film_show.py`, `film_read.py`, `light_delay.py` (the measuring part of the December stand,
-    `origin/wip/latcam-stand-analyzer`). `tests/test_186_film.py` 24 passed (78 s, skips its film part without numpy); 12
+    `origin/wip/latcam-stand-analyzer`). `tests/test_186_film.py` 23 passed (78 s, skips its film part without numpy); 12
     mutations, 11 caught at once, the 12th (delays near zero kept) by a test added for it. A drawn film file with "30" as its
     speed read to the end; two films of 05.12 give the old tool's numbers (83.5 and 87.7 ms), the third is refused as then.
   - Found on the way: in the first of those films 18 of 60 changes have no delay (the stream had ended). Without them it is

@@ -16,7 +16,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, 'tools', 'latcam')
-sys.path[:0] = [TOOL, os.path.join(ROOT, 'tests')]
+sys.path.insert(0, TOOL)
 import film_show as show  # noqa: E402
 
 SHORT = dict(lead_ms=300, calib=2, flips=4, hold_ms=(340, 400), pause_ms=400, motion_ms=600, tail_ms=100)
@@ -306,19 +306,3 @@ def test_an_edited_film_and_a_wrong_film_are_refused(film):
     with pytest.raises(light_delay.Refuse) as e:
         film_read.read_film(frames[:3000] // 50 + 500, [TRUE_FPS], dict(doc, runs=doc['runs'][3:]))
     assert e.value.code == 'no_pattern'
-
-
-# ---------------------------------------------------------------- the load for the watch of the processor's rate
-
-def test_the_load_ends_by_itself(capsys):
-    import time
-
-    import u186_load
-    t = time.monotonic()
-    u186_load.main(['--after', '0', '--seconds', '0.5', '--procs', '2'])
-    assert 0.5 <= time.monotonic() - t < 10
-    said = capsys.readouterr().out
-    assert 'load on: 2 processes' in said and 'load off: 2 of 2 ended by themselves' in said
-    for bad in (['--seconds', '900'], ['--procs', '0'], ['--after', '-1']):
-        with pytest.raises(SystemExit):
-            u186_load.main(bad)
