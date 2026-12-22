@@ -13,7 +13,9 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] Tests with negative controls
 - [x] Measurement: slices, largest frame on hard content, time per picture and CPU, ladder with the old-driver stand-in
 - [x] Setting chosen by the numbers: ultrafast, one thread, 8x8dct=1
-- [ ] Independent review
+- [x] Independent review (FIX, 22.12, `186-bridge-x264-review.md`): H1, H2, M1, H3, L1-L3 closed, see "Review fixes"
+- [ ] Repeat superfast against ultrafast on a quiet PC (queued: waits for another project's generator to end)
+- [ ] Delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
 ## What was built
@@ -30,6 +32,36 @@ offline encodes only: no goggles, no launcher, no USB.
   and the game may lose frames." A driver is named only for a card that can get it, never for GTX 900/10.
 - Run log: first 12 and last lines of each failed encoder test, first 25 and last lines for the session, whole lines. The
   report masks them before it cuts.
+
+## Review fixes (22.12)
+
+The rule: libx264 only for a PC whose card really cannot encode with our FFmpeg; a capture failure is never a reason, and
+a short failure keeps no healthy card on the processor. `card_failure()` sorts each failed card test by FFmpeg's own
+error: `cannot` (old driver, an encoder error), `fix`, `capture`, `busy`.
+
+- H1 (fixed): `fix` = the error names the remedy (FFmpeg without ddagrab: NO_CAPTURE_TEXT; without h264_nvenc:
+  NO_ENCODER_TEXT; NVENC refusing the person's --capture=gfxcapture: HYBRID_GPU_TEXT). Such a run ends with that error as
+  on 5e1678ad, no libx264: the card encodes once the one fix is made (one start option or our own FFmpeg, which every
+  installed build carries); the processor would hide it behind a slower picture on every start. The two `r4` tests of
+  test_u161_f1_r2 pass unchanged.
+- H2 (fixed): `capture` = no picture came and the encoder never spoke, or the test timed out. After the processor's test
+  passed, the card is tested once more with the capture the processor just proved; it passes -> the card's settings, no
+  processor line. Only a card that fails again with a working capture leaves the work to the processor.
+- M1 (fixed): `busy` = "out of memory (10)" from OpenEncodeSessionEx (session limit, full video memory); checked before the
+  hybrid hint, whose words it shares. 2 s wait (BUSY_WAIT_S), then the card once more; still busy -> libx264 and the window
+  adds "The graphics card's encoder was busy (another program may be using it); the next Start tries the graphics card
+  again." (`home.bridge_processor_busy`, 14 languages).
+- H3: `test_bt709_goggles3_only` was right (the bridge must not name the sender's module): the comment was reworded.
+  `test_d1...` counts encoder tests; the processor's two are real tests that need the close handler too: 5 -> 7, the
+  assertion that each had the handler stays. The `r4` tests were right: H1 restores their behaviour. They were missed
+  because my test selection was by file name (`bridge`, `integra`, ...) instead of by import; this time every test file
+  that imports bridge_goggles2 or reads its source ran (46 files) plus the 58 that read the window files.
+- L1 (fixed): test_a_restart_of_the_capture_stays_on_the_processor; the reviewer's mutation now fails it.
+- L2 (fixed): oversized frames on libx264 ask for a report (X264_SIZE_TEXT), not a lower bitrate: libx264's buffer is
+  the same at every bitrate.
+- L3 (fixed): with --encoder the text says "The processor can still encode on this PC: start again without --encoder."
+- A PC whose first test passes: one test, the same command (test_a_card_that_encodes_gets_one_test_and_its_own_command,
+  NVENC and AMF, fake and goggles-bridge's own command).
 
 ## Chosen setting and why
 
@@ -103,10 +135,19 @@ number of this route (Integra, NVENC, 1.6.0: 84 to 88 ms median, docs/research/p
    largest frame under 56,000 bytes and no oversize stop.
 4. Also with Goggles 2 if at hand (gfxcapture: test 2 "with the processor and gfxcapture").
 
-NEEDS NATIVE CHECK: `home.bridge_processor`, `home.bridge_processor_driver`, `home.bridge_processor_amd` in cs, de, fr, hu,
+NEEDS NATIVE CHECK: `home.bridge_processor`, `home.bridge_processor_driver`, `home.bridge_processor_amd`,
+`home.bridge_processor_busy` in cs, de, fr, hu,
 id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans are machine translations; `py.texts.no_nvidia_amd_model` was only shortened.
 
 ## Tests
+
+22.12 after the review: tests/test_bridge_186_x264.py 53 tests; 14 single mutations of the new logic (fix gate, second
+card test and its capture, its result, busy wait, busy text, busy and capture sorting, size text, the reviewer's restart
+mutation, the window's busy reading, the last step, both log ends, the ddagrab retry) each make at least one test fail.
+104 test files (all that import bridge_goggles2 or read its source, and all that read the window files) in four
+parallel parts: 2,315 passed, 3 skipped, 0 failed, on the merge with origin/train-185 (631f1db9).
+
+Before the review:
 
 `tests/test_bridge_186_x264.py`, 42 tests: 36 of the first 40 failed on 5e1678ad (NEG OK); 18 single mutations of the new
 code each made at least one test fail; the command test fails on the superfast/4-thread commit (NEG OK, 22.12). Older
@@ -131,3 +172,5 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
   scrolling-text content drew the whole source file each picture (7.6 pictures a second); drawing it once and cropping
   made 1800 pictures take 17 to 25 s. Cheaper: write the measurement as one self-contained queued script from the start,
   with its own lock handling and a time cap, and test the content generator's speed before the first long run.
+- 22.12 review: four red tests were missed because tests were picked by file name; select by `grep -l bridge_goggles2`
+  from the start. The mutation script copies HEAD, so commit before mutating.
