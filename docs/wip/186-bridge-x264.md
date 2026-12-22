@@ -14,7 +14,9 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] Measurement: slices, largest frame on hard content, time per picture and CPU, ladder with the old-driver stand-in
 - [x] Setting chosen by the numbers: ultrafast, one thread, 8x8dct=1
 - [x] Independent review (FIX, 22.12, `186-bridge-x264-review.md`): H1, H2, M1, H3, L1-L3 closed, see "Review fixes"
-- [ ] Repeat superfast against ultrafast on a quiet PC (queued: waits for another project's generator to end)
+- [ ] Repeat superfast against ultrafast on a quiet PC: NOT DONE. A job waited from 16:50 to 18:16 (22.12) for a quiet
+  PC (no ffmpeg, no pytest/gates run, under 1.5 cores in use for 10 s, lock free) and never got one: another project's
+  generator (about 10 cores until 17:00), then gate runs and pytest runs of other workers. Stopped; ultrafast kept.
 - [ ] Delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
@@ -62,6 +64,18 @@ error: `cannot` (old driver, an encoder error), `fix`, `capture`, `busy`.
 - L3 (fixed): with --encoder the text says "The processor can still encode on this PC: start again without --encoder."
 - A PC whose first test passes: one test, the same command (test_a_card_that_encodes_gets_one_test_and_its_own_command,
   NVENC and AMF, fake and goggles-bridge's own command).
+
+### Repeating the preset measurement (left open)
+
+On a quiet PC, holding C:/dev/.goggles-lock, about a minute in all (400 pictures per content, 1080p, 60 fps, 4 cores):
+
+    B="python -X utf8 scripts/bridge_x264_bench.py --ffmpeg C:/dev/_tools/ffmpeg-9.1-essentials/bin/ffmpeg.exe --folder <tmp>"
+    $B --preset superfast --threads 1 --content text noise --pictures 400 --load 0 time    # then --load 4
+    $B --preset ultrafast --threads 1 --more 8x8dct=1 --content text noise --pictures 400 --load 0 time    # then --load 4
+
+Rule (lead): superfast only if it keeps up (0 late pictures) both idle and with 4 busy loops; otherwise ultrafast stays.
+The 22.12 16:00-16:10 run (overlapping another worker's file search from 16:07) gave superfast t1 noise 181.9 ms median
+with 537 late pictures idle; that one run is the only basis for keeping ultrafast now.
 
 ## Chosen setting and why
 
@@ -173,4 +187,5 @@ Not run: tests/test_web360_selftest.py (over 40 s, matched only the word 'notice
   made 1800 pictures take 17 to 25 s. Cheaper: write the measurement as one self-contained queued script from the start,
   with its own lock handling and a time cap, and test the content generator's speed before the first long run.
 - 22.12 review: four red tests were missed because tests were picked by file name; select by `grep -l bridge_goggles2`
-  from the start. The mutation script copies HEAD, so commit before mutating.
+  from the start. The mutation script copies HEAD, so commit before mutating. Most waiting: the one-minute measurement
+  never found a quiet PC in 86 min; cheaper would be a slot from the lead (all other runs paused for that minute).
