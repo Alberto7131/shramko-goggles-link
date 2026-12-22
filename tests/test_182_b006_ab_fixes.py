@@ -4,8 +4,8 @@
 1. Mid-start freeze (4 of 6 train runs, 0.23-0.64 s, 3.7-7.3 s after the start): the sender's own drop. ffmpeg gave
    its full 60 pictures a second, the drop-old queue threw one away as late and every picture after it up to the next
    keyframe by time. Annex-B pictures carry their read time; pictures read from the pipe together were each counted
-   one period older than the one behind them, so 3 read in one go made the oldest "late". Since lane 186-queue-freeze
-   the ffmpeg path (no key on demand) has no such guess any more: tests/test_186_queue_freeze.py.
+   one period older than the one behind them, so 3 read in one go made the oldest "late". On the ffmpeg path (no key
+   on demand) that guess must now pass CHAIN_FRESH_PERIODS; a picture's own age keeps FRESH_PERIODS.
 2. Latency: Auto (latency) and Smooth (fps) back at 1.8.1's 30 Mbit/s; Sharpest stays 50.
 3. "largest picture": the Quality rows count it at the rate the stream captures at on this screen, as Home >
    Current settings does while streaming (922 KB on every row against 878 KB on Home).
@@ -50,13 +50,20 @@ def test_a_start_key_read_with_two_pictures_goes_out():
     assert q.dropped == 0
 
 
-def test_four_queued_are_no_backlog_either():
-    # until 1.8.5: dropped, and the picture stood up to the next key (r3 of the 1.8.5 A/B: 0.907 s)
+def test_four_queued_are_still_a_backlog_and_dropped_up_to_the_key():
     q = _q()
     for name in ('P1', 'P2', 'P3', 'P4'):
         q.put(name, False, t=1.0)
-    assert [q.pick(1.0005) for _ in range(4)] == [(n, False) for n in ('P1', 'P2', 'P3', 'P4')]
-    assert (q.dropped, q.need_idr) == (0, False)
+    assert q.pick(1.0005) is None                       # 3 newer = 50 ms at 60 Hz: past CHAIN_FRESH_PERIODS
+    assert q.need_idr and q.late_dropped == 1 and q.chain_dropped == 3
+    q.put('K', True, t=1.02)
+    assert q.pick(1.021) == ('K', True)
+
+
+def test_own_age_keeps_two_periods():
+    q = _q()
+    q.put('P1', False, t=0.0)
+    assert q.pick(0.035) is None and q.late_dropped == 1            # 35 ms old alone: late as before
 
 
 def test_the_native_helper_keeps_two_periods_for_the_guess():
@@ -67,9 +74,28 @@ def test_the_native_helper_keeps_two_periods_for_the_guess():
 
 
 def test_constants():
-    # adversary of 0c45977f: the guess let the queue alone reach 60 ms at 50 Hz. A picture that waited more than
-    # 2 periods goes out only while the queue drains
-    assert (e.FRESH_PERIODS, e.CATCH_UP_S, e.CATCH_UP_AGE_S, e.BURST_MAX) == (2, 0.050, 0.100, 12)
+    # adversary of 0c45977f: 3 periods let the queue alone reach 60 ms at 50 Hz; the lead's rule is 1.8.1's
+    # 2 periods + at most 10 ms; the A/B's read-together groups went out at most 2.68 ms after their read
+    assert (e.FRESH_PERIODS, e.BURST_MARGIN_S, e.BURST_MARGIN_MAX_S) == (2, 0.003, 0.010)
+    assert not hasattr(e, 'CHAIN_FRESH_PERIODS')
+
+
+@pytest.mark.parametrize('hz, bound_ms', [(30, 69.7), (50, 43.0), (60, 36.3), (100, 23.0)])
+def test_the_burst_bound_is_two_periods_and_3_ms_at_each_rate(hz, bound_ms):
+    q = e.FreshQueue(hz, 1, clock=lambda: 0.0)
+    assert round(q.chain_limit * 1000, 1) == bound_ms
+    assert q.chain_limit - 2 / hz <= 0.010 + 1e-12                                   # the lead's rule
+    assert q.chain_limit < 0.060 or 2 / hz > 0.060      # Andrii's 60 ms (30 Hz: 1.8.1's own 2 periods are 66.7 ms)
+    for delay, dropped in ((0.0025, 0), (0.0035, 1)):          # 3 read together, picked 2.5 / 3.5 ms after the read
+        q = e.FreshQueue(hz, 1, clock=lambda: 0.0)
+        for name in ('P1', 'P2', 'P3'):
+            q.put(name, False, t=1.0)
+        q.pick(1.0 + delay)
+        assert q.late_dropped == dropped, (hz, delay)
+    q = e.FreshQueue(hz, 1, clock=lambda: 0.0)                  # 4 queued: dropped even with no time at all passed
+    for name in ('P1', 'P2', 'P3', 'P4'):
+        q.put(name, False, t=1.0)
+    assert q.pick(1.0) is None and q.late_dropped == 1
 
 
 # 2. presets -----------------------------------------------------------------------------------------------------------

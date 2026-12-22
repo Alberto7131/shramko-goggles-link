@@ -198,14 +198,14 @@ class NativeReader(unittest.TestCase):
                 self.assertIs(fq.get(), sender.FreshQueue.END)
 
     def test_filler_accounting_and_latest_frame_idr_recovery_remain_active(self):
-        # More pictures in one read than the receiver on the goggles holds: only the newest key goes out.
+        # Three queued pictures at 100 fps exceed the two-period freshness budget.
         filler = START + b'\x0c\xff\x80'
-        fq, stats = self.read(record(KEY + filler, True) + record(PFRAME) * sender.BURST_MAX + record(KEY, True))
+        fq, stats = self.read(record(KEY + filler, True) + record(PFRAME) * 3 + record(KEY, True))
         self.assertEqual(stats['filler_bytes'], len(filler))
         (au, _pts), key = fq.get()
         self.assertEqual(au, KEY)
         self.assertTrue(key)
-        self.assertEqual(fq.dropped, 1 + sender.BURST_MAX)
+        self.assertEqual(fq.dropped, 4)
         self.assertFalse(fq.need_idr)
         self.assertIs(fq.get(), sender.FreshQueue.END)
 

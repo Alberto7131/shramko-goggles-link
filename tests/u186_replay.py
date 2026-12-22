@@ -78,12 +78,20 @@ class Goggles:
         self.shown, self.waiting, self.need_key, self.decoder = [], [], True, 0.0
         self.display, self.tick, self.n, self.hz, self.log = [], 0.0, 0, hz, log
         self.pushed = self.refused = self.reclaimed = 0
+        self.flying = []
 
     def run(self, until):
-        """Everything up to `until`."""
-        while self.waiting and max(self.decoder, self.waiting[0][0]) + DECODE_S <= until:
-            at, row = self.waiting.pop(0)
-            self.decoder = max(self.decoder, at) + DECODE_S
+        """Everything up to `until`, in the order of time."""
+        while True:
+            arrives = self.flying[0][0] if self.flying else 1e18
+            decoded = max(self.decoder, self.waiting[0][0]) + DECODE_S if self.waiting else 1e18
+            if min(arrives, decoded) > until:
+                break
+            if arrives < decoded:
+                self.arrived(*self.flying.pop(0))
+                continue
+            row = self.waiting.pop(0)[1]
+            self.decoder = decoded
             self.refresh(self.decoder)
             if len(self.display) >= DISPLAY_CAP:
                 self.refused += 1
@@ -106,7 +114,10 @@ class Goggles:
             self.tick = self.n / self.hz
 
     def take(self, at, row):
-        self.run(at)
+        """Bytes on their way: complete there at `at`."""
+        self.flying.append((at, row))
+
+    def arrived(self, at, row):
         if self.need_key and not row[2]:
             return
         self.need_key = False
@@ -119,13 +130,16 @@ class Goggles:
         self.waiting.append((at, row))
 
 
-def replay(e, rows, fps, stall=None, send_s=None, hz=PANEL_HZ, model=True):
+def replay(e, rows, fps, stall=None, send_s=None, hz=PANEL_HZ, model=True, link=None, calm=0.0):
     """rows through e.FreshQueue(fps), the link and the goggles -> [(shown at, read at)] and the queue.
-    stall = (from, to): the link takes nothing. send_s(t, size): another link. model=False: without the panel's count."""
+    stall = (from, to): the link takes nothing. send_s(t, size): another link; link(t, size) -> (the write returns, the
+    bytes are there): one with a buffer. model=False: without the panel's count, which is the rule of 1.8.5. calm: so many
+    seconds without a late picture came before (the budget is saved up while the stream runs)."""
     q = e.FreshQueue(fps, 1, clock=lambda: 0.0)
     panel = e.PanelLead() if model and hasattr(e, 'PanelLead') else None
     if panel is not None:
         q.panel = panel
+        q.late_left = max(q.late_left, min(fps, calm * fps * e.LATE_SHARE))
     goggles = Goggles(hz, log=panel.report if panel is not None else None)
     t, i, q.longest_wait, q.lost = 0.0, 0, 0.0, []
 
@@ -145,8 +159,8 @@ def replay(e, rows, fps, stall=None, send_s=None, hz=PANEL_HZ, model=True):
         got = q.pick(t)
         if got is not None:
             q.longest_wait = max(q.longest_wait, t - got[0][0])
-            t = send(t, got[0][1])
-            goggles.take(t, got[0])
+            t, there = link(t, got[0][1]) if link is not None else (send(t, got[0][1]),) * 2
+            goggles.take(there, got[0])
             if not q.items:
                 q.pick(t)                           # the sender asks again at once and then waits
     goggles.run(t + 1.0)
@@ -204,6 +218,7 @@ def holes_a_minute(fps, seconds, per_minute, hole, seed=1, jitter=0.002, wobble=
 PHASES = (0.05, 0.25, 0.5, 0.75, 0.95)          # how long before the event the last key picture came
 HOLES = ((0.064, 4), (0.100, 6), (0.150, 8), (0.250, 8))
 STALLS = (0.3, 1.0, 3.0)
+CALM = 30.0
 
 
 def bursts(e, fps, hole, together):
@@ -211,7 +226,7 @@ def bursts(e, fps, hole, together):
     out = []
     for phase in PHASES:
         rows = with_hole(steady(fps, 4.0, phase), 1.0, hole, together)
-        out.append(measure(replay(e, rows, fps)[0], fps, 1.0 + hole))
+        out.append(measure(replay(e, rows, fps, calm=CALM)[0], fps, 1.0 + hole))
     return out
 
 
@@ -219,13 +234,13 @@ def stalls(e, fps, length):
     out = []
     for phase in PHASES:
         rows = steady(fps, 3.5 + length, phase)
-        out.append(measure(replay(e, rows, fps, stall=(1.0, 1.0 + length))[0], fps, 1.0 + length))
+        out.append(measure(replay(e, rows, fps, stall=(1.0, 1.0 + length), calm=CALM)[0], fps, 1.0 + length))
     return out
 
 
 def recorded_gap(e, name, rows, together=4):
     full, burst = filled(rows, together=together)
-    return measure(replay(e, full, 60)[0], 60, burst)
+    return measure(replay(e, full, 60, calm=CALM)[0], 60, burst)
 
 
 def load_old(ref):

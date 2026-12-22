@@ -229,7 +229,6 @@ def test_a_picture_held_by_a_pause_still_gives_its_credit_slot_back():
     t[0] = 5.0
     q.put(('late', 2), False, 0.0)                       # after a late drop outside a pause: dropped, as before
     q.need_idr, q.wait_held = False, False
-    q.on_need_idr = lambda: None
     assert q.get(0) is None
     assert (q.held, q.dropped, len(drops)) == (1, 1, 2)
 

@@ -1,6 +1,7 @@
 """Lane 186-queue-freeze: the sender's own queue took pictures that arrive together for a backlog, dropped one, and the
-goggles stood still up to the next key picture (0.2-0.9 s). Now a picture is late by the time it really waited, and a
-short queue may drain. Replay on recorded and made-up arrival times (tests/u186_replay.py); no ffmpeg, no goggles."""
+goggles stood still up to the next key picture (0.2-0.9 s). On Goggles 3 and up to 75 pictures a second such a burst may now
+go out, within a budget of late pictures; everywhere else the rule is 1.8.5's. Replay on recorded and made-up arrival
+times (tests/u186_replay.py, tests/u186_search.py); no ffmpeg, no goggles."""
 import re
 import socket
 import sys
@@ -15,6 +16,7 @@ import eyepiece_pc as e
 import shramko_goggles_link as launcher
 import timeline
 import u186_replay as replay
+import u186_search as search
 from gui import stream
 
 RUNS = replay.recorded()
@@ -43,53 +45,62 @@ def _median(shown, a, b):
     return ages[len(ages) // 2]
 
 
-@pytest.mark.parametrize('hole, together', [(0.030, 3), (0.060, 6), (0.090, 9)])
-@pytest.mark.parametrize('seed', range(6))
-def test_one_burst_at_100_fps_does_not_stay_in_the_goggles_display_queue(hole, together, seed):
-    """The lead's limits: read to panel back at its median within 1.5 s, no still picture over 100 ms. The first version
-    of this lane left 30 to 50 ms there for about a minute (review, finding 1)."""
-    at = 10.0 + seed / 6 + 0.004
-    rows = replay.with_hole(replay.holes_a_minute(100, 20, 0, 0, seed=seed), at, hole, together)
-    shown, q = replay.replay(e, rows, 100)
-    before, end = _median(shown, at - 3, at), at + hole
-    for k in range(20):
-        assert _median(shown, end + 1.5 + k * 0.3, end + 1.8 + k * 0.3) <= before + 5, k
-    assert replay.summary(shown, 20)[4] <= 100
+def _freeze(shown, a, b):
+    return max(y[0] - x[0] for x, y in zip(shown, shown[1:]) if a <= y[0] < b) * 1e3
 
 
-@pytest.mark.parametrize('hole, together, seed, at', [(0.060, 6, 46, 11.088), (0.090, 9, 25, 10.577)])
-def test_a_burst_that_fits_the_budget_is_not_dropped_half_way(hole, together, seed, at):
-    rows = replay.with_hole(replay.holes_a_minute(100, 22, 0, 0, seed=seed), at, hole, together)
-    assert replay.summary(replay.replay(e, rows, 100)[0], 22)[4] <= 100
+def test_the_budget_is_saved_up_while_the_stream_runs_and_used_up_by_bursts():
+    """2 % of the pictures may be late: nothing right after the start, a burst of 6 after half a minute, not two a second."""
+    rows = replay.holes_a_minute(60, 55, 0, 0)
+    for at in [3.3] + [40.3 + 0.5 * k for k in range(20)]:
+        rows = replay.with_hole(rows, at, 0.100, 6)
+    shown, _q = replay.replay(e, rows, 60)
+    assert _freeze(shown, 3, 5) > 300                      # up to the next key, as in 1.8.5
+    assert _freeze(shown, 40, 42) <= 100 + 2 * REFRESH + 5
+    assert _freeze(shown, 46, 52) > 300
 
 
-@pytest.mark.parametrize('hole, together, seed, at', [(0.060, 6, 7, 10.524), (0.030, 3, 1, 10.334)])
-def test_one_picture_left_over_does_not_stay_either(hole, together, seed, at):
-    """The key came 1 or 2 pictures off its time, so one picture too few was left out: the next key takes it."""
-    rows = replay.with_hole(replay.holes_a_minute(100, 22, 0, 0, seed=seed, wobble=2), at, hole, together)
-    shown, _q = replay.replay(e, rows, 100)
-    assert _median(shown, at + hole + 2, at + hole + 5) <= _median(shown, at - 3, at) + 3
+HOLES_100 = [(43, 0.025), (43, 0.030), (120, 0.028), (193, 0.026), (43, 0.064), (193, 0.064)]     # the delta review's D1
 
 
-def _behind(ahead, fps=100):
-    """A queue whose panel still has `ahead` pictures to show at 1.0 s, half a second before the next key."""
-    q = e.FreshQueue(fps, 1, clock=lambda: 0.0)
-    q.panel = e.PanelLead()
-    q.put('K', True, t=0.5)
-    assert q.pick(0.501) == ('K', True) and q.pick(0.502) is None
-    q.panel.free = 1.0 + ahead / q.panel.hz
-    return q
+@pytest.mark.parametrize('fps', [76, 90, 100, 120])
+@pytest.mark.parametrize('per_minute, hole', HOLES_100)
+def test_above_75_fps_the_rule_is_the_one_of_1_8_5(fps, per_minute, hole):
+    """Without the panel's count the queue runs 1.8.5's expression (tests/test_182_b006_ab_fixes.py is its test)."""
+    rows = replay.holes_a_minute(fps, 60, per_minute, hole)
+    (a, q), (b, old) = (replay.replay(e, rows, fps, model=model, calm=30.0 * model) for model in (True, False))
+    assert a == b and (q.late_dropped, q.chain_dropped) == (old.late_dropped, old.chain_dropped)
 
 
-def test_a_key_picture_waiting_behind_takes_the_place_of_the_late_ones():
-    q = _behind(4)
-    for item in ('a', 'b', 'K2', 'c'):
-        q.put(item, item == 'K2', t=1.0)
-    assert q.pick(1.0) == ('K2', True) and q.dropped == 2
-    q = _behind(0)                                         # not behind: all of them go
-    for item in ('a', 'K2'):
-        q.put(item, item == 'K2', t=1.0)
-    assert q.pick(1.0) == ('a', False)
+def test_75_fps_still_has_the_new_rule():
+    rows = replay.with_hole(replay.holes_a_minute(75, 45, 0, 0), 40.3, 0.080, 6)
+    assert _freeze(replay.replay(e, rows, 75)[0], 40, 43) <= 80 + 2 * REFRESH + 5
+    assert _freeze(replay.replay(e, rows, 75, model=False)[0], 40, 43) > 300
+
+
+def _against_1_8_5(p):
+    rows = replay.holes_a_minute(p['fps'], 60, p['per'], p['hole'], seed=p['seed'], jitter=p['jitter'], wobble=p['wobble'])
+    return [replay.summary(replay.replay(e, rows, p['fps'], link=search.link(p), model=model)[0], 60) for model in (False, True)]
+
+
+def test_no_pattern_is_worse_than_1_8_5():
+    """The lead's rule, on a small part of tests/u186_search.py: not over 1 s a minute more still, p95 not over 5 ms higher
+    unless it stays under 35 ms."""
+    runs = [(p, _against_1_8_5(p)) for p in (search.pattern(seed, 60) for seed in range(1, 81))]
+    assert [(p, o, n) for p, (o, n) in runs if any(search.worse(o, n))] == []
+
+
+@pytest.mark.parametrize('per_minute, share', [(10, 0.2), (43, 0.75), (193, 0.98)])
+def test_holes_of_20_to_100_ms_stand_still_for_less_time(per_minute, share):
+    runs = [_against_1_8_5(p) for p in search.grid() if (p['fps'], p['per'], p['seed']) == (60, per_minute, 1)]
+    assert not any(any(search.worse(o, n)) for o, n in runs)
+    assert sum(n[3] for _o, n in runs) <= share * sum(o[3] for o, _n in runs)
+
+
+# ---- the display queue in the goggles --------------------------------------------------------------------------------
+
+def _line(waiting, pushed=600):
+    return 'dispout: pushed %d, returned %d, reclaimed (display drops) 0, errors 0' % (pushed, pushed - 2 - waiting)
 
 
 def test_the_count_ends_at_the_places_the_display_queue_has():
@@ -100,40 +111,60 @@ def test_the_count_ends_at_the_places_the_display_queue_has():
     assert e.PANEL_QUEUE <= lead.ahead(1.0) < e.PANEL_QUEUE + 1.01
 
 
-@pytest.mark.parametrize('per_minute, hole, still_max', [(43, 0.050, 18), (43, 0.064, 18), (193, 0.064, 42)])
-def test_many_holes_at_100_fps_keep_the_latency_limit(per_minute, hole, still_max):
-    """p95 at most 35 ms. The price is a longer still picture, never longer than up to the next key."""
-    rows = replay.holes_a_minute(100, 300, per_minute, hole)
-    median, p95, _p99, still, longest = replay.summary(replay.replay(e, rows, 100)[0], 300)
-    assert median <= 15 and p95 <= 35
-    assert still <= still_max and longest <= 1100
+def test_lines_that_fall_into_bursts_teach_no_rate():
+    """The delta review's D2: the depths of a real run at 60 a second. Two such lines were taken for a panel of 60 Hz."""
+    lead = e.PanelLead()
+    for k, depth in enumerate((4, 4, 2, 4, 3)):
+        lead.report(_line(depth - 2), 10.0 * k)
+        lead.sent(10.0 * k)
+        assert (lead.hz, lead.hold, lead.payback) == (e.PANEL_HZ, 0, False)
+        assert lead.ahead(10.0 * k + 0.1) == 0
 
 
-@pytest.mark.parametrize('per_minute, p95_max', [(0, 16), (43, 25), (193, 40)])
-def test_60_fps_never_freezes_for_the_panel(per_minute, p95_max):
-    median, p95, _p99, still, longest = replay.summary(
-        replay.replay(e, replay.holes_a_minute(60, 300, per_minute, 0.064), 60)[0], 300)
-    assert median <= 12 and p95 <= p95_max
-    assert still <= 0.5 and longest <= 125
+@pytest.mark.parametrize('hole', [0.050, 0.064])
+def test_holes_and_held_bytes_for_twenty_minutes_do_not_end_in_a_freeze(hole):
+    """D2 as a whole: 43 holes and 43 times bytes held for 70 ms a minute, a panel at its 100 Hz."""
+    rows = replay.holes_a_minute(60, 1200, 43, hole, seed=2)
+    held = search.Stands(43, 0.07, 0.07, 1200, 3, held=True)
+    shown, q = replay.replay(e, rows, 60, link=held)
+    old = replay.summary(replay.replay(e, rows, 60, link=search.Stands(43, 0.07, 0.07, 1200, 3, held=True), model=False)[0], 1200)
+    new = replay.summary(shown, 1200)
+    assert q.panel.hz == e.PANEL_HZ and new[3] <= old[3] and new[1] <= old[1] + 5
+    for a in range(0, 1200, 300):
+        assert sum(y[0] - x[0] for x, y in zip(shown, shown[1:]) if y[0] - x[0] > 0.1 and a <= y[0] < a + 300) / 5 <= 12
 
 
-def test_a_budget_of_all_the_time_never_drops_up_to_the_key(monkeypatch):
-    monkeypatch.setattr(e, 'LATE_SHARE', 1.0)               # the one number of the trade
-    median, p95, _p99, still, longest = replay.summary(replay.replay(e, replay.holes_a_minute(100, 300, 43, 0.064), 100)[0], 300)
-    assert still == 0 and longest <= 100 and p95 > 55
+def test_a_burst_that_stays_in_the_goggles_is_made_up_for_and_the_rule_is_1_8_5_for_a_while():
+    lead, at = e.PanelLead(), [0.0]
+
+    def line(waiting, owed=False):
+        at[0] += 10.0
+        lead.owed = lead.owed or owed
+        lead.report(_line(waiting), at[0])
+        lead.sent(at[0])
+        was, lead.payback = lead.payback, False
+        return was, lead.hold
+    assert line(5) == (False, 0)                            # no burst of ours: nothing to make up for
+    assert line(2, owed=True) == (False, 0)                 # two wait: not a burst that stays
+    assert line(5, owed=True) == (True, e.PANEL_HOLD)
+    assert [line(0)[1] for _ in range(e.PANEL_HOLD)] == list(range(e.PANEL_HOLD - 1, -1, -1))
+    assert line(5, owed=True) == (True, 2 * e.PANEL_HOLD)   # again: twice as long
+    while lead.hold:
+        line(0)
+    assert line(0, owed=True) == (False, 0)                 # gone this time: the panel drains
+    assert line(5, owed=True) == (True, e.PANEL_HOLD)
 
 
-def test_a_panel_slower_than_thought_is_learned_from_the_receivers_own_lines():
-    """A panel at 60 Hz with a stream of 60: a burst stays there for good unless the sender learns the rate."""
-    rows = replay.holes_a_minute(60, 110, 0, 0)
-    for at in (20.2, 60.3):
-        rows = replay.with_hole(rows, at, 0.060, 4)
+def test_a_panel_set_to_60_hz_gets_rid_of_the_burst_and_then_the_rule_of_1_8_5():
+    rows = replay.holes_a_minute(60, 100, 0, 0)
+    for at in (40.3, 60.3):
+        rows = replay.with_hole(rows, at, 0.100, 6)
     shown, q = replay.replay(e, rows, 60, hz=60.0)
-    assert abs(q.panel.hz - 60.0) < 0.5
-    assert _median(shown, 50, 60) <= _median(shown, 5, 20) + 5
-    assert _median(shown, 62, 64) <= _median(shown, 5, 20) + 5      # known now: gone at the next key
-    shown, _q = replay.replay(e, rows, 60, hz=60.0, model=False)
-    assert _median(shown, 50, 60) >= 60                             # without the count it stays
+    calm = _median(shown, 20, 40)
+    assert _freeze(shown, 40.3, 41) <= 100 + 3 * 1000 / 60 and _median(shown, 41, 48) >= calm + 50      # it does stay there
+    assert _median(shown, 53, 60) <= calm + 5                        # one line of the receiver later it is gone
+    assert _freeze(shown, 60.3, 62) > 300 and _median(shown, 62, 70) <= calm + 5
+    assert (q.panel.hold, q.panel.payback) != (0, True) and q.panel.next_hold == 2 * e.PANEL_HOLD
 
 
 def test_a_stream_faster_than_the_panel_is_not_cut_for_it():
@@ -154,10 +185,9 @@ def test_a_link_that_stood_still_is_cut_and_back_to_normal_at_the_next_key(fps, 
     assert q.longest_wait <= e.CATCH_UP_AGE_S
 
 
-@pytest.mark.parametrize('fps', [60, 100])
-def test_a_stall_of_60_ms_is_caught_up_without_a_freeze(fps):
-    for freeze, _oldest, normal in replay.stalls(e, fps, 0.06):
-        assert freeze <= 100 and normal <= (200 if fps == 60 else 1100)
+def test_a_stall_of_60_ms_is_caught_up_without_a_freeze():
+    for freeze, _oldest, normal in replay.stalls(e, 60, 0.06):
+        assert freeze <= 100 and normal <= 200
 
 
 @pytest.mark.parametrize('fps', [60, 100])
@@ -179,11 +209,55 @@ def test_a_slow_link_builds_no_standing_queue(fps, load):
 
 # ---- the rule ----------------------------------------------------------------------------------------------------
 
-def _queue(n, t=1.0, fps=60, key_last=False):
+def _fresh(fps=60, ahead=0.0, budget=60.0):
+    """A queue for Goggles 3 with a full budget, whose panel still has `ahead` pictures to show at 1.0 s."""
     q = e.FreshQueue(fps, 1, clock=lambda: 0.0)
+    q.panel, q.late_left = e.PanelLead(), budget
+    q.panel.free = 1.0 + ahead / q.panel.hz
+    return q
+
+
+def _queue(n, t=1.0, fps=60, key_last=False, **kw):
+    q = _fresh(fps, **kw)
     for k in range(n):
         q.put(k, key_last and k == n - 1, t=t)
     return q
+
+
+def test_what_1_8_5_lets_out_goes_out_whatever_the_budget_says():
+    q = _queue(3, ahead=6, budget=-60.0)
+    assert [q.pick(1.001 + k * 0.002) for k in range(3)] == [(k, False) for k in range(3)] and q.dropped == 0
+
+
+def test_a_key_picture_waiting_behind_takes_the_place_of_the_late_ones():
+    q = _queue(4, key_last=True)
+    assert q.pick(1.001) == (3, True) and q.dropped == 3
+
+
+def test_a_burst_goes_out_only_when_the_budget_holds_all_its_late_pictures():
+    """6 at once at 60 a second: 3 of them wait for over 2.6 refreshes, and 4.3 more until the panel has caught up."""
+    q = _queue(6, budget=7.2)
+    assert q.pick(1.001) is None and q.dropped == 6
+    q = _queue(6, budget=7.5)
+    assert [q.pick(1.001 + k * 0.0005) for k in range(6)] == [(k, False) for k in range(6)]
+    assert 0 <= q.late_left < 0.3                          # paid once, not once for every picture
+    q = _queue(6, budget=7.5, ahead=2)                     # with 2 still to show it is more
+    assert q.pick(1.001) is None
+
+
+def test_late_pictures_nobody_paid_for_are_taken_off_too():
+    """The write stood still for 50 ms: that picture was late, although the queue let it out as fresh."""
+    q = _fresh(budget=10.0)
+    q.put('K', True, t=1.0)
+    assert q.pick(1.001) == ('K', True) and q.pick(1.051) is None
+    assert q.late_left == pytest.approx(9.0 + e.LATE_SHARE)
+    q = _fresh(budget=10.0)
+    q.put('K', True, t=1.0)
+    assert q.pick(1.001) == ('K', True) and q.pick(1.002) is None
+    assert q.late_left == pytest.approx(10.0 + e.LATE_SHARE)
+    q.late_left = 60.0                                     # one key period in store at most
+    q.put('P', False, t=1.02)
+    assert q.pick(1.021) == ('P', False) and q.pick(1.022) is None and q.late_left == 60.0
 
 
 def test_twelve_waiting_go_out_thirteen_are_more_than_the_goggles_hold():
@@ -191,12 +265,12 @@ def test_twelve_waiting_go_out_thirteen_are_more_than_the_goggles_hold():
     assert [q.pick(1.001 + k * 0.002) for k in range(12)] == [(k, False) for k in range(12)]
     assert q.dropped == 0
     q = _queue(13)
-    assert q.pick(1.001) is None and (q.late_dropped, q.chain_dropped) == (1, 12)
+    assert q.pick(1.001) is None and q.dropped == 13
     assert e.BURST_MAX <= replay.RECV_CAP - 4
 
 
 def test_a_late_queue_gets_one_catch_up_time_only():
-    q = e.FreshQueue(60, 1, clock=lambda: 0.0)
+    q = _fresh()
     for k in range(10):
         q.put(k, False, t=1.0 + k * 0.001)
     for k in range(7):                                     # 40 ms waited, over 2 periods: the catch-up begins, 8 ms a send
@@ -250,6 +324,7 @@ def test_eight_pictures_in_one_read_of_the_pipe_reach_the_sender():
     chunks = [b''.join([au(True)] + [au(False)] * 7)]
     stats = dict(filler_bytes=0, flow_counters=e.FlowCounters())
     q = e.FreshQueue(60, 1)
+    q.panel, q.late_left = e.PanelLead(), 60.0
     reader = threading.Thread(target=e.encoder_reader, args=(
         type('Out', (), {'read': lambda self, _n: chunks.pop(0) if chunks else b''})(), q, e.PileUpGuard(), stats,
         e.PtsClock()))
@@ -285,8 +360,8 @@ def _gap(away):
 def test_one_line_per_gap_with_what_the_queue_saw():
     q = _gap(0.002)
     line = e.freeze_line(q.freeze, 6.83)
-    assert line == ("Low picture rate: picture frozen 900 ms at 6.8 s: the sender's queue dropped 13 pictures (1 late, "
-                    "12 up to the key picture); 13 were waiting, 64 ms since the picture before, the send before took "
+    assert line == ("Low picture rate: picture frozen 900 ms at 6.8 s: the sender's queue dropped 13 pictures (10 late, "
+                    "3 up to the key picture); 13 were waiting, 64 ms since the picture before, the send before took "
                     "2 ms.")
     q.freeze = None
     q.put('P', False, t=1.95)
@@ -296,6 +371,19 @@ def test_one_line_per_gap_with_what_the_queue_saw():
     assert launcher.flow_stats_line(line, {'n': 0}, lambda ln, mark=True: logged.append(ln)) and logged == [line]
     assert line.startswith(deadman.FLOW_LINES) and not deadman.ShownProgress()(line)
     assert not stream.LOW_RATE_LINE.search(line)
+
+
+def test_the_line_says_where_the_rule_of_1_8_5_holds():
+    for fps, said in ((100, True), (76, True), (75, False), (60, False)):
+        q = _fresh(fps)
+        q.put('K', True, t=1.0)
+        assert q.pick(1.001) == ('K', True) and q.pick(1.002) is None
+        for k in range(14):
+            q.put(k, False, t=1.1)
+        assert q.pick(1.101) is None
+        q.put('K2', True, t=1.9)
+        assert q.pick(1.901) == ('K2', True)
+        assert (' Above 75 pictures a second the queue keeps the rule of 1.8.5.' in e.freeze_line(q.freeze, 1.0)) == said, fps
 
 
 def test_a_wait_the_program_asked_for_is_no_gap():
@@ -374,7 +462,7 @@ def test_a_gap_that_ends_in_an_encoder_restart_is_one_gap():
     new.put('K', True, t=3.5)
     assert new.pick(3.501) == ('K', True)
     f = new.freeze
-    assert (round(f['s'], 3), f['late'], f['chain'], f['restarts']) == (2.5, 1, 12, 1)
+    assert (round(f['s'], 3), f['late'], f['chain'], f['restarts']) == (2.5, 10, 3, 1)
     assert e.freeze_line(f, 2.0).endswith(' The encoder was restarted in it (1).')
     assert e.FreshQueue(60, 1).gap() is None
 
@@ -382,8 +470,9 @@ def test_a_gap_that_ends_in_an_encoder_restart_is_one_gap():
 def _session(monkeypatch, gop, life_s, **more):
     from test_idr_wait_slow_capture import FAKE
     from test_resume_after_pause import DARK, Receiver
-    monkeypatch.setattr(e, 'BURST_MAX', 0)                 # every picture but a key alone is a backlog
-    monkeypatch.setattr(e, 'encoder_command', lambda *a, **k: [sys.executable, FAKE, '60', str(gop)])
+    monkeypatch.setattr(e, 'FRESH_PERIODS', 0)             # every picture but a key alone is a backlog
+    monkeypatch.setattr(e, 'BURST_MAX', 0)
+    monkeypatch.setattr(e, 'encoder_command', lambda *a, **k: [sys.executable, FAKE, '60', '30' if a[2] == 50 else str(gop)])
     rx, lines = Receiver(life_s), []
     args = SimpleNamespace(source='desktop', mbit=40, display=0, keyframe_seconds=1, frames=0, host='127.0.0.1',
                            port=rx.port, headtrack=False, opentrack_port=0, blind_seconds=1e9, on_stats=lines.append,
@@ -413,7 +502,7 @@ def test_the_session_counts_what_it_sends_and_takes_an_open_gap(monkeypatch):
         q.put(k, False, t=now + 0.06)
     assert q.pick(now + 0.06) is None
     _r, _args, lines = _session(monkeypatch, 30, 3.0, open_gap=q.gap())
-    assert len(made) == 1 and made[0].n >= 4          # BURST_MAX 0: the keys go, 2 a second
+    assert len(made) == 1 and made[0].n >= 4          # only the keys go, 2 a second
     assert ' The encoder was restarted in it (1).' in lines[0]
 
 
@@ -435,3 +524,27 @@ def test_the_session_writes_the_gap_line_and_hands_an_open_gap_on(monkeypatch):
     r, args, lines = _session(monkeypatch, 100000, 6.0)
     assert (r['reason'], r['err'][:11]) == ('restart', 'no keyframe') and not lines
     assert args.open_gap['restarts'] == 1 and args.open_gap['since'] > 0
+
+
+def test_an_encoder_change_inside_the_session_hands_the_open_gap_on_too(monkeypatch):
+    from test_step_down import FakePlan
+    r, _args, lines = _session(monkeypatch, 100000, 6.0, plan=FakePlan(60, 30, after_s=0.0))      # the first one makes no more keys
+    assert r.get('reason') != 'restart' and lines and ' The encoder was restarted in it (1).' in lines[0]
+
+
+@pytest.mark.parametrize('theirs', [False, True])
+def test_only_the_eyepiece_receiver_gets_the_count(monkeypatch, theirs):
+    """Another receiver has another display queue: without the count the rule there is 1.8.5's."""
+    made, real = [], e.FreshQueue
+
+    def queue(*a, **k):
+        made.append(real(*a, **k))
+        return made[-1]
+    monkeypatch.setattr(e, 'FreshQueue', queue)
+    queue.END = real.END
+    if theirs:
+        other = SimpleNamespace(**{k: v for k, v in vars(e.ep).items() if not k.startswith('__')})
+        connect = e.connect_goggles
+        monkeypatch.setattr(e, 'connect_goggles', lambda args: (connect(args)[0], other))
+    _session(monkeypatch, 30, 1.5)
+    assert made and all((q.panel is None) == theirs for q in made)
