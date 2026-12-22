@@ -1431,6 +1431,7 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
     queue, k, spares = [own] + candidates, 0, None  # start cold) before any fallback
     x264, moved = None, False             # lane 186: the last step once it is reached; gfxcapture -> ddagrab done
     retest, again, absent = None, 0, []   # the processor's (settings, test) while the card is tested again; how often
+    told = []                             # card_failure of each of those tests
     if not hardware:
         queue, spares = [], []
 
@@ -1439,11 +1440,23 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
             absent.append(no_card() if no_card is not None and not t['ok'] else frozenset())
         return card_failure(t, absent[0])
 
-    def card_again():
-        try:
-            return prewarm_candidates(up, dict(opts, capture=retest[0].capture), dll, ffmpeg)[:1]
-        except BridgeError:
-            return []
+    def unproved():
+        """The cards whose failed tests prove nothing (review N1: proof about one card says nothing of the other)."""
+        by = {}
+        for x in tries:
+            if kind(x) is not None:
+                by.setdefault(x['card'], set()).add(kind(x))
+        return [e for e, ks in by.items() if 'cannot' not in ks]
+
+    def card_again(encoders):
+        out, cap = [], retest[0].capture
+        for enc in sorted(encoders, key=lambda e: e != own.encoder):
+            try:
+                out.append(prewarm_candidates(up, dict(opts, capture=cap), dll, ffmpeg)[0] if enc == own.encoder else
+                           make_settings(up, dict(opts, capture=cap, encoder=enc), dll, ffmpeg))
+            except BridgeError:
+                pass
+        return out
 
     def settle(s, t, words=None, again=False):
         if again:
@@ -1498,21 +1511,24 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
             if t['ok']:
                 return settle(s, t, again=True)
             why = kind(t)
+            told.append(why)
             if why == 'capture' and again < CARD_RETESTS:              # a screen lost again: no verdict either
                 again += 1
-                queue = card_again()
+                queue = queue + card_again([t['card']])
                 log_only('bridge path: no picture came in that test: the graphics card is tested again in %.0f s (%d of '
                          '%d)' % (CAPTURE_WAIT_S, again, CARD_RETESTS))
                 pause(CAPTURE_WAIT_S)
                 continue
-            return settle(*retest, words=X264_BUSY_ADVICE if why == 'busy' else None if why == 'cannot' else
-                          X264_AGAIN_ADVICE)
+            if queue:                     # the other card's test is still to come
+                continue
+            return settle(*retest, words=X264_BUSY_ADVICE if 'busy' in told else
+                          None if set(told) == {'cannot'} else X264_AGAIN_ADVICE)
         kinds = {kind(x) for x in tries} - {None}
-        if t['ok'] and is_x264(s) and kinds and 'cannot' not in kinds:
+        if t['ok'] and is_x264(s) and unproved():
             # nothing proved that the card cannot: it is tested again with the capture the processor just proved
             retest, again = (s, t), 1
-            queue = card_again()
-            if 'busy' in kinds:
+            queue = card_again(unproved())
+            if any(kind(x) == 'busy' and x['card'] in unproved() for x in tries):
                 log_only('bridge path: NVENC was busy: the graphics card is tested again in %.0f s' % BUSY_WAIT_S)
                 pause(BUSY_WAIT_S)
             else:

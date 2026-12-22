@@ -96,8 +96,14 @@ delta_real.py on a3830a6c, lock held 35 s): healthy 1 test 0.6-0.9 s; screen los
 3.3 s (Goggles 2: 3.4 s); lost again in test 7: NVENC after 8 tests, 4.7 s; old-driver stand-in: libx264 after 5 tests,
 2.4 s (in this direct call the real 616.92 driver keeps the old-driver hint off, so the base's cut of lower rates does not
 apply; no further card test, no wait); CUDA hidden (CUDA_VISIBLE_DEVICES=-1): libx264 after 5 tests, 2.7 s.
-Session limit NOT reproduced: 8 to 32 sessions held in one FFmpeg on the RTX 4090 (616.92) ran without an error,
-nvidia-smi counted 9-10, and the ladder's test passed at once (1 test) with 10 held; the (21) text is the reviewer's.
+Session limit: my hold was too short, not the limit absent. FFmpeg opens about one NVENC session every 0.17 s (7 after
+1.5 s, 9-10 after 2 s, as I counted, all 12 after about 2.6 s), so my ladders ran while sessions were still free. The
+reviewer reproduced it with a 3.2 s wait (delta 2): all 12 held -> libx264 after 6 tests with the busy sentence (3 tests
+with a saved gfxcapture, no wrong advice); sessions free again before the card's next test -> NVENC at 100 fps.
+
+Review N1 (delta 2, fixed): proof is per card. An old NVIDIA card or a left-over NVIDIA DLL beside a healthy AMD card
+whose one test failed: the AMD card gets the same further test and window line as NVENC (unproved() per card,
+card_again() builds each card's test with the processor's capture); the mirror case (AMD proven, NVIDIA not) too.
 
 ### Repeating the preset measurement (left open)
 

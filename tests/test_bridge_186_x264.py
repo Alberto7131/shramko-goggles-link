@@ -455,6 +455,48 @@ def test_a_text_that_proves_the_card_cannot_goes_to_the_processor_without_more_t
     assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16)]
 
 
+AMF_FAILED = '[h264_amf @ 01] CreateComponent(AMFVideoEncoderVCE_AVC) failed with error 30\n'
+NO_AMF = '[h264_amf @ 01] DLL amfrt64.dll failed to open\n'
+BOTH = {'nvenc': True, 'amf': True}
+
+
+def test_proof_about_the_nvidia_card_says_nothing_about_the_amd_card(monkeypatch, tmp_path):
+    """Review N1: an old NVIDIA card beside a healthy AMD card whose one test failed: the AMD card is tested again."""
+    seen = []
+
+    def says(capture, encoder, fps, mbps):
+        seen.append(encoder)
+        return (OLD_DRIVER if encoder == 'h264_nvenc' else
+                AMF_FAILED if encoder == 'h264_amf' and seen.count('h264_amf') == 1 else None)
+    pc = Pc(monkeypatch, tmp_path, GTX1060 + RADEON, BOTH, says).run()
+    assert [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_amf'] and what(pc.started[0])[1] == 'h264_amf'
+    assert pc.processor_lines() == []
+    pc = Pc(monkeypatch, tmp_path, GTX1060 + RADEON, BOTH, lambda capture, encoder, fps, mbps:
+            OLD_DRIVER if encoder == 'h264_nvenc' else None if encoder == 'libx264' else AMF_FAILED).run()
+    assert [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_amf'] and what(pc.started[0])[1] == 'libx264'
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + bridge.X264_AGAIN_ADVICE]
+
+
+def test_proof_about_the_amd_card_says_nothing_about_the_nvidia_card(monkeypatch, tmp_path):
+    """The mirror of N1: a healthy NVIDIA card failed with words that prove nothing; the AMD card cannot."""
+    seen = []
+
+    def says(capture, encoder, fps, mbps):
+        seen.append(encoder)
+        return NO_AMF if encoder == 'h264_amf' else None if 'libx264' in seen else AMF_FAILED.replace('amf', 'nvenc')
+    pc = Pc(monkeypatch, tmp_path, RTX3060 + RADEON, BOTH, says).run()
+    assert 'h264_amf' in [t[1] for t in pc.tests] and [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_nvenc']
+    assert what(pc.started[0])[1] == 'h264_nvenc' and pc.processor_lines() == []
+
+
+def test_a_video_card_of_unknown_maker_is_no_proof_that_nvidia_is_absent(monkeypatch, tmp_path):
+    """absent_encoders: an unknown name in the list may be the NVIDIA card, so its failure proves nothing."""
+    pc = Pc(monkeypatch, tmp_path, [('Microsoft Basic Display Adapter', 'unknown')], NVENC_DLL,
+            only('libx264', stderr='[h264_nvenc @ 01] something new\n')).run()
+    assert [t[1] for t in pc.tests][-2:] == ['libx264', 'h264_nvenc']
+    assert pc.processor_lines() == [bridge.X264_TEXT % (60, 16) + bridge.X264_AGAIN_ADVICE]
+
+
 def test_a_busy_card_on_a_saved_gfxcapture_is_busy_not_a_hybrid_laptop(monkeypatch, tmp_path):
     """Delta review D5: the session limit says OpenEncodeSessionEx failed like a hybrid laptop's refusal."""
     pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, only('libx264', stderr=NVENC_BUSY)).run('--capture=gfxcapture')
