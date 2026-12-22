@@ -3,12 +3,16 @@ its own (no thread, no sleep, no ffmpeg, no goggles).
 
     python -X utf8 tests/u186_replay.py --old c1ffce3d        the table old code against this tree's
 
-Three models, all with numbers measured on the 94 recorded rig runs of 19.-22.12.2026 (302,000 pictures):
+Models. The link's numbers are measured on the 94 recorded rig runs of 19.-22.12.2026 (302,000 pictures), the receiver
+is read from its source (natartos f51ba1d, mods/eyepiece/bridge), not measured on goggles:
 - the sender picks PICK_S after a picture was read, one send takes SEND_S + size / SEND_BPS; a write that meets a
   stall of the link ends when the stall ends;
-- the receiver on the goggles (eyepiece_bridge.c): 16 pictures; a key picture throws away what waits when more than
-  one waits; a 17th picture throws all of it away and waits for a key;
-- it shows a waiting picture every DECODE_S.
+- eyepiece_bridge.c q_push: 16 pictures; a key picture throws away what waits when more than one waits; a 17th picture
+  throws all of it away and waits for a key; the decoder takes DECODE_S a picture (sim/fake_hal.c: 2.9 ms);
+- hwdec.c cb_frame_full + dispout.c dispout_push: a decoded picture goes into the display queue at once: DISPLAY_CAP
+  places, a push into a full one is refused (-1001) and that picture is never seen, though the next ones still refer to
+  it. The panel takes one per refresh in order; nothing skips ahead;
+- every 600 pushes the receiver writes "dispout: pushed N, returned N, ..." to the PC (dispout_push).
 
 A recorded gap (tests/data/u186_gaps.csv, cut from the runs' sends.csv) has no rows for the pictures the queue dropped.
 `filled` puts them back: the encoder kept its 60 a second through every gap, so the pictures are known by number, not by
@@ -17,11 +21,13 @@ with a hole right before them.
 """
 import csv
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, 'data', 'u186_gaps.csv')
-PICK_S, SEND_S, SEND_BPS, DECODE_S, RECV_CAP = 0.00065, 0.0004, 500e6, 0.0034, 16
+PICK_S, SEND_S, SEND_BPS, DECODE_S, RECV_CAP = 0.00065, 0.0004, 500e6, 0.0029, 16
+DISPLAY_CAP, PANEL_HZ = 6, 100.079
 P_BYTES, KEY_BYTES = 40_000, 450_000
 
 
@@ -65,11 +71,63 @@ def with_hole(rows, at, hole, together):
     return [r for r in rows if r[0] <= at] + burst + [r for r in rows if r[0] > at + hole][len(more):]
 
 
-def replay(e, rows, fps, stall=None, send_s=None):
-    """rows through e.FreshQueue(fps) and the models -> [(shown at, read at)] of the pictures shown, and the queue.
-    stall = (from, to): the link takes nothing. send_s(t, size): another link."""
+class Goggles:
+    """The receiver, fed with (arrival, row) in order; `shown` = [(refresh that shows it first, read at)]."""
+
+    def __init__(self, hz=PANEL_HZ, log=None):
+        self.shown, self.waiting, self.need_key, self.decoder = [], [], True, 0.0
+        self.display, self.tick, self.n, self.hz, self.log = [], 0.0, 0, hz, log
+        self.pushed = self.refused = self.reclaimed = 0
+
+    def run(self, until):
+        """Everything up to `until`."""
+        while self.waiting and max(self.decoder, self.waiting[0][0]) + DECODE_S <= until:
+            at, row = self.waiting.pop(0)
+            self.decoder = max(self.decoder, at) + DECODE_S
+            self.refresh(self.decoder)
+            if len(self.display) >= DISPLAY_CAP:
+                self.refused += 1
+                continue
+            self.display.append(row[0])
+            self.pushed += 1
+            if self.pushed % 600 == 0 and self.log is not None:
+                returned = self.pushed - len(self.display) - 1          # the one on the panel is not back yet
+                self.log('dispout: pushed %d, returned %d, reclaimed (display drops) 0, errors %d'
+                         % (self.pushed, returned, self.refused), self.decoder)
+        self.refresh(until)
+
+    def refresh(self, until):
+        while self.tick <= until:
+            if self.display:
+                self.shown.append((self.tick, self.display.pop(0)))
+            elif until - self.tick > 1.0:                                # nothing to show for long: jump
+                self.n += int((until - self.tick) * self.hz) - 1
+            self.n += 1
+            self.tick = self.n / self.hz
+
+    def take(self, at, row):
+        self.run(at)
+        if self.need_key and not row[2]:
+            return
+        self.need_key = False
+        if row[2] and len(self.waiting) > 1:
+            self.waiting.clear()
+        if len(self.waiting) >= RECV_CAP:
+            self.waiting.clear()
+            self.need_key = True
+            return
+        self.waiting.append((at, row))
+
+
+def replay(e, rows, fps, stall=None, send_s=None, hz=PANEL_HZ, model=True):
+    """rows through e.FreshQueue(fps), the link and the goggles -> [(shown at, read at)] and the queue.
+    stall = (from, to): the link takes nothing. send_s(t, size): another link. model=False: without the panel's count."""
     q = e.FreshQueue(fps, 1, clock=lambda: 0.0)
-    sent, t, i, longest = [], 0.0, 0, 0.0
+    panel = e.PanelLead() if model and hasattr(e, 'PanelLead') else None
+    if panel is not None:
+        q.panel = panel
+    goggles = Goggles(hz, log=panel.report if panel is not None else None)
+    t, i, q.longest_wait, q.lost = 0.0, 0, 0.0, []
 
     def send(t, size):
         if stall is not None and stall[0] <= t < stall[1]:
@@ -83,51 +141,64 @@ def replay(e, rows, fps, stall=None, send_s=None):
         while i < len(rows) and rows[i][0] <= t:
             q.put(rows[i], rows[i][2], t=rows[i][0])
             i += 1
+        goggles.run(t)                              # its log line arrives before the next picture goes
         got = q.pick(t)
         if got is not None:
-            longest = max(longest, t - got[0][0])
+            q.longest_wait = max(q.longest_wait, t - got[0][0])
             t = send(t, got[0][1])
-            sent.append((t, got[0]))
+            goggles.take(t, got[0])
             if not q.items:
-                q.pick(t)                       # the sender asks again at once and then waits
-    q.longest_wait = longest
-    return receiver(sent), q
-
-
-def receiver(sent):
-    shown, waiting, need_key, free = [], [], True, 0.0
-
-    def run(until):
-        nonlocal free
-        while waiting and max(free, waiting[0][0]) + DECODE_S <= until:
-            at, row = waiting.pop(0)
-            free = max(free, at) + DECODE_S
-            shown.append((free, row[0]))
-    for at, row in sent:
-        run(at)
-        if need_key and not row[2]:
-            continue
-        need_key = False
-        if row[2] and len(waiting) > 1:
-            waiting.clear()
-        if len(waiting) >= RECV_CAP:
-            waiting.clear()
-            need_key = True
-            continue
-        waiting.append((at, row))
-    run(float('inf'))
-    return shown
+                q.pick(t)                           # the sender asks again at once and then waits
+    goggles.run(t + 1.0)
+    q.goggles = goggles
+    return goggles.shown, q
 
 
 def measure(shown, fps, event):
     """From the event's end (the burst came, the link takes data again): (longest time without a new picture around it,
-    age of the oldest picture shown after it, time until every picture shown is at most 2 periods old), all in ms."""
+    read to panel of the latest picture shown after it, time until every picture shown is at most 3.5 periods or 35 ms
+    old), all in ms."""
     gaps = [(b[0] - a[0]) for a, b in zip(shown, shown[1:]) if b[0] >= event - 1e-9]
     after = [(t, t - read) for t, read in shown if t >= event]
-    normal = 2.0 / fps
+    normal = max(3.5 / fps, 0.035)
     late = [k for k, (_t, age) in enumerate(after) if age > normal]
     back = after[late[-1] + 1][0] if late and late[-1] + 1 < len(after) else after[0][0]
     return max(gaps) * 1e3, max(age for _t, age in after) * 1e3, (back - event) * 1e3
+
+
+def summary(shown, seconds):
+    """Read to panel: median, p95, p99 in ms; time stood still for over 100 ms, scaled to a minute, in s; longest still
+    picture in ms. A still picture = from one new picture on the panel to the next."""
+    glass = sorted((t - read) * 1e3 for t, read in shown if t > 2.0)
+    gaps = [b[0] - a[0] for a, b in zip(shown, shown[1:]) if b[0] > 2.0]
+
+    def pct(p):
+        return glass[int((len(glass) - 1) * p)]
+    return pct(0.5), pct(0.95), pct(0.99), 60.0 / seconds * sum(g for g in gaps if g > 0.1), max(gaps) * 1e3
+
+
+def holes_a_minute(fps, seconds, per_minute, hole, seed=1, jitter=0.002, wobble=0):
+    """steady() with holes at random times, each followed by the pictures it owed; every read up to `jitter` late; keys
+    up to `wobble` pictures off their time."""
+    rnd = random.Random(seed)
+    rows = steady(fps, seconds, rnd.random())
+    if wobble:
+        moved = {max(0, k + (rnd.randint(-wobble, wobble) if k else 0)) for k, r in enumerate(rows) if r[2]}
+        rows = [(t, KEY_BYTES if k in moved else P_BYTES, k in moved) for k, (t, _n, _k) in enumerate(rows)]
+    starts, t = [], 2.0
+    while per_minute:
+        t += rnd.expovariate(per_minute / 60.0)
+        if t > seconds - 2:
+            break
+        starts.append(t)
+        t += hole
+    out, k = [], 0
+    for r in rows:
+        while k < len(starts) and starts[k] + hole <= r[0]:
+            k += 1
+        inside = k < len(starts) and starts[k] < r[0]
+        out.append((max(starts[k] + hole if inside else r[0] + rnd.random() * jitter, out[-1][0] if out else 0.0),) + r[1:])
+    return out
 
 
 PHASES = (0.05, 0.25, 0.5, 0.75, 0.95)          # how long before the event the last key picture came
@@ -179,20 +250,36 @@ def worst(rows):
     return tuple(max(r[k] for r in rows) for k in range(3))
 
 
+def cases(seconds=300):
+    """(name, fps, rows, keywords of replay) of the review's table."""
+    for fps in (100, 60):
+        steady_rows = holes_a_minute(fps, seconds, 0, 0)
+        yield '%d fps, no holes' % fps, fps, steady_rows, {}
+        yield '%d fps, one burst of 60 ms' % fps, fps, with_hole(holes_a_minute(fps, 60, 0, 0), 10.2, 0.060, 6 * fps // 100), {}
+        for n in (43, 193):
+            yield '%d fps, %d holes a minute of 64 ms' % (fps, n), fps, holes_a_minute(fps, seconds, n, 0.064), {}
+        for load in (1.1, 1.3, 1.6, 1.9):
+            yield ('%d fps, link %.1f periods a picture' % (fps, load), fps, holes_a_minute(fps, 60, 0, 0),
+                   dict(send_s=lambda t, _n, d=load / fps: d))
+        for stall in STALLS:
+            yield ('%d fps, link stalls %.1f s' % (fps, stall), fps, holes_a_minute(fps, 60, 0, 0),
+                   dict(stall=(10.2, 10.2 + stall)))
+
+
 def main():
+    """python -X utf8 tests/u186_replay.py [--old REF ...]: every case with each REF's code and this tree's."""
     root = os.path.dirname(HERE)
     sys.path[:0] = [os.path.join(root, 'eyepiece-pc'), root]
     import eyepiece_pc
-    old = load_old(sys.argv[sys.argv.index('--old') + 1] if '--old' in sys.argv else 'c1ffce3d')
-    print('%-34s | old: freeze, oldest shown, normal after | new (ms)' % '')
-    rows = [('%s, 4 together' % n, recorded_gap(old, n, r), recorded_gap(eyepiece_pc, n, r))
-            for n, r in recorded().items()]
-    rows += [('%d fps, hole %d ms, %d together' % (f, h * 1e3, k), worst(bursts(old, f, h, k)),
-              worst(bursts(eyepiece_pc, f, h, k))) for f in (60, 100) for h, k in HOLES]
-    rows += [('%d fps, link stalls %.2f s' % (f, s), worst(stalls(old, f, s)), worst(stalls(eyepiece_pc, f, s)))
-             for f in (60, 100) for s in (0.06,) + STALLS]
-    for name, a, b in rows:
-        print('%-34s | %5.0f %5.0f %5.0f | %5.0f %5.0f %5.0f' % ((name,) + a + b))
+    refs = sys.argv[sys.argv.index('--old') + 1:] if '--old' in sys.argv else ['c1ffce3d', 'ba1de7c4']
+    codes = [(r, load_old(r)) for r in refs] + [('this tree', eyepiece_pc)]
+    print('read to panel median / p95 / p99 ms; stood still s a minute; longest still ms')
+    for name, fps, rows, kw in cases():
+        print(name)
+        for ref, code in codes:
+            shown, q = replay(code, rows, fps, **kw)
+            print('   %-10s %5.1f / %5.1f / %5.1f   %5.1f   %5.0f   dropped %d, refused by the display %d'
+                  % ((ref,) + summary(shown, rows[-1][0]) + (q.dropped, q.goggles.refused)), flush=True)
 
 
 if __name__ == '__main__':
