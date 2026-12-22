@@ -83,6 +83,7 @@
  "home.bridge_processor": "Ekran kartı görüntüyü kodlayamadı, bu yüzden bunu şimdi işlemci yapıyor (saniyede {n} kare). Görüntü daha yavaş olabilir ve oyun kare kaybedebilir.",
  "home.bridge_processor_driver": "NVIDIA {need} veya daha yeni bir sürücüyle ekran kartı bunu yeniden yapabilir.",
  "home.bridge_processor_amd": "Güncel AMD sürücüsüyle ekran kartı bunu yapabilir.",
+ "home.bridge_processor_busy": "Ekran kartının kodlayıcısı meşguldü (başka bir program kullanıyor olabilir); bir sonraki Başlat ekran kartını yeniden dener.",
  "home.encoder_stall": "Kodlayıcı çalışmaya devam ederken art arda iki kez görüntü vermedi. Bir oyun çalışıyorsa kare hızını sınırlayın veya ekran kartını kullanan diğer programları kapatın; devam ederse bir rapor gönderin (\"Sorun bildir\").",
  "home.fps": "fps",
  "home.latency_p95": "gecikme p95",

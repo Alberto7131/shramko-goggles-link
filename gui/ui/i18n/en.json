@@ -83,6 +83,7 @@
  "home.bridge_processor": "The graphics card could not encode the picture, so the processor does it now ({n} frames per second). The picture may be slower and the game may lose frames.",
  "home.bridge_processor_driver": "With NVIDIA driver {need} or newer the graphics card can do it again.",
  "home.bridge_processor_amd": "With the current AMD driver the graphics card can do it.",
+ "home.bridge_processor_busy": "The graphics card's encoder was busy (another program may be using it); the next Start tries the graphics card again.",
  "home.encoder_stall": "The encoder gave no picture twice in a row while it kept running. If a game is running, cap its frame rate or close other programs that use the graphics card; if it keeps happening, send a report (Report a problem).",
  "home.fps": "fps",
  "home.latency_p95": "latency p95",

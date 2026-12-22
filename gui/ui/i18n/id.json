@@ -87,6 +87,7 @@
  "home.bridge_processor": "Kartu grafis tidak dapat meng-encode gambar, jadi sekarang prosesor yang melakukannya ({n} frame per detik). Gambar bisa lebih lambat dan game bisa kehilangan frame.",
  "home.bridge_processor_driver": "Dengan driver NVIDIA {need} atau lebih baru, kartu grafis dapat melakukannya lagi.",
  "home.bridge_processor_amd": "Dengan driver AMD terbaru, kartu grafis dapat melakukannya.",
+ "home.bridge_processor_busy": "Encoder kartu grafis sedang sibuk (mungkin dipakai program lain); Start berikutnya akan mencoba kartu grafis lagi.",
  "home.encoder_stall": "Encoder tidak memberikan gambar dua kali berturut-turut padahal tetap berjalan. Jika ada game yang berjalan, batasi frame rate-nya atau tutup program lain yang memakai kartu grafis; jika terus terjadi, kirim laporan (Laporkan masalah).",
  "home.fps": "fps",
  "home.latency_p95": "latensi p95",

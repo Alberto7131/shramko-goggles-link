@@ -87,6 +87,7 @@
  "home.bridge_processor": "A placa de vídeo não conseguiu codificar a imagem, então agora o processador faz isso ({n} quadros por segundo). A imagem pode ficar mais lenta e o jogo pode perder quadros.",
  "home.bridge_processor_driver": "Com o driver NVIDIA {need} ou mais recente, a placa de vídeo pode voltar a fazer isso.",
  "home.bridge_processor_amd": "Com o driver AMD atual, a placa de vídeo pode fazer isso.",
+ "home.bridge_processor_busy": "O codificador da placa de vídeo estava ocupado (talvez outro programa o esteja usando); o próximo Iniciar tentará a placa de vídeo de novo.",
  "home.encoder_stall": "O codificador não deu imagem duas vezes seguidas enquanto continuava rodando. Se há um jogo rodando, limite a taxa de quadros dele ou feche outros programas que usam a placa de vídeo; se continuar acontecendo, envie um relatório (Relatar um problema).",
  "home.fps": "fps",
  "home.latency_p95": "atraso p95",

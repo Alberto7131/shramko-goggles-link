@@ -87,6 +87,7 @@
  "home.bridge_processor": "La scheda grafica non è riuscita a codificare l'immagine, quindi ora lo fa il processore ({n} fotogrammi al secondo). L'immagine può essere più lenta e il gioco può perdere fotogrammi.",
  "home.bridge_processor_driver": "Con il driver NVIDIA {need} o più recente la scheda grafica può farlo di nuovo.",
  "home.bridge_processor_amd": "Con il driver AMD attuale la scheda grafica può farlo.",
+ "home.bridge_processor_busy": "L'encoder della scheda grafica era occupato (forse lo usa un altro programma); il prossimo Avvio riproverà la scheda grafica.",
  "home.encoder_stall": "L'encoder non ha dato immagine due volte di seguito pur continuando a funzionare. Se c'è un gioco in esecuzione, limitane il frame rate o chiudi altri programmi che usano la scheda grafica; se succede di nuovo, invia una segnalazione (Segnala un problema).",
  "home.fps": "fps",
  "home.latency_p95": "ritardo p95",
