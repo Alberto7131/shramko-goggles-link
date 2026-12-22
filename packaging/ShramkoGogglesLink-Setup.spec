@@ -24,6 +24,11 @@ _pin = importlib.util.module_from_spec(_pin_spec)
 _pin_spec.loader.exec_module(_pin)
 FFMPEG = _pin.ffmpeg_to_bundle(ROOT)
 _pin.require_pinned(FFMPEG)
+# And it stops unless this is Python 3.13 (it goes into the installer; packaging/python_pin.py says why).
+_py_spec = importlib.util.spec_from_file_location('python_pin', os.path.join(ROOT, 'packaging', 'python_pin.py'))
+_py_pin = importlib.util.module_from_spec(_py_spec)
+_py_spec.loader.exec_module(_py_pin)
+_py_pin.require_python()
 ADB_DIR = os.environ.get('SHRAMKO_ADB_DIR') or r'C:\dev\_tools\platform-tools'
 
 with open(os.path.join(ROOT, 'shramko_goggles_link.py'), encoding='utf-8') as _f:

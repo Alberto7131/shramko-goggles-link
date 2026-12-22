@@ -61,9 +61,24 @@ gates in this run.
 - [x] N1 of the second reader (`C:/dev/ggl-wt/186-train-review.md`, SHIP): `py.texts.session_held_end` in all 14 languages, with the
   Start button's own word. NEEDS NATIVE CHECK: the key in cs, de, fr, hu, id, it, nl, pl, pt-BR, ru, tr, uk, zh-Hans is a machine
   translation. Window text, i18n and B-082 files 232 passed, 46 skipped (no goggles-bridge beside this tree); NEG OK.
+- [x] N2 of the second reader: `scripts/build_onefile.ps1` builds with Python 3.13 only (`SHRAMKO_PY`, else `py -3.13`, never the `python`
+  of the PATH) and stops with a message otherwise; `packaging/python_pin.py` checks the interpreter before PyInstaller, in the
+  spec too, and the Python inside the built program after it. Both 1.8.5 builds hold python313.dll by this check. The lead's
+  `build_release.sh` runs this script with `SHRAMKO_PY`, so it gets all three checks without a change (its log names them).
+  Tests with a stand-in for the interpreter, nothing was built: `test_python_pin` 13 passed, with the ten other files that read
+  the spec or the script 213 passed, 3 skipped; NEG OK; 5 mutations, 4 caught, the 5th by a case added for it.
 - [ ] 7. Merge `lane/186-bridge-x264` when it is ready (its status says not finished), fill the places marked
   `LANE 186-bridge-x264`, and check the words the program says at 60, 45 and 30 against `film-runs.example.json`.
+  Merge preview with 341f2d0b: one conflict, `gui/ui/shell.html` (one generated line): take either side, then
+  `python scripts/sync_shell_i18n.py`.
 - [ ] 8. Gates, CI, build, live check, release: the lead.
+
+## Watch
+
+- `test_the_window_shows_the_wait_not_virtual_flight[mini-de]` (a window test from 1.8.5) failed once in the second reader's run, with
+  six test runs at the same time (119 of 120 passed). It did not come back in 9 runs: 3 full ones side by side and 6 of that
+  group. Its message was not kept. If it fails in the gates: keep the output before running it again.
+- The Integra left USB by itself after about two hours in the check of 1.8.5 (22.12, 14:50). The film is at 1:35 for that reason too.
 
 ## Cost notes
 
