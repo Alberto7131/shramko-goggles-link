@@ -120,6 +120,9 @@ class Pc:
         for k in ('SHRAMKO_BRIDGE_ENC', 'SHRAMKO_BRIDGE_F1', 'SHRAMKO_BRIDGE_PREWARM'):
             monkeypatch.delenv(k, raising=False)
         pc = self
+        self.speed, self.timed = 8.0, []                  # ms a picture of the processor's timing test: 60 fps
+        monkeypatch.setattr(bridge, 'x264_speed', lambda ffmpeg, mbps=16, **k: (pc.timed.append(mbps), pc.speed)[1],
+                            raising=False)
 
         class Engine:
             def __init__(self, s, log_path, **kw):
@@ -709,3 +712,82 @@ def test_the_words_of_the_line():
     assert 'graphics card could not encode' in bridge.X264_TEXT and 'processor does it now' in bridge.X264_TEXT
     assert 'may be slower' in bridge.X264_TEXT and 'may lose frames' in bridge.X264_TEXT and 'driver' not in bridge.X264_TEXT
     assert bridge.x264_advice([{'driver': '610'}], [], NO_DLL) == ''         # the cards could not be read: no advice
+
+
+# ---- the processor's rate (lead 22.12): the highest one its own timing test holds with reserve ------------------
+
+def test_the_rate_rule_and_its_thresholds():
+    rate = bridge.x264_rate
+    assert [rate(ms) for ms in (5.0, 10.6, 10.7, 14.2, 14.3, 21.3, 80.0, None)] == [60, 60, 45, 45, 30, 30, 30, 30]
+    assert rate(5.0, cap=45) == 45 and rate(5.0, cap=30) == 30 and rate(12.0, cap=100) == 45   # the person's: never raised
+    assert rate(5.0, cap=20) == 30                                   # below every rate: the lowest
+
+
+@kinds
+@pytest.mark.parametrize('ms, fps, mbps', [(8.0, 60, 16), (12.0, 45, 12), (20.0, 30, 8), (None, 30, 8)])
+def test_the_processor_streams_at_the_rate_its_timing_test_holds(monkeypatch, tmp_path, up, ms, fps, mbps):
+    pc = Pc(monkeypatch, tmp_path, INTEL, NO_DLL, only('libx264'), up)
+    pc.speed = ms                                    # 20 ms: this PC made half as fast (status file)
+    pc.run(model='ZV901')
+    assert pc.tests == [('ddagrab', 'libx264', 60, 16)] and pc.timed == [16]          # one test, one timing
+    assert pc.processor_lines() == [bridge.X264_TEXT % (fps, mbps)]
+    cmd, text = pc.started[0], ' '.join(pc.started[0])
+    assert 'framerate=%d' % fps in text and (fps == 60 or 'framerate=60' not in text)    # fewer pictures are taken
+    assert (cmd[cmd.index('-g') + 1], cmd[cmd.index('-b:v') + 1], cmd[cmd.index('-bufsize') + 1]) == (
+        str(fps), str(mbps * 1_000_000), '384000')                                   # a frame keeps its 60 fps size
+    assert sum('timing test took' in x and 'encodes at %d fps' % fps in x for x in pc.logged) == 1
+
+
+@kinds
+def test_a_card_that_encodes_is_never_timed(monkeypatch, tmp_path, up):
+    monkeypatch.setattr(bridge, 'make_settings', _for_dll(NVENC_DLL))
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, lambda *a: None, up).run()
+    assert pc.timed == [] and len(pc.tests) == 1 and 'libx264' not in pc.started[0]
+
+
+def test_a_card_that_passes_its_further_test_is_not_timed(monkeypatch, tmp_path):
+    seen = []
+
+    def says(capture, encoder, fps, mbps):            # busy until the processor passed, then free again
+        seen.append(encoder)
+        return None if 'libx264' in seen else NVENC_BUSY
+    pc = Pc(monkeypatch, tmp_path, RTX3060, NVENC_DLL, says).run()
+    assert pc.tests[-2][1] == 'libx264' and pc.timed == [] and 'h264_nvenc' in pc.started[0]
+
+
+@pytest.mark.skipif(UP is None, reason='goggles-bridge not found')
+@pytest.mark.parametrize('capture', ['ddagrab', 'gfxcapture'])
+def test_goggles_bridge_capture_follows_the_processor_rate(capture):
+    s = bridge.x264_settings(UP, dict(fps=None, bitrate_mbps=None, capture=None, encoder=None), 'x.dll', 'ffmpeg.exe',
+                             capture)
+    object.__setattr__(s, 'x264_fps', 30)
+    for mode in ('new', '160'):
+        cmd = bridge.bridge_command(UP.engine.encoder_command(s), s, mode)
+        text = ' '.join(cmd)
+        assert cmd[cmd.index('-g') + 1] == '30' and cmd[cmd.index('-b:v') + 1] == '8000000'
+        if capture == 'ddagrab':
+            assert 'framerate=30' in text and 'framerate=60' not in text
+        else:
+            assert '+1/30,' in text and 'N/(30*TB)' in text and cmd[cmd.index('-r') + 1] == '30'
+            assert '+1/60' not in text and 'N/(60*TB)' not in text and 'max_framerate=1000' in text
+
+
+def test_the_timing_test_command_and_its_reading():
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append((cmd, kw))
+        return subprocess.CompletedProcess(cmd, 0, '', 'frame=   60\nbench: utime=0.700s stime=0.020s rtime=0.594s\n')
+    assert bridge.x264_speed('ff.exe', 16, run=run) == 9.9
+    cmd, kw = seen[0]
+    assert cmd[:2] == ['ff.exe', '-hide_banner'] and '-benchmark' in cmd and bridge.X264_TEST_SOURCE in cmd
+    assert cmd[cmd.index('-c:v'):-3] == bridge.x264_encoder_args(60, 16) and cmd[-3:] == ['-f', 'null', '-']
+    assert kw['timeout'] == bridge.X264_TEST_TIMEOUT_S and 'noise=' in bridge.X264_TEST_SOURCE
+    assert bridge.x264_speed('ff.exe', run=lambda c, **k: subprocess.CompletedProcess(c, 1, '', 'rtime=0.5s')) is None
+
+    def late(c, **k):
+        raise subprocess.TimeoutExpired(c, 10)
+
+    def gone(c, **k):
+        raise OSError('no exe')
+    assert bridge.x264_speed('ff.exe', run=late) is None and bridge.x264_speed('ff.exe', run=gone) is None

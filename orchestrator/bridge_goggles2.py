@@ -980,6 +980,16 @@ X264_PRESET, X264_THREADS = 'ultrafast', 1        # one slice per frame
 X264_MORE = '8x8dct=1'                            # ultrafast turns it off and the stream drops to Constrained Baseline
 X264_FPS, X264_MBPS = 60, 16                      # a lower --bridge-bitrate-mbps of the person is kept
 X264_BASE = 'amf'                                 # goggles-bridge's AMF command copies the picture off the card, as x264 needs
+# Lead 22.12: when x264 needs longer than the picture period, FFmpeg's fixed queues between the capture and the encoder
+# fill (about four pictures; no command-line option sizes them) and the delay grows to 120-260 ms. So the processor's
+# rate is the highest of X264_RATES at which a picture of the timing test takes at most X264_RESERVE of the period:
+# pictures it has no time for are then never captured. The bitrate follows the rate (a frame keeps its 60 fps size).
+X264_RATES = (60, 45, 30)
+X264_RESERVE = 0.64                               # measured 22.12: noise at 64 % of the period held 60 fps, at 83 % it did not
+X264_TEST_SOURCE = 'testsrc2=s=1920x1080:r=60,noise=alls=40:allf=t,loop=loop=-1:size=20,format=nv12'   # 20 made once
+X264_TEST_FRAMES, X264_TEST_TIMEOUT_S = 60, 10
+X264_RATE_LOG = ('bridge path: a picture of the processor\'s timing test took %s ms: it encodes at %d fps, %d Mbps (at most '
+                 '%.1f ms a picture for %d fps)')
 
 # Reviews of lane 186: why a test on a graphics card failed (card_failure). 'cannot' only where the encoder's words prove
 # that the card cannot encode with this FFmpeg (CARD_CANNOT, the old-driver line, or no video card of that maker: a
@@ -1044,10 +1054,52 @@ def x264_encoder_args(fps=X264_FPS, mbps=X264_MBPS, *, preset=X264_PRESET, threa
     a buffer under the goggles' frame limit."""
     bitrate = str(mbps * 1_000_000)
     return ['-c:v', X264, '-preset', preset, '-tune', 'zerolatency', '-profile:v', 'high',
-            '-level:v', '4.2' if fps == 60 else '5.1', '-b:v', bitrate, '-maxrate', bitrate,
-            '-bufsize', str(BRIDGE_VBV_BITS[fps]), '-bf', '0', '-refs', '1', '-g', str(fps),
+            '-level:v', '4.2' if fps <= 60 else '5.1', '-b:v', bitrate, '-maxrate', bitrate,
+            '-bufsize', str(BRIDGE_VBV_BITS.get(fps, BRIDGE_VBV_BITS[X264_FPS])), '-bf', '0', '-refs', '1', '-g', str(fps),
             '-force_key_frames', x264_keyframe_expr(fps), '-forced-idr', '1',
             '-x264-params', 'aud=1:repeat-headers=1:scenecut=0:threads=%d:%s' % (threads, X264_MORE), '-flush_packets', '1']
+
+
+def x264_speed(ffmpeg, mbps=X264_MBPS, *, run=subprocess.run, timeout_s=X264_TEST_TIMEOUT_S):
+    """Milliseconds libx264 takes for a picture of moving, noisy 1080p (X264_TEST_SOURCE: about as hard as noise from a
+    file, 9.9 against 10.6 ms here) in the session's settings, from ffmpeg's -benchmark; None when it could not be timed."""
+    cmd = ([str(ffmpeg), '-hide_banner', '-nostdin', '-benchmark', '-f', 'lavfi', '-i', X264_TEST_SOURCE,
+            '-frames:v', str(X264_TEST_FRAMES)] + x264_encoder_args(X264_FPS, mbps) + ['-f', 'null', '-'])
+    try:
+        out = run(cmd, capture_output=True, text=True, timeout=timeout_s,
+                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r'rtime=([\d.]+)s', '%s\n%s' % (_text(getattr(out, 'stderr', '')), _text(getattr(out, 'stdout', ''))))
+    if getattr(out, 'returncode', 1) != 0 or not m:
+        return None
+    return round(float(m.group(1)) * 1000 / X264_TEST_FRAMES, 1)
+
+
+def x264_rate(ms, cap=None):
+    """The highest of X264_RATES, not above `cap` (a rate the person set: never raised), whose picture period leaves the
+    reserve at `ms` a picture of the timing test; the lowest when none does or the time is unknown."""
+    rates = [r for r in X264_RATES if cap is None or r <= cap] or [min(X264_RATES)]
+    return next((r for r in rates if ms is not None and ms <= X264_RESERVE * 1000 / r), rates[-1])
+
+
+def x264_stream(settings):
+    """(fps, Mbps) of the processor's stream: the rate its timing test chose (x264_fps), else the settings' own."""
+    fps = getattr(settings, 'x264_fps', None) or int(settings.fps)
+    return fps, max(1, int(settings.bitrate_mbps) * fps // int(settings.fps))
+
+
+def x264_capture_rate(cmd, old, new):
+    """goggles-bridge's capture at `new` pictures a second instead of `old`: ddagrab's framerate, gfxcapture's pacing
+    and -r. A picture the encoder has no time for is never taken (lead 22.12: dropped before encoding, not queued)."""
+    out = list(cmd)
+    for i, c in enumerate(out):
+        if i and out[i - 1] == '-r' and c == str(old):
+            out[i] = str(new)
+        elif c.startswith(('ddagrab=', 'gfxcapture=', 'select=', 'hwdownload,')) or 'setpts=N/(' in c:
+            out[i] = (c.replace(':framerate=%d' % old, ':framerate=%d' % new).replace('+1/%d,' % old, '+1/%d,' % new)
+                      .replace('N/(%d*TB)' % old, 'N/(%d*TB)' % new))
+    return out
 
 
 def enc_mode(environ=None):
@@ -1462,7 +1514,11 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
         if again:
             log_only('bridge path: the graphics card passed its test this time: it encodes, not the processor')
         elif is_x264(s):
-            say(X264_TEXT % (s.fps, s.bitrate_mbps) + (words if words is not None else
+            ms = x264_speed(ffmpeg, s.bitrate_mbps)
+            object.__setattr__(s, 'x264_fps', x264_rate(ms, opts.get('fps')))
+            log_only(X264_RATE_LOG % (('%.1f' % ms if ms is not None else 'unknown',) + x264_stream(s)
+                                      + (X264_RESERVE * 1000 / s.x264_fps, s.x264_fps)))
+            say(X264_TEXT % x264_stream(s) + (words if words is not None else
                                                        advice(tries) if advice is not None else ''))
         elif spare_words(s, own):
             say(SPARE_CAPTURE_TEXT % s.capture if s.encoder == own.encoder else
@@ -1470,8 +1526,9 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
         elif s is not own:                # "could not run" only when both tries at its own settings failed, not slow
             text = PREWARM_SLOW_TEXT if any(x['timed_out'] for x in tries[:2]) else PREWARM_FALLBACK_TEXT
             say(text % (own.fps, own.bitrate_mbps, s.fps, s.bitrate_mbps))
-        row = dict(result='ok' if s is own or again else 'fallback', ms=sum(x['ms'] for x in tries), fps=s.fps,
-                   bitrate_mbps=s.bitrate_mbps, encoder=t['encoder'],
+        fps, mbps = x264_stream(s) if is_x264(s) else (s.fps, s.bitrate_mbps)
+        row = dict(result='ok' if s is own or again else 'fallback', ms=sum(x['ms'] for x in tries), fps=fps,
+                   bitrate_mbps=mbps, encoder=t['encoder'],
                    tries=[dict(fps=x['fps'], bitrate_mbps=x['bitrate_mbps'], ms=x['ms'], ok=x['ok'],
                                spawn=x['spawn']) for x in tries])
         return s, row
@@ -1582,7 +1639,10 @@ def bridge_command(cmd, settings, mode='new', native=False):
     if is_x264(settings) and '-c:v' in out:
         i = out.index('-c:v')             # the encoder's own part ends where the stream's output begins
         end = min(out.index(o, i) for o in ('-bsf:v', '-thread_queue_size', '-frames:v', '-f') if o in out[i:])
-        out[i:end] = x264_encoder_args(int(settings.fps), int(settings.bitrate_mbps))
+        fps, mbps = x264_stream(settings)
+        out[i:end] = x264_encoder_args(fps, mbps)
+        if fps != int(settings.fps):
+            out = x264_capture_rate(out, int(settings.fps), fps)
     if mode == '160':
         return out
     for i in range(len(out) - 5):
@@ -2957,7 +3017,7 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
             if not hardware:
                 settings = x264_candidates(up, opts, dll or 'simulated.dll', ffmpeg or 'ffmpeg.exe')[0]
                 check_settings(up, settings, mode)
-                say(X264_TEXT % (settings.fps, settings.bitrate_mbps))
+                say(X264_TEXT % x264_stream(settings))
         if native is not None and native.ok and not native_applies(up, settings, mode):
             # review 38 M2: the encoder test settled on settings without the no-resize graph (the spare capture,
             # the other encoder): the run log's last line of the flag says so (the harness judges B by it)

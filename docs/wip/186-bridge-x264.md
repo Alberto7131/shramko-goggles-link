@@ -16,6 +16,8 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] Independent review (FIX, 22.12, `186-bridge-x264-review.md`): H1, H2, M1, H3, L1-L3 closed, see "Review fixes"
 - [x] Superfast against ultrafast in the lead's quiet minute (22.12): ultrafast stays, see "Preset comparison"
 - [x] Delta review (FIX, 1c50245f): D1-D5 closed by the lead's turned sorting, see "Delta fixes"
+- [x] CLOSE IT (22.12): the processor's rate from its own timing test (x264_speed, x264_rate, x264_capture_rate); 15 tests
+- [ ] CLOSE IT: before/after on a half-speed processor, written below
 - [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 
