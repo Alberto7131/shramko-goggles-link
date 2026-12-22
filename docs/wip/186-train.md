@@ -33,6 +33,9 @@ gates in this run.
     since 1.6.7. All ten scenes pass with goggles-bridge f153064 (before: "Invalid AVI RIFF length", or stopped at the risk box).
   - Checks: `test_bridge_b082_capture_restart` 98 passed, the other 23 bridge files with the window steps and the hand-over
     475 passed, both with goggles-bridge f153064; NEG OK on 50623fbe's code; 8 mutations, all caught; ruff clean.
+  - 809b090c: the simulated window close set the stop event and cleared it again; when the engine looked in between, the
+    test failed (seen once, on the merged preview; always with 30 ms in between; the older window-close test had it too).
+    The engine no longer sees that stop: 12 runs of the group four at a time and 98 passed; the 3 mutations it holds still caught.
 - [x] 5. `__version__ = '1.8.6'`; README.md (status line, `## What 1.8.6 changes`), docs/i18n/README.ko.md status line, AGENTS.md,
   llms.txt, docs/STATUS.md (line 3, `## What 1.8.6 changes`), docs/releases/1.8.5.md (the d6 item points to 1.8.6),
   docs/releases/1.8.6.md as a draft: "up to 75 pictures a second", 100 unchanged, numbers from simulation, live check not run
@@ -40,7 +43,17 @@ gates in this run.
 - [x] 6. Plan of the live check, `docs/wip/186-g8.md`, both lanes in one session. The hold tool `tests/u186_hold.py` knew only a
   source run and would have found no ffmpeg of the installed program; it takes both now (test with a stand-in for psutil;
   not tried on a running installer).
-- [ ] 7. Merge `lane/186-bridge-x264` when it is ready, fill the places marked `LANE 186-bridge-x264`.
+- Tests after steps 5 and 6: the docs and version selection of the last train 314 passed, 6 skipped; `test_186_queue_freeze` (116
+  now) and `test_start_notice` 128 passed; the other touched files with community, window texts, B-084 and 185_safety 285
+  passed. Links: 0 missing.
+- Merge preview, 22.12: `git merge-tree` of 809b090c with `lane/186-bridge-x264` 53479df6: no conflicts. On that merged tree
+  `test_bridge_186_x264`, `test_window_texts_170` and `test_bridge_launcher` 145 passed, `test_bridge_b082_capture_restart` 98 passed.
+- [ ] 7. Merge `lane/186-bridge-x264` when it is ready (its status says not finished), fill the places marked
+  `LANE 186-bridge-x264`, and look at section 2 of `186-g8.md` again: it needs the lane's way to force 45 and 30.
 - [ ] 8. Gates, CI, build, live check, release: the lead.
 
 ## Cost notes
+
+- Train worker (22.12): the most turns went to tests that depend on timing: two of the lane and one of step 4 (Python 3.11's
+  clock, encoder start, a set-and-clear of an event). Cheaper: a lane runs its new tests on the Python of the gates (3.11 here)
+  and four at a time before it says ready; an own folder in the shared scratchpad from the start.
