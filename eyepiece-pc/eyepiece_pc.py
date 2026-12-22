@@ -2477,7 +2477,7 @@ FLOW_CAUSE_WINDOWS = 2      # the same cause in 2 windows in a row before it is 
 FLOW_CAUSE_REPEAT_S = 60.0  # one line per cause and minute at most
 
 
-WAIT_LONG_S = 0.050         # a wait for the next picture this long is a hole in the capture (3 periods at 60 Hz)
+WAIT_LONG_S = 0.050         # a wait for the next picture this long is a hole (3 periods at 60 Hz): the grab or the encoder
 AT_ONCE_S = 0.003           # pictures that come closer than this came together (200 a second are 5 ms apart)
 WAIT_WINDOWS = 10           # the send line's longest wait and most at once: the last 10 windows, as every tenth line
 #                             reaches the log
@@ -2529,7 +2529,7 @@ class FlowCounters:
 
 
 def wait_note(counters):
-    """The send line's part about the capture. In front of stats_tail: timeline.STATS_TAIL ends that line."""
+    """The send line's part about how the pictures came from ffmpeg. In front of stats_tail: timeline.STATS_TAIL ends that line."""
     if counters is None:
         return ''
     longest, most, over = counters.waits()

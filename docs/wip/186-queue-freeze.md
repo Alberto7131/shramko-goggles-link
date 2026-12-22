@@ -15,7 +15,8 @@ No goggles, USB, adb, build or GitHub write besides pushing this branch.
 - [x] Bridge read: no such trap (below).
 - [x] Negative control on c1ffce3d: NEG OK. 6 mutations of the rule and the cause word, each caught. 23 related test files:
   349 passed, 1 skipped; ruff clean. Not run: gates, whole suite, builds, any live run.
-- [ ] Experiment capgap.py, last, when nothing else runs.
+- [x] Experiment capgap.py, 22.12.2026 16:39-16:42, result below. Liftoff closed, monitor back at 3840x2160 at 30 Hz.
+- [ ] Independent review; then the live check on Goggles 3 (below).
 
 ## Design
 
@@ -64,4 +65,50 @@ goggles-bridge f1530642 `engine.py:347,383-393`: a queue of 1 picture, the reade
 it is taken, nothing is dropped for age or number. The only drop is a picture over the size limit. No change; the
 files are pinned by hash anyway.
 
+## Experiment: why pictures come together
+
+`capgap.py` from the analysis, unchanged but for the tree it imports (this one). Before it 90 s without another test run
+or ffmpeg; 21 samples during it found none. Six parts of 20 s, 60 Hz:
+
+| Part | fps | grab holes a minute (longest) | read holes a minute | without a grab hole | reads with 3 / 4+ |
+|---|---|---|---|---|---|
+| S strip, game minimised | 60.0 | 0 (17 ms) | 0 | 0 | 0 / 0 |
+| G menu in front | 59.7 | 0 (34 ms) | 43 | 43 | 0 / 0 |
+| GS both | 60.0 | 0 (34 ms) | 0 | 0 | 0 / 0 |
+| GS both | 59.9 | 0 (33 ms) | 0 | 0 | 0 / 0 |
+| G menu in front | 58.1 | 0 (34 ms) | 193 | 193 | 0 / 0 |
+| S strip, game minimised | 60.0 | 0 (17 ms) | 0 | 0 | 0 / 0 |
+
+- ddagrab did not stand still in any part: cause 2 of the analysis is not what happened here. The holes of 50 ms and more
+  are behind the grab, between it and the read: the encoder step, or the reader.
+- They come only with the menu in front and nothing else moving. The game's load alone is not it (GS has it too), and our
+  reader hardly (the same reader is clean in S and GS). Left: the encoder step while the game has the screen to itself.
+- Not told apart: the strip gives a new picture at every refresh AND keeps the game from drawing straight to the screen.
+  Not known: which of the two matters.
+- No read brought 3 or more pictures, so the moment that made the old queue drop did not come up in these 40 s of G. How
+  close together the pictures came after a hole is not in the script's output.
+- A longer G run with a row per picture (`caprows.py`, scratchpad) was started once and gave no data: the monitor did not take
+  the 1080p mode, and at 4K the encoder refuses this command. Not repeated: someone had used the PC seconds before.
+
+## What only real goggles can show
+
+That the picture no longer freezes, and the latency around a burst. Live check: Goggles 3, Liftoff Micro Drones in its menu in
+front, Auto, 60 Hz, 10 minutes, twice (1.8.5 and this branch). Read in the log:
+- `picture frozen ... the sender's queue dropped`: none on this branch;
+- the send line's `most at once` 4 or more and `late-dropped` unchanged at that moment: a burst came and went through;
+- `lat p95` and `send->push p95`: not above 1.8.5's.
+Then pull the USB cable's load up (a second adb push) or use a USB 2 port: `late-dropped` rises, `lat p95` is back within
+a second.
+
+## Not verified
+
+- The real arrival times of dropped pictures (no row in any recording); r3 and a3 may have had another trigger.
+- A process that stalls (cause 4) for over 100 ms still costs a drop, and `measured cause: link` can then be wrong: the queue
+  sees how long the sender was away, not why.
+- The tinkerglass receiver's own queue size (BURST_MAX is made for eyepiece_bridge's 16).
+
 ## Cost notes
+
+- Most turns went into the tests of other lanes that pinned the count rule or used the ffmpeg queue for the native helper, and
+  into the drain rule (a deadline alone let a slow link send late pictures for 50 ms). A list of tests that build a FreshQueue
+  without `on_need_idr`, and the receiver's queue size in `docs/agent-map.md`, would have saved both.
