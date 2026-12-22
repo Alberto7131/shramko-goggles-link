@@ -2,8 +2,10 @@
 goggles stood still up to the next key picture (0.2-0.9 s). Now a picture is late by the time it really waited, and a
 short queue may drain. Replay on recorded and made-up arrival times (tests/u186_replay.py); no ffmpeg, no goggles."""
 import re
+import socket
 import sys
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -55,6 +57,41 @@ def test_one_burst_at_100_fps_does_not_stay_in_the_goggles_display_queue(hole, t
     assert replay.summary(shown, 20)[4] <= 100
 
 
+@pytest.mark.parametrize('hole, together, seed, at', [(0.060, 6, 46, 11.088), (0.090, 9, 25, 10.577)])
+def test_a_burst_that_fits_the_budget_is_not_dropped_half_way(hole, together, seed, at):
+    rows = replay.with_hole(replay.holes_a_minute(100, 22, 0, 0, seed=seed), at, hole, together)
+    assert replay.summary(replay.replay(e, rows, 100)[0], 22)[4] <= 100
+
+
+def _behind(ahead, fps=100):
+    """A queue whose panel still has `ahead` pictures to show at 1.0 s, half a second before the next key."""
+    q = e.FreshQueue(fps, 1, clock=lambda: 0.0)
+    q.panel = e.PanelLead()
+    q.put('K', True, t=0.5)
+    assert q.pick(0.501) == ('K', True) and q.pick(0.502) is None
+    q.panel.free = 1.0 + ahead / q.panel.hz
+    return q
+
+
+def test_a_key_picture_waiting_behind_takes_the_place_of_the_late_ones():
+    q = _behind(4)
+    for item in ('a', 'b', 'K2', 'c'):
+        q.put(item, item == 'K2', t=1.0)
+    assert q.pick(1.0) == ('K2', True) and q.dropped == 2
+    q = _behind(0)                                         # not behind: all of them go
+    for item in ('a', 'K2'):
+        q.put(item, item == 'K2', t=1.0)
+    assert q.pick(1.0) == ('a', False)
+
+
+def test_the_count_ends_at_the_places_the_display_queue_has():
+    """The goggles refuse a picture that finds no place: it is never shown and adds no delay."""
+    lead = e.PanelLead()
+    for _ in range(e.BURST_MAX):
+        lead.sent(1.0)
+    assert e.PANEL_QUEUE <= lead.ahead(1.0) < e.PANEL_QUEUE + 1.01
+
+
 @pytest.mark.parametrize('hole', [0.050, 0.064])
 def test_43_holes_a_minute_at_100_fps_keep_the_latency_limit(hole):
     """p95 at most 35 ms. The price is a longer still picture, never longer than up to the next key."""
@@ -88,6 +125,12 @@ def test_a_panel_slower_than_thought_is_learned_from_the_receivers_own_lines():
     assert _median(shown, 62, 64) <= _median(shown, 5, 20) + 5      # known now: gone at the next key
     shown, _q = replay.replay(e, rows, 60, hz=60.0, model=False)
     assert _median(shown, 50, 60) >= 60                             # without the count it stays
+
+
+def test_a_stream_faster_than_the_panel_is_not_cut_for_it():
+    rows = replay.holes_a_minute(120, 30, 0, 0)             # --fps 120: the display refuses the surplus itself
+    shown, q = replay.replay(e, rows, 120)
+    assert q.dropped == 0 and replay.summary(shown, 30)[4] <= 40
 
 
 @pytest.mark.parametrize('fps', [60, 100])
@@ -327,7 +370,7 @@ def test_a_gap_that_ends_in_an_encoder_restart_is_one_gap():
     assert e.FreshQueue(60, 1).gap() is None
 
 
-def _session(monkeypatch, gop, life_s):
+def _session(monkeypatch, gop, life_s, **more):
     from test_idr_wait_slow_capture import FAKE
     from test_resume_after_pause import DARK, Receiver
     monkeypatch.setattr(e, 'BURST_MAX', 0)                 # every picture but a key alone is a backlog
@@ -335,8 +378,46 @@ def _session(monkeypatch, gop, life_s):
     rx, lines = Receiver(life_s), []
     args = SimpleNamespace(source='desktop', mbit=40, display=0, keyframe_seconds=1, frames=0, host='127.0.0.1',
                            port=rx.port, headtrack=False, opentrack_port=0, blind_seconds=1e9, on_stats=lines.append,
-                           on_goggles_log=lambda s: None, on_picture=lambda *a: None, pause_frame=DARK)
+                           on_goggles_log=lambda s: None, on_picture=lambda *a: None, pause_frame=DARK, **more)
     return e.session(args, 'ffmpeg', 'ddagrab', 'h264_nvenc', 60), args, [ln for ln in lines if 'picture frozen' in ln]
+
+
+def test_the_session_counts_what_it_sends_and_takes_an_open_gap(monkeypatch):
+    made = []
+
+    class Lead(e.PanelLead):
+        def __init__(self):
+            super().__init__()
+            self.n = 0
+            made.append(self)
+
+        def sent(self, now):
+            self.n += 1
+            super().sent(now)
+
+    monkeypatch.setattr(e, 'PanelLead', Lead)
+    q = e.FreshQueue(60, 1, clock=time.monotonic)
+    now = time.monotonic()
+    q.put('K', True, t=now)
+    q.pick(now)
+    for k in range(13):
+        q.put(k, False, t=now + 0.06)
+    assert q.pick(now + 0.06) is None
+    _r, _args, lines = _session(monkeypatch, 30, 3.0, open_gap=q.gap())
+    assert len(made) == 1 and made[0].n >= 4          # BURST_MAX 0: the keys go, 2 a second
+    assert ' The encoder was restarted in it (1).' in lines[0]
+
+
+def test_a_line_of_the_receivers_log_reaches_the_count():
+    import ep_protocol as ep
+    text, got = b'dispout: pushed 600, returned 598, reclaimed (display drops) 0, errors 0', []
+    ours, theirs = socket.socketpair()
+    theirs.sendall(ep.header(ep.EP_LOG, len(text)) + text)
+    theirs.close()
+    lead = SimpleNamespace(report=lambda line, now: got.append((line, abs(now - time.monotonic()) < 1)))
+    e._read_receiver(ours, dict(goggles_log=[], panel=lead), None, threading.Event(), lambda s: None)
+    ours.close()
+    assert got == [(text.decode(), True)] and e.DISPLAY_LINE.search(text.decode())
 
 
 def test_the_session_writes_the_gap_line_and_hands_an_open_gap_on(monkeypatch):

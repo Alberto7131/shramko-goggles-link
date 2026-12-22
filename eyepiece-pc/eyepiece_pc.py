@@ -1909,7 +1909,6 @@ class FreshQueue:
         self.key_t, self.rate = None, float(fps)    # the last key picture put, and the pictures a second before it
         self.key_puts = 0
         self.late_left, self.late_ok = float(keyframe_s), False     # the budget of late pictures, in s
-        self.leads = deque(maxlen=8)                # PanelLead.ahead of the last pictures
         self.set_fps(fps)
 
     def set_fps(self, fps):
@@ -1964,25 +1963,20 @@ class FreshQueue:
         """ffmpeg path: is the oldest picture, a reference picture read at `t`, to be left out because the panel on the
         goggles is behind (see PANEL_HZ)? Called with it still in `items`."""
         ahead = self.panel.ahead(now)
-        self.leads.append(ahead)
         self.late_left = min(self.keyframe_s, self.late_left + LATE_SHARE / self.panel.hz)
         if ahead < 0.8:
             self.late_ok = False
         if ahead < 0.8 or self.key_t is None:
-            return False
-        lead = ahead if ahead >= 1.5 else min(self.leads)       # a small one only when it stays, not the jitter's
-        if lead < 0.8:
             return False
         if any(entry[1] for entry in self.items[1:]):
             return True                             # a key picture waits behind it: the next one shown needs none of these
         gain = self.panel.hz - self.rate
         if gain > 0 and (ahead + len(self.items) - 1) / gain <= PANEL_DRAIN_S:
             return False                            # the panel works it off by itself
-        to_key = self.key_t + self.keyframe_s - t
-        if to_key < -4.0 / self.rate:
-            to_key += self.keyframe_s               # overdue: the picture it was due on was never made
-        to_key = max(0.0, to_key)
-        if to_key * self.rate < lead + PANEL_KEY_MARGIN:
+        if gain < 0 and self.period * self.panel.hz < 0.97:
+            return False                            # asked for more than the panel shows: always full there, no drop helps
+        to_key = max(0.0, self.key_t + self.keyframe_s - t)
+        if to_key * self.rate < ahead + PANEL_KEY_MARGIN:
             return True
         if ahead <= PANEL_ALLOW:
             return False
