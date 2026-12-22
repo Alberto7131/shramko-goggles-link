@@ -1605,13 +1605,14 @@ BURST_MAX = 12
 # - until then more than PANEL_ALLOW ahead are late, and late pictures use up a budget: LATE_SHARE of all, one key period
 #   in store. A single burst always fits. When bursts come so often that the budget is empty, the rest of the burst and
 #   everything up to the key is dropped: the lead's decision, the latency limit before the still picture. LATE_SHARE is
-#   the one number of that trade: 1.0 never drops for it.
+#   the one number of that trade. Replay, 100 fps with 43 holes of 64 ms a minute: 0.02 = p95 16 ms from read to panel
+#   and 15 s a minute still, 1.0 = 62 ms and never still (docs/wip/186-queue-freeze.md).
 PANEL_HZ = 100.08
 PANEL_QUEUE = 6
 PANEL_ALLOW = 2.0
 PANEL_DRAIN_S = 0.25
 PANEL_KEY_MARGIN = 2.0      # begun two pictures early: the key comes up to 2 off its time in 88 % of 3,958 recorded ones
-LATE_SHARE = 0.03
+LATE_SHARE = 0.02
 FREEZE_LOG_S = 0.100       # a gap of the sender's own making this long gets its line in the log
 GUARD_FPS = 105            # encoder output above this rate means it is draining a backlog
 GUARD_WINDOW_S = 3

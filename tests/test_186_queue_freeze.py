@@ -63,6 +63,14 @@ def test_a_burst_that_fits_the_budget_is_not_dropped_half_way(hole, together, se
     assert replay.summary(replay.replay(e, rows, 100)[0], 22)[4] <= 100
 
 
+@pytest.mark.parametrize('hole, together, seed, at', [(0.060, 6, 7, 10.524), (0.030, 3, 1, 10.334)])
+def test_one_picture_left_over_does_not_stay_either(hole, together, seed, at):
+    """The key came 1 or 2 pictures off its time, so one picture too few was left out: the next key takes it."""
+    rows = replay.with_hole(replay.holes_a_minute(100, 22, 0, 0, seed=seed, wobble=2), at, hole, together)
+    shown, _q = replay.replay(e, rows, 100)
+    assert _median(shown, at + hole + 2, at + hole + 5) <= _median(shown, at - 3, at) + 3
+
+
 def _behind(ahead, fps=100):
     """A queue whose panel still has `ahead` pictures to show at 1.0 s, half a second before the next key."""
     q = e.FreshQueue(fps, 1, clock=lambda: 0.0)
@@ -92,12 +100,13 @@ def test_the_count_ends_at_the_places_the_display_queue_has():
     assert e.PANEL_QUEUE <= lead.ahead(1.0) < e.PANEL_QUEUE + 1.01
 
 
-@pytest.mark.parametrize('hole', [0.050, 0.064])
-def test_43_holes_a_minute_at_100_fps_keep_the_latency_limit(hole):
+@pytest.mark.parametrize('per_minute, hole, still_max', [(43, 0.050, 18), (43, 0.064, 18), (193, 0.064, 42)])
+def test_many_holes_at_100_fps_keep_the_latency_limit(per_minute, hole, still_max):
     """p95 at most 35 ms. The price is a longer still picture, never longer than up to the next key."""
-    median, p95, _p99, still, longest = replay.summary(replay.replay(e, replay.holes_a_minute(100, 300, 43, hole), 100)[0], 300)
+    rows = replay.holes_a_minute(100, 300, per_minute, hole)
+    median, p95, _p99, still, longest = replay.summary(replay.replay(e, rows, 100)[0], 300)
     assert median <= 15 and p95 <= 35
-    assert still <= 18 and longest <= 1100
+    assert still <= still_max and longest <= 1100
 
 
 @pytest.mark.parametrize('per_minute, p95_max', [(0, 16), (43, 25), (193, 40)])
