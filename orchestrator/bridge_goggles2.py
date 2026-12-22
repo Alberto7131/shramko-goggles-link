@@ -992,8 +992,10 @@ X264_RATE_LOG = ('bridge path: a picture of the processor\'s timing test took %s
                  '%.1f ms a picture for %d fps)')
 X264_ENV = 'SHRAMKO_BRIDGE_X264'                  # developer switch for the live run: 60 | 45 | 30 = the processor at once
 # The watch (lead 22.12): a step down after WATCH_SECONDS whole seconds in a row, each under WATCH_SHARE of the rate; not
-# in the first WATCH_SETTLE_S of an encoder. The engine waits WATCH_SILENT_S of silence (not 5 s) before that restart.
-WATCH_SHARE, WATCH_SECONDS, WATCH_SETTLE_S, WATCH_SILENT_S = 0.9, 3, 2.0, 0.3
+# in the first WATCH_SETTLE_S of an encoder. The step goes to the highest lower rate that WATCH_RESERVE of the pace just
+# measured can hold (measured 22.12: at 60 under load 43-46 a second; 45 would sit at that edge, where the queues stay
+# full and the delay is ~4 pictures, so it goes to 30). The engine waits WATCH_SILENT_S of silence, not 5 s, that once.
+WATCH_SHARE, WATCH_RESERVE, WATCH_SECONDS, WATCH_SETTLE_S, WATCH_SILENT_S = 0.95, 0.9, 3, 2.0, 0.3
 WATCH_LOG = 'bridge path: the processor sent %s of %d pictures a second in the last %d s: %s'
 
 # Reviews of lane 186: why a test on a graphics card failed (card_failure). 'cannot' only where the encoder's words prove
@@ -1164,8 +1166,10 @@ class X264Watch:
             self.log_only(WATCH_LOG % (sent, fps, WATCH_SECONDS, 'no lower rate, no more restarts'))
             self.say(X264_TEXT % x264_stream(self.s) + X264_SLOW_ADVICE)
             return
-        object.__setattr__(self.s, 'x264_fps', lower[0])
-        self.log_only(WATCH_LOG % (sent, fps, WATCH_SECONDS, 'the encoder starts again at %d fps' % lower[0]))
+        pace = sum(self.slow) / len(self.slow)
+        to = next((r for r in lower if r <= WATCH_RESERVE * pace), lower[-1])
+        object.__setattr__(self.s, 'x264_fps', to)
+        self.log_only(WATCH_LOG % (sent, fps, WATCH_SECONDS, 'the encoder starts again at %d fps' % to))
         self.stepping, self.ours, self.silent = True, True, self.engine.SILENT_SECONDS
         self.engine.SILENT_SECONDS = WATCH_SILENT_S
         self.say(X264_TEXT % x264_stream(self.s))

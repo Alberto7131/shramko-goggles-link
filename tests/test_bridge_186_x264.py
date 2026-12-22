@@ -831,7 +831,7 @@ def test_the_watch_steps_down_once_the_processor_stays_behind():
     w.started(first)
     _feed(w, clock, 60, 10)                       # it keeps up: nothing
     assert first.ended == 0 and said == []
-    _feed(w, clock, 50, 4.5)                      # 50 of 60 a second (measured under load: 51-52)
+    _feed(w, clock, 52, 4.5)                      # 52 of 60 a second (measured under load: 51-52): 45 holds that
     assert first.ended == 1 and s.x264_fps == 45 and engine.SILENT_SECONDS == bridge.WATCH_SILENT_S
     assert said == [bridge.X264_TEXT % (45, 12)] and 'starts again at 45 fps' in logged[-1]
     assert w.hold(lambda let_go: False)(None) is True               # its own end is held: the engine restarts it
@@ -850,9 +850,19 @@ def test_a_short_dip_or_the_start_does_not_step():
     _feed(w, clock, 20, 1.9)                      # an encoder's first 2 s do not count
     _feed(w, clock, 60, 3)
     for _ in range(3):
-        _feed(w, clock, 50, 2)                    # two slow seconds at most, then one that keeps up
+        _feed(w, clock, 50, 1)                    # a dip of 1 s touches two whole seconds at most
         _feed(w, clock, 60, 1.5)
+    _feed(w, clock, 58, 10)                       # 58 of 60: within WATCH_SHARE
     assert p.ended == 0 and s.x264_fps == 60 and said == []
+
+
+def test_a_pace_that_45_would_not_hold_with_reserve_goes_to_30():
+    w, s, engine, clock, said, logged = _watch()
+    p = _Proc()
+    w.started(p)
+    _feed(w, clock, 60, 3)
+    _feed(w, clock, 44, 4.5)                      # measured: 43-46 a second at 60 under load; 45 would stay full
+    assert p.ended == 1 and s.x264_fps == 30 and said == [bridge.X264_TEXT % (30, 8)]
 
 
 def test_at_30_fps_one_line_and_no_more_restarts():
@@ -905,8 +915,8 @@ def test_a_step_restarts_the_encoder_at_the_lower_rate_in_the_same_session(monke
 
     def script(engine):                           # what the engine does after a step: silence, restart, its event
         w = built[0]
-        w.proc = _Proc()
-        w.step(60)
+        w.proc, w.slow = _Proc(), [52, 52, 52]
+        w.step(60)                                # as after 3 seconds of 52 pictures
         assert pc.up.engine.SILENT_SECONDS == bridge.WATCH_SILENT_S and w.proc.ended == 1
         engine.kw['process_factory'](pc.up.engine.encoder_command(engine.settings), stdout=subprocess.PIPE)
         engine.kw['on_event'](dict(event='capture_restart'))
