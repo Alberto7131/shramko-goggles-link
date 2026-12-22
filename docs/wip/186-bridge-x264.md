@@ -18,6 +18,8 @@ offline encodes only: no goggles, no launcher, no USB.
 - [x] Delta review (FIX, 1c50245f): D1-D5 closed by the lead's turned sorting, see "Delta fixes"
 - [x] CLOSE IT (22.12): the processor's rate from its own timing test (x264_speed, x264_rate, x264_capture_rate); 15 tests
 - [ ] CLOSE IT: NOT FINISHED. Left: the proof on a half-speed processor, item 3 (a bound that holds when the load rises later), a way for the live run to force 45 and 30 fps. See "CLOSE IT (22.12)"
+- [x] Lead 22.12 decisions: X264Watch (step 60 -> 45 -> 30 in the same session), switch SHRAMKO_BRIDGE_X264, window sentence at 30 (14 languages); 20 tests
+- [ ] Lead 22.12: double-work table, step-down measurement, the three live commands, written below
 - [ ] Second delta review
 - [ ] Live run on Integra (the lead): see "Live check"
 

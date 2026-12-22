@@ -402,7 +402,8 @@ NVENC_OLD_CARD_LINE = re.compile(r"This program's FFmpeg needs NVIDIA driver (\d
 BRIDGE_PROCESSOR_LINE = re.compile(r'The graphics card could not encode the picture, so the processor does it now '
                                    r'\((\d+) fps, \d+ Mbps\)\.[^\n]*?game may lose frames\.'
                                    r'(?: With (?:NVIDIA driver (\d+)[\d.]* or newer|the current (AMD) driver)'
-                                   r"| The graphics card's encoder was (busy)| The graphics card did not pass its (test))?")
+                                   r"| The graphics card's encoder was (busy)| The graphics card did not pass its (test)"
+                                   r'| Even at 30 fps the processor cannot (keep up))?')
 SLOW_GPU_UNKNOWN = "this PC's graphics"     # = web360.session.SLOW_GPU_UNKNOWN (tests check they are equal)
 SETTINGS_KEYS = ('preset', 'fps', 'mbit', 'vbv_frames', 'vbv_ms', 'vbv_cut', 'encoder', 'encoder_preset', 'capture',
                  'chain', 'encoder_mbit', 'vbv_bytes')
@@ -670,9 +671,9 @@ class Events:
             elif STALL_LINE in s:
                 found = ('encoder_stall', {'n': 0})
             elif BRIDGE_PROCESSOR_LINE.search(s):
-                fps, need, amd, busy, again = BRIDGE_PROCESSOR_LINE.search(s).groups()
+                fps, need, amd, busy, again, slow = BRIDGE_PROCESSOR_LINE.search(s).groups()
                 found = ('bridge_processor', {'n': int(fps), 'advice': 'driver' if need else 'amd' if amd else
-                                              'busy' if busy else 'again' if again else None,
+                                              'busy' if busy else 'again' if again else 'slow' if slow else None,
                                               'need': int(need) if need else None})
             else:
                 m = NVENC_OLD_CARD_LINE.search(s)
@@ -681,9 +682,11 @@ class Events:
             if not found:
                 return None
             with self._slock:
-                if self._closed or found[0] in self._noticed:
+                # lane 186: the processor's line again at a lower rate (its watch stepped down) is a new notice
+                key = (found[0], found[1]['n'], found[1]['advice']) if found[0] == 'bridge_processor' else found[0]
+                if self._closed or key in self._noticed:
                     return found[0]
-                self._noticed.add(found[0])
+                self._noticed.add(key)
             self._emit('notice', dict({'kind': self.kind, 'id': found[0], 'gpu': None, 'text': s}, **found[1]))
             return found[0]
         except Exception:  # noqa: BLE001

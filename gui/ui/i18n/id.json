@@ -89,6 +89,7 @@
  "home.bridge_processor_amd": "Dengan driver AMD terbaru, kartu grafis dapat melakukannya.",
  "home.bridge_processor_busy": "Encoder kartu grafis sedang sibuk (mungkin dipakai program lain); Start berikutnya akan mencoba kartu grafis lagi.",
  "home.bridge_processor_again": "Kartu grafis tidak lulus tesnya kali ini; Start berikutnya akan mencoba kartu grafis lagi.",
+ "home.bridge_processor_slow": "Bahkan pada 30 fps prosesor tidak sanggup mengikuti, jadi gambar datang terlambat; menutup program lain membantu.",
  "home.encoder_stall": "Encoder tidak memberikan gambar dua kali berturut-turut padahal tetap berjalan. Jika ada game yang berjalan, batasi frame rate-nya atau tutup program lain yang memakai kartu grafis; jika terus terjadi, kirim laporan (Laporkan masalah).",
  "home.fps": "fps",
  "home.latency_p95": "latensi p95",

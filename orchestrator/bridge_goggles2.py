@@ -990,6 +990,11 @@ X264_TEST_SOURCE = 'testsrc2=s=1920x1080:r=60,noise=alls=40:allf=t,loop=loop=-1:
 X264_TEST_FRAMES, X264_TEST_TIMEOUT_S = 60, 10
 X264_RATE_LOG = ('bridge path: a picture of the processor\'s timing test took %s ms: it encodes at %d fps, %d Mbps (at most '
                  '%.1f ms a picture for %d fps)')
+X264_ENV = 'SHRAMKO_BRIDGE_X264'                  # developer switch for the live run: 60 | 45 | 30 = the processor at once
+# The watch (lead 22.12): a step down after WATCH_SECONDS whole seconds in a row, each under WATCH_SHARE of the rate; not
+# in the first WATCH_SETTLE_S of an encoder. The engine waits WATCH_SILENT_S of silence (not 5 s) before that restart.
+WATCH_SHARE, WATCH_SECONDS, WATCH_SETTLE_S, WATCH_SILENT_S = 0.9, 3, 2.0, 0.3
+WATCH_LOG = 'bridge path: the processor sent %s of %d pictures a second in the last %d s: %s'
 
 # Reviews of lane 186: why a test on a graphics card failed (card_failure). 'cannot' only where the encoder's words prove
 # that the card cannot encode with this FFmpeg (CARD_CANNOT, the old-driver line, or no video card of that maker: a
@@ -1102,6 +1107,71 @@ def x264_capture_rate(cmd, old, new):
     return out
 
 
+def x264_forced(environ=None):
+    """X264_ENV (developer switch, not in the window): the processor at once at that rate, no card test, no timing."""
+    value = ((os.environ if environ is None else environ).get(X264_ENV) or '').strip()
+    if value and (not value.isdigit() or int(value) not in X264_RATES):
+        raise BridgeError('%s (test switch): %s' % (X264_ENV, ', '.join(map(str, X264_RATES))))
+    return int(value) if value else None
+
+
+class X264Watch:
+    """Lead 22.12, libx264 on ddagrab only (a PC whose card encodes never builds one): FFmpeg's queues cannot be sized,
+    so when the pictures that go out stay under WATCH_SHARE of the rate for WATCH_SECONDS whole seconds, the ffmpeg ends
+    and the engine starts it again at the next lower rate in the same USB session: B-082's held capture restart, with
+    the engine's silence shortened to WATCH_SILENT_S for that once. Only downwards, 60 -> 45 -> 30; at 30 the window
+    line once more with X264_SLOW_ADVICE, no more restarts. ddagrab repeats a still screen's picture, so a still screen
+    keeps the rate (gfxcapture sends nothing then: no watch there)."""
+
+    def __init__(self, settings, engine, say, log_only, clock=time.perf_counter):
+        self.s, self.engine, self.say, self.log_only, self.clock = settings, engine, say, log_only, clock
+        self.proc, self.stepping, self.done, self.ours, self.silent = None, False, False, False, None
+
+    def started(self, proc):
+        """A new ffmpeg of the session: the engine's own silence again, counting starts after WATCH_SETTLE_S."""
+        if self.silent is not None:
+            self.engine.SILENT_SECONDS, self.silent = self.silent, None
+        self.proc, self.stepping, self.t0, self.second, self.n, self.slow = proc, False, self.clock(), None, 0, []
+
+    def hold(self, other):
+        """HeldEncoder's hold: a step's own end is always held (the engine restarts it), anything else asks `other`."""
+        return lambda let_go: self.stepping or other(let_go)
+
+    def restarted(self):
+        """True once for the engine's 'capture_restart' that a step caused: no still-screen line for it."""
+        ours, self.ours = self.ours, False
+        return ours
+
+    def frame(self):
+        now = self.clock()
+        if self.proc is None or self.stepping or self.done or now - self.t0 < WATCH_SETTLE_S:
+            return
+        if self.second is None:
+            self.second = now
+        fps = x264_stream(self.s)[0]
+        while now - self.second >= 1.0:   # a whole second ended (one without any picture counts too)
+            self.slow = (self.slow + [self.n])[-WATCH_SECONDS:] if self.n < WATCH_SHARE * fps else []
+            self.second, self.n = self.second + 1.0, 0
+            if len(self.slow) == WATCH_SECONDS:
+                return self.step(fps)
+        self.n += 1
+
+    def step(self, fps):
+        lower = [r for r in X264_RATES if r < fps]
+        sent = ', '.join(map(str, self.slow))
+        if not lower:
+            self.done = True
+            self.log_only(WATCH_LOG % (sent, fps, WATCH_SECONDS, 'no lower rate, no more restarts'))
+            self.say(X264_TEXT % x264_stream(self.s) + X264_SLOW_ADVICE)
+            return
+        object.__setattr__(self.s, 'x264_fps', lower[0])
+        self.log_only(WATCH_LOG % (sent, fps, WATCH_SECONDS, 'the encoder starts again at %d fps' % lower[0]))
+        self.stepping, self.ours, self.silent = True, True, self.engine.SILENT_SECONDS
+        self.engine.SILENT_SECONDS = WATCH_SILENT_S
+        self.say(X264_TEXT % x264_stream(self.s))
+        self.proc.terminate()             # its output ends; HeldEncoder holds the reader until the engine restarts
+
+
 def enc_mode(environ=None):
     value = ((os.environ if environ is None else environ).get(ENC_ENV) or 'new').strip().lower()
     if value not in ENC_MODES:
@@ -1157,6 +1227,7 @@ X264_FAILED_TEXT = 'The processor could not encode it either: %s'
 X264_BUSY_ADVICE = (" The graphics card's encoder was busy (another program may be using it); the next Start tries the "
                     'graphics card again.')
 X264_AGAIN_ADVICE = ' The graphics card did not pass its test this time; the next Start tries the graphics card again.'
+X264_SLOW_ADVICE = ' Even at 30 fps the processor cannot keep up, so the picture comes late; closing other programs helps.'
 X264_CHOSEN_TEXT = ('The encoder was chosen by hand (--encoder=%s). Start again without --encoder: the program then picks the '
                     'encoder itself.')
 X264_SIZE_TEXT = ('%s. The processor\'s frames should stay under that limit at every bitrate; please tell us with "Report a '
@@ -1484,7 +1555,8 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
     x264, moved = None, False             # lane 186: the last step once it is reached; gfxcapture -> ddagrab done
     retest, again, absent = None, 0, []   # the processor's (settings, test) while the card is tested again; how often
     told = []                             # card_failure of each of those tests
-    if not hardware:
+    forced = x264_forced()                # the live run's switch: the processor at once
+    if not hardware or forced:
         queue, spares = [], []
 
     def kind(t):
@@ -1514,9 +1586,10 @@ def choose_settings(up, opts, dll, ffmpeg, mode, say, log_only, log_path, run=su
         if again:
             log_only('bridge path: the graphics card passed its test this time: it encodes, not the processor')
         elif is_x264(s):
-            ms = x264_speed(ffmpeg, s.bitrate_mbps)
-            object.__setattr__(s, 'x264_fps', x264_rate(ms, opts.get('fps')))
-            log_only(X264_RATE_LOG % (('%.1f' % ms if ms is not None else 'unknown',) + x264_stream(s)
+            ms = None if forced else x264_speed(ffmpeg, s.bitrate_mbps)
+            object.__setattr__(s, 'x264_fps', forced or x264_rate(ms, opts.get('fps')))
+            took = '%.1f' % ms if ms is not None else 'not measured (%s)' % X264_ENV if forced else 'unknown'
+            log_only(X264_RATE_LOG % ((took,) + x264_stream(s)
                                       + (X264_RESERVE * 1000 / s.x264_fps, s.x264_fps)))
             say(X264_TEXT % x264_stream(s) + (words if words is not None else
                                                        advice(tries) if advice is not None else ''))
@@ -2889,7 +2962,11 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
             frames, ab['frames'] = ab['frames'], None
             jlog('first_frames', n=len(frames), partial=partial, frames=frames)   # [bytes, key, sent, ms since ready]
 
+    watch = None                          # lane 186 (lead 22.12): the X264Watch of a libx264 session on ddagrab
+
     def on_frame(frame_bytes, key, sent):
+        if watch is not None:
+            watch.frame()
         if ab['frames'] is not None:
             ab['frames'].append([frame_bytes, int(bool(key)), int(bool(sent)), since_ready_ms()])
             if len(ab['frames']) >= FIRST_FRAMES_N:
@@ -2897,6 +2974,9 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
 
     def on_engine_event(row):
         event = row.get('event')
+        if event == 'capture_restart' and watch is not None and watch.restarted():
+            log_only('bridge path: the encoder runs again at %d fps, %d Mbps (same connection)' % x264_stream(settings))
+            return
         if event == 'starting' and is_x264(settings):     # the engine names the encoder of its own command
             row = dict(row, encoder=encoder_word(settings))
         if event == 'streaming':          # B-082: the picture was on in this run / from the ffmpeg that runs now
@@ -2945,10 +3025,15 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
         spawn, t0 = next_spawn(), time.perf_counter()
         try:
             proc = popen(cmd, *a, **kw)
+            if watch is not None:
+                watch.started(proc)
             if getattr(proc, 'stdout', None) is None:
                 return proc
             log_file = getattr(kw.get('stderr'), 'name', '')     # the engine's encoder log
-            return HeldEncoder(proc, lambda let_go: hold_capture(let_go, log_file))
+
+            def hold(let_go):
+                return hold_capture(let_go, log_file)
+            return HeldEncoder(proc, hold if watch is None else watch.hold(hold))
         finally:
             jlog('encoder_spawn', popen_ms=round((time.perf_counter() - t0) * 1000, 1), spawn_in_process=spawn,
                  ffmpeg=cmd[0], ffmpeg_age_s=file_age_s(cmd[0]), since_ready_ms=since_ready_ms())
@@ -3001,6 +3086,8 @@ def run_bridge(dev, argv, say, log_only, *, status=None, ffmpeg=None, log_dir=No
                                                         if hardware_check else None,
                                                         **({'native': True} if native and native.ok else {}))
                 reporter.spare_capture = settings.capture == SPARE_CAPTURE and not opts.get('capture')
+                if is_x264(settings) and settings.capture == 'ddagrab':
+                    watch = X264Watch(settings, up.engine, say, log_only)
             except BridgeError as e:      # F4: the encoder test failed on a PC with no NVIDIA or AMD card
                 cards = video_cards() if hardware_check and str(e) != PREWARM_STOPPED_TEXT else None
                 x264 = getattr(e, 'x264', '')      # lane 186: the card, then why the processor failed too

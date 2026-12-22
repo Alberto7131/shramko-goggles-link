@@ -89,6 +89,7 @@
  "home.bridge_processor_amd": "S aktuálním ovladačem AMD to grafická karta zvládne.",
  "home.bridge_processor_busy": "Kodér grafické karty byl zaneprázdněn (možná ho používá jiný program); příští Start zkusí grafickou kartu znovu.",
  "home.bridge_processor_again": "Grafická karta tentokrát neprošla testem; příští Start zkusí grafickou kartu znovu.",
+ "home.bridge_processor_slow": "Ani při 30 fps procesor nestíhá, takže obraz přichází se zpožděním; pomůže zavřít ostatní programy.",
  "home.encoder_stall": "Enkodér dvakrát po sobě nedal žádný obraz, přestože běžel. Pokud běží hra, omezte její frame rate nebo zavřete jiné programy, které používají grafickou kartu; pokud se to opakuje, odešlete hlášení (Nahlásit problém).",
  "home.fps": "fps",
  "home.latency_p95": "zpoždění p95",
