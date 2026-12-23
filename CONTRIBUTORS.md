@@ -105,7 +105,7 @@ By each person's own merged code contributions (the lines under "Code on main"):
 - [@Mative21](https://github.com/Mative21) — If stopping an N3 stream fails too, you still see the error that ended it first: the cleanup error is logged on its own line and no longer replaces it (PR #421; in 1.8.4). <!-- 2026-12-21 code -->
 - [@Mative21](https://github.com/Mative21) — PCs without an NVIDIA card can try the experimental N3 stream too: the opt-in `--n3-encoder` takes `qsv-zc` (Intel) or `amf-d3d11` (AMD), NVIDIA stays the default (PR #422; in 1.8.4). <!-- 2026-12-21 code -->
 - [@suhanoves](https://github.com/suhanoves) — The Mac app shows one Dock icon while it captures instead of two: the `gl-capture` helper no longer takes an icon of its own (PR #409; in 1.8.4). <!-- 2026-12-21 code -->
-- [@alvarogarmu](https://github.com/alvarogarmu) — Wrote a Mac sender that grabs the screen with Apple's ScreenCaptureKit as raw NV12 and encodes it with libx264 held to a hard VBV ceiling, and opened this path to DJI Goggles Integra: `mac/mac_capture.swift` and `mac/goggles_link_bridge_mac.py` (PR #306). <!-- 2026-12-14 code -->
+- [@alvarogarmu](https://github.com/alvarogarmu) — Wrote a Mac sender that grabs the screen with Apple's ScreenCaptureKit and encodes it with libx264, and opened this path to DJI Goggles Integra (raw NV12, a hard VBV ceiling): `mac/mac_capture.swift` and `mac/goggles_link_bridge_mac.py` (PR #306). <!-- 2026-12-14 code -->
 
 ## Translations
 
