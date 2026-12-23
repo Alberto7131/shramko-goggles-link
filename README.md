@@ -148,7 +148,7 @@ New to this? Read the beginner guide: [Watch 360 video in DJI Goggles 3](docs/gu
 
 ## What 1.8.6 changes
 
-Full list: [release notes](docs/releases/1.8.6.md). It makes the short freezes of the picture on Goggles 3 rarer, at up to 75 pictures a second. The 1.8.6 installer has run on our Goggles 3 and our Integra ([summary](docs/wip/186-g8.md)): it did no harm there, but that the freezes get rarer is shown by simulation only.
+Full list: [release notes](docs/releases/1.8.6.md). It makes the short freezes of the picture on Goggles 3 rarer, at up to 75 pictures a second. The 1.8.6 installer has run on our Goggles 3 and our Integra ([summary](docs/wip/186-g8.md)): it did no harm there, but that the freezes get rarer is shown only by simulation and on our PC with a stand-in for the goggles.
 
 - **Fewer short freezes (Goggles 3), at up to 75 pictures a second:** when several pictures reach the program's sending queue in a bunch, it no longer takes them for a backlog and stops the picture until the next key picture, if the goggles can catch up. That is 50 in Quality > Manual settings, and Auto when the PC screen runs at 50 or 60 Hz. In simulation the picture stood still 0 instead of 4.6 seconds a minute with 10 short pauses a minute; with many long pauses a part of the freezes stays. At 100 pictures a second nothing changes.
 - **Integra and Goggles 2:** when the USB connection is lost while the picture is on and the goggles refuse the new one, the program waits and tries again for about a minute, then says what to do, instead of ending with a technical line.
