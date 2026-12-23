@@ -90,8 +90,19 @@ gates in this run.
   again with the built program: ended, nothing left). The driver is not in the installer: the build stays the one of 2e802f5e.
 - [x] 9a. Draft PR #444, CI green on bd277c9a (both gates). Live check run without a person, 22.12 22:41 to 23.12 02:04: verdicts
   and numbers in `docs/wip/186-g8.md`. Texts corrected: there is no "60 setting", the program knows 50, 100 and Auto.
-- [ ] 9b. The lead decides on the open points of the check (freeze fix not confirmed on goggles; slow first pictures 4 of 10 against
-  1 of 10; the 3 s stall was our own recording, see 186-g8.md C; series of 60+60 at 36 of 120, the goggles switched themselves off; a true bunch of pictures: PASS against a stand-in, on goggles not run, the bench guard refuses source runs; the Integra picture not seen by anybody), then CI on the new head, merge, release.
+- [x] 9b. The open points of the check are decided (23.12, `docs/wip/186-g8.md` section G): a true bunch of pictures on Goggles 3, from
+  source, 0 of 32 stops against 32 of 32 with 1.8.5; first picture 60+60, slow starts 5 against 8. Still open: the Integra
+  picture was not seen by anybody. The lead releases this build.
+
+## Release run (`release.md` sections 0 to 4a; section 5 is the lead's)
+
+- [x] S1. Docs only: the draft mark is gone; README.md, llms.txt and docs/STATUS.md say what the finished check says. README.md also
+  said 60 fps for the processor on Goggles 3: the code runs it at 50 (`SOFTWARE_FPS`); the translated READMEs still say 60.
+- [ ] S2. CI green on this head; second security look at the whole diff; PR #444 ready and merged; code of `main` = code of 2e802f5e
+  outside docs, tests and `tools/latcam` (not in the installer); tag v1.8.6; GitHub release without the installer.
+- [ ] S3. Site: set_release 1.8.6, lacks 1.8.5, the "Encode" text, build, checks, deploy; verify-live, outside_check, form_health; commit.
+- [ ] S4. Update feed serial 26, latest 1.8.6, safety false; community.json rebuilt; both read back.
+- S2 to S4 are done after this commit; their results are in `C:/dev/ggl-wt/logs-186/release-progress.txt`.
 
 ## Watch
 
@@ -120,3 +131,5 @@ gates in this run.
   parts, each new tool tried on 1.8.5 first (it must fail there), and the rate read in the log before a run counts.
 - Second night (23.12): most turns went to reading how the installed program picks its ffmpeg, and to waiting. Cheaper: ask the bench
   guard about the planned start first, write recordings to a drive with free space, and check before each run that the goggles answer.
+- Release worker (23.12): most turns went to checking one number of the site's text against the code and to sentences that said "not
+  shown on goggles" in five places. Cheaper: the numbers of a live check in one file, the other texts link to it.
