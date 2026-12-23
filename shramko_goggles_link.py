@@ -35,7 +35,7 @@ if __name__ == '__main__' and sys.argv[1:2] == ['--analog-run']:
     from gui.analog_runner import hidden_main
     sys.exit(hidden_main(sys.argv[2:]))
 
-__version__ = '1.8.4'
+__version__ = '1.8.6'
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'orchestrator'))
@@ -1329,6 +1329,19 @@ NO_DRIVER_FATAL_TEXT = ("Windows did not set up the goggles' USB connection with
                         '  Plug the cable into another USB port on the PC itself (not a hub or the front panel),\n'
                         '  switch the goggles off and on again, and run this program again.\n'
                         '  If that does not help, restart the PC and run this program again.')
+# B-084 (1.8.5): detect() got the goggles' answer, but enable() found no link that answered the service-mode
+# handshake (goggles_usb.NoHandshake; seen with libusb0_device, Goggles 3 01.00.1300): goggles that are still
+# starting. The round is tried again (reach_clock, reach_total and Stop still apply to every round); the
+# NO_ANSWER_TRIES-th unanswered handshake of one stretch on USB (the goggles leaving the bus start a new one) ends it
+# with NO_ANSWER_TEXT (a Fatal), so the window and the report's Problem line say it instead of "Unexpected problem"
+# and a traceback. gui/texts.py keeps the same words. Computed, not measured (review of a636297b): a silent handshake
+# takes about 16 s per Goggles 3 link (28 packets, HS_MS 300, 20 reads), so 3 tries take about 55-60 s with one link
+# and 105-110 s with two. NO_ANSWER_WAIT_TEXT: the window shows texts.STILL_STARTING_HINT for it, never "Switch on".
+NO_ANSWER_TRIES = 3
+NO_ANSWER_TEXT = ('The goggles are on USB but did not answer the USB handshake, so this program stopped.\n'
+                  '  Switch the goggles off and on, plug the cable into a USB port on the PC itself (not a hub or the '
+                  'front panel),\n  then run this program again.')
+NO_ANSWER_WAIT_TEXT = 'The goggles answered but are still starting (no answer to the USB handshake yet). Waiting...'
 
 
 def parent_without_driver(nodes):
@@ -1871,6 +1884,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
     seen = False               # the goggles were on USB at least once during this call
     absent_since = None
     busy_rounds = 0
+    no_answer = 0              # B-084: unanswered service-mode handshakes in this call (goggles_usb.NoHandshake)
     silent_since = None
     silent_line = 0.0
     driver_tries = 0
@@ -1920,7 +1934,7 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             reach_clock(False)         # review-39 F1: gone from USB: no limit, no count (1.7.3's wait)
             reach_silent(False)        # review aba57bae #1: gone from USB is not "switched off, only charging"
             adb_since = silent_since = nodrv_since = None
-            unsettled = 0
+            unsettled = no_answer = 0  # B-084: goggles back on the bus get NO_ANSWER_TRIES again
             time.sleep(1.0)
             continue
         absent_since = None
@@ -2096,6 +2110,16 @@ def reach_service_mode(adb, first=True, bridge_run=False, close_assistant=True):
             stamp('service-mode command (0x64)')      # I1: when, against the drops and the setup steps
             ok = g.enable(log=lambda s: log_only('    ' + s))
         except goggles_usb.UsbBusy:
+            continue
+        except getattr(goggles_usb, 'NoHandshake', ()) as e:   # B-084: still starting; the round again, then a Fatal
+            no_answer += 1
+            log_only('no answer to the service-mode handshake (try %d of %d): %s' % (no_answer, NO_ANSWER_TRIES, e))
+            if no_answer >= NO_ANSWER_TRIES:
+                log_only(winpnp.describe(nodes))
+                raise Fatal(NO_ANSWER_TEXT) from None
+            if no_answer == 1:
+                say(NO_ANSWER_WAIT_TEXT)
+            time.sleep(2.0)
             continue
         if not ok:
             raise Fatal('The goggles refused the service-mode command (firmware %s).\n'
@@ -3755,6 +3779,27 @@ def stop_unconfirmed():
     return FB.get('stop_doubt') or own or ''
 
 
+# 185-safety item 2 (G8 1.8.4 sim1): the console's last line after Ctrl+C said "Stopped." under the advice block while
+# SELinux still read permissive. The same words as the window's end on that path (gui/stream.py STOP_UNCONFIRMED_TEXT,
+# LauncherCore.stop_end; tests/test_185_safety.py pins that both are equal).
+STOP_UNCONFIRMED_TEXT = ('The session stopped with a problem: this program could not confirm that the goggles are back '
+                         'to their own state. Switch the goggles off and on before you fly (hold the power button, '
+                         'switch off, switch on). If something still looks wrong after that, send a report.')
+
+
+def stopped_line():
+    """The console's last line of a run that Ctrl+C ended: "Stopped." only when this run's checked stop did not doubt
+    (stop_unconfirmed, the verdict the window's end reads too), else STOP_UNCONFIRMED_TEXT. Never raises."""
+    try:
+        why = stop_unconfirmed()
+    except Exception as e:  # noqa: BLE001 - doubt is not a confirmed stop
+        why = 'the stop verdict could not be read (%s)' % type(e).__name__
+    if not why:
+        return 'Stopped.'
+    log_only('console stop: the goggles could not be confirmed back to their own state (%s); the end says so' % why)
+    return STOP_UNCONFIRMED_TEXT
+
+
 def trouble_reasons(log_path):
     """(b): restarts over 3 in 10 min, a lost connection with a reconnect, a failed step-down, `picture stopped`,
     a receiver that did not end. R20-D1: a reason about the goggles' state comes only from this run's own stop
@@ -4189,7 +4234,7 @@ def _run_main():
     try:
         main()
     except KeyboardInterrupt:
-        say('\nStopped.')
+        say('\n' + stopped_line())
     except SystemExit as e:
         if isinstance(e.code, int) or e.code is None:
             code = e.code or 0

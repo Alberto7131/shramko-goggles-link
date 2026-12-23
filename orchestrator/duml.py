@@ -161,11 +161,25 @@ N3_SHELL_HOST = '192.168.60.2'
 N3_SHELL_PORT = 4444
 
 # nc is looked up in the known busybox/toybox locations; the while-loop re-arms, so a
-# session survives one dropped client. STOP kills any "nc -l" listener and its wrapper.
+# session survives one dropped client. STOP kills any "nc -l" listener and its wrapper;
+# both command variants below keep the literal "nc -l" so one stop closes either one.
 N3_STOP_CMD = "%s;pkill -f 'nc -l'" % N3_PREFIX
-N3_SHELL_CMD = ("%s;(while true; do for b in /system/xbin/busybox /system/bin/busybox "
-                "/system/bin/toybox; do [ -x $b ] && $b nc -l -p %d -e /system/bin/sh "
-                "2>/dev/null && break; done; done &)" % (N3_PREFIX, N3_SHELL_PORT))
+
+# The listener loop. Its only variable is the nc invocation, so the bound and the unbound
+# command share the exact "nc -l" the stop pattern matches. "sleep 1" keeps an nc that exits
+# at once (e.g. a build that rejects an option) from spinning the goggles CPU in a tight loop.
+_SHELL_LOOP = ("%s;(while true; do for b in /system/xbin/busybox /system/bin/busybox "
+               "/system/bin/toybox; do [ -x $b ] && $b %s 2>/dev/null && break; done; "
+               "sleep 1; done &)")
+# Default: bind the listening socket to the USB-link address only (busybox/toybox "-s ADDR"),
+# so the shell is reachable over the USB link and not offered on any other network the goggles
+# may be on. "-s" is placed after "-l -p" so "nc -l" stays verbatim for the stop pattern.
+N3_SHELL_CMD = _SHELL_LOOP % (
+    N3_PREFIX, "nc -l -p %d -s %s -e /system/bin/sh" % (N3_SHELL_PORT, N3_SHELL_HOST))
+# Fallback, used only when the bound listener never answered (an nc build without "-s"): no bind
+# address, so it listens on every interface. n3_adb sends it only after saying so out loud.
+N3_SHELL_CMD_ANY = _SHELL_LOOP % (
+    N3_PREFIX, "nc -l -p %d -e /system/bin/sh" % N3_SHELL_PORT)
 
 
 def n3_cmd_pkt(cmd, seq=N3_SEQ):
@@ -289,7 +303,14 @@ if __name__ == '__main__':
     assert len(dev_scan_candidates()) == 15 and all(pkt_kind(x)[0] == CMDSET_WMS for x in dev_scan_candidates())
     shell = n3_cmd_pkt(N3_SHELL_CMD)
     stop = n3_cmd_pkt(N3_STOP_CMD, N3_SEQ + 1)
+    anyshell = n3_cmd_pkt(N3_SHELL_CMD_ANY)
     assert len(N3_SHELL_CMD.encode()) <= 0xFF and len(N3_STOP_CMD.encode()) <= 0xFF
+    assert len(N3_SHELL_CMD_ANY.encode()) <= 0xFF
+    # one stop closes either listener: both commands, and the stop, keep the literal "nc -l".
+    assert 'nc -l' in N3_SHELL_CMD and 'nc -l' in N3_SHELL_CMD_ANY and 'nc -l' in N3_STOP_CMD
+    # the default binds to the USB-link address; the fallback carries no bind address at all.
+    assert ('-s %s' % N3_SHELL_HOST) in N3_SHELL_CMD and '-s ' not in N3_SHELL_CMD_ANY
+    assert N3_SHELL_CMD_ANY.startswith('foo;') and "foo';" not in N3_SHELL_CMD_ANY
     for pkt in (shell, stop):
         assert pkt[0] == 0x55 and pkt[4] == N3_SENDER and pkt[5] == N3_DST and pkt[8] == N3_ACK
         assert pkt_kind(pkt) == (N3_CMD_SET, N3_CMD_ID)
@@ -306,4 +327,5 @@ if __name__ == '__main__':
     assert n3_reply_payload(adb_enable_pkt()) is None
     print('duml self-check OK; enable packet', ref)
     print('n3 blackbox shell packet', shell.hex())
+    print('n3 blackbox any packet  ', anyshell.hex())
     print('n3 blackbox stop packet ', stop.hex())
