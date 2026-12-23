@@ -112,6 +112,11 @@ NO_ANSWER_TEXT = ('The goggles are on USB but did not answer the USB handshake, 
                   'front panel),\n  then run this program again.')
 STILL_STARTING_HINT = 'The goggles answered but are still starting. The program waits and goes on by itself.'
 STEP_HINT_LINES = (('The goggles answered but are still starting', 'service', STILL_STARTING_HINT),)  # line, step, hint
+# Train 1.8.6: bridge_goggles2.SESSION_HELD_END_TEXT (Integra, Goggles 2: the link was lost and every new session refused).
+# Its 13 non-English values are machine translations until a native speaker checks them
+SESSION_HELD_END_TEXT = ('The USB connection to the goggles was lost, and the goggles did not accept a new picture '
+                         'connection for about a minute.\n  Wait a minute and press Start again. If that does not help, '
+                         'switch the goggles off and on first.')
 SILENT_BLOCK_TEXT = ('SELinux: the goggles stopped answering right after the one write, so this PC could not check '
                      'it; nothing more was written. It may stay permissive until the goggles restart: switch the '
                      'goggles off and on.')
@@ -132,8 +137,7 @@ def _installed(value):
 
 
 NO_NVIDIA_AMD_MODEL_TEXT = ('These goggles answered as {model} ({code}). This PC has no NVIDIA or AMD video card that can '
-                            'encode (video cards found: {cards}): this version sends the picture to {model} only '
-                            'through an NVIDIA or AMD encoder.')
+                            'encode (video cards found: {cards}).')
 ONLY_IDENTITY_SENT = 'Nothing but the identity request was sent to the goggles.'   # bridge_goggles2, may follow it
 # launcher lines that are the hint of the 'looking' step (gui/stream.py Events.line)
 HINT_LINES = (LINK_DROP_HINT, LINK_DROP_LAST)
@@ -143,7 +147,7 @@ FORMS = {ADB_NOT_LISTED_TEXT: 'py.texts.adb_not_listed', SETUP_FAILED: 'py.texts
          REPORT_LINE: 'py.texts.report_line', LINK_DROP_HINT: 'py.texts.link_drop_hint',
          LINK_DROP_TEXT: 'py.texts.link_drop_stop', LINK_DROP_LAST: 'py.texts.link_drop_last',
          SERVICE_MODE_STOP_TEXT: 'py.texts.service_mode_stop', NO_ANSWER_TEXT: 'py.texts.no_answer',
-         STILL_STARTING_HINT: 'py.texts.still_starting',
+         STILL_STARTING_HINT: 'py.texts.still_starting', SESSION_HELD_END_TEXT: 'py.texts.session_held_end',
          SILENT_BLOCK_TEXT: 'py.texts.silent_block', ADB_LOST_SETUP: 'py.texts.adb_lost_setup',
          LOADER_FAILED: 'py.texts.loader_failed', NVENC_OLD_CARD_TEXT: 'py.texts.nvenc_old_card',
          NO_NVIDIA_AMD_MODEL_TEXT: 'py.texts.no_nvidia_amd_model', ONLY_IDENTITY_SENT: 'py.texts.only_identity'}
