@@ -88,8 +88,10 @@ gates in this run.
   frames (420 planned); the built program waits as expected. It found a fault in `film_show.py`: the built program has a console of its
   own, the driver's Ctrl+Break never got there and it stayed open. Now the driver sends Ctrl+C into that console (2 tests, NEG OK, run
   again with the built program: ended, nothing left). The driver is not in the installer: the build stays the one of 2e802f5e.
-- [ ] 9. CI (needs the PR), live check, release: the lead. Before the live check: the PC screen stood at 3840x2160, 30 Hz on 22.12 and
-  must be set to 1920x1080, 60 Hz; `C:/dev/ggl-wt/logs-186/film-runs.json` is filled in except for the bus name.
+- [x] 9a. Draft PR #444, CI green on bd277c9a (both gates). Live check run without a person, 22.12 22:41 to 23.12 02:04: verdicts
+  and numbers in `docs/wip/186-g8.md`. Texts corrected: there is no "60 setting", the program knows 50, 100 and Auto.
+- [ ] 9b. The lead decides on the open points of the check (freeze fix not confirmed on goggles; slow first pictures 4 of 10 against
+  1 of 10 and one stall of 3 s; the Integra picture not seen by anybody), then CI on the new head, merge, release.
 
 ## Watch
 
@@ -113,3 +115,6 @@ gates in this run.
   never merged, films in three folders). Cheaper: the live-check report of a number names its tool, its commit and its files.
 - Gates and build (22.12): most turns went to waiting for the parts of the suite. Six parts took 693 s, one process 3758 s for 1.8.5:
   keep `C:/dev/ggl-wt/logs-186/chain.sh`. Cheaper: run the built program under a new test driver before the driver is called done.
+- Live check (23.12): most turns went to waiting for runs and to repeating what my own scripts spoiled (a second script closed the
+  game, a variable name used twice, a hold tool that makes no bunch, a rate the program does not know). Cheaper: one script for all
+  parts, each new tool tried on 1.8.5 first (it must fail there), and the rate read in the log before a run counts.
