@@ -91,7 +91,7 @@ gates in this run.
 - [x] 9a. Draft PR #444, CI green on bd277c9a (both gates). Live check run without a person, 22.12 22:41 to 23.12 02:04: verdicts
   and numbers in `docs/wip/186-g8.md`. Texts corrected: there is no "60 setting", the program knows 50, 100 and Auto.
 - [ ] 9b. The lead decides on the open points of the check (freeze fix not confirmed on goggles; slow first pictures 4 of 10 against
-  1 of 10 and one stall of 3 s; the Integra picture not seen by anybody), then CI on the new head, merge, release.
+  1 of 10; the 3 s stall was our own recording, see 186-g8.md C; a series of 60+60 and a true bunch of pictures follow; the Integra picture not seen by anybody), then CI on the new head, merge, release.
 
 ## Watch
 
