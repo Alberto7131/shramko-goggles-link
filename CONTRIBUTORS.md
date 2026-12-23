@@ -105,6 +105,7 @@ By each person's own merged code contributions (the lines under "Code on main"):
 - [@Mative21](https://github.com/Mative21) — If stopping an N3 stream fails too, you still see the error that ended it first: the cleanup error is logged on its own line and no longer replaces it (PR #421; in 1.8.4). <!-- 2026-12-21 code -->
 - [@Mative21](https://github.com/Mative21) — PCs without an NVIDIA card can try the experimental N3 stream too: the opt-in `--n3-encoder` takes `qsv-zc` (Intel) or `amf-d3d11` (AMD), NVIDIA stays the default (PR #422; in 1.8.4). <!-- 2026-12-21 code -->
 - [@suhanoves](https://github.com/suhanoves) — The Mac app shows one Dock icon while it captures instead of two: the `gl-capture` helper no longer takes an icon of its own (PR #409; in 1.8.4). <!-- 2026-12-21 code -->
+- [@alvarogarmu](https://github.com/alvarogarmu) — Wrote a Mac sender that grabs the screen with Apple's ScreenCaptureKit as raw NV12 and encodes it with libx264 held to a hard VBV ceiling, and opened this path to DJI Goggles Integra: `mac/mac_capture.swift` and `mac/goggles_link_bridge_mac.py` (PR #306). <!-- 2026-12-14 code -->
 
 ## Translations
 
@@ -118,6 +119,7 @@ By each person's own merged code contributions (the lines under "Code on main"):
 - [@kutsaltotem](https://github.com/kutsaltotem) — Came back as soon as the window grew new words in English only: the research panel in Turkish (PR #247). <!-- 2026-12-10 -->
 - [@kutsaltotem](https://github.com/kutsaltotem) — Turkish pilots get the new 1.7.1 texts in their own words: the Turkish wording of the Analog FPV and first-screen texts in `gui/ui/i18n/tr.json` (PR #361). <!-- 2026-12-14 -->
 - [@HitoriLinghan](https://github.com/HitoriLinghan) — Put all 477 lines of this window into Chinese: the program window in Simplified Chinese, `gui/ui/i18n/zh-Hans.json` (PR #212; in 1.6.6). <!-- 2026-12-08 -->
+- [@aircaine](https://github.com/aircaine) — Gave this window its French voice: the program window in French, `gui/ui/i18n/fr.json` (PR #291). <!-- 2026-12-12 -->
 - [@HitoriLinghan](https://github.com/HitoriLinghan) — Made sure every safety warning reads in Chinese too: the README in Simplified Chinese, `docs/i18n/README.zh-Hans.md` (PR #216). <!-- 2026-12-08 -->
 - [@koderkolyok](https://github.com/koderkolyok) — Hungarian pilots open this window in their own language: `gui/ui/i18n/hu.json` (PR #221). <!-- 2026-12-08 -->
 - [@koderkolyok](https://github.com/koderkolyok) — Wrote the Hungarian guide to go with the Hungarian window: `docs/i18n/README.hu.md` (PR #226). <!-- 2026-12-08 -->
