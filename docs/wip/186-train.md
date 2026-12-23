@@ -98,10 +98,10 @@ gates in this run.
 
 - [x] S1. Docs only: the draft mark is gone; README.md, llms.txt and docs/STATUS.md say what the finished check says. README.md also
   said 60 fps for the processor on Goggles 3: the code runs it at 50 (`SOFTWARE_FPS`); the translated READMEs still say 60.
-- [ ] S2. CI green on this head; second security look at the whole diff; PR #444 ready and merged; code of `main` = code of 2e802f5e
+- [x] S2. CI green on this head; second security look at the whole diff; PR #444 ready and merged; code of `main` = code of 2e802f5e
   outside docs, tests and `tools/latcam` (not in the installer); tag v1.8.6; GitHub release without the installer.
-- [ ] S3. Site: set_release 1.8.6, lacks 1.8.5, the "Encode" text, build, checks, deploy; verify-live, outside_check, form_health; commit.
-- [ ] S4. Update feed serial 26, latest 1.8.6, safety false; community.json rebuilt; both read back.
+- [x] S3. Site: set_release 1.8.6, lacks 1.8.5, the "Encode" text, build, checks, deploy; verify-live, outside_check, form_health; commit.
+- [x] S4. Update feed serial 26, latest 1.8.6, safety false; community.json rebuilt; both read back.
 - S2 to S4 are done after this commit; their results are in `C:/dev/ggl-wt/logs-186/release-progress.txt`.
 
 ## Watch
