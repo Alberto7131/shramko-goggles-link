@@ -468,7 +468,7 @@
   "py.texts.loader_failed": "dji_glasses no respondió con el cargador",
   "py.texts.nvenc_old_card": "El FFmpeg de este programa necesita el controlador de NVIDIA {need} o posterior para NVENC, y los controladores de NVIDIA para la {card} terminan antes de esa versión{installed}, por lo que actualizar el controlador no ayuda. Esta versión no puede codificar en esta tarjeta para Goggles 2 / Integra; por favor avísanos con \"Informar de un problema\".",
   "py.texts.installed": " (instalado: {v})",
-  "py.texts.no_nvidia_amd_model": "Estas gafas respondieron como {model} ({code}). Este PC no tiene ninguna tarjeta gráfica NVIDIA o AMD que pueda codificar (tarjetas de vídeo encontradas: {cards}): esta versión envía la imagen a {model} solo mediante un codificador NVIDIA o AMD.",
+  "py.texts.no_nvidia_amd_model": "Estas gafas respondieron como {model} ({code}). Este PC no tiene ninguna tarjeta gráfica NVIDIA o AMD que pueda codificar (tarjetas de vídeo encontradas: {cards}): esta versión envía la imagen solo mediante un codificador NVIDIA o AMD.",
   "py.texts.only_identity": "No se envió nada a las gafas salvo la solicitud de identidad.",
   "py.update.available": "Está disponible la versión {latest}.",
   "py.update.latest": "Tienes la última versión.",
